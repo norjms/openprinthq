@@ -40,6 +40,7 @@ BBL,Bambu Lab H2C,marlin,2,true,multi-nozzle(2); aux-fan; MQTT
 BBL,Bambu Lab H2D,marlin,2,true,multi-nozzle(2); aux-fan; MQTT
 BBL,Bambu Lab H2D Pro,marlin,2,true,multi-nozzle(2); aux-fan; MQTT
 BBL,Bambu Lab H2S,marlin,1,true,aux-fan; MQTT
+BBL,Bambu Lab H3C,marlin,1,true,aux-fan; MQTT
 BBL,Bambu Lab P1P,marlin,1,false,MQTT
 BBL,Bambu Lab P1S,marlin,1,false,aux-fan; MQTT
 BBL,Bambu Lab P2S,marlin,1,false,MQTT
