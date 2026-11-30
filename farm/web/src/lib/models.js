@@ -12,7 +12,7 @@ const CODE_MAP = {
   O1D: 'H2D', O1E: 'H2D Pro', O2D: 'H2D Pro', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S',
   C11: 'X1C', C12: 'X1', C13: 'X1E',
   P1P: 'P1P', P1S: 'P1S', P2S: 'P2S',
-  N6: 'X2D', N9: 'A2L',
+  N6: 'X2D', N9: 'A2L', N10: 'H3C',
   A11: 'A1', A12: 'A1 Mini', N1: 'A1 Mini', N2S: 'A1', A04: 'A1 Mini'
 };
 
@@ -22,7 +22,7 @@ const FULL_MAP = {
   'BAMBU LAB P1S': 'P1S', 'BAMBU LAB P1P': 'P1P', 'BAMBU LAB P2S': 'P2S',
   'BAMBU LAB A1': 'A1', 'BAMBU LAB A1 MINI': 'A1 Mini', 'BAMBU LAB A1M': 'A1 Mini',
   'BAMBU LAB H2D': 'H2D', 'BAMBU LAB H2D PRO': 'H2D Pro', 'BAMBU LAB H2C': 'H2C',
-  'BAMBU LAB H2S': 'H2S', 'BAMBU LAB X2D': 'X2D', 'BAMBU LAB A2L': 'A2L'
+  'BAMBU LAB H2S': 'H2S', 'BAMBU LAB X2D': 'X2D', 'BAMBU LAB A2L': 'A2L', 'BAMBU LAB H3C': 'H3C'
 };
 
 // Platform connection_type → manufacturer name, for platforms that ARE a single
