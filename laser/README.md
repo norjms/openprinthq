@@ -43,6 +43,7 @@ Power, speed and kerf do not: outputs start from the target machine's default se
 ## Development
 
 ```sh
+cd laser
 npm install
 npm test                     # round trips that need no vendor files
 sh tools/build.sh            # static site in dist/

@@ -7,7 +7,7 @@ regressions as well as UI ones.
 ## Run
 
 ```sh
-cd e2e
+cd farm/e2e
 npm ci                       # installs @playwright/test (pinned)
 BASE_URL=https://internal.example.com npm test
 ```

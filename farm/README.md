@@ -12,8 +12,9 @@ print farm.
   with `BASE_PATH=/apps/farm`, and the router serves that path (`OPHQ_BASE_PATH`), sending the API to the
   control-plane without it. The slicer is OrcaSlicer from the release named in `slicer/orcaslicer.env` (now James's fork, norjms/OrcaSlicer, for the H3C fixes).
   Running the images by hand, open `http://<host>:8088/apps/farm/`.
-- The farm is developed here. This repository began as a fork of the earlier standalone OpenPrintHQ
-  (`norjms/openprinthq`), which is retiring as a separate product.
+- The farm is developed here, in `farm/` of `norjms/openprinthq`. It had its own repository,
+  `norjms/openprinthq-farm` (archived in November 2026, its history kept here), which began as a fork of the
+  earlier standalone OpenPrintHQ, now `norjms/openprinthq-classic` (retired and archived).
 
 Free software under the GNU AGPL-3.0. The rest of this file is the standalone OpenPrintHQ's, until it is rewritten.
 
@@ -29,7 +30,7 @@ Free software under the GNU AGPL-3.0. The rest of this file is the standalone Op
 
 ## Status
 
-🚧 **Early development.** The website and application framework are in place and deployable; printer/slicer functionality is being built in feature by feature. See the [issue tracker](https://internal.example.com/OpenPrintHQ/openprinthq/issues) for what's next and what needs decisions.
+🚧 **Early development.** The website and application framework are in place and deployable; printer/slicer functionality is being built in feature by feature. See the [issue tracker](https://github.com/norjms/openprinthq/issues) for what's next and what needs decisions.
 
 ## Architecture
 
@@ -48,6 +49,8 @@ Supported printers out of the box: **Bambu Lab, Creality, Prusa, Snapmaker, Voro
 
 ## Develop
 
+From `farm/`:
+
 ```bash
 # web
 cd web && npm install && npm run dev        # http://localhost:5173
@@ -58,6 +61,8 @@ npm install && npm run dev                   # http://localhost:8080
 ```
 
 ## Deploy
+
+From `farm/`:
 
 ```bash
 cp .env.example .env    # fill in DB creds + secrets

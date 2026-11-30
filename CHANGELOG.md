@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to Artisan Hub. Versions follow the tags of this repository.
+Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
@@ -15,11 +15,11 @@ Notable changes to Artisan Hub. Versions follow the tags of this repository.
   Crafts, or with `PUT /api/crafts/v1`. A craft that is off is left out of the sidebar. Laser Crafting links to
   OpenPrintHQ Laser at `/apps/laser`, which the installer adds; Sublimation and Graphic Art have pages saying their
   tools are coming. Uses `openprinthq-ui` 0.3.0 for the new icons.
-- First public release of Artisan Hub under the GNU AGPL-3.0.
+- First public release of OpenPrintHQ under the GNU AGPL-3.0.
 - Shopify and Etsy beside WooCommerce (`docs/stores.md`): push products, one shared stock pool, orders in from
   webhooks and a regular check, and Mark shipped to fulfil an order in its store. Each product can be kept off a
   store. Etsy connects through Connect Etsy (OAuth) and takes its listing defaults on the Connections page.
-- ArtisanHub Farm (OpenPrintHQ) is the only print farm. Support for other farm apps is removed, with the settings,
+- OpenPrintHQ Farm is the only print farm. Support for other farm apps is removed, with the settings,
   relays, spool sync and store SKU mapping that only they used; orders reach the farm through the hub's own order
   routing. Database columns get farm-neutral names on upgrade. An installation set up with another farm refuses to
   start until it is moved (`docs/farm.md`, Moving from another farm; `HUB_FARM_MOVE`).
@@ -28,15 +28,15 @@ Notable changes to Artisan Hub. Versions follow the tags of this repository.
 - `compose.example.yml` for self-hosting with Docker Compose.
 - First-run setup at `/setup` and through the setup API (`docs/setup-api.md`).
 - The image is published to GitHub Container Registry for amd64 and arm64 by the maintainer.
-- A new look shared by every ArtisanHub app (the `artisanhub-ui` package): glass over a dark page, Manrope and Sora,
-  one sidebar grouped as Print, Library, Shop and Admin. The earlier skins and the light
+- A new look shared by every OpenPrintHQ app (the `openprinthq-ui` package, in `ui/`): glass over a dark page,
+  Manrope and Sora, one sidebar grouped as Print, Library, Shop and Admin. The earlier skins and the light
   and dark modes are replaced by named themes, with Glass dark the only one for now, and a "Reduce transparency"
   choice. Saved skins move to Glass dark.
 - People brings together Team and the owner's People and teams; Devices brings together the browser add-on,
   Connect a TV and the phone app; printer profiles are a tab of Slicing. The old addresses redirect.
-- The sidebar is served as data at `/api/nav/v1` (`docs/nav-api.md`), so ArtisanHub Farm draws the same one.
+- The sidebar is served as data at `/api/nav/v1` (`docs/nav-api.md`), so the farm draws the same one.
 - The sidebar has a Farm group after Print with the pages only the farm has (Files, Slicer, Projects, Statistics,
-  Print reports, Timelapses, Farm settings), shown when the hub links to an installed ArtisanHub Farm.
+  Print reports, Timelapses, Farm settings), shown when the hub links to an installed farm.
 - Forgot your password: with logins in LLDAP and email set up, `/account/password` emails a one-time link (30
   minutes, works once, a new one cancels older ones) to choose a new password. The answer is the same whether or not
   the login exists, and requests are limited per client and per login. The hub's owner can make such a link for
@@ -58,6 +58,6 @@ Notable changes to Artisan Hub. Versions follow the tags of this repository.
   owner confirms on the installer's summary.
 - Printers are shared by the team, and the owner may narrow them per person on People: all printers (the default,
   also for anyone new) or a chosen list. Owners always have every printer. The hub leaves other printers out of every
-  listing (web, phone API, alarms, timeline, plates) and answers 404 for them, and hands the list to ArtisanHub Farm
+  listing (web, phone API, alarms, timeline, plates) and answers 404 for them, and hands the list to the farm
   (`PUT /api/team/printer-access`), so the farm and OrcaSlicer's print host offer each person only their own.
-- The farm is called ArtisanHub Farm in the hub's pages, messages and connection settings.
+- The farm is called "the farm" in the hub's pages, messages and connection settings.

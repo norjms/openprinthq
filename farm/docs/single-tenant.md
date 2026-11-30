@@ -17,6 +17,7 @@ Setting `OPHQ_ENGINE_URL` turns single-tenant mode on.
 engine, Spoolman, the slicing service, go2rtc for cameras, and Postgres.
 
 ```sh
+cd farm
 cp .env.single.example .env      # fill in the secrets: openssl rand -hex 32
 docker compose -f docker-compose.single.yml up -d
 ```
