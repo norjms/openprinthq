@@ -5,7 +5,7 @@
   import { goto } from '$app/navigation';
   import { Icon } from 'openprinthq-ui';
   import Glyph from '$lib/Glyph.svelte';
-  import { api, fmtTime, ago } from '$lib/api.js';
+  import { api, fmtTime, ago, fmtWhen } from '$lib/api.js';
   import { attempt, toast } from '$lib/toast.svelte.js';
   import { can } from '$lib/session.svelte.js';
   import Timeline from '$lib/farm/Timeline.svelte';
@@ -177,7 +177,7 @@
 
 <Page title={VIEWS[view]?.[0] || 'Farm overview'} description={VIEWS[view]?.[1] || `${d?.farm_label || 'The farm'}'s queue as the hub sees it, and a plate check after every print. Passing a plate sets the printer Ready in ${farmName}. Click a printer to control it.`}>
 {#snippet actions()}
-  {#if d}<span class="ah-muted">{d.synced_at ? `Synced ${ago(d.synced_at)}` : 'Not synced yet'}</span>{/if}
+  {#if d}<span class="ah-muted">{d.synced_at ? `Synced ${fmtWhen(d.synced_at)}` : 'Not synced yet'}</span>{/if}
   {#if can('farm')}<button class="btn" disabled={busy} onclick={sync}><Icon name="sync" size={16} />Sync now</button>{/if}
 {/snippet}
 

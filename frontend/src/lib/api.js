@@ -46,6 +46,12 @@ export const fmtBytes = (b) => {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return `${n.toFixed(n < 10 && i ? 1 : 0)} ${u[i]}`;
 };
+// A moment as date and time in the viewer's locale ("11/30/2026, 1:35 PM"), for labels that must not go stale.
+export const fmtWhen = (iso) => {
+  if (!iso) return '';
+  const t = new Date(iso);
+  return Number.isNaN(t.getTime()) ? '' : t.toLocaleString([], { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+};
 export const ago = (iso) => {
   if (!iso) return '';
   const d = (Date.now() - new Date(iso).getTime()) / 1000;
