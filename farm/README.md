@@ -10,7 +10,7 @@ print farm.
 - Images: `ghcr.io/norjms/openprinthq-farm-{web,control-plane,router,slicer}`, built for amd64 and arm64 from
   their folders (`web`, `control-plane`, `infra/router`, `slicer`) and published by the maintainer; the web image is built
   with `BASE_PATH=/apps/farm`, and the router serves that path (`OPHQ_BASE_PATH`), sending the API to the
-  control-plane without it. The slicer is OrcaSlicer, unmodified, at the version in `slicer/orcaslicer.env`.
+  control-plane without it. The slicer is OrcaSlicer from the release named in `slicer/orcaslicer.env` (now James's fork, norjms/OrcaSlicer, for the H3C fixes).
   Running the images by hand, open `http://<host>:8088/apps/farm/`.
 - The farm is developed here. This repository began as a fork of the earlier standalone OpenPrintHQ
   (`norjms/openprinthq`), which is retiring as a separate product.

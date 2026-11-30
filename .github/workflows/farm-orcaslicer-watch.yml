@@ -37,6 +37,11 @@ jobs:
           if [ "$version" = "$ORCASLICER_VERSION" ]; then
             echo "OrcaSlicer $version: up to date"; exit 0
           fi
+          # Only forward: an older release never replaces the pinned version, including a fork's (norjms/OrcaSlicer)
+          # build ahead of OrcaSlicer's own release. The fork moves back to OrcaSlicer's release once that is newer.
+          if [ "$(printf '%s\n%s\n' "$ORCASLICER_VERSION" "$version" | sort -V | tail -1)" != "$version" ]; then
+            echo "OrcaSlicer $version is older than the pinned $ORCASLICER_VERSION (${ORCASLICER_REPO:-OrcaSlicer/OrcaSlicer})"; exit 0
+          fi
           code="$(curl -s -o /dev/null -w '%{http_code}' \
             "https://hub.docker.com/v2/namespaces/linuxserver/repositories/orcaslicer/tags/$version")"
           if [ "$code" != "200" ]; then
@@ -50,7 +55,11 @@ jobs:
           fi
           sed -i \
             -e "s/^ORCASLICER_VERSION=.*/ORCASLICER_VERSION=$version/" \
+            -e "s#^ORCASLICER_REPO=.*#ORCASLICER_REPO=OrcaSlicer/OrcaSlicer#" \
+            -e "s/^ORCASLICER_TAG=.*/ORCASLICER_TAG=v$version/" \
+            -e "s/^ORCASLICER_AMD64_FILE=.*/ORCASLICER_AMD64_FILE=OrcaSlicer_Linux_AppImage_Ubuntu2404_V$version.AppImage/" \
             -e "s/^ORCASLICER_AMD64_SHA256=.*/ORCASLICER_AMD64_SHA256=$amd64/" \
+            -e "s/^ORCASLICER_ARM64_FILE=.*/ORCASLICER_ARM64_FILE=OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V$version.AppImage/" \
             -e "s/^ORCASLICER_ARM64_SHA256=.*/ORCASLICER_ARM64_SHA256=$arm64/" \
             farm/slicer/orcaslicer.env
           echo "version=$version" >> "$GITHUB_OUTPUT"

@@ -1,8 +1,8 @@
 # OpenPrintHQ Farm's slicing service: OrcaSlicer's command line behind a small HTTP API.
 #
-# OrcaSlicer is the official release, unmodified, taken from its Linux AppImage and
-# checked against the release's SHA-256. The version and checksums come from
-# slicer/orcaslicer.env, passed in as build arguments.
+# OrcaSlicer is taken from a release's Linux AppImage and checked against its SHA-256: OrcaSlicer's own
+# release, or James's fork (norjms/OrcaSlicer) while the farm needs fixes OrcaSlicer has not released yet.
+# The release, file names, version and checksums come from slicer/orcaslicer.env, passed in as build arguments.
 # Debian, not Ubuntu, underneath: the same libraries OrcaSlicer's Ubuntu 24.04 build
 # needs, from Debian's own mirrors.
 ARG ORCASLICER_VERSION
@@ -23,15 +23,19 @@ RUN test -n "$ORCA_SLICER_API_COMMIT" \
 FROM node:22-bookworm AS orca
 ARG TARGETARCH
 ARG ORCASLICER_VERSION
+ARG ORCASLICER_REPO=OrcaSlicer/OrcaSlicer
+ARG ORCASLICER_TAG
+ARG ORCASLICER_AMD64_FILE
 ARG ORCASLICER_AMD64_SHA256
+ARG ORCASLICER_ARM64_FILE
 ARG ORCASLICER_ARM64_SHA256
 WORKDIR /opt
 RUN set -eu; \
     test -n "$ORCASLICER_VERSION"; \
-    base="https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCASLICER_VERSION}"; \
+    base="https://github.com/${ORCASLICER_REPO}/releases/download/${ORCASLICER_TAG:-v$ORCASLICER_VERSION}"; \
     case "$TARGETARCH" in \
-      amd64) file="OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCASLICER_VERSION}.AppImage"; sum="$ORCASLICER_AMD64_SHA256" ;; \
-      arm64) file="OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V${ORCASLICER_VERSION}.AppImage"; sum="$ORCASLICER_ARM64_SHA256" ;; \
+      amd64) file="${ORCASLICER_AMD64_FILE:-OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCASLICER_VERSION}.AppImage}"; sum="$ORCASLICER_AMD64_SHA256" ;; \
+      arm64) file="${ORCASLICER_ARM64_FILE:-OrcaSlicer_Linux_AppImage_Ubuntu2404_aarch64_V${ORCASLICER_VERSION}.AppImage}"; sum="$ORCASLICER_ARM64_SHA256" ;; \
       *) echo "no OrcaSlicer build for $TARGETARCH" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o orca.AppImage "$base/$file"; \
@@ -45,6 +49,8 @@ RUN set -eu; \
 
 FROM debian:trixie-slim
 ARG ORCASLICER_VERSION
+ARG ORCASLICER_REPO=OrcaSlicer/OrcaSlicer
+ARG ORCASLICER_TAG
 ARG ORCA_SLICER_API_COMMIT
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -66,6 +72,7 @@ LABEL org.opencontainers.image.title="openprinthq-farm-slicer" \
       org.opencontainers.image.version="${ORCASLICER_VERSION}" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.openprinthq.orcaslicer.version="${ORCASLICER_VERSION}" \
+      org.openprinthq.orcaslicer.release="${ORCASLICER_REPO}@${ORCASLICER_TAG}" \
       org.openprinthq.orca-slicer-api.revision="${ORCA_SLICER_API_COMMIT}"
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
