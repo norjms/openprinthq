@@ -90,6 +90,7 @@ export function filterPresetsForConnected(presets, printers) {
 
 import { base as basePath } from '$app/paths';
 import { PRINTER_IMAGES } from './printerImages.js';
+import { parseNozzleCode } from './filamentSlots.js';
 
 // Resolve a printer's cover image (from the bundled OrcaSlicer set) by matching
 // its "<manufacturer> <model>" label to the image manifest, with a few tolerant
@@ -112,19 +113,32 @@ export function printerImage(connectionType, model) {
   return null;
 }
 
-// Bambu H2-series nozzle hardware codes → readable material + flow. The code is
-// <material><flow><rev>: 1st char material (H=Hardened Steel, S=Stainless Steel),
-// 2nd char flow (H=High-Flow, S=Standard). e.g. HS01 = Hardened Steel,
-// HH01 = Hardened Steel High-Flow (confirmed by the engine's own notes).
+// Bambu nozzle hardware codes. A four-character code is read as Bambu Studio
+// reads it (./filamentSlots.js parseNozzleCode): 2nd character the flow, last
+// two digits the material, so HS01 = Hardened Steel, HH01 = Hardened Steel
+// High-Flow and HT01 = the H3C's TPU 2.85 mm hotend. Anything else falls back
+// to the first character as the material.
 const NOZZLE_MAT = { H: 'Hardened Steel', S: 'Stainless Steel' };
+const initials = (m) => m.split(' ').map((w) => w[0]).join('');
 export function nozzleType(code) {
   const c = String(code || '').trim().toUpperCase();
-  if (!c) return { full: '', short: '', hf: false, material: '' };
+  if (!c) return { full: '', short: '', hf: false, material: '', flow: '' };
+  const p = parseNozzleCode(c);
+  if (p && p.material) {
+    const std = !p.flow || p.flow === 'Std';
+    return {
+      full: p.material + (std ? '' : ' · ' + p.flowLong),
+      short: initials(p.material) + (std ? '' : '·' + p.flow),
+      hf: p.hf,
+      material: p.material,
+      flow: p.flow
+    };
+  }
   const material = NOZZLE_MAT[c[0]] || '';
   const hf = c[1] === 'H';
   const full = material ? material + (hf ? ' · High-Flow' : '') : c;
-  const short = material ? (material.split(' ').map((w) => w[0]).join('') + (hf ? '·HF' : '')) : c;
-  return { full, short, hf, material };
+  const short = material ? (initials(material) + (hf ? '·HF' : '')) : c;
+  return { full, short, hf, material, flow: hf ? 'HF' : '' };
 }
 
 /** Return the printer's common model name for display. */
