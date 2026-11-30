@@ -170,7 +170,9 @@
     if (view === 'settings') loadSettings();     // opened straight at ?view=settings
     if (view === 'history') loadStats();
     const t = setInterval(load, 30000);
-    const c = setInterval(() => { if (view === 'cameras') tick = Date.now(); }, 10000);
+    // Cameras: a new picture about every 2 s while the page is in view. A tile asks again only once its last
+    // picture came, and the engine answers from the running camera stream, so a slow camera never piles up.
+    const c = setInterval(() => { if (view === 'cameras' && document.visibilityState === 'visible') tick = Date.now(); }, 2000);
     return () => { clearInterval(t); clearInterval(c); };
   });
 </script>

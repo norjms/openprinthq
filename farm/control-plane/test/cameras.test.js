@@ -225,3 +225,11 @@ test('only stream names this module makes are cleaned out of go2rtc', async () =
     assert.deepEqual(await c.ownStreamsInGo2rtc(), []);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('an MJPEG camera stream is passed through as a stream; other answers are not', () => {
+  assert.equal(c.isLiveStream('multipart/x-mixed-replace; boundary=frame'), true);
+  assert.equal(c.isLiveStream('Multipart/X-Mixed-Replace;boundary=x'), true);
+  assert.equal(c.isLiveStream('multipart/form-data; boundary=x'), false);
+  assert.equal(c.isLiveStream('image/jpeg'), false);
+  assert.equal(c.isLiveStream(null), false);
+});

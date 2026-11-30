@@ -16,7 +16,7 @@
   import { onMount, onDestroy } from 'svelte';
   import CameraImg from './CameraImg.svelte';
   import { api } from '$lib/api';
-  import { stillsFrom } from '$lib/cameraChoice.js';
+  import { stillsFrom, engineStreamFor, engineStreamUrl } from '$lib/cameraChoice.js';
 
   let {
     printerId, tick = 0, alt = 'camera', title = '',
@@ -34,6 +34,45 @@
   // Pictures of an added camera come from its own stream; a printer's own Bambu camera from the engine.
   const frameUrl = camera && stillsFrom(camera) === 'stream'
     ? (t) => api.cameraFrameUrl(camera.stream_name, t) : null;
+
+  // Where video does not play, a Bambu printer's own camera plays as the engine's MJPEG stream: the port 6000
+  // preview at once, then the Bambu cloud camera at up to 10 frames a second. Pictures (CameraImg) show until
+  // its first frame, and again if it fails.
+  const engineStream = engineStreamFor(camera);
+  const mjpegFps = mode === 'fill' ? 5 : 10;     // a grid tile needs fewer frames than the big view
+  let mjpegOn = $state(!videoPossible && engineStream);
+  let mjpegShowing = $state(false);
+  let mjpegKey = $state(0);
+  let mjpegEl = $state(null);
+  let mjpegTimer = null;
+  let mjpegWatch = null;
+
+  function startMjpeg() {
+    if (destroyed || live || !engineStream || mjpegOn) return;
+    mjpegOn = true;
+  }
+  // Some browsers never fire load for a stream that has not ended, so a first frame is also seen by its size.
+  function watchMjpeg() {
+    clearInterval(mjpegWatch);
+    mjpegWatch = setInterval(() => {
+      if (!mjpegOn) { clearInterval(mjpegWatch); return; }
+      if (mjpegEl && mjpegEl.naturalWidth > 0) { mjpegShowing = true; clearInterval(mjpegWatch); }
+    }, 250);
+  }
+  function mjpegLoaded() { mjpegShowing = true; }
+  function mjpegFailed() {
+    mjpegShowing = false;
+    mjpegOn = false;
+    clearTimeout(mjpegTimer);
+    mjpegTimer = setTimeout(() => { mjpegTimer = null; mjpegKey += 1; startMjpeg(); }, 20000);
+  }
+  function stopMjpeg() {
+    mjpegOn = false;
+    mjpegShowing = false;
+    clearTimeout(mjpegTimer); mjpegTimer = null;
+    clearInterval(mjpegWatch);
+  }
+  $effect(() => { if (mjpegOn && mjpegEl) watchMjpeg(); });
 
   let videoEl;
   let pc = null;
@@ -131,6 +170,7 @@
   // picture.
   function onPlaying() {
     live = true;
+    stopMjpeg();                          // video plays: no second stream
     if (mse) { try { sessionStorage.setItem(MSE_PREF, '1'); } catch { /* */ } }
     attempts = 0;                         // reset the backoff after success
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
@@ -182,6 +222,7 @@
   // whole session, while a genuinely unreachable peer is not hammered.
   function scheduleRetry() {
     if (destroyed || live || retryTimer) return;
+    startMjpeg();                         // meanwhile, the engine's stream rather than a picture a minute
     const delay = Math.min(15000 * Math.max(1, attempts), 120000);
     retryTimer = setTimeout(() => { retryTimer = null; start(); }, delay);
   }
@@ -281,23 +322,33 @@
   }
 
   onMount(start);
-  onDestroy(() => { destroyed = true; if (retryTimer) clearTimeout(retryTimer); cleanup(); cleanupMse(); });
+  onDestroy(() => { destroyed = true; if (retryTimer) clearTimeout(retryTimer); cleanup(); cleanupMse(); stopMjpeg(); });
 </script>
 
 <!-- svelte-ignore a11y_media_has_caption -->
 <div class="wrap {mode}">
   <video bind:this={videoEl} class={mode} class:hidden={!live} autoplay muted playsinline
          onplaying={onPlaying} onclick={onclick}></video>
-  {#if !live}
+  {#if mjpegOn && !live}
+    {#key mjpegKey}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <img bind:this={mjpegEl} class="mjpeg {mode}" class:hidden={!mjpegShowing} {alt} {title}
+           src={`${engineStreamUrl(basePath, printerId, mjpegFps)}&v=${mjpegKey}`}
+           onload={mjpegLoaded} onerror={mjpegFailed} onclick={onclick} />
+    {/key}
+  {/if}
+  {#if !live && !mjpegShowing}
     <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} {onerror} {frameUrl}
                cacheKey={camera && frameUrl ? camera.stream_name : printerId} />
   {/if}
   <!-- A still frame and a live stream look identical, so say which this is.
        Otherwise a snapshot up to a minute old reads as current video. -->
-  <span class="badge" class:islive={live} title={live
+  <span class="badge" class:islive={live || mjpegShowing} title={live
       ? (mse ? 'Live video, through the farm over HTTPS' : 'Live video, streaming directly from your network')
-      : 'Still frames, refreshed every 60 seconds. A live connection could not be established.'}>
-    {live ? 'Live' : 'Snapshot'}
+      : mjpegShowing
+        ? 'Live pictures from the printer, through the farm (up to ' + mjpegFps + ' a second)'
+        : 'Still frames, refreshed every 60 seconds. A live connection could not be established.'}>
+    {live || mjpegShowing ? 'Live' : 'Snapshot'}
   </span>
 </div>
 
@@ -309,6 +360,9 @@
            letter-spacing: 0.08em; font-weight: 600; pointer-events: none;
            background: rgba(20, 30, 38, 0.6); color: var(--ah-text-2); border: 1px solid var(--ah-glass-line); }
   .badge.islive { background: linear-gradient(var(--ah-chip-ok-bg), var(--ah-chip-ok-bg)), rgba(20, 30, 38, 0.6); border-color: var(--ah-chip-ok-line); color: var(--ah-chip-ok-text); }
+  img.mjpeg.fill { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+  img.mjpeg.detail { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; object-fit: contain; background: var(--ah-panel); border: 1px solid var(--ah-panel-line); border-radius: var(--ah-radius-choice); display: block; cursor: pointer; }
+  img.mjpeg.contain { max-width: 96vw; max-height: 92vh; border-radius: var(--ah-radius-choice); border: 1px solid var(--ah-glass-line); display: block; }
   video.fill { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
   video.detail { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; object-fit: contain; background: var(--ah-panel); border: 1px solid var(--ah-panel-line); border-radius: var(--ah-radius-choice); display: block; cursor: pointer; }
   video.contain { max-width: 96vw; max-height: 92vh; border-radius: var(--ah-radius-choice); border: 1px solid var(--ah-glass-line); display: block; }

@@ -144,6 +144,11 @@ export function onPrinter(source, p) {
   } catch { return source; }
 }
 
+/** True for an engine answer that streams until closed: a multipart/x-mixed-replace (MJPEG) camera stream. */
+export function isLiveStream(contentType) {
+  return /^multipart\/x-mixed-replace\b/i.test(String(contentType || ''));
+}
+
 /** A source as it may be shown: the scheme, host and path, never a user name or password. */
 export function redact(url) {
   try {
