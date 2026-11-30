@@ -343,6 +343,9 @@ def sync(db: Session) -> dict:
             continue
         _, prev = upsert(db, fj.external_id, fields_public(info or {}))
         transition(db, fj, prev, live=False)
+    # When this sync ran, for "Synced ..." on the farm pages. The newest job's seen time stood still whenever the
+    # farm's queue was empty, so the label kept an old date however often the queue was pulled.
+    set_setting(db, "farm_synced_at", now().isoformat())
     return {"jobs": len(seen), "new": new, "changed": changed, "deleted": gone}
 
 
@@ -678,7 +681,8 @@ def overview(db: Session, live_printers: bool = True) -> dict:
         d = job_dict(fj, models)
         d["blocked"] = why.get(fj.id)
         queue.append(d)
-    synced = db.execute(select(FarmJob.seen_at).order_by(FarmJob.seen_at.desc()).limit(1)).scalar()
+    synced = setting(db, "farm_synced_at") or _iso(
+        db.execute(select(FarmJob.seen_at).order_by(FarmJob.seen_at.desc()).limit(1)).scalar())
     try:
         c = _client()
         caps, label, kind = sorted(c.CAPABILITIES), getattr(c, "label", "") or "", getattr(c, "kind", "") or ""
@@ -698,7 +702,7 @@ def overview(db: Session, live_printers: bool = True) -> dict:
             "printers": [{**{k: p.get(k) for k in keys}, "out_of_service": p.get("name") in down,
                           "out_of_service_reason": down.get(p.get("name"))} for p in (printers or [])],
             "printers_error": perr, "reasons": FAIL_REASONS,
-            "synced_at": _iso(synced)}
+            "synced_at": synced}
 
 
 # ---------- WooCommerce orders to the farm ----------

@@ -411,3 +411,21 @@ def test_periodic_farm_sync_slows_when_webhooks_arrive(env, farm_fake, monkeypat
         set_setting(db, "farm_periodic_sync_at", time.time() - 700)
         tasks._farm_sync(db, periodic)              # ten minutes on: the safety-net pull runs
         assert len(ran) == 4
+
+
+def test_sync_now_moves_synced_at_with_an_empty_queue(env, farm_fake):
+    """"Synced ..." is when the queue was last pulled, not the newest job's time: an empty queue still moves it."""
+    from datetime import datetime, timedelta, timezone
+    from app.db import session_scope
+    from app.services import farm
+    from app.models import FarmJob
+    farm_fake.done = [_priv(800, "completed", "H2D", completed_at="2020-01-01T00:00:00")]
+    with session_scope() as db:
+        farm.sync(db)
+        old = datetime.now(timezone.utc) - timedelta(days=13)
+        db.query(FarmJob).update({FarmJob.seen_at: old})
+        farm_fake.done = []
+        before = datetime.now(timezone.utc)
+        assert farm.sync(db)["jobs"] == 0
+        synced = datetime.fromisoformat(farm.overview(db, live_printers=False)["synced_at"])
+        assert synced >= before
