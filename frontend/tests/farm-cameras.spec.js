@@ -1,5 +1,5 @@
 // Farm > Cameras: a camera whose first frame fails (one that is slow to wake) comes back on its own at the next
-// 10 s refresh, without reloading the page. The hub's answers are stood in for.
+// refresh, about every 2 s, without reloading the page. The hub's answers are stood in for.
 import { test, expect } from '@playwright/test';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -19,7 +19,7 @@ test('a camera that missed its first frame shows again on the next refresh', asy
   await page.goto('/farm?view=cameras');
   await expect(page.getByText('No camera frame from MK3S')).toBeVisible();
   await expect(page.getByAltText('Camera on H2D')).toBeVisible();
-  await page.clock.runFor(10_500);
+  await page.clock.runFor(2_500);
   await expect(page.getByText('No camera frame from MK3S')).toHaveCount(0);
   await expect(page.getByAltText('Camera on MK3S')).toBeVisible();
 });
@@ -92,5 +92,18 @@ test('the page opens with the last picture this browser saw, then a fresh one', 
   await expect(tile.getByRole('status')).toHaveText('Refreshing');
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/farm-cameras-cached-1280x860.png` });
   release();
+  await expect(tile.getByRole('status')).toHaveCount(0);
+});
+
+test('a quick picture refreshes every 2 s without a spinner each time', async ({ page }) => {
+  let n = 0;
+  await farm(page, (r) => { n += 1; return r.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG }); });
+  await page.clock.install();
+  await page.goto('/farm?view=cameras');
+  const tile = page.locator('[data-camera="H2D"]');
+  await expect(tile.getByAltText('Camera on H2D')).toBeVisible();
+  const first = n;
+  await page.clock.runFor(2_100);
+  await expect.poll(() => n).toBeGreaterThan(first);
   await expect(tile.getByRole('status')).toHaveCount(0);
 });

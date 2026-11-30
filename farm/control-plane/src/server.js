@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
 import { readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
 import { randomBytes, createPublicKey, createHmac, timingSafeEqual } from 'node:crypto';
 import { migrate, upsertUser, getUserByEmail, getUserById, getInstanceForUser as getInstanceForUserRaw, getCompatiblePresets,
   getCircuits, setCircuit, getAutomation, setAutomation,
@@ -49,7 +50,7 @@ import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, allows, on
   checkEngineRequest, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
-  setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync
+  setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
 
 // Bambu HMS error dictionary (short_code "XXXX_YYYY" -> human description),
@@ -2669,8 +2670,22 @@ app.all('/api/engine/*', async (req, reply) => {
       body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
     }
   }
+  // A live camera stream (MJPEG) never ends on its own: the engine connection is closed when the browser
+  // goes away, and nothing waits for its end.
+  const ac = new AbortController();
+  const closed = () => ac.abort();
+  req.raw.once('close', closed);
   try {
-    const res = await fetch(base + enginePath, { method, headers, body });
+    const res = await fetch(base + enginePath, { method, headers, body, signal: ac.signal });
+    if (isLiveStream(res.headers.get('content-type')) && res.body) {
+      reply.code(res.status);
+      reply.header('content-type', res.headers.get('content-type'));
+      reply.header('cache-control', 'no-store');
+      // The router's nginx would otherwise hold frames back in its buffer.
+      reply.header('x-accel-buffering', 'no');
+      return reply.send(Readable.fromWeb(res.body).on('error', () => {}));
+    }
+    req.raw.off('close', closed);
     // A printer added, changed or removed changes the camera list: register its
     // cameras now rather than at the next background pass.
     if (res.ok && method !== 'GET' && /^\/api\/v1\/printers\/?(\d+\/?)?(\?|$)/.test(enginePath)) resyncSoon(req.log);
@@ -2698,6 +2713,8 @@ app.all('/api/engine/*', async (req, reply) => {
     }
     return reply.send(Buffer.from(await res.arrayBuffer()));
   } catch (e) {
+    req.raw.off('close', closed);
+    if (ac.signal.aborted) return reply;
     return reply.code(502).send({ error: 'engine unreachable: ' + e.message });
   }
 });

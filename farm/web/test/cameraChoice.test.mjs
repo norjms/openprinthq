@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError } from '../src/lib/cameraChoice.js';
+import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, engineStreamFor, engineStreamUrl } from '../src/lib/cameraChoice.js';
 
 const own = { printer_id: 8, kind: 'builtin', vendor: 'bambu', camera_name: 'Chamber cam', stream_name: 'p8', enabled: true, live: false, source: 'rtsps://192.0.2.70:322/streaming/live/1' };
 const nozzle = { printer_id: 8, kind: 'extra', vendor: 'bambu', id: 2, camera_name: 'Nozzle cam', stream_name: 'p8_c2', enabled: true, live: true, source: 'rtsp://192.0.2.70:8554/nozzle' };
@@ -23,7 +23,8 @@ test('the live view shows the camera picked, else the first switched on', () => 
 });
 
 test('the bar label says what the shown camera plays as', () => {
-  assert.equal(sourceLabel(own), 'stills', 'RTSP the printer does not serve: pictures, not "live · rtsp"');
+  assert.equal(sourceLabel(own), 'live · engine', 'RTSP the printer does not serve: the engine streams it, not "live · rtsp"');
+  assert.equal(sourceLabel({ ...nozzle, live: false }), 'stills', 'an added camera go2rtc cannot pull: pictures');
   assert.equal(sourceLabel(nozzle), 'live · rtsp');
   assert.equal(sourceLabel({ live: true, source: 'http://192.0.2.58/webcam/?action=stream' }), 'live · mjpeg');
   assert.equal(sourceLabel(null), '');
@@ -44,4 +45,15 @@ test('a camera needs a label, and an added one an address go2rtc can pull', () =
   assert.match(cameraFormError('x'.repeat(61), 'rtsp://x/y'), /60/);
   assert.match(cameraFormError('Nozzle', 'file:///etc/passwd'), /rtsp/);
   assert.equal(cameraFormError('Chamber cam', '', { needUrl: false }), null, 'renaming the printer\'s own camera');
+});
+
+test("a Bambu printer's own camera plays the engine's MJPEG stream when video does not play", () => {
+  assert.equal(engineStreamFor(own), true);
+  assert.equal(engineStreamFor(null), true, 'no camera known yet: the engine, as for stills');
+  assert.equal(engineStreamFor(nozzle), false, 'an added camera has its own stream');
+  assert.equal(engineStreamFor({ ...own, vendor: 'klipper' }), false);
+  assert.equal(engineStreamUrl('/farm', 8), '/farm/api/engine/api/v1/printers/8/camera/stream?fps=10');
+  assert.equal(engineStreamUrl('', '8', 5), '/api/engine/api/v1/printers/8/camera/stream?fps=5');
+  assert.equal(engineStreamUrl('', 8, 99), '/api/engine/api/v1/printers/8/camera/stream?fps=30');
+  assert.equal(engineStreamUrl('', 8, 'x'), '/api/engine/api/v1/printers/8/camera/stream?fps=10');
 });

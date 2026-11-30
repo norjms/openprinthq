@@ -14,10 +14,12 @@
   let src = $state('');        // what is on screen: this load's object URL, or the cached copy
   let at = $state(0);          // when that picture was taken (ms)
   let loading = $state(false);
+  let slow = $state(false);    // this load has taken over 1.5 s: show the spinner (not on every quick refresh)
   let failed = $state(false);  // the last load got no picture
   let now = $state(Date.now());
   let objectUrl = '';
   let lastTick = -1;
+  let cachedAt = 0;
 
   function readCache() {
     try {
@@ -41,6 +43,7 @@
   async function refresh() {
     if (loading) return;       // a slow camera: never stack a second request behind the first
     loading = true;
+    const slowTimer = setTimeout(() => (slow = true), 1500);
     try {
       const r = await fetch(`/api/mobile/v1/printers/${encodeURIComponent(name)}/snapshot?t=${Date.now()}`,
         { cache: 'no-store', credentials: 'same-origin' });
@@ -54,11 +57,13 @@
       src = url;
       at = Date.now();
       failed = false;
-      writeCache(img);
+      if (Date.now() - cachedAt > 30000) { cachedAt = Date.now(); writeCache(img); }
     } catch {
       failed = true;
     } finally {
+      clearTimeout(slowTimer);
       loading = false;
+      slow = false;
     }
   }
 
@@ -87,7 +92,7 @@
   {:else}
     <div class="skel" aria-label="Loading the camera on {name}"></div>
   {/if}
-  {#if loading}
+  {#if loading && (slow || !src)}
     <span class="badge refreshing" role="status"><span class="spin" aria-hidden="true"></span>{src ? 'Refreshing' : 'Loading'}</span>
   {/if}
   {#if src && at}

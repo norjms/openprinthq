@@ -21,7 +21,9 @@ export function currentCamera(cams, chosen) {
 /** The label on the camera bar: what the shown camera actually plays as. */
 export function sourceLabel(cam) {
   if (!cam) return '';
-  if (!cam.live) return 'stills';
+  // A Bambu printer's own camera that go2rtc cannot pull (LAN liveview off) still plays: the engine streams it
+  // as MJPEG, from the port 6000 preview and then the Bambu cloud camera.
+  if (!cam.live) return engineStreamFor(cam) ? 'live · engine' : 'stills';
   const s = String(cam.source || '');
   if (/^rtsps?:/i.test(s)) return 'live · rtsp';
   if (/^https?:/i.test(s)) return 'live · mjpeg';
@@ -37,6 +39,21 @@ export function sourceLabel(cam) {
 export function stillsFrom(cam) {
   if (!cam || (cam.kind === 'builtin' && cam.vendor === 'bambu')) return 'engine';
   return 'stream';
+}
+
+/**
+ * Whether the live view plays the engine's own MJPEG stream of this camera when video does not play: a Bambu
+ * printer's own camera, which the engine reaches by RTSP, the port 6000 preview or the cloud camera. An added
+ * camera has its own stream instead.
+ */
+export function engineStreamFor(cam) {
+  return stillsFrom(cam) === 'engine';
+}
+
+/** The engine's MJPEG stream of a printer's own camera, through the farm's engine gateway. */
+export function engineStreamUrl(base, printerId, fps = 10) {
+  const rate = Math.max(1, Math.min(30, Math.round(Number(fps) || 10)));
+  return `${base}/api/engine/api/v1/printers/${encodeURIComponent(printerId)}/camera/stream?fps=${rate}`;
 }
 
 /** How a camera's kind reads in the panel. */
