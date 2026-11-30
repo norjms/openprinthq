@@ -45,3 +45,23 @@ export function exampleIp(cidr, host = 50) {
   const net = m ? `${m[1]}.${m[2]}.${m[3]}` : FIRST_INSTALL_SUBNET.split('.').slice(0, 3).join('.');
   return `${net}.${host}`;
 }
+
+// The subnet for one printer's own devices (its smart plug): that printer's /24,
+// else the farm default.
+export function printerSubnet(printers, id) {
+  const list = printerList(printers);
+  const p = list.find((x) => String(x?.id ?? x?.printer_id) === String(id));
+  return subnet24(p?.ip_address) || defaultSubnet(list);
+}
+
+// The subnet a site connector's scan starts on: the first listed printer that is
+// routed through that connector, else null (the connector's host network is used).
+export function connectorSubnet(printers, routing, connectorId) {
+  for (const p of printerList(printers)) {
+    const pid = p?.id ?? p?.printer_id;
+    if (pid == null || String(routing?.[pid] ?? '') !== String(connectorId)) continue;
+    const s = subnet24(p?.ip_address);
+    if (s) return s;
+  }
+  return null;
+}
