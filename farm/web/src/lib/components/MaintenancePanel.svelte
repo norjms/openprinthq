@@ -2,6 +2,7 @@
   // OpenPrintHQ Farm, per-printer maintenance (runtime-based reminders).
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
+  import { maintStatus, leftText, everyText, hoursSourceText, hoursSourceTitle } from '$lib/maintenance.js';
 
   let { printerId } = $props();
 
@@ -17,13 +18,6 @@
   }
   $effect(() => { const _ = printerId; load(); });
 
-  function status(it) {
-    const until = Number(it.hours_until_due);
-    const interval = Number(it.interval_hours) || 1;
-    if (until <= 0) return 'due';
-    if (until <= interval * 0.1) return 'soon';
-    return 'ok';
-  }
   async function logDone(it) {
     busy = it.id; msg = null;
     try { await api.maintenancePerform(it.id, {}); msg = { kind: 'ok', text: `Logged: ${it.maintenance_type_name}.` }; await load(); }
@@ -32,8 +26,8 @@
   }
   const items = $derived((ov?.maintenance_items || []).filter((i) => i.enabled !== false));
   // The panel only appears when something is due; then it lists what is due,
-  // with the rest one click away.
-  const due = $derived(items.filter((i) => status(i) === 'due'));
+  // with the rest one click away. A task logged done leaves the list.
+  const due = $derived(items.filter((i) => maintStatus(i) === 'due'));
   let showAll = $state(false);
   const shown = $derived(showAll ? items : due);
 </script>
@@ -42,19 +36,19 @@
   <div class="card card-pad maint">
     <div class="mh">
       <h3>Maintenance</h3>
-      <span class="muted tiny">{(ov.total_print_hours ?? 0).toFixed(0)} print-hours{#if ov.due_count > 0} · <span class="due-t">{ov.due_count} due</span>{/if}</span>
+      <span class="muted tiny" title={hoursSourceTitle(ov)}>{(ov.total_print_hours ?? 0).toFixed(0)} print-hours · {hoursSourceText(ov)}{#if due.length > 0} · <span class="due-t">{due.length} due</span>{/if}</span>
     </div>
     {#if items.length > 0}
       <div class="mlist">
         {#each shown as it (it.id)}
-          {@const s = status(it)}
+          {@const s = maintStatus(it)}
           <div class="mrow {s}">
             <span class="mn">{it.maintenance_type_name}</span>
             <span class="mmeta mono">
               {#if s === 'due'}<span class="chip danger">due now</span>
-              {:else if s === 'soon'}<span class="chip accent">{Math.max(0, it.hours_until_due).toFixed(0)}h left</span>
-              {:else}<span class="muted">{it.hours_until_due.toFixed(0)}h left</span>{/if}
-              <span class="muted every">every {it.interval_hours}h</span>
+              {:else if s === 'soon'}<span class="chip accent">{leftText(it)}</span>
+              {:else}<span class="muted">{leftText(it)}</span>{/if}
+              <span class="muted every">{everyText(it)}</span>
             </span>
             <button class="btn btn-ghost btn-xs" onclick={() => logDone(it)} disabled={busy === it.id}>Log done</button>
           </div>
@@ -72,8 +66,9 @@
 
 <style>
   .maint { margin-top: 1.2rem; }
-  .mh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
+  .mh { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-bottom: 0.8rem; }
   .mh h3 { margin: 0; font-size: 1.05rem; }
+  .mh .tiny { text-align: right; }
   .due-t { color: var(--ophq-danger); }
   .mlist { display: flex; flex-direction: column; gap: 0.4rem; }
   .mrow { display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; align-items: center; padding: 0.5rem 0.7rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface); }
