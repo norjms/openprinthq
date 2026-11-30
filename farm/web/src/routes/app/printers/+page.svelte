@@ -11,6 +11,8 @@
   import DownloadClient from '$lib/components/DownloadClient.svelte';
   import { prettyModel, printerLabel } from '$lib/models.js';
   import { markSeen, recentlyOnline } from '$lib/online.js';
+  import RemovePrinterDialog from '$lib/components/RemovePrinterDialog.svelte';
+  import { canRemovePrinters, withoutPrinter } from '$lib/removePrinter.js';
 
   let loading = $state(true);
   let error = $state(null);
@@ -19,6 +21,10 @@
   let me = $state(null);
   const member = $derived(!!me?.team && !me?.isOwner);
   const limited = $derived(member && me?.printerAccess !== 'all');
+  // Remove a printer from the farm: the card's bin button opens a confirmation naming it.
+  const mayRemove = $derived(canRemovePrinters(me));
+  let removing = $state(null);
+  function afterRemoved(p) { printers = withoutPrinter(printers, p?.id); removing = null; }
   let timer = null;
   // Camera thumbnails: a slow 60s snapshot poll (bump camTick) keeps resource
   // use low, independent of the 5s status poll. CameraImg shows the cached last
@@ -343,6 +349,10 @@
                 <a class="cbtn" href="{basePath}/app/queue?printer={p.id}" data-tip="Open this printer's queue" aria-label="Open print queue"><Icon name="list-queue" size={16} /></a>
                 <button class="cbtn" data-tip="Open the camera full screen in a new tab" aria-label="Open the camera full screen in a new tab"
                         onclick={() => window.open(`${basePath}/app/printers/${p.id}/camera`, '_blank')}><Icon name="expand" size={16} /></button>
+                {#if mayRemove}
+                  <button class="cbtn danger" data-tip="Remove from the farm (asks first)" aria-label="Remove {p.name}"
+                          data-testid="remove-printer" onclick={() => (removing = p)}><Icon name="trash" size={16} /></button>
+                {/if}
               </div>
             {/if}
           </article>
@@ -397,6 +407,10 @@
       {/if}
     </aside>
   </div>
+{/if}
+
+{#if removing}
+  <RemovePrinterDialog printer={removing} onclose={() => (removing = null)} onremoved={afterRemoved} />
 {/if}
 
 <style>

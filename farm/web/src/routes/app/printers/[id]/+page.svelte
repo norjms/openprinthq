@@ -32,6 +32,8 @@
   import KlipperConsole from '$lib/components/KlipperConsole.svelte';
   import EjectPanel from '$lib/components/EjectPanel.svelte';
   import PrinterSettingsModal from '$lib/components/PrinterSettingsModal.svelte';
+  import RemovePrinterDialog from '$lib/components/RemovePrinterDialog.svelte';
+  import { canRemovePrinters } from '$lib/removePrinter.js';
   import LocatePrinter from '$lib/components/LocatePrinter.svelte';
   // OpenPrintHQ Link gives printers at other sites an address in 198.18.0.0/15 (benchmarking, never a home network).
   const viaLink = (ip) => /^198\.1[89]\./.test(String(ip ?? ''));
@@ -85,6 +87,11 @@
 
   // ---- per-printer settings ----------------------------------------------
   let settingsOpen = $state(false);
+
+  // ---- remove this printer from the farm (asks first, naming it) ----------
+  let removeOpen = $state(false);
+  let me = $state(null);
+  onMount(() => { api.me().then((m) => { me = m; }).catch(() => {}); });
   const chamberHeaterOn = $derived(!!meta?.chamber_heater);
   const showFilamentPanel = $derived(meta?.show_filament_panel !== false);
   const showBedEjection = $derived(!!meta?.show_bed_ejection);
@@ -520,6 +527,9 @@
         <button class="tb" onclick={startEditing}><Icon name="grid" size={16} />Arrange</button>
       {/if}
       <button class="tb" onclick={() => (settingsOpen = true)}><Icon name="cog" size={16} />Settings</button>
+      {#if canRemovePrinters(me)}
+        <button class="tb rm" onclick={() => (removeOpen = true)} data-testid="remove-printer"><Icon name="trash" size={16} />Remove printer</button>
+      {/if}
       <button class="tb" onclick={toggleConnection} disabled={!!acting}>
         <Icon name="plug" size={16} />{online ? 'Disconnect' : 'Connect'}
       </button>
@@ -600,6 +610,12 @@
     ondelete={() => goto(basePath + '/app/printers')} />
 {/if}
 
+{#if removeOpen}
+  <RemovePrinterDialog printer={{ id, name: st?.name || meta?.name || 'Printer' }}
+    onclose={() => (removeOpen = false)}
+    onremoved={() => { removeOpen = false; goto(basePath + '/app/printers'); }} />
+{/if}
+
 <style>
   /* ---- the live view behind everything ---- */
   .feed-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
@@ -629,6 +645,7 @@
   .tb:hover:not(:disabled) { background: var(--ah-segment); border-color: var(--ah-field-line); }
   .tb:disabled { opacity: 0.45; cursor: default; }
   .tb.on { background: var(--ah-selected); color: var(--ah-text-on-selected); }
+  .tb.rm { color: var(--ah-chip-bad-text); }
   .tb.estop { background: var(--ah-danger-bg); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }
 
   .switcher { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

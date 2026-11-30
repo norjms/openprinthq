@@ -4,6 +4,7 @@
   // Persisted on the printer record in the database (source of truth) via PATCH.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
+  import { removePrinter, removeQuestion, removeErrorText, REMOVE_EXPLAINER } from '$lib/removePrinter.js';
 
   let {
     printerId, name = 'Printer', isKlipper = false,
@@ -40,10 +41,10 @@
   async function doDelete() {
     deleting = true; err = null;
     try {
-      await api.deletePrinter(printerId);
+      await removePrinter(api, printerId);
       ondelete?.();          // parent navigates away
     } catch (e) {
-      err = e?.message || 'could not delete printer';
+      err = removeErrorText(e);
       deleting = false;
     }
   }
@@ -104,19 +105,15 @@
         <h4>Danger zone</h4>
         {#if !confirmDelete}
           <button class="btn btn-ghost btn-sm del" onclick={() => (confirmDelete = true)} disabled={deleting}>
-            Delete printer from dashboard
+            Remove printer from the farm
           </button>
-          <span class="muted tiny block">
-            Removes this printer from your dashboard. Print history and stats are
-            kept; any queued jobs assigned to it are returned to the unassigned pool.
-          </span>
+          <span class="muted tiny block">{REMOVE_EXPLAINER}</span>
         {:else}
-          <p class="cq">Delete <strong>{name}</strong>? History/stats are preserved and queued
-            jobs are unassigned. This can't be undone.</p>
+          <p class="cq">{removeQuestion(name)}</p>
           <div class="drow">
             <button class="btn btn-ghost btn-sm" onclick={() => (confirmDelete = false)} disabled={deleting}>Cancel</button>
             <button class="btn btn-danger btn-sm" onclick={doDelete} disabled={deleting}>
-              {deleting ? 'Deleting' : 'Delete printer'}
+              {deleting ? 'Removing' : 'Remove printer'}
             </button>
           </div>
         {/if}
@@ -137,11 +134,12 @@
 <style>
   .overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
     background: rgba(0,0,0,0.55); backdrop-filter: blur(3px); padding: 1rem; }
-  .modal { width: 100%; max-width: 440px; padding: 0; overflow: hidden; }
+  /* Scrolls inside the window, so the remove section at the bottom is never cut off on a short screen. */
+  .modal { width: 100%; max-width: 440px; padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); }
   .mhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
     padding: 1rem 1.2rem; border-bottom: 1px solid var(--ophq-border-soft); }
   .mhead h3 { margin: 0 0 0.15rem; font-size: 1.05rem; }
-  .mbody { padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 1.1rem; }
+  .mbody { padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 1.1rem; overflow-y: auto; min-height: 0; }
   .mbody section h4 { margin: 0 0 0.7rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ophq-muted); }
   .opt { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.92rem; color: var(--ophq-text); cursor: pointer; }
   .opt input { width: auto; margin-top: 0.2rem; accent-color: var(--ophq-primary); }
