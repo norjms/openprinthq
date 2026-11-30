@@ -10,7 +10,7 @@
   import { api } from '$lib/api';
   import SlotEditModal from '$lib/components/SlotEditModal.svelte';
   import { nozzleType } from '$lib/models.js';
-  import { filamentUnits, filamentExternals } from '$lib/filamentSlots.js';
+  import { filamentUnits, filamentExternals, filamentRack, isDarkColor } from '$lib/filamentSlots.js';
 
   let {
     printerId, status = null, isBambu = true, refresh = () => {}
@@ -26,8 +26,11 @@
   // Bambu Studio and the engine do (rack AMS, AMS-HT, per-hotend inputs).
   const units = $derived(filamentUnits(st));
   const externals = $derived(filamentExternals(st));
+  // A rack printer (the H3C) is drawn as OrcaSlicer draws it: one position per
+  // hotend, its spool above and the hotend below, joined by the feed line.
+  const rackView = $derived(filamentRack(st));
 
-  const hasAnything = $derived(units.length > 0 || externals.length > 0);
+  const hasAnything = $derived(units.length > 0 || externals.length > 0 || !!rackView);
 
   // ---- selection + actions ------------------------------------------------
   let picked = $state(null);        // trayId
@@ -39,6 +42,10 @@
   let dryForm = $state({});
 
   const pickedLabel = $derived.by(() => {
+    if (rackView) {
+      const p = rackView.positions.find((x) => x.spool && x.spool.trayId === picked);
+      if (p) return `spool ${p.pos}`;
+    }
     for (const u of units) for (const s of u.slots) if (s.trayId === picked) return s.code;
     for (const e of externals) if (e.trayId === picked) return e.code;
     return null;
@@ -119,7 +126,22 @@
     const dual = list.length > 1;
     return list.map((n) => ({ ...n, side: dual ? (Number(n.id) === 1 ? 'Right' : 'Left') : '' }));
   });
-  const hasHotendInfo = $derived(toolhead.length > 0 || rack.length > 0);
+  const hasHotendInfo = $derived(toolhead.length > 0 || rack.length > 0 || !!rackView);
+
+  const hours = (s) => (s == null ? '' : `${Math.round(s / 3600)} h printed`);
+  function hotTip(p) {
+    const n = p.nozzle;
+    if (!n) return `Hotend ${p.pos}: not reported`;
+    return [
+      `Hotend ${p.pos}`,
+      `${n.diameter} mm ${n.material || n.code}`.trim(),
+      n.flowLong,
+      n.maxTemp ? `max ${n.maxTemp}°C` : '',
+      hours(n.printTimeS),
+      n.switchCount != null ? `${n.switchCount} swaps` : ''
+    ].filter(Boolean).join(' · ');
+  }
+  const tempText = (n) => (n?.currentTemp == null ? '–' : String(n.currentTemp));
 </script>
 
 {#if isBambu && (hasAnything || hasHotendInfo)}
@@ -135,99 +157,194 @@
     {#if !hasAnything}
       <p class="empty">No multi-material unit or external spool detected.</p>
     {:else}
-      <div class="groups">
-        {#each units as u (u.id)}
-          <section class="grp">
+      {#if rackView}
+        {@const ru = rackView.unit}
+        <div class="rackwrap">
+          {#if ru}
             <header class="ghead">
-              <span class="gname">
-                {u.label}
-                {#if u.side}<span class="side {u.side === 'L' ? 'l' : 'r'}">{u.side}</span>{/if}
-              </span>
+              <span class="gname">{ru.label}</span>
               <span class="gmeta">
-                {#if u.humidity != null}
-                  <span class="hum" title="Humidity"><Icon name="droplet" size={12} /> {u.humidity}%</span>
+                {#if ru.humidity != null}
+                  <span class="hum" title="Humidity"><Icon name="droplet" size={12} /> {ru.humidity}%</span>
                 {/if}
-                {#if u.temp != null}<span class="hum mono">{u.temp.toFixed(1)}°</span>{/if}
-                {#if u.canDry}
-                  {#if u.drying}
-                    <button class="dryb on" onclick={() => stopDry(u)} disabled={busy === 'dry' + u.id}
+                {#if ru.temp != null}<span class="hum mono">{ru.temp.toFixed(1)}°</span>{/if}
+                {#if ru.canDry}
+                  {#if ru.drying}
+                    <button class="dryb on" onclick={() => stopDry(ru)} disabled={busy === 'dry' + ru.id}
                             data-tip="Drying now, stop it" aria-label="Stop drying">Drying</button>
                   {:else}
-                    <button class="dryb" onclick={() => (dryOpen = dryOpen === u.id ? null : u.id)}
-                            disabled={!connected} data-tip="Dry this unit" aria-label="Dry this unit">Dry</button>
+                    <button class="dryb" onclick={() => (dryOpen = dryOpen === ru.id ? null : ru.id)}
+                            disabled={!connected} data-tip="Dry the dryer slots" aria-label="Dry the dryer slots">Dry</button>
                   {/if}
                 {/if}
               </span>
             </header>
 
-            {#if dryOpen === u.id && !u.drying}
+            {#if dryOpen === ru.id && !ru.drying}
               <div class="dryrow">
                 <label>Filament
-                  <input class="input xs" type="text" value={dryForm[u.id]?.filament ?? (u.dryFilament || u.slots.find((s) => !s.empty)?.type || 'PLA')}
-                         oninput={(e) => setDry(u.id, 'filament', e.currentTarget.value)} /></label>
+                  <input class="input xs" type="text" value={dryForm[ru.id]?.filament ?? (ru.dryFilament || ru.slots.find((s) => !s.empty)?.type || 'PLA')}
+                         oninput={(e) => setDry(ru.id, 'filament', e.currentTarget.value)} /></label>
                 <label>°C
-                  <input class="input xs mono" type="number" min="45" max="85" value={dryForm[u.id]?.temp ?? (u.dryTarget || 45)}
-                         oninput={(e) => setDry(u.id, 'temp', e.currentTarget.value)} /></label>
+                  <input class="input xs mono" type="number" min="45" max="85" value={dryForm[ru.id]?.temp ?? (ru.dryTarget || 45)}
+                         oninput={(e) => setDry(ru.id, 'temp', e.currentTarget.value)} /></label>
                 <label>hours
-                  <input class="input xs mono" type="number" min="1" max="24" value={dryForm[u.id]?.duration ?? 4}
-                         oninput={(e) => setDry(u.id, 'duration', e.currentTarget.value)} /></label>
-                <button class="btn btn-primary btn-sm" onclick={() => startDry(u)} disabled={busy === 'dry' + u.id}>
-                  {busy === 'dry' + u.id ? 'Starting' : 'Dry'}
+                  <input class="input xs mono" type="number" min="1" max="24" value={dryForm[ru.id]?.duration ?? 4}
+                         oninput={(e) => setDry(ru.id, 'duration', e.currentTarget.value)} /></label>
+                <button class="btn btn-primary btn-sm" onclick={() => startDry(ru)} disabled={busy === 'dry' + ru.id}>
+                  {busy === 'dry' + ru.id ? 'Starting' : 'Dry'}
                 </button>
               </div>
             {/if}
+          {/if}
 
-            <div class="slots" style="--n:{u.slots.length}">
-              {#each u.slots as s (s.code)}
-                <div class="slotwrap">
-                  <div class="sbar">
-                    <span class="scode">{s.code}</span>
+          <div class="rack" style="--n:{rackView.positions.length}; grid-template-columns:repeat({rackView.positions.length * 2 + 2}, minmax(0, 1fr))" role="group" aria-label="Spools and the hotends they feed">
+            {#if rackView.dryer?.box}
+              {@const b = rackView.dryer.box}
+              <div class="dbox" style="grid-row:{b.row}; grid-column:{b.from * 2 - 1} / {b.to * 2 + 3}" aria-hidden="true">
+                {#if rackView.dryer.humidity != null}
+                  <span class="dlabel"><Icon name="droplet" size={11} /> {rackView.dryer.humidity}%</span>
+                {/if}
+              </div>
+            {/if}
+            {#each rackView.positions as p (p.pos)}
+              {@const sp = p.spool}
+              <div class="rcell" class:indryer={p.inDryer && !rackView.dryer?.box}
+                   style="grid-row:{p.pos % 2 === 0 ? 1 : 2}; grid-column:{p.pos * 2 - 1} / {p.pos * 2 + 3}">
+                <div class="sbar">
+                  <span class="rnum">{p.pos}</span>
+                  {#if sp?.ext}
+                    <span class="rext">Ext</span>
+                  {:else if sp}
                     <span class="sicons">
-                      <button class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
-                              data-tip="Re-read the RFID tag" aria-label={`Re-read the tag in ${s.code}`}><Icon name="refresh" size={13} /></button>
-                      <button class="sic" onclick={() => (editing = { amsId: s.amsId, trayIdx: s.trayIdx, label: s.code, current: { ...s.raw, tray_type: s.type } })}
+                      <button class="sic" onclick={() => reread(sp)} disabled={!connected || busy === 'rfid' + sp.code}
+                              data-tip="Re-read the RFID tag" aria-label={`Re-read the tag on spool ${p.pos}`}><Icon name="refresh" size={12} /></button>
+                      <button class="sic" onclick={() => (editing = { amsId: sp.amsId, trayIdx: sp.trayIdx, label: `${ru?.label || ''} slot ${p.pos}`.trim(), current: { ...sp.raw, tray_type: sp.type } })}
                               disabled={!connected}
-                              data-tip="Set what's in this slot" aria-label={`Edit ${s.code}`}><Icon name="edit" size={13} /></button>
+                              data-tip="Set what's in this slot" aria-label={`Edit spool ${p.pos}`}><Icon name="edit" size={12} /></button>
                     </span>
-                  </div>
-                  <button class="slot" class:empty={s.empty} class:active={s.active} class:picked={picked === s.trayId}
-                          style={s.color ? `--sc:${s.color}` : ''}
-                          onclick={() => (picked = picked === s.trayId ? null : s.trayId)}
-                          disabled={s.empty}
-                          aria-pressed={picked === s.trayId}
-                          aria-label={`${s.code}: ${s.empty ? 'empty' : s.type}${s.remain != null ? `, ${s.remain}% left` : ''}`}>
-                    <span class="stype">{s.empty ? 'Empty' : s.type}</span>
-                    {#if s.remain != null && !s.empty}<span class="srem mono">{s.remain}%</span>{/if}
-                    {#if s.active}<span class="sactive" aria-hidden="true"></span>{/if}
-                  </button>
+                  {/if}
                 </div>
-              {/each}
-            </div>
-          </section>
-        {/each}
+                {#if sp}
+                  <button class="slot" class:dark={!sp.empty && isDarkColor(sp.color)} class:empty={sp.empty} class:active={sp.active} class:picked={picked === sp.trayId}
+                          style={sp.color && !sp.empty ? `--sc:${sp.color}` : ''}
+                          onclick={() => (picked = picked === sp.trayId ? null : sp.trayId)}
+                          disabled={sp.empty} aria-pressed={picked === sp.trayId}
+                          aria-label={`Spool ${p.pos}${sp.ext ? ', external' : ''}: ${sp.empty ? 'empty' : sp.type}${sp.remain != null && !sp.empty ? `, ${sp.remain}% left` : ''}`}>
+                    <span class="stype">{sp.empty ? 'Empty' : sp.type}</span>
+                    {#if sp.remain != null && !sp.empty}<span class="srem mono">{sp.remain}%</span>{/if}
+                    {#if sp.active}<span class="sactive" aria-hidden="true"></span>{/if}
+                  </button>
+                {:else}
+                  <span class="slot empty"><span class="stype">None</span></span>
+                {/if}
+              </div>
+              <div class="rline" class:on={p.feeding}
+                   style="grid-row:{p.pos % 2 === 0 ? '2 / 4' : '3 / 4'}; grid-column:{p.pos * 2} / {p.pos * 2 + 2};{p.feeding && sp?.color ? ` --lc:${sp.color}` : ''}"
+                   aria-hidden="true"></div>
+              <div class="rhot" class:taken={p.nozzle?.taken} style="grid-row:4; grid-column:{p.pos * 2} / {p.pos * 2 + 2}" data-tip={hotTip(p)}>
+                <span class="noz" style={p.nozzle?.color ? `--nc:${p.nozzle.color}` : ''} aria-hidden="true"></span>
+                <b class="mono">{p.nozzle?.diameter || '–'}</b>
+                <span class="hty">{p.nozzle?.flow || p.nozzle?.code || ''}</span>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {:else}
+        <div class="groups">
+          {#each units as u (u.id)}
+            <section class="grp">
+              <header class="ghead">
+                <span class="gname">
+                  {u.label}
+                  {#if u.side}<span class="side {u.side === 'L' ? 'l' : 'r'}">{u.side}</span>{/if}
+                </span>
+                <span class="gmeta">
+                  {#if u.humidity != null}
+                    <span class="hum" title="Humidity"><Icon name="droplet" size={12} /> {u.humidity}%</span>
+                  {/if}
+                  {#if u.temp != null}<span class="hum mono">{u.temp.toFixed(1)}°</span>{/if}
+                  {#if u.canDry}
+                    {#if u.drying}
+                      <button class="dryb on" onclick={() => stopDry(u)} disabled={busy === 'dry' + u.id}
+                              data-tip="Drying now, stop it" aria-label="Stop drying">Drying</button>
+                    {:else}
+                      <button class="dryb" onclick={() => (dryOpen = dryOpen === u.id ? null : u.id)}
+                              disabled={!connected} data-tip="Dry this unit" aria-label="Dry this unit">Dry</button>
+                    {/if}
+                  {/if}
+                </span>
+              </header>
 
-        {#if externals.length}
-          <section class="grp">
-            <header class="ghead"><span class="gname">External</span></header>
-            <div class="slots" style="--n:{externals.length}">
-              {#each externals as e (e.trayId)}
-                <div class="slotwrap">
-                  <div class="sbar"><span class="scode">{e.code}</span></div>
-                  <button class="slot" class:empty={e.empty} class:active={e.active} class:picked={picked === e.trayId}
-                          style={e.color ? `--sc:${e.color}` : ''}
-                          onclick={() => (picked = picked === e.trayId ? null : e.trayId)}
-                          disabled={e.empty} aria-pressed={picked === e.trayId}
-                          aria-label={`${e.code}: ${e.empty ? 'empty' : e.type}`}>
-                    <span class="stype">{e.empty ? 'Empty' : e.type}</span>
-                    {#if e.remain != null && !e.empty}<span class="srem mono">{e.remain}%</span>{/if}
-                    {#if e.active}<span class="sactive" aria-hidden="true"></span>{/if}
+              {#if dryOpen === u.id && !u.drying}
+                <div class="dryrow">
+                  <label>Filament
+                    <input class="input xs" type="text" value={dryForm[u.id]?.filament ?? (u.dryFilament || u.slots.find((s) => !s.empty)?.type || 'PLA')}
+                           oninput={(e) => setDry(u.id, 'filament', e.currentTarget.value)} /></label>
+                  <label>°C
+                    <input class="input xs mono" type="number" min="45" max="85" value={dryForm[u.id]?.temp ?? (u.dryTarget || 45)}
+                           oninput={(e) => setDry(u.id, 'temp', e.currentTarget.value)} /></label>
+                  <label>hours
+                    <input class="input xs mono" type="number" min="1" max="24" value={dryForm[u.id]?.duration ?? 4}
+                           oninput={(e) => setDry(u.id, 'duration', e.currentTarget.value)} /></label>
+                  <button class="btn btn-primary btn-sm" onclick={() => startDry(u)} disabled={busy === 'dry' + u.id}>
+                    {busy === 'dry' + u.id ? 'Starting' : 'Dry'}
                   </button>
                 </div>
-              {/each}
-            </div>
-          </section>
-        {/if}
-      </div>
+              {/if}
+
+              <div class="slots" style="--n:{u.slots.length}">
+                {#each u.slots as s (s.code)}
+                  <div class="slotwrap">
+                    <div class="sbar">
+                      <span class="scode">{s.code}</span>
+                      <span class="sicons">
+                        <button class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
+                                data-tip="Re-read the RFID tag" aria-label={`Re-read the tag in ${s.code}`}><Icon name="refresh" size={13} /></button>
+                        <button class="sic" onclick={() => (editing = { amsId: s.amsId, trayIdx: s.trayIdx, label: s.code, current: { ...s.raw, tray_type: s.type } })}
+                                disabled={!connected}
+                                data-tip="Set what's in this slot" aria-label={`Edit ${s.code}`}><Icon name="edit" size={13} /></button>
+                      </span>
+                    </div>
+                    <button class="slot" class:dark={isDarkColor(s.color)} class:empty={s.empty} class:active={s.active} class:picked={picked === s.trayId}
+                            style={s.color ? `--sc:${s.color}` : ''}
+                            onclick={() => (picked = picked === s.trayId ? null : s.trayId)}
+                            disabled={s.empty}
+                            aria-pressed={picked === s.trayId}
+                            aria-label={`${s.code}: ${s.empty ? 'empty' : s.type}${s.remain != null ? `, ${s.remain}% left` : ''}`}>
+                      <span class="stype">{s.empty ? 'Empty' : s.type}</span>
+                      {#if s.remain != null && !s.empty}<span class="srem mono">{s.remain}%</span>{/if}
+                      {#if s.active}<span class="sactive" aria-hidden="true"></span>{/if}
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            </section>
+          {/each}
+
+          {#if externals.length}
+            <section class="grp">
+              <header class="ghead"><span class="gname">External</span></header>
+              <div class="slots" style="--n:{externals.length}">
+                {#each externals as e (e.trayId)}
+                  <div class="slotwrap">
+                    <div class="sbar"><span class="scode">{e.code}</span></div>
+                    <button class="slot" class:dark={isDarkColor(e.color)} class:empty={e.empty} class:active={e.active} class:picked={picked === e.trayId}
+                            style={e.color ? `--sc:${e.color}` : ''}
+                            onclick={() => (picked = picked === e.trayId ? null : e.trayId)}
+                            disabled={e.empty} aria-pressed={picked === e.trayId}
+                            aria-label={`${e.code}: ${e.empty ? 'empty' : e.type}`}>
+                      <span class="stype">{e.empty ? 'Empty' : e.type}</span>
+                      {#if e.remain != null && !e.empty}<span class="srem mono">{e.remain}%</span>{/if}
+                      {#if e.active}<span class="sactive" aria-hidden="true"></span>{/if}
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            </section>
+          {/if}
+        </div>
+      {/if}
 
       <div class="foot">
         {#if units.length}
@@ -267,6 +384,34 @@
     {#if !hasHotendInfo}
       <p class="empty">This printer doesn't report its nozzle hardware.</p>
     {:else}
+      {#if rackView}
+        <div class="hot">
+          <div class="hrow">
+            <span class="hcap">On the toolhead</span>
+            {#if rackView.taken}
+              <span class="hcard"><b class="mono">Hotend {rackView.taken.pos}</b>
+                <span class="hmat">{rackView.taken.nozzle.diameter} mm {rackView.taken.nozzle.flow}</span></span>
+            {:else}
+              <span class="muted">None, every hotend is in the rack.</span>
+            {/if}
+          </div>
+          <div class="hgrid" style="--n:{rackView.positions.length}">
+            {#each rackView.positions as p (p.pos)}
+              {@const n = p.nozzle}
+              <div class="hrc" class:taken={n?.taken} class:heating={n?.tempState === 'heating'} data-tip={hotTip(p)}>
+                <span class="hpos">{p.pos}</span>
+                <span class="htemp mono">{tempText(n)}<small>/{n?.targetTemp ?? 0}°C</small></span>
+                <span class="noz big" style={n?.color ? `--nc:${n.color}` : ''} aria-hidden="true"></span>
+                <b class="hdia mono">{n?.diameter ? `${n.diameter} mm` : '–'}</b>
+                <span class="hty">{n?.flow || n?.code || ''}</span>
+              </div>
+            {/each}
+          </div>
+          <p class="muted tiny hnote">
+            Hotend hardware is reported by the printer and can't be changed from here, swap it on the machine and it'll update.
+          </p>
+        </div>
+      {:else}
       <div class="hot">
         <div class="hrow">
           <span class="hcap">In the toolhead</span>
@@ -300,6 +445,7 @@
           Nozzle hardware is reported by the printer and can't be changed from here, swap it on the machine and it'll update.
         </p>
       </div>
+      {/if}
     {/if}
   {/if}
 
@@ -367,6 +513,11 @@
     color: color-mix(in srgb, var(--sc) 30%, #000);
     text-shadow: 0 1px 0 color-mix(in srgb, var(--sc) 65%, #fff);
   }
+  .slot.dark[style*="--sc"] .stype, .slot.dark[style*="--sc"] .srem {
+    color: color-mix(in srgb, var(--sc) 12%, #fff);
+    text-shadow: 0 1px 0 color-mix(in srgb, var(--sc) 60%, #000);
+  }
+  .slot.dark[style*="--sc"] { border-color: color-mix(in srgb, var(--sc) 60%, var(--ophq-border)); }
   .slot.empty { background: var(--ophq-surface); border-style: dashed; cursor: default; opacity: 0.75; }
   .slot.empty .stype { color: var(--ophq-muted); }
   .slot.active { box-shadow: 0 0 0 2px var(--ophq-success); }
@@ -398,6 +549,65 @@
   .hdia { font-size: 0.92rem; font-weight: 700; color: var(--ophq-text); line-height: 1.1; }
   .hty { font-size: 0.64rem; color: var(--ophq-text-2); }
   .hnote { margin: 0.2rem 0 0; max-width: 62ch; }
+
+  /* Rack printer (H3C): positions staggered over two rows as in OrcaSlicer,
+     each spool's feed line dropping to its hotend on the bottom row. Same
+     cards, colours and type as the unit view above. */
+  .rackwrap { padding: 0.55rem 0.65rem 0.7rem; overflow-x: auto; }
+  /* Two grid tracks per hotend: a spool spans four, so the two rows sit half a
+     card apart and every feed line drops between its neighbours' cards. */
+  .rack {
+    display: grid; grid-template-rows: auto auto 1rem auto; column-gap: 0; row-gap: 0;
+    padding-top: 1.1rem; min-width: calc((var(--n) + 1) * 2.3rem); max-width: calc((var(--n) + 1) * 4.4rem);
+  }
+  .rcell { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; position: relative; z-index: 1; padding: 0.2rem 0.12rem; }
+  .rcell.indryer .slot { box-shadow: 0 0 0 2px var(--ophq-border); }
+  .rnum {
+    font-size: 0.66rem; font-weight: 700; min-width: 1.1rem; height: 1.1rem; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ophq-bg-2); border: 1px solid var(--ophq-border); color: var(--ophq-text-2);
+  }
+  .rext { font-size: 0.64rem; font-style: italic; color: var(--ophq-muted); }
+  .dbox {
+    position: relative; margin: -0.15rem -0.25rem; border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ophq-primary) 7%, var(--ophq-bg-2)); border: 1px solid var(--ophq-border);
+  }
+  .dlabel { position: absolute; top: -1.15rem; left: 0.2rem; font-size: 0.74rem; color: var(--ophq-text-2); white-space: nowrap; }
+  .rline { display: flex; justify-content: center; min-height: 0.8rem; }
+  .rline::before { content: ''; width: 0; border-left: 2px dashed var(--ophq-border); }
+  .rline.on::before {
+    width: 3px; border: 0; border-radius: 2px; background: var(--lc, var(--ophq-text-2));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ophq-border) 55%, transparent);
+  }
+  .rhot {
+    display: flex; flex-direction: column; align-items: center; gap: 0.05rem; padding-top: 0.1rem;
+    font-size: 0.78rem; color: var(--ophq-text);
+  }
+  .rhot b { font-size: 0.8rem; line-height: 1.1; }
+  .rhot .hty { white-space: nowrap; }
+  .rhot.taken .noz { box-shadow: 0 0 0 2px var(--ophq-primary); }
+  .noz {
+    position: relative; width: 12px; height: 16px; border-radius: 3px 3px 2px 2px;
+    background: var(--nc, var(--ophq-surface)); border: 1px solid color-mix(in srgb, var(--nc, var(--ophq-border)) 60%, var(--ophq-text));
+    margin-bottom: 5px;
+  }
+  .noz::after {
+    content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+    border-left: 3px solid transparent; border-right: 3px solid transparent; border-top: 5px solid var(--ophq-text-2);
+  }
+  .noz.big { width: 14px; height: 20px; }
+
+  .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: 0.4rem; }
+  .hrc .hdia, .hrc .hty { white-space: nowrap; }
+  .hrc {
+    display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.4rem 0.3rem 0.45rem;
+    border-radius: var(--radius-sm); background: var(--ophq-surface); border: 1px solid var(--ophq-border);
+  }
+  .hrc.taken { border-color: var(--ophq-primary); background: var(--ophq-primary-dim); }
+  .hrc .hpos { align-self: flex-start; }
+  .htemp { font-size: 1rem; font-weight: 700; color: var(--ophq-text); line-height: 1.1; }
+  .htemp small { font-size: 0.66rem; font-weight: 500; color: var(--ophq-muted); }
+  .hrc.heating .htemp { color: var(--ophq-accent); }
 
   .tiny { font-size: 0.78rem; }
   .ok-msg { color: var(--ophq-success); font-size: 0.84rem; margin: 0; padding: 0.5rem 0.85rem; }

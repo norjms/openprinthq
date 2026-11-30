@@ -17,3 +17,14 @@ test('the printer page builds its filament slots from filamentSlots.js', () => {
   assert.match(panel, /filamentExternals\(st\)/);
   assert.match(panel, /\{#each externals as e \(e\.trayId\)\}/);
 });
+
+test('nozzle labels read the flow from the 2nd character and the material from the digits', () => {
+  assert.match(src, /import \{ parseNozzleCode \} from '\.\/filamentSlots\.js';/);
+  assert.match(src, /const p = parseNozzleCode\(c\);/);
+});
+
+test('the printer page draws a rack printer from filamentRack', () => {
+  const panel = readFileSync(new URL('../src/lib/components/PrinterFilamentPanel.svelte', import.meta.url), 'utf8');
+  assert.match(panel, /filamentRack\(st\)/);
+  assert.match(panel, /\{#each rackView\.positions as p \(p\.pos\)\}/);
+});
