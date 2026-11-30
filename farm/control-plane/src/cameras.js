@@ -28,6 +28,8 @@ export const GO2RTC_URL = (process.env.OPHQ_GO2RTC_URL || 'http://openprinthq-go
 const BAMBU_RTSP_PORT = 322;
 const HEALTH_MS = Number(process.env.OPHQ_CAMERA_HEALTH_MS || 5 * 60 * 1000);
 const FRAME_TIMEOUT_MS = 15000;
+// The engine may first have to start the cloud camera (an H2C with LAN liveview off): that took up to 15 s.
+const ENGINE_FRAME_TIMEOUT_MS = 25000;
 
 // ---- names -----------------------------------------------------------------
 
@@ -54,11 +56,28 @@ export function scopeFor(inst) {
 
 // Mirror of the engine's supports_rtsp(): which Bambu models expose an RTSP
 // camera (vs the A1/P1 chamber-image protocol, which isn't a go2rtc source).
+// Only decides whether go2rtc can pull the camera directly. Whether a Bambu
+// printer HAS a camera never depends on it (hasBuiltinCamera): a model missing
+// here (the H3C, N10, was) still lists its camera, shown through the engine.
 export function supportsRtsp(model) {
   if (!model) return false;
   const m = String(model).toUpperCase();
-  if (/^(X1|X2|H2|P2)/.test(m)) return true;
-  return ['BL-P001', 'C13', 'N6', 'O1D', 'O1C', 'O1C2', 'O1S', 'O1E', 'O2D', 'N7'].includes(m);
+  if (/^(X1|X2|H2|H3|P2)/.test(m)) return true;
+  return ['BL-P001', 'C13', 'N6', 'O1D', 'O1C', 'O1C2', 'O1S', 'O1E', 'O2D', 'N7', 'N10'].includes(m);
+}
+
+/**
+ * Whether the printer has a camera of its own that the farm can show. Every Bambu Lab printer has one, and the
+ * engine's picture of it (RTSP, the port 6000 preview, the cloud camera) is what the live view shows, so a Bambu
+ * printer lists its camera whether or not go2rtc can pull it directly. Klipper and OctoPrint printers list their
+ * webcam. This is the one place that decides it: the Cameras panel, the live view and its source label all read
+ * the camera list built from it.
+ */
+export function hasBuiltinCamera(p) {
+  if (!hostOf(p)) return false;
+  const type = String(p?.connection_type || '').toLowerCase();
+  if (type === 'bambu') return Boolean(p.access_code);
+  return builtinSource(p) != null;
 }
 
 const hostOf = (p) => String(p?.ip_address || '').trim();
@@ -198,6 +217,12 @@ const defaultName = (kind) => (kind === 'engine' ? 'External camera' : 'Printer 
 
 const state = new Map(); // stream name -> { state: 'ONLINE'|'OFFLINE'|'UNKNOWN', checked_at, error }
 
+// Whether go2rtc last got video from each stream (true/false), apart from the camera's health: a Bambu printer
+// with LAN liveview off is Online through the engine, yet go2rtc gets nothing from its RTSP port.
+const video = new Map();
+export function videoOf(stream) { return video.has(stream) ? video.get(stream) : null; }
+export function noteVideo(stream, ok) { video.set(stream, Boolean(ok)); }
+
 export function healthOf(stream) { return state.get(stream) || { state: 'UNKNOWN', checked_at: null, error: null }; }
 export function noteHealth(stream, ok, error = null) {
   state.set(stream, { state: ok ? 'ONLINE' : 'OFFLINE', checked_at: new Date().toISOString(), error: ok ? null : error });
@@ -243,21 +268,25 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
     const webcams = String(p.connection_type).toLowerCase() === 'klipper' ? await moonrakerWebcams(p) : null;
     const mine = saved.filter((r) => r.printer_id === pid);
     const setting = (kind) => mine.find((r) => r.kind === kind) || null;
+    const vendor = String(p.connection_type || '').toLowerCase();
     const entry = (kind, stream, name, source, enabled, id = null) => {
       const h = healthOf(stream);
       const row = {
-        id, printer_id: pid, printer_name: p.name || `Printer ${pid}`, kind,
+        id, printer_id: pid, printer_name: p.name || `Printer ${pid}`, kind, vendor,
         camera_name: name, stream_name: stream, enabled,
         state: enabled ? h.state : 'DISABLED', checked_at: h.checked_at,
-        source: redact(source)
+        // live: go2rtc pulls it, so it can play as video (and did, the last time it was checked). Otherwise it is
+        // shown as pictures, from the engine for a printer's own camera.
+        live: Boolean(source) && videoOf(stream) !== false,
+        source: source ? redact(source) : (kind === 'builtin' ? 'engine' : null)
       };
-      if (withSource) row._source = source;
+      if (withSource) row._source = source || null;
       return row;
     };
-    const b = builtinSource(p, webcams);
-    if (b) {
+    if (hasBuiltinCamera(p)) {
       const s = setting('builtin');
-      out.push(entry('builtin', builtinStreamName(userId, pid), s?.name || defaultName('builtin'), b, s ? s.enabled : true));
+      out.push(entry('builtin', builtinStreamName(userId, pid), s?.name || defaultName('builtin'),
+        builtinSource(p, webcams), s ? s.enabled : true));
     }
     const e = engineCameraSource(p);
     if (e) {
@@ -268,15 +297,23 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
       out.push(entry('extra', extraStreamName(userId, pid, r.id), r.name, onPrinter(r.source, p), r.enabled, r.id));
     }
   }
-  return out;
+  return orderCameras(out);
 }
 
-/** The list as the API serves it, a chamber camera first within each printer. */
-export function forApi(list) {
+/**
+ * The order cameras are shown and chosen in: by printer, a chamber camera first, then as they were added. The
+ * live view's default camera is the first one switched on in this order, in the browser and here alike.
+ */
+export function orderCameras(list) {
   const chamber = (c) => (/chamber/i.test(c.camera_name) ? 0 : 1);
-  return list
-    .map(({ _source, ...rest }) => rest)
-    .sort((a, b) => a.printer_id - b.printer_id || chamber(a) - chamber(b) || (a.id ?? 0) - (b.id ?? 0));
+  const rank = { builtin: 0, engine: 1, extra: 2 };
+  return [...list].sort((a, b) => a.printer_id - b.printer_id || chamber(a) - chamber(b)
+    || (rank[a.kind] ?? 3) - (rank[b.kind] ?? 3) || (a.id ?? 0) - (b.id ?? 0));
+}
+
+/** The list as the API serves it: in orderCameras order, with nothing private (no source with its password). */
+export function forApi(list) {
+  return orderCameras(list).map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !k.startsWith('_'))));
 }
 
 // ---- go2rtc ----------------------------------------------------------------
@@ -293,18 +330,74 @@ export async function removeStream(name) {
   } catch { /* already gone, or go2rtc down: nothing to remove */ }
 }
 
+const isJpeg = (buf) => buf.length > 2 && buf[0] === 0xff && buf[1] === 0xd8;
+
+async function go2rtcFrame(name, timeoutMs) {
+  const r = await fetch(`${GO2RTC_URL}/api/frame.jpeg?src=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(timeoutMs) });
+  const buf = Buffer.from(await r.arrayBuffer());
+  // go2rtc answers 200 with an empty body when the camera gave it nothing.
+  if (!r.ok || !isJpeg(buf)) throw new Error(r.ok ? 'go2rtc got no picture from the camera' : `go2rtc HTTP ${r.status}`);
+  return buf;
+}
+
 /** One JPEG from a registered stream, or null. Records the stream's health either way. */
 export async function frame(name, timeoutMs = FRAME_TIMEOUT_MS) {
   try {
-    const r = await fetch(`${GO2RTC_URL}/api/frame.jpeg?src=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(timeoutMs) });
-    const buf = Buffer.from(await r.arrayBuffer());
-    const ok = r.ok && buf.length > 2 && buf[0] === 0xff && buf[1] === 0xd8;
-    noteHealth(name, ok, ok ? null : `go2rtc HTTP ${r.status}`);
-    return ok ? buf : null;
+    const buf = await go2rtcFrame(name, timeoutMs);
+    noteHealth(name, true);
+    noteVideo(name, true);
+    return buf;
   } catch (e) {
     noteHealth(name, false, e.message);
+    noteVideo(name, false);
     return null;
   }
+}
+
+/** The engine's picture of a printer's own camera: the same picture the printer page's live view shows. */
+export async function engineFrame(base, printerId, timeoutMs = ENGINE_FRAME_TIMEOUT_MS) {
+  const r = await fetch(`${base}/api/v1/printers/${Number(printerId)}/camera/snapshot?t=${Date.now()}`,
+    { headers: { accept: 'image/jpeg' }, signal: AbortSignal.timeout(timeoutMs) });
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (!r.ok || !isJpeg(buf)) throw new Error(`engine camera HTTP ${r.status}`);
+  return buf;
+}
+
+/**
+ * One JPEG from a camera in the list (an entry with its _source), or null; records its health either way. A
+ * printer's own Bambu Lab camera comes from the engine first, which reaches it however it can (RTSP, the port
+ * 6000 preview, the cloud camera), then from go2rtc; every other camera from go2rtc. So the panel's Online and
+ * the picture in the live view come from the same place.
+ */
+export async function cameraFrame(cam, base, timeoutMs = FRAME_TIMEOUT_MS) {
+  const fromEngine = cam.kind === 'builtin' && cam.vendor === 'bambu' && base;
+  const tries = [];
+  if (fromEngine) tries.push(() => engineFrame(base, cam.printer_id));
+  if (cam._source) {
+    tries.push(async () => {
+      try { const b = await go2rtcFrame(cam.stream_name, timeoutMs); noteVideo(cam.stream_name, true); return b; }
+      catch (e) { noteVideo(cam.stream_name, false); throw e; }
+    });
+  }
+  let error = 'no source for this camera';
+  for (const t of tries) {
+    try {
+      const buf = await t();
+      noteHealth(cam.stream_name, true);
+      return buf;
+    } catch (e) { error = e.message; }
+  }
+  noteHealth(cam.stream_name, false, error);
+  return null;
+}
+
+/** Names of the streams go2rtc holds that this module names (p3, p3_ext, p3_c12, u7_p3...), or none. */
+export async function ownStreamsInGo2rtc() {
+  try {
+    const r = await fetch(`${GO2RTC_URL}/api/streams`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return [];
+    return Object.keys((await r.json()) || {}).filter((n) => /^(u\d+_)?p\d+(_ext|_c\d+)?$/.test(n));
+  } catch { return []; }
 }
 
 /**
@@ -353,9 +446,21 @@ export async function resync({ engine, log = console, health = true }) {
     const ctx = await engine();
     if (!ctx) return { registered: 0 };
     const list = await cameraList(ctx, { withSource: true });
-    const r = await syncStreams(list, known);
+    // What go2rtc still holds from before a restart of this process (a removed printer's camera, say) goes too.
+    const previous = new Set([...known, ...(await ownStreamsInGo2rtc())]);
+    const r = await syncStreams(list, previous);
     known = r.streams;
-    if (health) for (const name of r.streams) await frame(name);
+    if (health) {
+      for (const c of list) {
+        if (!c.enabled) continue;
+        await cameraFrame(c, ctx.base);
+        // A printer's own camera came from the engine: check apart whether go2rtc gets video from it.
+        if (c._source && c.kind === 'builtin' && c.vendor === 'bambu') {
+          try { await go2rtcFrame(c.stream_name, FRAME_TIMEOUT_MS); noteVideo(c.stream_name, true); }
+          catch { noteVideo(c.stream_name, false); }
+        }
+      }
+    }
     log.info?.(`[cameras] ${r.registered} stream(s) registered`);
     return r;
   })().finally(() => {
