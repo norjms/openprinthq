@@ -7,6 +7,7 @@
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
   import { branding } from '$lib/stores/appearance';
+  import { spoolSlotLabel, spoolSlotOptions } from '$lib/spoolSlots.js';
 
   let loading = $state(true);
   let error = $state(null);
@@ -95,28 +96,15 @@
   onMount(load);
 
   // ---- slot bindings (which spool feeds which printer) ----
-  const isExternal = (p) => String(p?.connection_type || 'bambu').toLowerCase() !== 'bambu';
   const spoolIdOf = (a) => a.spoolman_spool_id ?? a.spool_id;
   const printerName = (id) => printers.find((p) => p.id === id)?.name || `Printer ${id}`;
-  function slotLabel(printerId, amsId, trayId) {
-    const p = printers.find((x) => x.id === printerId);
-    if (amsId === 255 || amsId === 254) return isExternal(p) ? 'extruder' : 'external spool';
-    if (amsId >= 128) return `AMS HT ${amsId - 127}`;
-    return `AMS ${String.fromCharCode(65 + amsId)}${trayId + 1}`;
-  }
+  // AMS 3H, HT, external inputs and Klipper toolheads: see lib/spoolSlots.js.
+  const slotLabel = (printerId, amsId, trayId) => spoolSlotLabel(printers.find((x) => x.id === printerId), amsId, trayId);
   const bindingsFor = (s) => assignments.filter((a) => spoolIdOf(a) === s.id);
 
   let assign = $state(null);   // { spool, printerId, slot }
   let asBusy = $state(false);
-  function slotOptions(printerId) {
-    const p = printers.find((x) => x.id === Number(printerId));
-    if (!p) return [];
-    if (isExternal(p)) return [{ v: '255:0', l: 'Extruder' }];
-    const out = [];
-    for (let a = 0; a < 4; a++) for (let t = 0; t < 4; t++) out.push({ v: `${a}:${t}`, l: `AMS ${String.fromCharCode(65 + a)} slot ${t + 1}` });
-    out.push({ v: '255:0', l: 'External spool' });
-    return out;
-  }
+  const slotOptions = (printerId) => spoolSlotOptions(printers.find((x) => x.id === Number(printerId)));
   function openAssign(s) {
     const first = printers[0];
     assign = { spool: s, printerId: first ? String(first.id) : '', slot: first ? slotOptions(first.id)[0]?.v : '' };
