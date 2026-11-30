@@ -71,11 +71,20 @@
   let catalogLoading = $state(true);
   let query = $state('');
 
+  // A connected Bambu account lets a Bambu printer be added without its access
+  // code: the engine reads the code from the account by serial.
+  let bambuAccount = $state(null);
+  const accountCodes = $derived(!!bambuAccount?.is_authenticated && !bambuAccount?.sign_in_expired);
+  const isAccessField = (f) => f.key === 'access_code' && selected?.ct === 'bambu';
+  const fieldRequired = (f) => (isAccessField(f) ? !accountCodes : !!f.required);
+  const fieldPh = (f) => (isAccessField(f) && accountCodes ? 'Leave empty to use your Bambu account' : (f.ph || ''));
+
   onMount(async () => {
     try { const d = await api.printerCatalog({ limit: 2000 }); catalog = d.printers || []; }
     catch (e) { catalogErr = e.message || 'catalog unavailable'; }
     finally { catalogLoading = false; }
     try { deploymentMode = (await api.pubConfig()).deployment_mode || 'both'; } catch { /* */ }
+    try { bambuAccount = await api.cloudStatus(); } catch { /* no account sign-in */ }
     try { const cs = await api.connectors(); connectors = Array.isArray(cs) ? cs : (cs?.items || []); } catch { /* */ }
     // Start the scan box and IP hint on the network the farm's printers are on.
     try { existing = printerList(await api.printers()); } catch { /* keep the first-install default */ }
@@ -510,10 +519,17 @@
 
     {#each selected.fields as f}
       <div class="field">
-        <label for={f.key}>{f.label}{f.required ? ' *' : ''}</label>
+        <label for={f.key}>{f.label}{fieldRequired(f) ? ' *' : ''}</label>
         <input id={f.key} class="input" type={f.type}
-               placeholder={f.key === 'name' ? (selected.ex || f.ph || '') : f.key === 'ip_address' ? ipHint : (f.ph || '')}
-               required={f.required} bind:value={values[f.key]} />
+               placeholder={f.key === 'name' ? (selected.ex || f.ph || '') : f.key === 'ip_address' ? ipHint : fieldPh(f)}
+               required={fieldRequired(f)} bind:value={values[f.key]} />
+        {#if isAccessField(f)}
+          {#if accountCodes}
+            <p class="muted fhint">Leave empty and the code comes from your Bambu account{bambuAccount?.email ? ` (${bambuAccount.email})` : ''}. The printer must be bound to that account.</p>
+          {:else}
+            <p class="muted fhint">Or <a href="{basePath}/app/settings">sign in to your Bambu account in Settings</a> and leave this empty.</p>
+          {/if}
+        {/if}
       </div>
     {/each}
     {#if selected.note}<p class="muted note">{selected.note}</p>{/if}
@@ -526,6 +542,7 @@
 {/if}
 
 <style>
+  .fhint { font-size: 0.8rem; margin: 0.3rem 0 0; }
   .head { display: flex; align-items: center; justify-content: space-between; }
   .head h1 { margin: 0; }
   .lead { margin: 0.4rem 0 1.2rem; max-width: 62ch; }

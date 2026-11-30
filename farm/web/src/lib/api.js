@@ -237,6 +237,13 @@ export const api = {
   },
   // ---- cloud (Bambu / OrcaSlicer cloud presets) ----
   cloudStatus: () => req('/engine/api/v1/cloud/status'),
+  // Bambu account sign-in. The engine talks to Bambu and keeps the token;
+  // email and password only pass through. Add printer reads a Bambu printer's
+  // access code from this account when the code is left empty.
+  cloudLogin: (body) => req('/engine/api/v1/cloud/login', { method: 'POST', body: JSON.stringify(body) }),
+  cloudVerify: (body) => req('/engine/api/v1/cloud/verify', { method: 'POST', body: JSON.stringify(body) }),
+  cloudLogout: () => req('/engine/api/v1/cloud/logout', { method: 'POST' }),
+  cloudDevices: () => req('/engine/api/v1/cloud/devices'),
   // ---- API keys (#15): scoped keys for the /webhook/* automation endpoints ----
   apiKeys: () => req('/engine/api/v1/api-keys/'),
   createApiKey: (body) => req('/engine/api/v1/api-keys/', { method: 'POST', body: JSON.stringify(body) }),
