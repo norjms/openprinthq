@@ -9,6 +9,8 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
   import CameraStream from '$lib/components/CameraStream.svelte';
+  import { printerCameras } from '$lib/printerCameras.svelte.js';
+  import { sourceLabel as labelFor } from '$lib/cameraChoice.js';
 
   let {
     printerId, printerName = 'printer', status = null, connected = false,
@@ -18,6 +20,9 @@
   } = $props();
 
   let cap = $state(null);           // { webrtc, webrtc_source, routed_via_connector, relay_available }
+  // The printer's cameras, the same list as the Cameras panel: the bar switches between them by their labels.
+  const cams = $derived(printerCameras(printerId));
+  const shown = $derived(cams.current);
   let timelapse = $state(null);     // null = unknown
   let liveview = $state(true);
   let busy = $state(null);
@@ -73,15 +78,27 @@
     window.open(`${basePath}/api/engine/api/v1/printers/${printerId}/camera/snapshot?t=${Date.now()}`, '_blank');
   }
 
+  // What the camera on show plays as, from the same list as the Cameras panel. Until the list is in, what the
+  // control-plane said (it reads the same list).
   const sourceLabel = $derived(
+    shown ? labelFor(shown) :
     !cap ? '' :
-    cap.webrtc ? (cap.webrtc_source === 'rtsps' ? 'live · rtsp' : 'live · mjpeg') : 'snapshots'
+    cap.webrtc ? (cap.webrtc_source === 'rtsps' ? 'live · rtsp' : 'live · mjpeg') : 'stills'
   );
 </script>
 
 <div class="cam" class:card={!bare} class:bare>
   <div class="chead">
     {#if !bare}<span class="ctitle">Camera</span>{/if}
+    {#if cams.enabled.length > 1}
+      <div class="switch" role="group" aria-label="Camera to show">
+        {#each cams.enabled as c (c.stream_name)}
+          <button type="button" class="sw" class:on={shown?.stream_name === c.stream_name}
+                  aria-pressed={shown?.stream_name === c.stream_name} onclick={() => cams.select(c.stream_name)}
+                  data-testid="camera-switch">{c.camera_name}</button>
+        {/each}
+      </div>
+    {/if}
     {#if sourceLabel}<span class="src mono">{sourceLabel}</span>{/if}
     {#if cap?.routed_via_connector}<span class="src mono">via connector</span>{/if}
     <span class="sp"></span>
@@ -128,9 +145,11 @@
 
   {#if !bare}
     <div class="stage">
-      <CameraStream printerId={printerId} tick={tick} mode="detail"
-                    alt="{printerName} camera live view" title="Open the camera in its own tab"
-                    onerror={onerror} onclick={onopen} />
+      {#key shown?.stream_name}
+        <CameraStream printerId={printerId} camera={shown} tick={tick} mode="detail"
+                      alt="{printerName} {shown?.camera_name || 'camera'} live view" title="Open the camera in its own tab"
+                      onerror={onerror} onclick={onopen} />
+      {/key}
     </div>
   {/if}
 
@@ -148,6 +167,15 @@
   .ctitle { font-size: 0.9rem; color: var(--ophq-text-2); font-weight: 600; }
   .src { font-size: 0.72rem; color: var(--ophq-muted); border: 1px solid var(--ophq-border); border-radius: 999px; padding: 0.05rem 0.45rem; white-space: nowrap; }
   .sp { flex: 1; }
+
+  /* The cameras to switch between, by their labels: a small segmented control in the bar. */
+  .switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid var(--ophq-border);
+            background: color-mix(in srgb, var(--ophq-bg-2) 70%, transparent); max-width: 100%; overflow-x: auto; }
+  .sw { border: 0; background: transparent; color: var(--ophq-text-2); font: inherit; font-size: 0.78rem; font-weight: 600;
+        padding: 0.2rem 0.7rem; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .sw:hover { color: var(--ophq-text); }
+  .sw.on { background: var(--ophq-primary); color: var(--ophq-on-primary, #fff); }
+  .sw:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: 1px; }
 
   .ic {
     width: 30px; height: 30px; display: inline-grid; place-items: center;

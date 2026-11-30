@@ -1,0 +1,47 @@
+// The camera list the Cameras panel and the live view share: which camera shows, and what its label says.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError } from '../src/lib/cameraChoice.js';
+
+const own = { printer_id: 8, kind: 'builtin', vendor: 'bambu', camera_name: 'Chamber cam', stream_name: 'p8', enabled: true, live: false, source: 'rtsps://192.0.2.70:322/streaming/live/1' };
+const nozzle = { printer_id: 8, kind: 'extra', vendor: 'bambu', id: 2, camera_name: 'Nozzle cam', stream_name: 'p8_c2', enabled: true, live: true, source: 'rtsp://192.0.2.70:8554/nozzle' };
+const other = { printer_id: 1, kind: 'builtin', vendor: 'bambu', camera_name: 'Printer camera', stream_name: 'p1', enabled: true, live: true, source: 'rtsps://x/' };
+
+test("a printer's cameras are its own rows of the shared list", () => {
+  assert.deepEqual(camerasOf([own, other, nozzle], '8').map((c) => c.stream_name), ['p8', 'p8_c2']);
+  assert.deepEqual(camerasOf(null, 8), []);
+});
+
+test('the live view shows the camera picked, else the first switched on', () => {
+  const cams = [own, nozzle];
+  assert.equal(currentCamera(cams, 'p8_c2'), nozzle);
+  assert.equal(currentCamera(cams, null), own);
+  assert.equal(currentCamera(cams, 'p8_c9'), own, 'a removed camera falls back to the first');
+  assert.equal(currentCamera([{ ...own, enabled: false }, nozzle], 'p8'), nozzle, 'a switched-off camera is not shown');
+  assert.equal(currentCamera([], 'p8'), null);
+});
+
+test('the bar label says what the shown camera plays as', () => {
+  assert.equal(sourceLabel(own), 'stills', 'RTSP the printer does not serve: pictures, not "live · rtsp"');
+  assert.equal(sourceLabel(nozzle), 'live · rtsp');
+  assert.equal(sourceLabel({ live: true, source: 'http://192.0.2.58/webcam/?action=stream' }), 'live · mjpeg');
+  assert.equal(sourceLabel(null), '');
+});
+
+test("pictures of a Bambu printer's own camera come from the engine, of any other camera from its stream", () => {
+  assert.equal(stillsFrom(own), 'engine');
+  assert.equal(stillsFrom(nozzle), 'stream');
+  assert.equal(stillsFrom({ ...own, vendor: 'klipper' }), 'stream');
+  assert.equal(stillsFrom(null), 'engine');
+  assert.equal(kindLabel('builtin'), "printer's own");
+  assert.equal(kindLabel('extra'), 'added');
+});
+
+test('a camera needs a label, and an added one an address go2rtc can pull', () => {
+  assert.equal(cameraFormError('Nozzle cam', 'rtsp://192.0.2.70:8554/nozzle'), null);
+  assert.match(cameraFormError('  ', 'rtsp://x/y'), /label/);
+  assert.match(cameraFormError('x'.repeat(61), 'rtsp://x/y'), /60/);
+  assert.match(cameraFormError('Nozzle', 'file:///etc/passwd'), /rtsp/);
+  assert.equal(cameraFormError('Chamber cam', '', { needUrl: false }), null, 'renaming the printer\'s own camera');
+});

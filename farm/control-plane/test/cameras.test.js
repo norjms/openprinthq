@@ -115,3 +115,113 @@ test('an added camera on host "printer" follows its printer\'s address; any othe
   assert.equal(c.onPrinter('rtsp://printer:8554/cam', { ip_address: '' }), 'rtsp://printer:8554/cam');
   assert.equal(c.validSource('rtsp://printer:8554/mk3s01'), 'rtsp://printer:8554/mk3s01');
 });
+
+test('every Bambu Lab printer with an access code has its own camera; the H3C (N10) streams over RTSP', () => {
+  const h3c = { connection_type: 'bambu', ip_address: '192.0.2.70', access_code: 'abc', model: 'N10' };
+  assert.equal(c.supportsRtsp('N10'), true);
+  assert.equal(c.supportsRtsp('H3C'), true);
+  assert.equal(c.hasBuiltinCamera(h3c), true);
+  assert.equal(c.builtinSource(h3c), 'rtsps://bblp:abc@192.0.2.70:322/streaming/live/1');
+  // A model go2rtc cannot pull (the A1 mini) still has its camera, shown through the engine.
+  assert.equal(c.hasBuiltinCamera({ ...h3c, model: 'N2S' }), true);
+  assert.equal(c.hasBuiltinCamera({ ...h3c, model: 'Z9 (not yet known)' }), true);
+  assert.equal(c.hasBuiltinCamera({ ...h3c, access_code: '' }), false);
+  assert.equal(c.hasBuiltinCamera({ ...h3c, ip_address: '' }), false);
+  assert.equal(c.hasBuiltinCamera({ connection_type: 'klipper', ip_address: '192.0.2.20' }), true);
+  assert.equal(c.hasBuiltinCamera({ connection_type: 'prusalink', ip_address: '192.0.2.31' }), false);
+});
+
+// The camera list as the engine and the saved rows make it, with the database and the network stubbed.
+async function listFor(printers, saved = []) {
+  const { pool } = await import('../src/db.js');
+  const realQuery = pool.query;
+  const realFetch = globalThis.fetch;
+  pool.query = async () => ({ rows: saved });
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    const m = u.match(/\/api\/v1\/printers\/(\d+)$/);
+    if (u.endsWith('/api/v1/printers/')) return Response.json(printers.map(({ access_code, ...p }) => p));
+    if (m) return Response.json(printers.find((p) => p.id === Number(m[1])));
+    return Response.json({ result: { webcams: [] } });
+  };
+  try {
+    process.env.OPHQ_ENGINE_URL = 'http://openprinthq-engine:8000';
+    return await c.cameraList({ base: 'http://engine', inst: { subdomain: 'single' }, userId: 0 }, { withSource: true });
+  } finally {
+    pool.query = realQuery; globalThis.fetch = realFetch; delete process.env.OPHQ_ENGINE_URL;
+  }
+}
+
+test('the camera list holds the H3C\'s own camera with its label, then cameras added to it', async () => {
+  const list = await listFor(
+    [{ id: 8, name: 'H3C', connection_type: 'bambu', model: 'N10', ip_address: '192.0.2.70', access_code: 'abc' },
+     { id: 3, name: 'MK4S', connection_type: 'prusalink', ip_address: '192.0.2.35' }],
+    [{ id: 1, printer_id: 8, kind: 'builtin', name: 'Chamber cam', enabled: true },
+     { id: 2, printer_id: 8, kind: 'extra', name: 'Nozzle cam', source: 'rtsp://printer:8554/nozzle', enabled: true }]);
+  assert.deepEqual(list.map((x) => [x.printer_id, x.kind, x.camera_name, x.stream_name]),
+    [[8, 'builtin', 'Chamber cam', 'p8'], [8, 'extra', 'Nozzle cam', 'p8_c2']]);
+  assert.equal(list[0].vendor, 'bambu');
+  assert.equal(list[0].live, true);
+  assert.equal(list[1]._source, 'rtsp://192.0.2.70:8554/nozzle');
+  const api = c.forApi(list);
+  assert.ok(api.every((x) => !Object.keys(x).some((k) => k.startsWith('_'))));
+  assert.ok(!JSON.stringify(api).includes('abc'), 'no access code leaves');
+});
+
+test('a Bambu model go2rtc cannot pull is listed as pictures from the engine', async () => {
+  const [cam] = await listFor([{ id: 4, name: 'A1 mini', connection_type: 'bambu', model: 'N2S', ip_address: '192.0.2.71', access_code: 'x' }]);
+  assert.equal(cam.kind, 'builtin');
+  assert.equal(cam.live, false);
+  assert.equal(cam.source, 'engine');
+  assert.equal(cam._source, null);
+});
+
+test('the default camera is the first one in the shown order: chamber, then own, then added', () => {
+  const list = c.orderCameras([
+    { printer_id: 1, kind: 'extra', camera_name: 'Nozzle', id: 3 },
+    { printer_id: 1, kind: 'builtin', camera_name: 'Printer camera', id: null },
+    { printer_id: 1, kind: 'extra', camera_name: 'Chamber', id: 7 },
+  ]);
+  assert.deepEqual(list.map((x) => x.camera_name), ['Chamber', 'Printer camera', 'Nozzle']);
+});
+
+test('a printer\'s own Bambu camera comes from the engine first, then go2rtc; Online follows the picture', async () => {
+  const realFetch = globalThis.fetch;
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1]);
+  const seen = [];
+  try {
+    globalThis.fetch = async (url) => {
+      seen.push(String(url));
+      if (String(url).includes('/camera/snapshot')) return new Response(jpeg, { status: 200 });
+      return new Response('', { status: 200 });   // go2rtc: nothing from the camera
+    };
+    const cam = { kind: 'builtin', vendor: 'bambu', printer_id: 8, stream_name: 'p8', _source: 'rtsps://x@h:322/s' };
+    assert.ok(await c.cameraFrame(cam, 'http://engine'));
+    assert.ok(seen[0].startsWith('http://engine/api/v1/printers/8/camera/snapshot'));
+    assert.equal(c.healthOf('p8').state, 'ONLINE');
+
+    // An added camera is go2rtc's alone, and go2rtc's empty answer is no picture.
+    seen.length = 0;
+    const extra = { kind: 'extra', vendor: 'bambu', printer_id: 8, stream_name: 'p8_c2', _source: 'rtsp://h/s' };
+    assert.equal(await c.cameraFrame(extra, 'http://engine'), null);
+    assert.ok(seen.every((u) => !u.includes('/camera/snapshot')));
+    assert.equal(c.healthOf('p8_c2').state, 'OFFLINE');
+    assert.equal(c.videoOf('p8_c2'), false);
+
+    // The engine failing falls back to go2rtc.
+    globalThis.fetch = async (url) => (String(url).includes('/camera/snapshot')
+      ? new Response('busy', { status: 503 }) : new Response(jpeg, { status: 200 }));
+    assert.ok(await c.cameraFrame(cam, 'http://engine'));
+    assert.equal(c.videoOf('p8'), true);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('only stream names this module makes are cleaned out of go2rtc', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ p4: {}, p4_c1: {}, p9_ext: {}, u7_p3: {}, 'my-own': {}, p: {} });
+    assert.deepEqual(await c.ownStreamsInGo2rtc(), ['p4', 'p4_c1', 'p9_ext', 'u7_p3']);
+    globalThis.fetch = async () => { throw new Error('down'); };
+    assert.deepEqual(await c.ownStreamsInGo2rtc(), []);
+  } finally { globalThis.fetch = realFetch; }
+});

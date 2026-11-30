@@ -41,6 +41,7 @@
   import SectionFrame from '$lib/components/SectionFrame.svelte';
   import PrinterLayoutBar from '$lib/components/PrinterLayoutBar.svelte';
   import CameraStream from '$lib/components/CameraStream.svelte';
+  import { printerCameras } from '$lib/printerCameras.svelte.js';
   import Icon from '$lib/components/AppIcon.svelte';
   import { liveFeed } from '$lib/stores/feed';
   import { setCrumb } from '$lib/stores/crumb';
@@ -417,7 +418,7 @@
                           connected={online} isBambu={isBambu} tick={camTick} bare
                           onerror={() => (camAvailable = false)} onopen={openCamera} />
     </div>
-    <PrinterCameras printerId={id} />
+    <PrinterCameras printerId={id} printerName={meta?.name || ''} />
   {:else if s.key === 'progress'}
     <PrinterProgressPanel printerId={id} status={st} isBambu={isBambu} acting={acting} online={online}
                           onpause={() => control('print/pause', 'pause')}
@@ -459,7 +460,11 @@
 <!-- The live view: the camera fills the page behind the glass panels. -->
 <div class="feed-bg" aria-hidden="true">
   {#if showFeed}
-    <CameraStream printerId={id} tick={camTick} mode="fill" alt="" onerror={() => (camAvailable = false)} />
+    <!-- The camera picked in the bar (or the first one): the same list as the Cameras panel. -->
+    {#key printerCameras(id).current?.stream_name}
+      <CameraStream printerId={id} camera={printerCameras(id).current} tick={camTick} mode="fill" alt=""
+                    onerror={() => (camAvailable = false)} />
+    {/key}
   {/if}
   <div class="feed-shade"></div>
 </div>
@@ -590,7 +595,7 @@
           {@render pageSection(s)}
         {/each}
         {#if pageKeys.has('camera')}
-          <SectionFrame def={{ key: 'cameras', label: 'Cameras' }}><PrinterCameras printerId={id} /></SectionFrame>
+          <SectionFrame def={{ key: 'cameras', label: 'Cameras' }}><PrinterCameras printerId={id} printerName={meta?.name || ''} /></SectionFrame>
         {/if}
       </div>
     </div>

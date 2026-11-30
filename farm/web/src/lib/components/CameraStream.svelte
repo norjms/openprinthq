@@ -15,11 +15,25 @@
   // labelled LIVE on the Cameras grid.
   import { onMount, onDestroy } from 'svelte';
   import CameraImg from './CameraImg.svelte';
+  import { api } from '$lib/api';
+  import { stillsFrom } from '$lib/cameraChoice.js';
 
   let {
     printerId, tick = 0, alt = 'camera', title = '',
     mode = 'fill', onclick = null, onerror = null,
+    // The printer's camera to show, from its camera list (printerCameras.svelte.js); null shows its first one.
+    // A parent changing it remounts this ({#key}), so it is read once.
+    camera = null,
   } = $props();
+
+  // ?stream= names the camera for the control-plane; without it, it shows the printer's first camera.
+  const streamQs = camera ? `?stream=${encodeURIComponent(camera.stream_name)}` : '';
+  // A camera that does not play as video (go2rtc cannot pull it, or got nothing last time) is shown as pictures
+  // at once, without nine seconds of trying for video first.
+  const videoPossible = !camera || camera.live !== false;
+  // Pictures of an added camera come from its own stream; a printer's own Bambu camera from the engine.
+  const frameUrl = camera && stillsFrom(camera) === 'stream'
+    ? (t) => api.cameraFrameUrl(camera.stream_name, t) : null;
 
   let videoEl;
   let pc = null;
@@ -54,7 +68,7 @@
     cleanup();
     cleanupMse();
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${proto}//${window.location.host}${basePath}/api/camera/mse/${printerId}`);
+    const socket = new WebSocket(`${proto}//${window.location.host}${basePath}/api/camera/mse/${printerId}${streamQs}`);
     socket.binaryType = 'arraybuffer';
     ws = socket;
     mse = true;
@@ -197,7 +211,7 @@
   }
 
   async function start() {
-    if (destroyed || live) return;
+    if (destroyed || live || !videoPossible) return;
     attempts += 1;
     // Where WebRTC failed and the HTTPS stream played before in this tab, go straight to it: no nine-second
     // wait for a connection that will not come.
@@ -248,7 +262,7 @@
       await pc.setLocalDescription(await pc.createOffer());
       await waitForIce(pc);
 
-      const res = await fetch(`${basePath}/api/camera/webrtc/${printerId}`, {
+      const res = await fetch(`${basePath}/api/camera/webrtc/${printerId}${streamQs}`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'content-type': 'application/json' },
@@ -275,7 +289,8 @@
   <video bind:this={videoEl} class={mode} class:hidden={!live} autoplay muted playsinline
          onplaying={onPlaying} onclick={onclick}></video>
   {#if !live}
-    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} {onerror} />
+    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} {onerror} {frameUrl}
+               cacheKey={camera && frameUrl ? camera.stream_name : printerId} />
   {/if}
   <!-- A still frame and a live stream look identical, so say which this is.
        Otherwise a snapshot up to a minute old reads as current video. -->

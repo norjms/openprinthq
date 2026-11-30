@@ -7,8 +7,12 @@
   import { page } from '$app/stores';
   import CameraStream from '$lib/components/CameraStream.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
+  import { printerCameras } from '$lib/printerCameras.svelte.js';
 
   const id = $derived($page.params.id);
+  // The camera picked on the printer page (kept in this browser), else the printer's first one.
+  const cams = $derived(printerCameras(id));
+  const shown = $derived(cams.current);
   let tick = $state(0);
   let unavailable = $state(false);
 
@@ -34,8 +38,18 @@
   {#if unavailable}
     <div class="cam-msg">Camera unavailable. The printer may be offline or the stream is not reachable.</div>
   {:else}
-    <CameraStream printerId={id} {tick} mode="contain" alt="printer camera live view"
-                  onerror={() => (unavailable = true)} />
+    {#if cams.enabled.length > 1}
+      <div class="cam-sw" role="group" aria-label="Camera to show">
+        {#each cams.enabled as c (c.stream_name)}
+          <button type="button" class:on={shown?.stream_name === c.stream_name} aria-pressed={shown?.stream_name === c.stream_name}
+                  onclick={() => cams.select(c.stream_name)}>{c.camera_name}</button>
+        {/each}
+      </div>
+    {/if}
+    {#key shown?.stream_name}
+      <CameraStream printerId={id} camera={shown} {tick} mode="contain" alt="printer camera live view"
+                    onerror={() => (unavailable = true)} />
+    {/key}
   {/if}
 </div>
 
@@ -63,5 +77,12 @@
     backdrop-filter: blur(6px);
   }
   .cam-x:hover { border-color: rgba(255, 255, 255, 0.5); }
+  .cam-sw {
+    position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 101; display: flex; gap: 2px; padding: 3px;
+    border-radius: 999px; background: rgba(20, 30, 38, 0.7); border: 1px solid var(--ah-field-line); backdrop-filter: blur(6px);
+  }
+  .cam-sw button { border: 0; background: transparent; color: var(--ah-text-2); font: inherit; font-size: 13px; font-weight: 600;
+                   padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+  .cam-sw button.on { background: var(--ah-accent); color: var(--ah-on-accent); }
   .cam-msg { color: var(--ah-text-2); font-size: 15px; padding: 16px 22px; text-align: center; }
 </style>

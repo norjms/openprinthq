@@ -27,6 +27,9 @@
     mode = 'fill',       // 'fill' (cover its container) | 'contain' (lightbox)
     onclick = null,
     onerror = null,      // called when a live frame fails to load
+    // (t) => URL of a fresh frame of another camera than the printer's own (an added one); null = the engine's.
+    frameUrl = null,
+    cacheKey = printerId,
   } = $props();
 
   let src = $state('');        // what the visible <img> shows
@@ -39,19 +42,20 @@
   // for a genuinely fresh frame.
   const MOUNTED = Date.now();
   function liveUrl(t) {
+    if (frameUrl) return frameUrl(`${MOUNTED}.${t}`);
     return `${basePath}/api/engine/api/v1/printers/${printerId}/camera/snapshot?t=${MOUNTED}.${t}`;
   }
 
   function loadLive(t) {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { stale = false; src = img.src; writeFrame(printerId, img); };
+    img.onload = () => { stale = false; src = img.src; writeFrame(cacheKey, img); };
     img.onerror = () => { stale = !!src; if (onerror) onerror(); };
     img.src = liveUrl(t);
   }
 
   onMount(() => {
-    const cached = readFrame(printerId);
+    const cached = readFrame(cacheKey);
     if (cached) src = cached.d;
     loadLive(tick);
   });

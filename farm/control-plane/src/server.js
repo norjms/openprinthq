@@ -49,7 +49,7 @@ import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, allows, on
   checkEngineRequest, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
-  setOwnCamera, registerStream, frame as cameraFrame, resync as resyncCameras, startCameraSync
+  setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync
 } from './cameras.js';
 
 // Bambu HMS error dictionary (short_code "XXXX_YYYY" -> human description),
@@ -2252,6 +2252,9 @@ async function cameraStreamFor(req, user, pid) {
     cam = wanted ? mine.find((c) => c.stream_name === wanted) : mine[0];
   } catch { /* engine down */ }
   if (!cam) return wanted ? null : ensureStream(inst, user.id, pid);
+  // A camera go2rtc cannot pull, or got nothing from when last checked (a Bambu printer with LAN liveview off), is
+  // shown as pictures: answering at once spares the viewer a wait for video that will not come.
+  if (!cam._source || !cam.live) return null;
   return await registerStream(cam.stream_name, cam._source).catch(() => false) ? cam.stream_name : null;
 }
 
@@ -2442,15 +2445,15 @@ async function ownCamera(req, reply, user) {
   if (!mine || (mine.printer_id != null && !allows(await printerAccess(req.apiKey ? null : req, user), mine.printer_id))) { reply.code(404).send({ error: 'no such camera' }); return null; }
   if (!mine.enabled) { reply.code(409).send({ error: 'this camera is switched off' }); return null; }
   // Registering is idempotent and cheap, and covers a go2rtc that restarted since the last sync.
-  await registerStream(mine.stream_name, mine._source).catch(() => {});
-  return mine;
+  if (mine._source) await registerStream(mine.stream_name, mine._source).catch(() => {});
+  return { ...mine, _base: ctx.base };
 }
 
 // One JPEG from one of the caller's own camera streams.
 app.get('/api/cameras/frame.jpeg', async (req, reply) => {
   const user = await callerFor(req, reply, 'read'); if (!user) return;
   const mine = await ownCamera(req, reply, user); if (!mine) return;
-  const jpeg = await cameraFrame(mine.stream_name);
+  const jpeg = await cameraFrame(mine, mine._base);
   if (!jpeg) return reply.code(502).send({ error: 'the camera did not return a frame' });
   reply.header('content-type', 'image/jpeg');
   reply.header('cache-control', 'no-cache, no-store, must-revalidate');
@@ -2465,6 +2468,7 @@ app.get('/api/cameras/frame.jpeg', async (req, reply) => {
 app.get('/api/cameras/stream.m3u8', async (req, reply) => {
   const user = await callerFor(req, reply, 'read'); if (!user) return;
   const mine = await ownCamera(req, reply, user); if (!mine) return;
+  if (!mine._source) return reply.code(409).send({ error: 'this camera is shown as still pictures, not video' });
   let r;
   try { r = await fetch(`${GO2RTC_URL}/api/stream.m3u8?src=${encodeURIComponent(mine.stream_name)}&mp4`, { signal: AbortSignal.timeout(20000) }); }
   catch (e) { return reply.code(502).send({ error: 'the camera did not start: ' + e.message }); }
@@ -2572,13 +2576,37 @@ app.get('/api/camera/capability/:printerId', async (req, reply) => {
   const autoAll = await getAutomation(user.id);
   const connectorId = autoAll[pid]?.connector_id ?? null;
   const base = engineBase(inst);
+  const turn = await turnCredentials();
+  const relay_available = Boolean(turn.keyId && turn.token);
+  if (!connectorId) {
+    // The same camera list as the Cameras panel and the live view (cameras.js), so the label in the camera bar
+    // can never say something the panel does not. ?stream= is the camera the viewer picked; else its first one.
+    let cams = [];
+    try {
+      cams = (await cameraList({ base, inst, userId: user.id }, { withSource: true }))
+        .filter((c) => c.printer_id === pid && c.enabled);
+    } catch { /* engine down: no cameras known */ }
+    const wanted = String(req.query?.stream || '');
+    const cam = (wanted && cams.find((c) => c.stream_name === wanted)) || cams[0] || null;
+    // A source go2rtc got nothing from the last time it was checked is shown as pictures, so the label says so.
+    const src = cam?.live ? String(cam._source || '') : '';
+    return {
+      printer_id: pid,
+      routed_via_connector: false,
+      stream_name: cam?.stream_name || null,
+      cameras: cams.length,
+      webrtc: Boolean(src),
+      webrtc_source: /^rtsps?:/i.test(src) ? 'rtsps' : (/^https?:/i.test(src) ? 'mjpeg' : (/^rtmp:/i.test(src) ? 'rtmp' : null)),
+      relay_available,
+      fallback: 'snapshot'
+    };
+  }
   let printer = null;
   try { printer = await (await fetch(`${base}/api/v1/printers/${pid}`)).json(); } catch { /* best effort */ }
   // Bambu supplies RTSPS; everything else can still go live if it exposes an
   // MJPEG webcam, which Moonraker does by default.
   const bambu = printer?.connection_type === 'bambu';
   const hasWebcam = Boolean(printer?.external_camera_url) || printer?.connection_type === 'klipper';
-  const turn = await turnCredentials();
   return {
     printer_id: pid,
     routed_via_connector: Boolean(connectorId),
@@ -2586,7 +2614,7 @@ app.get('/api/camera/capability/:printerId', async (req, reply) => {
     webrtc_source: bambu ? 'rtsps' : (hasWebcam ? 'mjpeg' : null),
     // Direct video across CGNAT usually needs a relay; say so plainly rather
     // than letting the camera fail silently on a strict network.
-    relay_available: Boolean(turn.keyId && turn.token),
+    relay_available,
     fallback: 'snapshot'
   };
 });
