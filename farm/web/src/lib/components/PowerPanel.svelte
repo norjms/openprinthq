@@ -2,6 +2,7 @@
   // OpenPrintHQ Farm, smart-plug power control + energy metering for one printer
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
+  import { exampleIp, printerList, printerSubnet } from '$lib/subnet.js';
 
   let { printerId } = $props();
 
@@ -12,6 +13,8 @@
   let acting = $state(false);
   let msg = $state(null);
   let poll = null;
+  let farmPrinters = $state([]);   // for the Tasmota IP hint: this printer's subnet
+  const plugIpHint = $derived(exampleIp(printerSubnet(farmPrinters, printerId), 60));
 
   // add-plug form
   let adding = $state(false);
@@ -19,6 +22,7 @@
 
   async function load() {
     loading = true; msg = null; loadFailed = false;
+    api.printers().then((r) => (farmPrinters = printerList(r))).catch(() => {});
     try {
       plug = await api.plugByPrinter(printerId);
       if (plug && plug.id) await refreshStatus();
@@ -166,7 +170,7 @@
   {:else if adding}
     <div class="form">
       <div class="fld"><label for="pn">Name</label><input id="pn" class="input" bind:value={f.name} placeholder="Printer plug" /></div>
-      <div class="fld"><label for="pip">Tasmota IP</label><input id="pip" class="input" bind:value={f.ip_address} placeholder="192.0.2.60" /></div>
+      <div class="fld"><label for="pip">Tasmota IP</label><input id="pip" class="input" bind:value={f.ip_address} placeholder={plugIpHint} /></div>
       <label class="opt"><input type="checkbox" bind:checked={f.auto_off} /><span>Auto power-off after a print</span></label>
       {#if f.auto_off}
         <div class="fld inline">

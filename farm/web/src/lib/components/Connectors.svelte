@@ -8,6 +8,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { connectorSubnet, defaultSubnet, printerList } from '$lib/subnet.js';
 
   let list = $state([]);
   let loading = $state(true);
@@ -23,6 +24,7 @@
   let keyPem = $state('');
   let keyBusy = $state(false);
   let printers = $state([]);
+  let allPrinters = $state([]);   // raw engine list (with ip_address), for subnet defaults
   let routing = $state({});   // printerId -> connector_id|null
 
   // client key (server-held private half; connectors verify commands with the public half)
@@ -47,7 +49,8 @@
       signPub = sk?.public_pem || null;
       signCreated = sk?.created_at || null;
       list = Array.isArray(r) ? r : (r?.items || []);
-      printers = (Array.isArray(pl) ? pl : (pl?.printers || pl?.items || [])).map((p) => ({ id: p.id ?? p.printer_id, name: p.name || ('Printer ' + p.id) }));
+      allPrinters = printerList(pl);
+      printers = allPrinters.map((p) => ({ id: p.id ?? p.printer_id, name: p.name || ('Printer ' + p.id) }));
       const map = {};
       for (const p of printers) { const c = auto?.[p.id] || auto?.[String(p.id)]; map[p.id] = c?.connector_id ?? ''; }
       routing = map;
@@ -133,9 +136,13 @@
   // a friendly example). Only computed once per connector; the user can edit it.
   function subnetFor(c) {
     if (subnets[c.id] != null) return subnets[c.id];
-    const def = normalizeCidr(c.host_cidr) || '';
+    // The client's reported host network, else the subnet of the first printer
+    // routed through this connector; empty lets the client scan its own network.
+    const def = normalizeCidr(c.host_cidr) || connectorSubnet(allPrinters, routing, c.id) || '';
     return def;
   }
+  // Example shown in the empty box and in the error text.
+  function subnetHint(c) { return connectorSubnet(allPrinters, routing, c.id) || defaultSubnet(allPrinters); }
   function normalizeCidr(v) {
     if (!v) return '';
     const m = String(v).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
@@ -145,7 +152,7 @@
   }
   async function scanSite(c) {
     const subnet = normalizeCidr(subnetFor(c)) || '';
-    if (subnetFor(c) && !subnet) { scanMsg = { ...scanMsg, [c.id]: 'Enter a subnet like 192.0.2.0/24 (/24 max).' }; return; }
+    if (subnetFor(c) && !subnet) { scanMsg = { ...scanMsg, [c.id]: `Enter a subnet like ${subnetHint(c)} (/24 max).` }; return; }
     scanBusy = c.id; scanMsg = { ...scanMsg, [c.id]: '' };
     try {
       const r = await api.discoverConnector(c.id, 8000, subnet);
@@ -287,7 +294,7 @@
             {/if}
           </div>
           <div class="flex gap">
-            <input class="input subnet mono" placeholder="192.0.2.0/24" value={subnetFor(c)} oninput={(e) => (subnets = { ...subnets, [c.id]: e.target.value })} title="Subnet to scan (defaults to the client's host network; /24 max)" disabled={!c.online} />
+            <input class="input subnet mono" placeholder={subnetHint(c)} value={subnetFor(c)} oninput={(e) => (subnets = { ...subnets, [c.id]: e.target.value })} title="Subnet to scan (defaults to the client's host network; /24 max)" disabled={!c.online} />
             <button class="btn btn-ghost btn-xs" onclick={() => scanSite(c)} disabled={scanBusy === c.id || !c.online} title={c.online ? 'Scan the selected subnet for printers' : 'Connector offline'}>{scanBusy === c.id ? 'Scanning' : 'Scan LAN'}</button>
             {#if c.has_client_key}
               {#if confirmReset === c.id}
