@@ -13,12 +13,14 @@
 // RELINK the existing printer record to the device at its new address (and
 // reconnect). If nothing matches, the printer is truly offline.
 
+import { FIRST_INSTALL_SUBNET } from './subnet.js';
+
 const norm = (m) => String(m || '').trim().toLowerCase();
 
 // Derive a /24 scan subnet from an IPv4 address.
 export function subnetOf(ip) {
   const m = String(ip || '').match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
-  return m ? `${m[1]}.${m[2]}.${m[3]}.0/24` : '192.0.2.0/24';
+  return m ? `${m[1]}.${m[2]}.${m[3]}.0/24` : FIRST_INSTALL_SUBNET;
 }
 
 const isKlipper = (p) => String(p?.connection_type || p?.vendor || '').toLowerCase() === 'klipper';
