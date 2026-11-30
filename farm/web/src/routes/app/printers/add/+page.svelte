@@ -8,6 +8,7 @@
   import PageHead from '$lib/components/PageHead.svelte';
   import { prettyModel } from '$lib/models.js';
   import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '$lib/subnet.js';
+  import { VENDOR_PORT, vendorForRow, vendorForConnectionType, shouldProbe } from '$lib/addPrinter.js';
 
   // Connection-type field sets (engine printer_capabilities.py is authoritative).
   const F = {
@@ -24,7 +25,7 @@
 
   const vendors = [
     { key: 'bambu', ct: 'bambu', name: 'Bambu Lab', sub: 'X1 · P1 · A1 · H2D', ex: 'X1 Carbon #1', fields: [F.name, F.ip, F.serial, F.access, F.model] },
-    { key: 'klipper', ct: 'klipper', name: 'Klipper · Mainsail / Fluidd', sub: 'Voron · RatRig · Creality · Moonraker', ex: 'Voron 2.4 #1',
+    { key: 'klipper', ct: 'klipper', name: 'Klipper · Mainsail / Fluidd', sub: 'Voron · RatRig · Creality · Snapmaker U1', ex: 'Voron 2.4 #1',
       note: 'Any Klipper printer exposed through Moonraker (Mainsail or Fluidd). Enter the IP and Moonraker port (default 7125). An API key is only needed if your Moonraker requires one.',
       fields: [F.name, F.ip, F.port, F.apikey, F.model] },
     { key: 'prusa', ct: 'prusalink', name: 'Prusa (PrusaLink)', sub: 'MK4 · XL · CORE One', ex: 'MK4 #1', fields: [F.name, F.ip, F.apikeyReq, F.model] },
@@ -38,24 +39,7 @@
   ];
   const vendorByKey = Object.fromEntries(vendors.map((v) => [v.key, v]));
 
-  // The port each transport actually listens on. `printers.moonraker_port` is the
-  // generic external-host port for every non-Bambu vendor and its column default
-  // is 7125 (Klipper), so a form that doesn't show a port field must still send
-  // the vendor's own default. Without this a PrusaLink printer is created on
-  // 7125, the engine polls a dead port, and the printer reads offline forever.
-  // Mirrors control-plane/src/routing.js PROFILES.
-  const VENDOR_PORT = {
-    klipper: 7125, octoprint: 80, prusalink: 80, duet: 80,
-    flashforge: 8899, mks: 8080, snapmaker: 8080
-  };
-
-  // Catalog comm-mechanism -> our connection vendor. Covers the whole OrcaSlicer set.
-  const MECH_TO_VENDOR = {
-    bambu_mqtt: 'bambu', moonraker: 'klipper', creality_ws: 'klipper',
-    octoprint: 'octoprint', repetier: 'octoprint', esp3d: 'octoprint',
-    elegoo_sdcp: 'octoprint', marlin_serial: 'octoprint',
-    prusalink: 'prusa', duet_rrf: 'duet', flashforge_tcp: 'flashforge', mks_tcp: 'mks'
-  };
+  // VENDOR_PORT, the catalog mechanism mapping and vendorForRow live in $lib/addPrinter.js.
   const VENDOR_NAMES = {
     BBL: 'Bambu Lab', Creality: 'Creality', Prusa: 'Prusa', Voron: 'Voron', Ratrig: 'RatRig',
     Snapmaker: 'Snapmaker', Anycubic: 'Anycubic', Elegoo: 'Elegoo', Sovol: 'Sovol', Qidi: 'QIDI',
@@ -63,7 +47,6 @@
     BIQU: 'BIQU', TwoTrees: 'Two Trees', Kingroon: 'Kingroon', Vzbot: 'VzBot'
   };
   const vname = (c) => VENDOR_NAMES[c] || c;
-  const vendorForRow = (r) => (r.vendor === 'Snapmaker' ? 'snapmaker' : (MECH_TO_VENDOR[r.mechanism_key] || 'octoprint'));
 
   // ---- catalog (search-first) ----
   let catalog = $state([]);
@@ -158,6 +141,10 @@
   let values = $state({});
   let busy = $state(false);
   let err = $state(null);
+  // The engine's answer when the printer didn't answer on the chosen connection:
+  // { label, port, suggestions: [{ connection_type, port, label }] }.
+  let probeMiss = $state(null);
+  let checking = $state(false);
 
   // ---- network discovery ----
   // First install: 192.168.1.0/24. Once printers exist, the first listed printer's /24 (set in onMount).
@@ -225,7 +212,7 @@
 
   function pick(v) {
     loadLink();
-    selected = v; err = null; values = {};
+    selected = v; err = null; values = {}; probeMiss = null;
     discovered = []; scanned = false; scanErr = null; pickedIp = null;
     scanProgress = { scanned: 0, total: 0 };
     for (const f of v.fields) if (f.def !== undefined) values[f.key] = f.def;
@@ -237,6 +224,17 @@
     values.model = r.model;
   }
   function pickVendor(v) { pickedCatalog = null; pick(v); }
+  // Switch to the connection the printer does answer on, keeping what was typed.
+  function useSuggestion(s) {
+    const v = vendorForConnectionType(vendors, s.connection_type);
+    if (!v) return;
+    const keep = { name: values.name, ip_address: values.ip_address, model: values.model };
+    const row = pickedCatalog;
+    pick(v);
+    pickedCatalog = row;
+    for (const [k, val] of Object.entries(keep)) if (val) values[k] = val;
+    values.moonraker_port = s.port;
+  }
   function changeSel() { selected = null; pickedCatalog = null; }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -300,9 +298,9 @@
     pickedIp = p.ip_address;
   }
 
-  async function submit(e) {
-    e.preventDefault();
-    busy = true; err = null;
+  async function submit(e, skipProbe = false) {
+    e?.preventDefault?.();
+    busy = true; err = null; probeMiss = null;
     const body = { connection_type: selected.ct };
     for (const f of selected.fields) {
       const val = values[f.key];
@@ -318,6 +316,19 @@
     // Tell the engine to skip its connect pre-flight so the add can succeed; the
     // connection is validated once the route is active below.
     if (siteConnectorId) body.defer_connection_test = true;
+    // Check the printer answers on this connection before saving it, so a wrong
+    // type or port is caught here and not as a printer that never connects. An
+    // engine without the check (or a check that errors) adds as before.
+    if (shouldProbe(selected.ct, { siteConnectorId, skip: skipProbe })) {
+      checking = true;
+      try {
+        const p = await api.engine('/api/v1/printers/probe', { method: 'POST', body: JSON.stringify({
+          ip_address: body.ip_address, connection_type: body.connection_type, port: body.moonraker_port
+        }) });
+        if (p && p.ok === false) { probeMiss = p; busy = false; checking = false; return; }
+      } catch { /* no check on this engine; add as before */ }
+      checking = false;
+    }
     try {
       const created = await api.engine('/api/v1/printers/', { method: 'POST', body: JSON.stringify(body) });
       // Teach the platform this vendor+code -> friendly-name mapping (fill-when-empty;
@@ -534,8 +545,23 @@
     {/each}
     {#if selected.note}<p class="muted note">{selected.note}</p>{/if}
     {#if err}<p class="err">{err}</p>{/if}
+    {#if probeMiss}
+      <div class="probemiss" data-testid="probe-miss">
+        {#if probeMiss.suggestions?.length}
+          <p><b>{values.ip_address}</b> didn't answer as {probeMiss.label} on port {probeMiss.port}. It does answer as:</p>
+          <div class="flex gap">
+            {#each probeMiss.suggestions as s}
+              <button type="button" class="btn btn-primary btn-sm" onclick={() => useSuggestion(s)}>Use {s.label} on port {s.port}</button>
+            {/each}
+          </div>
+        {:else}
+          <p><b>{values.ip_address}</b> didn't answer as {probeMiss.label} on port {probeMiss.port}, or as any other printer connection. Check the printer is on and the address is right.</p>
+        {/if}
+        <div><button type="button" class="btn btn-ghost btn-sm" onclick={() => submit(null, true)} disabled={busy}>Add anyway</button></div>
+      </div>
+    {/if}
     <div class="flex gap">
-      <button class="btn btn-primary" disabled={busy}>{busy ? 'Connecting' : 'Add printer'}</button>
+      <button class="btn btn-primary" disabled={busy}>{busy ? (checking ? 'Checking' : 'Connecting') : 'Add printer'}</button>
       <a href="{basePath}/app/printers" class="btn btn-ghost">Cancel</a>
     </div>
   </form>
@@ -583,6 +609,9 @@
   .form { max-width: 460px; }
   .form h3 { margin: 0 0 0.2rem; }
   .err { color: var(--ophq-danger); font-size: 0.9rem; }
+  .probemiss { display: grid; gap: 0.55rem; margin: 0.2rem 0 0.9rem; padding: 0.75rem 0.9rem;
+    border: 1px solid var(--ophq-warning, var(--ophq-border)); border-radius: var(--radius-sm); }
+  .probemiss p { margin: 0; font-size: 0.9rem; line-height: 1.5; }
   .note { font-size: 0.83rem; margin: -0.2rem 0 0.6rem; line-height: 1.5; }
   .discover { border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); padding: 1rem; margin: 0.6rem 0 1.2rem; background: var(--ophq-bg-2); }
   .dtitle { margin-bottom: 0.2rem; }
