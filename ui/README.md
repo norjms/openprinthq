@@ -28,6 +28,8 @@ Inside this repository, an app takes it from the folder, installed as a copy (`i
 "openprinthq-ui": "file:../ui"
 ```
 
+(`file:../../ui` from `farm/web`.)
+
 From outside, use a release: `ui-vX.Y.Z` tags of `norjms/openprinthq`, with the package in `ui/`. Releases up to
 0.3.0 are also tagged `vX.Y.Z` in the archived `norjms/openprinthq-ui`.
 

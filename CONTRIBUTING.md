@@ -39,9 +39,38 @@ pip install -r backend/requirements.txt
 cd backend && python -m pytest -q tests
 ```
 
-CI runs the same tests in the `python:3.12-slim` image (with `libxml2` and `libxslt1.1`), builds the frontend
-(`npm run build` in `frontend/`), runs a gitleaks secret scan and checks provenance
-(`python tools/check_provenance.py`, tests in `tools/tests`).
+The farm, Laser and the shared look have their own tests, run from the repository root with Node 22:
+
+```sh
+(cd ui && npm ci && npm test)                        # the shared look
+(cd farm/web && npm ci && npm test)                  # the farm's web app
+(cd farm/control-plane && npm install && npm test)   # the farm's control plane
+(cd laser && npm ci && npm test)                     # OpenPrintHQ Laser
+(cd farm/control-plane/orcaslicer-addon && python3 -I -m unittest discover -s tests)
+```
+
+The control plane's signing tests also want `OPHQ_AGENT_SRC` set to a copy of the connector agent, as CI fetches it
+(see the `farm-control-plane` job).
+
+CI (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+
+| Job | What it checks |
+|---|---|
+| `backend` | The backend tests in the `python:3.12-slim` image (with `libxml2` and `libxslt1.1`) |
+| `frontend` | `npm run build` in `frontend/` |
+| `screens` | Every page of a throwaway hub at 1920 x 1080 and 1280 x 860, with Playwright (`frontend/tests`) |
+| `ui` | `npm test` in `ui/` |
+| `farm-web` | The farm web app's tests, and its build at the site root and under `/apps/farm` |
+| `farm-control-plane` | A syntax check and the control plane's tests |
+| `farm-orcaslicer-addon` | The OrcaSlicer add-on's tests |
+| `farm-images` | Builds the farm's web, control-plane and router images (not pushed) |
+| `laser` | Laser's tests, its build, and its image served under `/apps/laser` |
+| `hub-image` | Builds the hub image from the repository root (not pushed) |
+| `secrets` | A gitleaks scan of the tree and of the new commits |
+| `provenance` | `python tools/check_provenance.py` on the new commits, and its tests in `tools/tests` |
+
+`name-check` (`.github/workflows/name-check.yml`) fails where the product's old name is still written; run
+`python3 tools/name_check.py` before you push.
 
 Install the pre-commit hooks so secrets are caught before they reach a commit:
 

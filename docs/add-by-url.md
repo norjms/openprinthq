@@ -13,8 +13,9 @@ Tests: `backend/tests/test_url_import.py` with recorded answers in `backend/test
 Into the hub catalogue, exactly like the MakerWorld/Printables/Thingiverse imports that already existed: a `model`
 row (code `<site prefix>-<site id>`, `source_platform`, `source_ext_id`, `source_url`), its photos, a draft
 `product` (never live until the license allows and you set it live), and the files copied into the model's folder
-in the shared Manyfold library (`/srv/library`, Manyfold `/libraries/artisan`) followed by a Manyfold rescan. So
-the files show up in Manyfold for reslicing without a second store.
+in the shared Manyfold library (`HUB_LIBRARY_ROOT`, `/srv/library` by default; Manyfold sees it at the team's
+Manyfold library path) followed by a Manyfold rescan. So the files show up in Manyfold for reslicing without a
+second store.
 
 Not into the OpenPrintHQ engine's library: the hub hands print-ready files to the farm through its existing
 paths (slicing, `farm.mirror_model`), and imported source models are not print-ready.

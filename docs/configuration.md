@@ -85,6 +85,12 @@ host name, for example `define('ARTISAN_HUB_HOST', 'hub.example.com');`.
 | `HUB_RS_USER` | empty | API user. |
 | `HUB_RS_KEY` | empty | *Secret.* API key. |
 
+## Model library
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HUB_MODELS_URL` | empty | Address of the model library app (gyroidhub, at `/apps/models/` under the hub's name in an OpenPrintHQ installation), which browses the hub's library with a 3D view. The hub links to it from its menu and from each model. Empty means no link. |
+
 ## Manyfold
 
 | Variable | Default | Meaning |
@@ -146,6 +152,12 @@ Teams connect AI providers under **Connections**: a local Ollama server, OpenAI 
 | `HUB_ALERT_TO` | empty | Where alerts go, comma list. |
 
 Push alerts (ntfy, Telegram) are set per team in the UI.
+
+## Phone app notifications
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HUB_PUSH_RELAY_URL` | empty | The push relay that passes sealed alerts to Apple and Google (`docs/push.md`), used when a team has not set its own relay address. Empty means none. |
 
 ## Look
 

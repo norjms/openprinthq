@@ -10,6 +10,10 @@ connections on your network.
 
 Each site you run a Cloud Client on is called a **connector**.
 
+The Cloud Client's own repository, `norjms/openprinthq-cloud-client`, is archived. The connector's side in the
+control plane is still here, and CI checks its command signing against the last connector agent released there
+(the `farm-control-plane` job).
+
 ---
 
 ## Quick start

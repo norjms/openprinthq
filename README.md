@@ -16,6 +16,8 @@ Licence: [GNU AGPL-3.0](LICENSE).
 | `laser/` | OpenPrintHQ Laser, the Laser Crafting tools at `/apps/laser` |
 | `ui/` | The shared look of every OpenPrintHQ app (MIT, `ui/LICENSE`); released as `ui-vX.Y.Z` tags |
 
+Each of `farm/`, `laser/` and `ui/` has its own README.
+
 The farm, Laser and the shared look had repositories of their own until November 2026 (`norjms/openprinthq-farm`,
 `norjms/openprinthq-laser`, `norjms/openprinthq-ui`, now archived); their histories are kept here. The print engine
 stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambuddy.
