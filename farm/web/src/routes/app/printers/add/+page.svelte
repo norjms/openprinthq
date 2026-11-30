@@ -7,11 +7,13 @@
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
   import { prettyModel } from '$lib/models.js';
+  import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '$lib/subnet.js';
 
   // Connection-type field sets (engine printer_capabilities.py is authoritative).
   const F = {
     name: { key: 'name', label: 'Display name', type: 'text', required: true, ph: 'Voron 2.4 #1' },
-    ip: { key: 'ip_address', label: 'IP address', type: 'text', required: true, ph: '192.0.2.50' },
+    // Placeholder follows the scan subnet (see ipHint below).
+    ip: { key: 'ip_address', label: 'IP address', type: 'text', required: true, ph: '192.168.1.50' },
     serial: { key: 'serial_number', label: 'Serial number', type: 'text', required: true, ph: '01P00A' },
     access: { key: 'access_code', label: 'Access code', type: 'text', required: true, ph: 'LAN access code' },
     port: { key: 'moonraker_port', label: 'Moonraker port', type: 'number', def: 7125 },
@@ -75,6 +77,9 @@
     finally { catalogLoading = false; }
     try { deploymentMode = (await api.pubConfig()).deployment_mode || 'both'; } catch { /* */ }
     try { const cs = await api.connectors(); connectors = Array.isArray(cs) ? cs : (cs?.items || []); } catch { /* */ }
+    // Start the scan box and IP hint on the network the farm's printers are on.
+    try { existing = printerList(await api.printers()); } catch { /* keep the first-install default */ }
+    if (!subnetTouched) subnet = defaultSubnet(existing);
     // Deep-link from the Connectors "Scan LAN → Add" flow.
     try {
       const q = new URLSearchParams(window.location.search);
@@ -146,7 +151,10 @@
   let err = $state(null);
 
   // ---- network discovery ----
-  let subnet = $state('192.0.2.0/24');
+  // First install: 192.168.1.0/24. Once printers exist, the first listed printer's /24 (set in onMount).
+  let subnet = $state(FIRST_INSTALL_SUBNET);
+  let subnetTouched = $state(false);   // the user typed their own; don't overwrite it
+  const ipHint = $derived(exampleIp(subnet));
   let scanning = $state(false);
   let scanProgress = $state({ scanned: 0, total: 0 });
   let discovered = $state([]);
@@ -167,7 +175,7 @@
   async function loadLink() {
     if (linkChecked) return;
     linkChecked = true;
-    try { existing = await api.printers() || []; } catch { /* keep prior */ }
+    try { existing = printerList(await api.printers()); } catch { /* keep prior */ }
     try { const r = await api.linkPrinters(); linkAll = r?.enabled ? (r.printers || []) : []; } catch { linkAll = []; }
   }
   const linkFound = $derived(
@@ -230,7 +238,7 @@
     scanning = true; scanErr = null; discovered = []; scanned = false; hiddenCount = 0;
     scanProgress = { scanned: 0, total: 0 };
     try {
-      try { existing = await api.printers() || []; } catch { /* keep prior */ }
+      try { existing = printerList(await api.printers()); } catch { /* keep prior */ }
       await (klip ? api.discoverKlipperScan(subnet, 1.5) : api.discoverScan(subnet, 1.5));
       for (let i = 0; i < 40; i++) {
         await sleep(1500);
@@ -257,7 +265,7 @@
     if (!siteConnectorId) return;
     siteScanning = true; siteScanMsg = ''; scanErr = null; discovered = []; scanned = false; hiddenCount = 0;
     try {
-      try { existing = await api.printers() || []; } catch { /* */ }
+      try { existing = printerList(await api.printers()); } catch { /* */ }
       const r = await api.discoverConnector(Number(siteConnectorId), 8000);
       if (!r.connector_online) { siteScanMsg = 'That site’s connector is offline, start the Cloud Client there, then scan again.'; }
       else {
@@ -453,7 +461,7 @@
           <p class="muted tiny">Scans your subnet for Bambu printers in LAN mode and fills in the IP, serial &amp; model, you just add the access code.</p>
         {/if}
         <div class="scanrow">
-          <input class="input" bind:value={subnet} placeholder="192.0.2.0/24" aria-label="Subnet to scan" />
+          <input class="input" bind:value={subnet} oninput={() => (subnetTouched = true)} placeholder={FIRST_INSTALL_SUBNET} aria-label="Subnet to scan" />
           <button type="button" class="btn btn-primary btn-sm" onclick={scan} disabled={scanning}>
             {scanning ? 'Scanning' : 'Scan'}
           </button>
@@ -504,7 +512,7 @@
       <div class="field">
         <label for={f.key}>{f.label}{f.required ? ' *' : ''}</label>
         <input id={f.key} class="input" type={f.type}
-               placeholder={f.key === 'name' ? (selected.ex || f.ph || '') : (f.ph || '')}
+               placeholder={f.key === 'name' ? (selected.ex || f.ph || '') : f.key === 'ip_address' ? ipHint : (f.ph || '')}
                required={f.required} bind:value={values[f.key]} />
       </div>
     {/each}

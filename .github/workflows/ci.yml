@@ -121,6 +121,9 @@ jobs:
       - name: Install
         working-directory: farm/web
         run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        working-directory: farm/web
+        run: npm test
       - name: Build (at the site root)
         working-directory: farm/web
         run: npm run build
