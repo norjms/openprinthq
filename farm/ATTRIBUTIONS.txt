@@ -28,8 +28,10 @@ OrcaSlicer — https://github.com/SoftFever/OrcaSlicer
     • BambuStudio  — Copyright (C) Bambu Lab — AGPL-3.0
     • PrusaSlicer  — Copyright (C) Prusa Research — AGPL-3.0
     • Slic3r       — Copyright (C) Alessandro Ranellucci and contributors — AGPL-3.0
-  OpenPrintHQ Farm runs the official Linux release, unmodified, at the version
-  named in slicer/orcaslicer.env.
+  OpenPrintHQ Farm runs the Linux release named in slicer/orcaslicer.env: the
+  official release, or a modified build from James Norman's fork
+  (https://github.com/norjms/OrcaSlicer, AGPL-3.0) whose source is that fork at
+  the release's tag.
 orca-slicer-api — https://github.com/maziggy/orca-slicer-api
   Copyright (C) AFKFelix, maziggy and contributors. Licensed AGPL-3.0. HTTP
   wrapper used to run OrcaSlicer as a sidecar service, built by slicer/Dockerfile.

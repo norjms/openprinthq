@@ -1,10 +1,11 @@
 """Slice a 20 mm cube with a built slicing-service image, as is done before publishing it.
 
 Starts nothing itself: point it at a running container. It takes OrcaSlicer's own Bambu Lab X1 Carbon
-profiles from the same OrcaSlicer release, flattened the way the farm's engine sends profiles, and checks the
+profiles from the same OrcaSlicer source the image was built from, flattened the way the farm's engine sends profiles, and checks the
 answer is G-code that this version of OrcaSlicer wrote.
 
   python3 slicer/smoke.py http://localhost:3000 2.5.0
+  python3 slicer/smoke.py http://localhost:3000 2.6.0 norjms/OrcaSlicer@v2.6.0-h3c-c531ebc   (a fork's release)
 """
 
 import json
@@ -13,7 +14,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-PROFILES = "https://raw.githubusercontent.com/OrcaSlicer/OrcaSlicer/v{version}/resources/profiles/BBL/"
+PROFILES = "https://raw.githubusercontent.com/{source}/resources/profiles/BBL/"
 CHOSEN = (
     ("machine", "Bambu Lab X1 Carbon 0.4 nozzle", "printerProfile"),
     ("process", "0.20mm Standard @BBL X1C", "presetProfile"),
@@ -34,10 +35,10 @@ def cube(size: int = 20) -> bytes:
     return ("\n".join(out + ["endsolid cube"]) + "\n").encode()
 
 
-def profile(version: str, kind: str, name: str) -> dict:
-    url = PROFILES.format(version=version) + kind + "/" + urllib.parse.quote(name) + ".json"
+def profile(source: str, kind: str, name: str) -> dict:
+    url = PROFILES.format(source=source) + kind + "/" + urllib.parse.quote(name) + ".json"
     data = json.load(urllib.request.urlopen(url, timeout=30))
-    base = profile(version, kind, data["inherits"]) if data.get("inherits") else {}
+    base = profile(source, kind, data["inherits"]) if data.get("inherits") else {}
     merged = {**base, **data}
     merged.pop("inherits", None)
     merged.pop("instantiation", None)
@@ -45,11 +46,14 @@ def profile(version: str, kind: str, name: str) -> dict:
     return merged
 
 
-def main(service: str, version: str) -> int:
+def main(service: str, version: str, release: str = "") -> int:
+    # owner/repo@ref of the source the profiles come from: OrcaSlicer's own tag for the version by default.
+    repo, _, ref = (release or f"OrcaSlicer/OrcaSlicer@v{version}").partition("@")
+    source = f"{repo}/{ref}"
     boundary = uuid.uuid4().hex
     parts = [("file", "cube.stl", "model/stl", cube())]
     for kind, name, field in CHOSEN:
-        parts.append((field, field + ".json", "application/json", json.dumps(profile(version, kind, name)).encode()))
+        parts.append((field, field + ".json", "application/json", json.dumps(profile(source, kind, name)).encode()))
     body = b""
     for field, filename, ctype, payload in parts:
         body += (
@@ -73,4 +77,4 @@ def main(service: str, version: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    sys.exit(main(*sys.argv[1:4]))
