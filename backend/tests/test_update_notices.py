@@ -18,6 +18,14 @@ def _key(name, scopes=("read", "write", "admin")):
     return raw, kid
 
 
+@pytest.fixture(autouse=True)
+def _outside_quiet_hours(monkeypatch):
+    """The default alert rules keep non-urgent alerts quiet from 22:00 to 07:00 Chicago time, so these
+    tests failed whenever CI ran then. Pin the clock's verdict; quiet hours have their own test."""
+    from app.services import alerts
+    monkeypatch.setattr(alerts, "quiet_now", lambda r, at=None: False)
+
+
 @pytest.fixture
 def installer():
     from app.db import session_scope
