@@ -10,6 +10,7 @@
   import { api } from '$lib/api';
   import SlotEditModal from '$lib/components/SlotEditModal.svelte';
   import { nozzleType } from '$lib/models.js';
+  import { filamentUnits, filamentExternals } from '$lib/filamentSlots.js';
 
   let {
     printerId, status = null, isBambu = true, refresh = () => {}
@@ -20,65 +21,11 @@
 
   let tab = $state('filament');
 
-  // ---- units --------------------------------------------------------------
-  const hex = (c) => {
-    const s = String(c || '').slice(0, 6);
-    return /^[0-9a-f]{6}$/i.test(s) ? '#' + s : '';
-  };
-  const LETTERS = ['A', 'B', 'C', 'D'];
-
-  function sideOf(u) {
-    const m = st.ams_extruder_map || {};
-    const e = m[String(u.id)] ?? m[u.id];
-    return e === 0 ? 'R' : e === 1 ? 'L' : '';
-  }
-
-  const units = $derived.by(() =>
-    (st.ams || []).map((u, i) => {
-      const mt = String(u.module_type || '').toLowerCase();
-      return {
-        id: u.id,
-        letter: LETTERS[i] || String(i + 1),
-        label: (u.is_ams_ht ? 'HT' : 'AMS') + '-' + (LETTERS[i] || i + 1),
-        side: sideOf(u),
-        humidity: (u.humidity != null && u.humidity !== '') ? Number(u.humidity) : null,
-        temp: (u.temp != null && u.temp !== '') ? Number(u.temp) : null,
-        canDry: !!st.supports_drying && (u.is_ams_ht || ['n3f', 'n3s'].includes(mt)),
-        drying: (Number(u.dry_status) || 0) !== 0,
-        dryFilament: u.dry_filament || '',
-        dryTarget: u.dry_target_temp || null,
-        slots: (u.tray || []).map((t, j) => ({
-          n: j + 1,
-          code: `${LETTERS[i] || i + 1}${j + 1}`,
-          amsId: u.id,
-          trayIdx: j,
-          trayId: u.id * 4 + j,
-          type: t?.tray_type || '',
-          color: hex(t?.tray_color),
-          remain: (t?.remain != null && t.remain >= 0) ? t.remain : null,
-          empty: !t?.tray_type,
-          active: st.tray_now === u.id * 4 + j,
-          raw: t || {}
-        }))
-      };
-    })
-  );
-
-  // External spools sit alongside the units, same card shape, one slot.
-  const externals = $derived.by(() => {
-    const arr = Array.isArray(st.vt_tray) ? st.vt_tray : (st.vt_tray ? [st.vt_tray] : []);
-    const dual = (st.nozzles?.length || 0) > 1;
-    return arr.map((t, i) => ({
-      n: i + 1,
-      code: dual ? (i === 0 ? 'Ext-L' : 'Ext-R') : 'Ext',
-      trayId: i === 0 ? 254 : 255,
-      type: t?.tray_type || '',
-      color: hex(t?.tray_color),
-      remain: (t?.remain != null && t.remain >= 0) ? t.remain : null,
-      empty: !t?.tray_type,
-      active: st.tray_now === (i === 0 ? 254 : 255)
-    }));
-  });
+  // ---- units ------------------------------------------------------------
+  // Tray ids and slot codes come from $lib/filamentSlots, which numbers them as
+  // Bambu Studio and the engine do (rack AMS, AMS-HT, per-hotend inputs).
+  const units = $derived(filamentUnits(st));
+  const externals = $derived(filamentExternals(st));
 
   const hasAnything = $derived(units.length > 0 || externals.length > 0);
 
