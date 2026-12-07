@@ -88,3 +88,30 @@ def test_apps_04_the_owner_gives_an_app_on_people(orca, real_auth):  # noqa: F81
     assert hub.put(f"/api/platform/users/{orca['member']}/apps/orcaslicer", json={"allowed": True}).status_code == 404
     # Only the hub's owner.
     assert as_user(orca["member"]).get("/api/platform/apps").status_code == 403
+
+
+@pytest.fixture
+def keep_files():
+    saved = _get("desktop_files")
+    _set(desktop_files=None)
+    yield
+    _set(**saved)
+
+
+def test_apps_05_files_between_computers_and_the_desktops(client, keep_files):
+    """APPS-05: what may move between people's computers and the desktops is the owner's choice, kept by the hub
+    for whoever runs the desktops; none until chosen, then one of four, with the desktop settings it means."""
+    got = client.get("/api/apps/v1/files", headers=_key()).json()
+    assert got["files"] is None and got["env"] is None and got["can_change"] is True
+    assert [c["id"] for c in got["choices"]] == ["both", "download", "upload", "off"]
+    r = client.put("/api/apps/v1/files", headers=_key(), json={"files": "download"})
+    assert r.status_code == 200, r.text
+    assert r.json()["files"] == "download"
+    assert r.json()["env"] == {"SELKIES_FILE_TRANSFERS": "download", "SELKIES_UI_SIDEBAR_SHOW_FILES": "true"}
+    off = client.put("/api/apps/v1/files", headers=_key(), json={"files": "off"}).json()
+    assert off["env"] == {"SELKIES_FILE_TRANSFERS": "", "SELKIES_UI_SIDEBAR_SHOW_FILES": "false"}
+    both = client.put("/api/apps/v1/files", headers=_key(), json={"files": "both"}).json()
+    assert both["env"]["SELKIES_FILE_TRANSFERS"] == "upload,download"
+    assert client.put("/api/apps/v1/files", headers=_key(), json={"files": "sometimes"}).status_code == 422
+    assert client.put("/api/apps/v1/files", headers=_key(scopes=("read",)), json={"files": "off"}).status_code == 403
+    assert client.get("/api/apps/v1/files", headers=_key(scopes=("read",))).json()["files"] == "both"

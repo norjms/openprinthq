@@ -36,3 +36,33 @@ the rest of the machine) and wake it when someone does.
 The hub's owners always may. Anyone else may when they are in the app's group in the hub's user directory,
 `<id>-users`, which the owner turns on or off per person on People (`GET /api/platform/apps`,
 `PUT /api/platform/users/{id}/apps/{app}`, each change logged). OrcaSlicer keeps its own switch and endpoints.
+
+## Files
+
+Each desktop has a file panel (the sidebar of the desktop's page, or files dropped onto it) that moves files
+between the computer someone is using and the desktop's `Files` folder. What it may do is the owner's choice, kept
+by the hub: Settings, Shop and crafts, "Files in the desktop apps".
+
+`GET /api/apps/v1/files` returns it to anyone signed in, and `PUT /api/apps/v1/files` changes it, with the same
+permission as the apps:
+
+```json
+{"files": "both"}
+```
+
+`files` is `both` (upload and download), `download`, `upload` or `off`, or `null` until someone chooses, when the
+desktops keep what they were started with. The answer also carries `env`, the desktop image's settings that choice
+means, for whoever runs the desktops:
+
+| Choice | `SELKIES_FILE_TRANSFERS` | `SELKIES_UI_SIDEBAR_SHOW_FILES` |
+|---|---|---|
+| `both` | `upload,download` | `true` |
+| `download` | `download` | `true` |
+| `upload` | `upload` | `true` |
+| `off` | (empty) | `false` |
+
+Set both whatever the choice: with `HARDEN_DESKTOP=true`, the image turns file transfers off unless
+`SELKIES_FILE_TRANSFERS` is set. The OpenPrintHQ installer asks this when it installs the desktops, tells the hub
+its answer, and from then on reads the hub's choice and sets the desktops to match within a minute: the shared
+desktop is started again with it, and each person's desktop takes it at its next start. Running the desktops by
+hand, set the two values yourself.

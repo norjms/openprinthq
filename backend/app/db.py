@@ -126,6 +126,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (22, "ALTER TABLE membership ADD COLUMN IF NOT EXISTS printers json"),
     (23, "ALTER TABLE installation ADD COLUMN IF NOT EXISTS crafts json"),
     (24, "ALTER TABLE installation ADD COLUMN IF NOT EXISTS apps json"),
+    (25, "ALTER TABLE installation ADD COLUMN IF NOT EXISTS desktop_files varchar(12)"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001
