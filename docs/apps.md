@@ -63,6 +63,7 @@ means, for whoever runs the desktops:
 
 Set both whatever the choice: with `HARDEN_DESKTOP=true`, the image turns file transfers off unless
 `SELKIES_FILE_TRANSFERS` is set. The OpenPrintHQ installer asks this when it installs the desktops, tells the hub
-its answer, and from then on reads the hub's choice and sets the desktops to match within a minute: the shared
-desktop is started again with it, and each person's desktop takes it at its next start. Running the desktops by
-hand, set the two values yourself.
+its answer, and from then on reads the hub's choice every minute and sets the desktops to match. A change takes a
+few minutes to apply, and Settings says so: the shared desktops are started again with it (anyone working in one
+should save first), and each person's desktop takes it at its next start. Running the desktops by hand, set the
+two values yourself.

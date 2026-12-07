@@ -28,12 +28,15 @@
   // desktops by whoever runs them.
   let deskFiles = $state(null);
   let hasApps = $state(false);
+  // Set when the owner changes it here: the desktops take a few minutes to follow (docs/apps.md, Files).
+  let filesSaved = $state(false);
   async function loadFiles() {
     try { hasApps = (await api.get('/api/apps/v1')).apps.length > 0; deskFiles = await api.get('/api/apps/v1/files'); } catch { deskFiles = null; }
   }
   async function setFiles(v) {
     if (v === deskFiles.files) return;
-    deskFiles = await attempt(() => api.put('/api/apps/v1/files', { files: v }), 'Saved. The desktops change within a minute');
+    deskFiles = await attempt(() => api.put('/api/apps/v1/files', { files: v }), 'Saved. It takes a few minutes to reach the desktops');
+    filesSaved = true;
   }
   // The shop's own logo (docs/brand.md): the phone app draws it in place of the OpenPrintHQ wordmark.
   let logo = $state(null);
@@ -153,9 +156,10 @@
             </label>
           {/each}
         </div>
+        {#if filesSaved}<p class="panel" role="status" data-testid="desktop-files-applying" style="padding:10px 16px;margin-top:10px">Saved. It takes a few minutes to reach the desktops. The shared desktops restart to pick it up, so anyone working in one should save their work, then reload the desktop's page once it is back.</p>{/if}
         {#if !deskFiles.files}<p class="ah-muted">Not chosen yet: the desktops keep what they were started with.</p>{/if}
         {#if !deskFiles.can_change}<p class="ah-muted">Only the hub owner or an admin of the first team can change this.</p>{/if}
-        <p class="ah-muted">The OpenPrintHQ installer sets the desktops to match within a minute: the shared desktop restarts, and each person's own desktop takes it the next time it starts. Running the desktops yourself, set {#if deskFiles.env}<code>SELKIES_FILE_TRANSFERS={deskFiles.env.SELKIES_FILE_TRANSFERS || '""'}</code> and <code>SELKIES_UI_SIDEBAR_SHOW_FILES={deskFiles.env.SELKIES_UI_SIDEBAR_SHOW_FILES}</code>{:else}<code>SELKIES_FILE_TRANSFERS</code> and <code>SELKIES_UI_SIDEBAR_SHOW_FILES</code>{/if} on them.</p>
+        <p class="ah-muted">A change takes a few minutes to apply. The OpenPrintHQ installer checks for it every minute, then restarts the shared desktops with it, which takes a minute or two more; anyone working in one should save first. Each person's own desktop takes it the next time it starts. Running the desktops yourself, set {#if deskFiles.env}<code>SELKIES_FILE_TRANSFERS={deskFiles.env.SELKIES_FILE_TRANSFERS || '""'}</code> and <code>SELKIES_UI_SIDEBAR_SHOW_FILES={deskFiles.env.SELKIES_UI_SIDEBAR_SHOW_FILES}</code>{:else}<code>SELKIES_FILE_TRANSFERS</code> and <code>SELKIES_UI_SIDEBAR_SHOW_FILES</code>{/if} on them.</p>
       </section>
     {/if}
   {/if}
