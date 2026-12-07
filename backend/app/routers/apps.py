@@ -4,6 +4,8 @@ Anyone signed in may read them. The installer sets them, with its key: the hub o
 the installation's first team, as for the crafts.
 """
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -68,3 +70,40 @@ def put_apps(body: AppsIn, p=Depends(current), db: Session = Depends(get_db)) ->
     db.commit()
     installation.forget()
     return _answer(p)
+
+
+class FilesOut(BaseModel):
+    # None until the owner (or the installer, from its own question) chooses: the desktops keep what they have.
+    files: Literal["both", "download", "upload", "off"] | None
+    choices: list[dict]
+    env: dict[str, str] | None
+    can_change: bool
+
+
+class FilesIn(BaseModel):
+    files: Literal["both", "download", "upload", "off"]
+
+
+def _files_answer(p: dict) -> FilesOut:
+    value = apps.files()
+    return FilesOut(files=value, choices=[{"id": k, "label": v} for k, v in apps.FILES_LABELS.items()],
+                    env=apps.files_env(value) if value else None, can_change=may_change(p))
+
+
+@router.get("/v1/files", response_model=FilesOut)
+def get_files(p=Depends(current)) -> FilesOut:
+    """What may move between people's computers and the desktops (docs/apps.md, Files)."""
+    return _files_answer(p)
+
+
+@router.put("/v1/files", response_model=FilesOut)
+def put_files(body: FilesIn, p=Depends(current), db: Session = Depends(get_db)) -> FilesOut:
+    if not may_change(p):
+        raise HTTPException(403, "only the hub owner or an admin of the first team can change this")
+    row = db.get(Installation, 1)
+    if row is None:
+        raise HTTPException(503, "the hub is still starting; try again in a moment")
+    row.desktop_files = body.files
+    db.commit()
+    installation.forget()
+    return _files_answer(p)

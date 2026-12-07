@@ -56,3 +56,29 @@ def registered() -> list[dict]:
 def group(app_id: str) -> str:
     """The app's group in the hub's user directory: who besides the hub's owners may open it."""
     return f"{app_id}-users"
+
+
+# What may move between people's computers and the desktops, through the desktop's file panel (docs/apps.md,
+# Files). Kept by the hub, as the owner's choice; whoever runs the desktops (the installer) reads it and sets
+# the desktops to match. None until someone chooses: the desktops then keep what they were started with.
+FILES = ("both", "download", "upload", "off")
+FILES_LABELS = {
+    "both": "Upload and download",
+    "download": "Download only",
+    "upload": "Upload only",
+    "off": "Off",
+}
+
+
+def files() -> str | None:
+    """The choice for the desktops' file panel, or None when none has been made."""
+    from .installation import state
+    value = state().get("desktop_files")
+    return value if value in FILES else None
+
+
+def files_env(value: str) -> dict[str, str]:
+    """The desktop image's settings for a choice (linuxserver.io's Selkies desktops): what someone running the
+    desktops by hand sets."""
+    allowed = {"both": "upload,download", "download": "download", "upload": "upload", "off": ""}[value]
+    return {"SELKIES_FILE_TRANSFERS": allowed, "SELKIES_UI_SIDEBAR_SHOW_FILES": "false" if value == "off" else "true"}

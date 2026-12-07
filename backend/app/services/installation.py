@@ -57,8 +57,9 @@ def _now() -> datetime:
 
 
 def state() -> dict:
-    """{"farm", "farm_source", "setup_complete", "crafts", "apps"} for the installation, cached for a few seconds.
-    crafts is the optional crafts that are on (services.crafts); apps the desktop apps it runs (services.apps)."""
+    """{"farm", "farm_source", "setup_complete", "crafts", "apps", "desktop_files"} for the installation, cached for a
+    few seconds. crafts is the optional crafts that are on (services.crafts); apps the desktop apps it runs and
+    desktop_files what may move between people's computers and those desktops (services.apps)."""
     t = time.time()
     with _lock:
         hit = _cache.get("state")
@@ -72,7 +73,8 @@ def state() -> dict:
         st = {"farm": row.farm if row else None, "farm_source": row.farm_source if row else None,
               "setup_complete": bool(row and row.setup_completed_at),
               "crafts": list(row.crafts or []) if row else [],
-              "apps": list(row.apps or []) if row else []}
+              "apps": list(row.apps or []) if row else [],
+              "desktop_files": row.desktop_files if row else None}
     finally:
         s.close()
     # Cache only settled states. "Not chosen yet" ends at setup, which runs in one process; the others must

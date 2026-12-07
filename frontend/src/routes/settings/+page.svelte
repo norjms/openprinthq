@@ -24,6 +24,17 @@
   let mwBusy = $state(false);
   let crafts = $state(null);
   async function loadCrafts() { try { crafts = await api.get('/api/crafts/v1'); } catch { crafts = null; } }
+  // What may move between people's computers and the desktop apps (docs/apps.md, Files): kept here, set on the
+  // desktops by whoever runs them.
+  let deskFiles = $state(null);
+  let hasApps = $state(false);
+  async function loadFiles() {
+    try { hasApps = (await api.get('/api/apps/v1')).apps.length > 0; deskFiles = await api.get('/api/apps/v1/files'); } catch { deskFiles = null; }
+  }
+  async function setFiles(v) {
+    if (v === deskFiles.files) return;
+    deskFiles = await attempt(() => api.put('/api/apps/v1/files', { files: v }), 'Saved. The desktops change within a minute');
+  }
   // The shop's own logo (docs/brand.md): the phone app draws it in place of the OpenPrintHQ wordmark.
   let logo = $state(null);
   async function loadLogo() { try { logo = (await api.get('/api/brand/v1')).wordmark; } catch { logo = null; } }
@@ -80,7 +91,7 @@
   async function loadBl() { bl = await api.get('/api/import-blocklist'); }
   async function unblock(code) { bl = await attempt(() => api.post('/api/import-blocklist/remove', { code }), `${code} can be imported again`); }
   async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking every MakerWorld model license; you get an email if any changed'); }
-  onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); });
+  onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); });
   async function matchAll() { await attempt(() => api.post('/api/filaments/match-all'), 'Matching every model in the background'); }
   async function save() { s = await attempt(() => api.put('/api/settings', s), 'Saved'); }
   async function mk() { const r = await attempt(() => api.post('/api/keys', { name: newKey || 'client' })); created = r.key; createdNote = ''; newKey = ''; load(); }
@@ -129,6 +140,24 @@
         {#if !crafts.can_change}<p class="ah-muted">Only the hub owner or an admin of the first team can change the crafts.</p>{/if}
       {/if}
     </section>
+    {#if deskFiles && (hasApps || deskFiles.files)}
+      <section class="ah-glass ah-card" id="desktop-files">
+        <h2 class="ah-card-title">Files in the desktop apps</h2>
+        <p class="ah-muted" style="margin-top:-6px">Everyone's. Whether people can move files between their own computer and OrcaSlicer and the other desktop apps, through the desktop's file panel or by dropping a file onto it. Uploads land in the desktop's Files folder, where File, Open finds them.</p>
+        <div style="display:grid;gap:10px" role="radiogroup" aria-label="Files in the desktop apps">
+          {#each deskFiles.choices as c (c.id)}
+            <label class="panel ah-kv" style="padding:12px 16px;cursor:pointer">
+              <div><div style="font-weight:600">{c.label}{#if c.id === 'both'} <span class="ah-muted" style="font-weight:400">(recommended)</span>{/if}</div>
+                <div class="ah-muted">{({ both: 'Bring models in from your computer and take sliced files or exports back out.', download: 'Take files out of the desktop, but not bring any in.', upload: 'Bring files in from your computer, but not take any out.', off: 'No file panel. Files reach the desktop only from the hub: the model library and Open in OrcaSlicer.' })[c.id]}</div></div>
+              <input type="radio" name="desktop-files" value={c.id} checked={deskFiles.files === c.id} disabled={!deskFiles.can_change} onchange={() => setFiles(c.id)} />
+            </label>
+          {/each}
+        </div>
+        {#if !deskFiles.files}<p class="ah-muted">Not chosen yet: the desktops keep what they were started with.</p>{/if}
+        {#if !deskFiles.can_change}<p class="ah-muted">Only the hub owner or an admin of the first team can change this.</p>{/if}
+        <p class="ah-muted">The OpenPrintHQ installer sets the desktops to match within a minute: the shared desktop restarts, and each person's own desktop takes it the next time it starts. Running the desktops yourself, set {#if deskFiles.env}<code>SELKIES_FILE_TRANSFERS={deskFiles.env.SELKIES_FILE_TRANSFERS || '""'}</code> and <code>SELKIES_UI_SIDEBAR_SHOW_FILES={deskFiles.env.SELKIES_UI_SIDEBAR_SHOW_FILES}</code>{:else}<code>SELKIES_FILE_TRANSFERS</code> and <code>SELKIES_UI_SIDEBAR_SHOW_FILES</code>{/if} on them.</p>
+      </section>
+    {/if}
   {/if}
 
   {#if tab === 'general'}

@@ -565,6 +565,7 @@ class Installation(Base):
     installer_key_id: Mapped[int | None] = mapped_column(Integer)      # the API key setup minted (password links)
     crafts: Mapped[list | None] = mapped_column(JSON)                   # optional crafts that are on (services.crafts)
     apps: Mapped[list | None] = mapped_column(JSON)                     # desktop apps the installer runs (services.apps)
+    desktop_files: Mapped[str | None] = mapped_column(String(12))       # files between computers and the desktops (services.apps)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
