@@ -233,3 +233,89 @@ test('an MJPEG camera stream is passed through as a stream; other answers are no
   assert.equal(c.isLiveStream('image/jpeg'), false);
   assert.equal(c.isLiveStream(null), false);
 });
+
+// A Klipper printer's network, stubbed: Moonraker's webcam list and what each camera URL answers.
+function klipperNet(webcams, answers) {
+  const seen = [];
+  return {
+    seen,
+    fetch: async (url) => {
+      const u = String(url);
+      if (u.endsWith('/server/webcams/list')) return Response.json({ result: { webcams } });
+      seen.push(u);
+      const type = answers[u];
+      if (!type) return new Response('not found', { status: 404 });
+      return new Response('x', { status: 200, headers: { 'content-type': type } });
+    }
+  };
+}
+
+const MJPEG = 'multipart/x-mixed-replace; boundary=frame';
+const PAXX = [{ name: 'case', enabled: true, service: 'webrtc-camerastreamer',
+  stream_url: '/webcam/webrtc', snapshot_url: '/webcam/snapshot.jpg' }];
+
+test('a Klipper webcam is tried at the usual stream names beside its snapshot and stream', () => {
+  assert.deepEqual(c.streamCandidates('http://192.0.2.58/webcam/webrtc', 'http://192.0.2.58/webcam/snapshot.jpg'), [
+    'http://192.0.2.58/webcam/webrtc',
+    'http://192.0.2.58/webcam/stream.mjpg', 'http://192.0.2.58/webcam/stream', 'http://192.0.2.58/webcam/?action=stream']);
+  assert.deepEqual(c.streamCandidates('http://192.0.2.20/webcam/?action=stream', 'http://192.0.2.20/webcam/?action=snapshot').slice(0, 2),
+    ['http://192.0.2.20/webcam/?action=stream', 'http://192.0.2.20/webcam/stream.mjpg']);
+});
+
+test('a WebRTC-listed Klipper webcam plays its MJPEG stream; the answer is kept for a while', async () => {
+  const realFetch = globalThis.fetch;
+  const net = klipperNet(PAXX, {
+    'http://192.0.2.58/webcam/webrtc': 'text/html',
+    'http://192.0.2.58/webcam/stream.mjpg': MJPEG,
+  });
+  globalThis.fetch = net.fetch;
+  c.forgetStreamProbes();
+  try {
+    const p = { connection_type: 'klipper', ip_address: '192.0.2.58' };
+    assert.equal(await c.klipperLiveSource(p, PAXX), 'http://192.0.2.58/webcam/stream.mjpg');
+    const n = net.seen.length;
+    assert.equal(await c.klipperLiveSource(p, PAXX), 'http://192.0.2.58/webcam/stream.mjpg');
+    assert.equal(net.seen.length, n, 'not checked again straight away');
+  } finally { globalThis.fetch = realFetch; c.forgetStreamProbes(); }
+});
+
+test('a Klipper webcam with no MJPEG stream keeps what Moonraker lists', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = klipperNet(PAXX, { 'http://192.0.2.59/webcam/snapshot.jpg': 'image/jpeg' }).fetch;
+  c.forgetStreamProbes();
+  try {
+    assert.equal(await c.klipperLiveSource({ connection_type: 'klipper', ip_address: '192.0.2.59' }, PAXX), null);
+    assert.equal(await c.klipperLiveSource({ connection_type: 'klipper', ip_address: '192.0.2.59' }, null), null);
+    assert.equal(await c.klipperLiveSource({ connection_type: 'klipper', ip_address: '192.0.2.59' }, [{ enabled: false, stream_url: '/s' }]), null);
+  } finally { globalThis.fetch = realFetch; c.forgetStreamProbes(); }
+});
+
+test("a Klipper printer's own camera plays its stream, and the engine's camera on the same stream is listed once", async () => {
+  const { pool } = await import('../src/db.js');
+  const realQuery = pool.query;
+  const realFetch = globalThis.fetch;
+  const u1 = { id: 9, name: 'U1', connection_type: 'klipper', ip_address: '192.0.2.58', moonraker_port: 7125,
+    external_camera_enabled: true, external_camera_type: 'mjpeg', external_camera_url: 'http://192.0.2.58/webcam/stream.mjpg' };
+  const net = klipperNet(PAXX, { 'http://192.0.2.58/webcam/stream.mjpg': MJPEG });
+  pool.query = async () => ({ rows: [] });
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/api/v1/printers/')) return Response.json([u1]);
+    if (u.endsWith('/api/v1/printers/9')) return Response.json(u1);
+    return net.fetch(url);
+  };
+  c.forgetStreamProbes();
+  try {
+    process.env.OPHQ_ENGINE_URL = 'http://openprinthq-engine:8000';
+    const ctx = { base: 'http://engine', inst: { subdomain: 'single' }, userId: 0 };
+    let list = await c.cameraList(ctx, { withSource: true });
+    assert.deepEqual(list.map((x) => [x.kind, x.stream_name, x._source]),
+      [['builtin', 'p9', 'http://192.0.2.58/webcam/stream.mjpg']]);
+    // Another camera set on the engine is still listed as its own.
+    u1.external_camera_url = 'http://192.0.2.99/cam.mjpg';
+    list = await c.cameraList(ctx, { withSource: true });
+    assert.deepEqual(list.map((x) => x.stream_name), ['p9', 'p9_ext']);
+  } finally {
+    pool.query = realQuery; globalThis.fetch = realFetch; delete process.env.OPHQ_ENGINE_URL; c.forgetStreamProbes();
+  }
+});
