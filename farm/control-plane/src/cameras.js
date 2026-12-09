@@ -5,7 +5,7 @@
 //
 //   - its built-in camera, worked out from what the engine knows about the
 //     printer: a Bambu Lab printer's RTSPS feed, a Klipper printer's Moonraker
-//     webcam, an OctoPrint webcam;
+//     webcam (its live MJPEG stream when it has one), an OctoPrint webcam;
 //   - the camera the engine itself has for it (external_camera_url), when set;
 //   - any further camera added here by URL, such as a chamber camera.
 //
@@ -110,6 +110,87 @@ export function builtinSource(p, webcams = null) {
   }
   if (type === 'octoprint') return `http://${bracket(host)}/webcam/?action=stream`;
   return null;
+}
+
+// ---- a Klipper printer's live stream -----------------------------------------
+
+// Moonraker often lists a webcam whose stream_url go2rtc cannot pull: a WebRTC player page (camera-streamer, the
+// Snapmaker U1 on Paxx firmware), or only snapshots (the U1's stock firmware). The printer usually serves a plain
+// MJPEG stream beside it, so the usual names are tried and the first that answers as one is kept. Each printer is
+// checked again after a while, so a change on the printer (new firmware) is picked up without a restart.
+const PROBE_TIMEOUT_MS = 4000;
+const PROBE_HIT_MS = 10 * 60 * 1000;
+const PROBE_MISS_MS = 60 * 1000;
+const probed = new Map(); // host and webcam list -> { url, until }
+
+/** The URL with its last path segment replaced by `name` (and its query by `query`), or null. */
+function sibling(url, name, query = '') {
+  try {
+    const u = new URL(url);
+    u.hash = '';
+    u.search = query;
+    u.pathname = u.pathname.replace(/[^/]*$/, name);
+    return u.toString();
+  } catch { return null; }
+}
+
+/**
+ * Where a Klipper webcam's MJPEG stream may be, in the order tried: the listed stream, then beside the snapshot
+ * and the listed stream, ?action=snapshot turned into ?action=stream, stream.mjpg, stream and ?action=stream.
+ */
+export function streamCandidates(streamUrl, snapshotUrl) {
+  const out = [];
+  const add = (u) => { if (u && !out.includes(u)) out.push(u); };
+  add(streamUrl);
+  for (const u of [snapshotUrl, streamUrl]) {
+    if (!u) continue;
+    if (/action=snapshot/i.test(u)) add(u.replace(/action=snapshot/i, 'action=stream'));
+    add(sibling(u, 'stream.mjpg'));
+    add(sibling(u, 'stream'));
+    add(sibling(u, '', 'action=stream'));
+  }
+  return out;
+}
+
+/** True when the URL answers 200 as an MJPEG stream. Only the headers are read; the stream is then closed. */
+async function answersMjpeg(url) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const r = await fetch(url, { signal: ac.signal, redirect: 'manual' });
+    const ok = r.status === 200 && isLiveStream(r.headers.get('content-type'));
+    r.body?.cancel().catch(() => {});
+    return ok;
+  } catch { return false; } finally { clearTimeout(timer); ac.abort(); }
+}
+
+/** The first working MJPEG stream of a Klipper printer's enabled webcams, or null when none answers. */
+export async function klipperLiveSource(p, webcams) {
+  const host = hostOf(p);
+  if (!host || !Array.isArray(webcams)) return null;
+  const cams = webcams.filter((w) => w && w.enabled !== false);
+  if (!cams.length) return null;
+  const key = `${host}|${cams.map((w) => `${w.stream_url || ''} ${w.snapshot_url || ''}`).join('|')}`;
+  const known = probed.get(key);
+  if (known && known.until > Date.now()) return known.url;
+  let url = null;
+  for (const w of cams) {
+    for (const cand of streamCandidates(absoluteWebcamUrl(host, w.stream_url), absoluteWebcamUrl(host, w.snapshot_url))) {
+      if (await answersMjpeg(cand)) { url = cand; break; }
+    }
+    if (url) break;
+  }
+  probed.set(key, { url, until: Date.now() + (url ? PROBE_HIT_MS : PROBE_MISS_MS) });
+  return url;
+}
+
+/** Forget what was found, so the next list checks every printer again. */
+export function forgetStreamProbes() { probed.clear(); }
+
+/** True when two sources are the same URL. */
+export function sameSource(a, b) {
+  if (!a || !b) return false;
+  try { return new URL(a).toString() === new URL(b).toString(); } catch { return a === b; }
 }
 
 /** The camera the engine itself holds for this printer, as a go2rtc source. */
@@ -288,13 +369,18 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
       if (withSource) row._source = source || null;
       return row;
     };
+    let own = null;
+    let ownOn = false;
     if (hasBuiltinCamera(p)) {
       const s = setting('builtin');
-      out.push(entry('builtin', builtinStreamName(userId, pid), s?.name || defaultName('builtin'),
-        builtinSource(p, webcams), s ? s.enabled : true));
+      // A Klipper printer's webcam plays as live video when it serves an MJPEG stream, whatever Moonraker lists.
+      own = (webcams && await klipperLiveSource(p, webcams)) || builtinSource(p, webcams);
+      ownOn = s ? s.enabled : true;
+      out.push(entry('builtin', builtinStreamName(userId, pid), s?.name || defaultName('builtin'), own, ownOn));
     }
     const e = engineCameraSource(p);
-    if (e) {
+    // The engine's camera is listed once: not again when it pulls the very stream the printer's own camera does.
+    if (e && !(ownOn && sameSource(e, own))) {
       const s = setting('engine');
       out.push(entry('engine', engineCameraStreamName(userId, pid), s?.name || defaultName('engine'), e, s ? s.enabled : true));
     }
