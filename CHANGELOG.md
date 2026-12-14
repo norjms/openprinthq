@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printer page control panel: the Bed arrows were reversed. Up now brings the bed closer to the nozzle and down
+  moves it away, on every printer. A Bambu printer that is not in Developer Mode now shows a note saying it ignores
+  moves, temperature changes and prints sent from the hub, instead of the buttons appearing to do nothing.
 - Desktop apps (`docs/apps.md`): the installer tells the hub which slicers and design apps it runs as desktops in a
   browser tab (`PUT /api/apps/v1`). Each is in its craft's sidebar group, and People gives each to anyone through its
   group in the user directory, as for OrcaSlicer. Each opens inside the hub (`/open/<id>`), its desktop below a bar

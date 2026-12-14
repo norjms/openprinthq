@@ -149,6 +149,14 @@
   // the prompt is surfaced before the user hits it.
   const needsHome = $derived(isKlipper && homedAxes != null && !/x/i.test(homedAxes));
 
+  // A Bambu printer outside Developer Mode drops every move, temperature change
+  // and print it gets from here (HMS 0500-0500-0001-0007), while the engine's
+  // endpoints still answer 200 because the rejection only comes back later as
+  // an HMS. Without this note a jog just looks like nothing happened. The lamp
+  // is not checked by the firmware, so it keeps working, which makes it look
+  // even more like the printer is fine.
+  const devModeOff = $derived(isBambu && st.developer_mode === false);
+
   async function jog(dx, dy, mm) {
     acting = `${dx ? (dx > 0 ? 'X' : '-X') : (dy > 0 ? 'Y' : '-Y')}${mm}`; err = null;
     try { await api.xyJog(printerId, dx, dy); await refresh(); }
@@ -214,6 +222,12 @@
     <p class="note">Manual controls are disabled while a print is running.</p>
   {:else if !connected}
     <p class="note">The printer is offline, controls are disabled.</p>
+  {:else if devModeOff}
+    <p class="note warn">
+      This printer is not in Developer Mode, so it ignores moves, temperature changes and prints sent
+      from here. To allow them, turn on LAN Only Mode and Developer Mode in the printer's own
+      network settings, then restart it. LAN Only Mode turns off Bambu's cloud for that printer.
+    </p>
   {:else if needsHome}
     <p class="note warn">
       Not homed yet, so moves will be refused.
@@ -312,11 +326,15 @@
       <PrinterJogWheel steps={[1, 10]} disabled={disabled} busy={acting}
                        onjog={jog} onhome={home} homeLabel="Home all axes" />
       <div class="zrow">
-        <button class="zb" onclick={() => zJog(10)} disabled={disabled} aria-label="Move the bed up 10 millimetres"><Icon name="up" size={14} /> 10</button>
-        <button class="zb" onclick={() => zJog(1)} disabled={disabled} aria-label="Move the bed up 1 millimetre"><Icon name="up" size={14} /> 1</button>
+        <!-- The engine's bed-jog distance is the nozzle-to-bed gap on every
+             machine: positive opens it, negative closes it. "Bed up" means the
+             bed closer to the nozzle, so up is negative. This row had it the
+             other way round, so "up 10" dropped the bed on an H2 or H3. -->
+        <button class="zb" onclick={() => zJog(-10)} disabled={disabled} data-tip="Bed 10 mm closer to the nozzle" aria-label="Move the bed up 10 millimetres, closer to the nozzle"><Icon name="up" size={14} /> 10</button>
+        <button class="zb" onclick={() => zJog(-1)} disabled={disabled} data-tip="Bed 1 mm closer to the nozzle" aria-label="Move the bed up 1 millimetre, closer to the nozzle"><Icon name="up" size={14} /> 1</button>
         <span class="zlbl">Bed</span>
-        <button class="zb" onclick={() => zJog(-1)} disabled={disabled} aria-label="Move the bed down 1 millimetre"><Icon name="down" size={14} /> 1</button>
-        <button class="zb" onclick={() => zJog(-10)} disabled={disabled} aria-label="Move the bed down 10 millimetres"><Icon name="down" size={14} /> 10</button>
+        <button class="zb" onclick={() => zJog(1)} disabled={disabled} data-tip="Bed 1 mm away from the nozzle" aria-label="Move the bed down 1 millimetre, away from the nozzle"><Icon name="down" size={14} /> 1</button>
+        <button class="zb" onclick={() => zJog(10)} disabled={disabled} data-tip="Bed 10 mm away from the nozzle" aria-label="Move the bed down 10 millimetres, away from the nozzle"><Icon name="down" size={14} /> 10</button>
       </div>
     </div>
 
