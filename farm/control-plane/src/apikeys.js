@@ -3,7 +3,7 @@
 // A browser keeps using the Authentik session. A program sends `Authorization: Bearer ophqk_...` (or
 // `X-API-Key`) and gets what the key's scope allows, on the same routes:
 //   read     look at printers, the queue, files, spools, history
-//   submit   read, plus upload files and add or reprint jobs
+//   submit   read, plus upload files, add or reprint jobs, and mark a printer's bed clear (Set ready)
 //   control  submit, plus everything else a person can change (printer commands, queue edits, settings)
 // Account and credential routes (sign-in, users, groups, MFA, keys, cloud logins, backups) never take a
 // key: a leaked key must not be able to mint more keys or lock its owner out.
@@ -39,7 +39,11 @@ const SUBMIT = [
   /^\/api\/v1\/library\/files\/extract-zip\/?$/,
   /^\/api\/v1\/archives\/upload(-bulk|-source)?\/?$/,
   /^\/api\/v1\/archives\/[^/]+\/(reprint|slice)\/?$/,
-  /^\/api\/v1\/makerworld\/(resolve|import)\/?$/
+  /^\/api\/v1\/makerworld\/(resolve|import)\/?$/,
+  // Set ready: the person at the printer says the bed is clear, so the farm may start that printer's next queued
+  // job. It sends the printer nothing; it is the last step of getting queued work printed, and a shared desktop's
+  // submit key needs it (Orca's OpenPrintHQ tab).
+  /^\/api\/v1\/printers\/\d+\/clear-plate\/?$/
 ];
 
 function pathOnly(p) {
