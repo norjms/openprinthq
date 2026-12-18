@@ -1183,6 +1183,7 @@ class FarmTests(ServerCase):
         self.assertIn("MK3S marked ready", self.tab({"cmd": "set_ready", "printer": "MK3S"}))
         self.assertTrue(Eng.posted("POST", r"/printers/2/clear-plate"))
         # A shared desktop's submit key may mark a bed clear (0.15.2).
+        Eng.status[2]["awaiting_plate_clear"] = True
         Eng.scope = "submit"
         self.assertIn("MK3S marked ready", self.tab({"cmd": "set_ready", "printer": "MK3S"}))
         Eng.scope = "read"
