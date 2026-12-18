@@ -7,7 +7,7 @@
 # name = "OpenPrintHQ Print Queue"
 # description = "Printer agent that sends OrcaSlicer prints to an OpenPrintHQ print farm through its API: Print puts the job first in line on the mapped printer, Send adds it to that printer's queue."
 # author = "Norman Networks"
-# version = "0.15.1"
+# version = "0.15.2"
 # ///
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """OpenPrintHQ Print Queue: an OrcaSlicer printer-agent plugin.
@@ -81,7 +81,7 @@ import zipfile
 
 import orca
 
-VERSION = "0.15.1"
+VERSION = "0.15.2"
 AGENT_ID = "openprinthq"   # printer presets store it in printer_agent (0.14.0)
 AGENT_NAME = "OpenPrintHQ"
 CONTROL_PLANE_API = "/api/engine/api/v1"   # an ophqk_ key, through the OpenPrintHQ control plane
@@ -2557,8 +2557,10 @@ class Hub:
                 client.clear_plate(name)
             except OpenPrintHQError as exc:
                 if exc.code == 403:
-                    raise OpenPrintHQError("OpenPrintHQ refused: this API key cannot control printers (it needs the "
-                                           "control scope). Mark %s clear in OpenPrintHQ instead." % name, 403) from None
+                    # Since 0.15.2 a submit key may mark a bed clear (OpenPrintHQ's own scope check changed with it);
+                    # a read key, or an older OpenPrintHQ that wants control, still says no. Name what it said.
+                    raise OpenPrintHQError("OpenPrintHQ refused to mark %s clear: %s%s. Mark it clear in OpenPrintHQ "
+                                           "instead." % (name, exc, scope_hint(exc, "submit")), 403) from None
                 raise
             self.refresh_printers(max_age=0)
             return "%s marked ready (bed clear). OpenPrintHQ can start its next job there." % name
@@ -3663,7 +3665,7 @@ button.link{border:none;background:none;color:var(--ah-link);padding:0 4px;heigh
     <summary>Setup directions</summary>
     <ol>
       <li><b>Make an API key in OpenPrintHQ</b>: Settings, <i>API keys</i>, scope <b>control</b> (the pre-send check, the
-        queue controls, Set ready and nozzle changes need it; <b>submit</b> is enough to print). Copy the
+        queue controls and nozzle changes need it; <b>submit</b> is enough to print and to Set ready). Copy the
         <code>ophqk_...</code> key; it is shown once.</li>
       <li><b>Enter the OpenPrintHQ address and the key</b> below, for example <code>https://openprinthq.com</code>, and
         click <b>Save</b>.</li>

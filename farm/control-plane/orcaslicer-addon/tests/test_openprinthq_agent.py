@@ -269,7 +269,7 @@ class Eng:
 
 Eng.reset()
 
-SUBMIT_WRITES = (r"/queue/?", r"/library/files/?")
+SUBMIT_WRITES = (r"/queue/?", r"/library/files/?", r"/printers/\d+/clear-plate/?")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -298,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"email": Eng.email, "apiKey": {"id": 7, "scope": Eng.scope}})
         if url.path.startswith(ENGINE):
             path = url.path[len(ENGINE):]
+            if method != "GET" and Eng.scope == "read":
+                return self._send(403, {"error": "this key's scope is read; this needs submit", "needs": "submit"})
             if method != "GET" and Eng.scope == "submit" and not (
                     method == "POST" and any(re.fullmatch(p, path) for p in SUBMIT_WRITES)):
                 return self._send(403, {"error": "this key's scope is submit; this needs control", "needs": "control"})
@@ -1180,10 +1182,14 @@ class FarmTests(ServerCase):
         self.agent()
         self.assertIn("MK3S marked ready", self.tab({"cmd": "set_ready", "printer": "MK3S"}))
         self.assertTrue(Eng.posted("POST", r"/printers/2/clear-plate"))
+        # A shared desktop's submit key may mark a bed clear (0.15.2).
+        Eng.status[2]["awaiting_plate_clear"] = True
         Eng.scope = "submit"
+        self.assertIn("MK3S marked ready", self.tab({"cmd": "set_ready", "printer": "MK3S"}))
+        Eng.scope = "read"
         with self.assertRaises(wt.OpenPrintHQError) as cm:
             self.tab({"cmd": "set_ready", "printer": "MK3S"})
-        self.assertIn("control scope", str(cm.exception))
+        self.assertIn("refused to mark MK3S clear: this key's scope is read; this needs submit", str(cm.exception))
 
     def test_set_nozzle_puts_only_the_changed_extruder(self):
         self.agent()
