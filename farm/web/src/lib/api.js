@@ -308,7 +308,10 @@ export const api = {
   xyJog: (id, x, y) => req('/engine/api/v1/printers/' + id + '/xy-jog?x=' + x + '&y=' + y, { method: 'POST' }),
   bedJog: (id, distance) => req('/engine/api/v1/printers/' + id + '/bed-jog?distance=' + distance, { method: 'POST' }),
   extruderJog: (id, distance) => req('/engine/api/v1/printers/' + id + '/extruder-jog?distance=' + distance, { method: 'POST' }),
-  homeAxes: (id, axes) => req('/engine/api/v1/printers/' + id + '/home-axes?axes=' + encodeURIComponent(axes), { method: 'POST' }),
+  // hotend: rack position (addr_id) to load first on an H3C / P3C whose toolhead is empty;
+  // left out, the engine uses the hotend it last saw on the toolhead or answers 409 hotend_needed.
+  homeAxes: (id, axes, hotend) => req('/engine/api/v1/printers/' + id + '/home-axes?axes=' + encodeURIComponent(axes)
+    + (Number.isInteger(hotend) ? '&hotend=' + hotend : ''), { method: 'POST' }),
   selectExtruder: (id, extruder) => req('/engine/api/v1/printers/' + id + '/select-extruder?extruder=' + extruder, { method: 'POST' }),
   fanSpeed: (id, fan, speed) => req('/engine/api/v1/printers/' + id + '/fan-speed?fan=' + fan + '&speed=' + speed, { method: 'POST' }),
   chamberLight: (id, on) => req('/engine/api/v1/printers/' + id + '/chamber-light?on=' + (on ? 'true' : 'false'), { method: 'POST' }),

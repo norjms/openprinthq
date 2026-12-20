@@ -14,6 +14,8 @@
   import PrintOptionsModal from '$lib/components/PrintOptionsModal.svelte';
   import CalibrationModal from '$lib/components/CalibrationModal.svelte';
   import ModalShell from '$lib/components/ModalShell.svelte';
+  import PresetSelect from '$lib/components/PresetSelect.svelte';
+  import { hotendRequest, hotendOptions, hotendPrompt } from '$lib/hotendPicker.js';
   import MaintenancePanel from '$lib/components/MaintenancePanel.svelte';
 
   let {
@@ -164,10 +166,30 @@
     catch (e) { err = needsHome ? 'Home the printer first.' : (e?.message || 'Move failed.'); }
     finally { acting = null; }
   }
-  async function home() {
-    acting = 'home'; err = null;
-    try { await api.homeAxes(printerId, 'all'); await refresh(); }
-    catch (e) { err = e?.message || 'Homing failed.'; }
+  // An H3C or P3C homes Z on the hotend and parks it in the rack after a print.
+  // The engine loads the hotend it last saw on the toolhead before homing; when
+  // it has never seen one it asks (409 hotend_needed) and this picker opens.
+  let hotendAsk = $state(null);     // { code, message, hotends } from the engine
+  let hotendPick = $state(null);    // picked addr_id, as a string for PresetSelect
+  let homeNote = $state(null);      // "Loading hotend 2, then homing"
+  const hotendOpts = $derived(hotendAsk ? hotendOptions(hotendAsk.hotends) : []);
+  async function home(hotend) {
+    acting = 'home'; err = null; homeNote = null;
+    try {
+      const r = await api.homeAxes(printerId, 'all', Number.isInteger(hotend) ? hotend : undefined);
+      hotendAsk = null;
+      if (r?.pickup) homeNote = r.message || 'Loading the hotend, then homing';
+      await refresh();
+    } catch (e) {
+      const ask = hotendRequest(e);
+      if (ask) {
+        hotendAsk = ask;
+        const keep = ask.hotends.some((h) => String(h.addr_id) === hotendPick);
+        hotendPick = keep ? hotendPick : String(ask.hotends[0].addr_id);
+      } else {
+        err = e?.message || 'Homing failed.';
+      }
+    }
     finally { acting = null; }
   }
   async function zJog(distance) {
@@ -228,7 +250,7 @@
   {:else if needsHome}
     <p class="note warn">
       Not homed yet, so moves will be refused.
-      <button class="btn btn-ghost btn-xs" onclick={home} disabled={acting === 'home'}>
+      <button class="btn btn-ghost btn-xs" onclick={() => home()} disabled={acting === 'home'}>
         {acting === 'home' ? 'Homing' : 'Home now'}
       </button>
     </p>
@@ -321,7 +343,7 @@
     <!-- ============ XY wheel + Z ============ -->
     <div class="col motion">
       <PrinterJogWheel steps={[1, 10]} disabled={disabled} busy={acting}
-                       onjog={jog} onhome={home} homeLabel="Home all axes" />
+                       onjog={jog} onhome={() => home()} homeLabel="Home all axes" />
       <div class="zrow">
         <!-- The engine's bed-jog distance is the nozzle-to-bed gap on every
              machine: positive opens it, negative closes it. "Bed up" means the
@@ -370,8 +392,24 @@
     </div>
   </div>
 
+  {#if homeNote}<p class="hnote-line">{homeNote}</p>{/if}
   {#if err}<p class="err">{err}</p>{/if}
 </div>
+
+{#if hotendAsk}
+  <ModalShell title="Load a hotend before homing" subtitle={meta?.name || 'This printer'} width="560px"
+              busy={acting === 'home'} onclose={() => (hotendAsk = null)}>
+    <p class="hprompt">{hotendPrompt(hotendAsk, meta?.name)}</p>
+    <label class="hlabel" for="home-hotend">Hotend</label>
+    <PresetSelect id="home-hotend" options={hotendOpts} bind:value={hotendPick} searchable={false}
+                  disabled={acting === 'home'} />
+    {#snippet footer()}
+      <button class="btn btn-ghost" onclick={() => (hotendAsk = null)} disabled={acting === 'home'}>Cancel</button>
+      <button class="btn btn-primary" onclick={() => home(Number(hotendPick))}
+              disabled={hotendPick == null || acting === 'home'}>{acting === 'home' ? 'Loading' : 'Load and home'}</button>
+    {/snippet}
+  </ModalShell>
+{/if}
 
 {#if partsOpen}
   <ModalShell title="Printer parts" subtitle={meta?.name || 'This printer'} width="600px"
@@ -393,6 +431,11 @@
 {/if}
 
 <style>
+  .hprompt { margin: 0 0 0.9rem; color: var(--ophq-text-2); line-height: 1.45; }
+  .hlabel { display: block; margin-bottom: 0.4rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ophq-muted); }
+  .hnote-line { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--ophq-primary-2); }
+  /* The hotend list opens below the field; give it room inside the dialog. */
+  :global(.mbody:has(#home-hotend)) { min-height: 330px; overflow: visible; }
   .ctl { padding: 0; overflow: visible; }
   .chead {
     display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;
