@@ -18,7 +18,6 @@
   import Icon from '$lib/components/AppIcon.svelte';
   import PresetSelect from '$lib/components/PresetSelect.svelte';
   import { api } from '$lib/api';
-  import { prettyModel } from '$lib/models.js';
   import {
     flattenPresets, keyOf, tierLabel, systemPrinterFor, printerProfiles, systemOf, presetsFor, defaultProcess,
     loadedSlots, defaultSlots, presetForSlot, presetForType, hexColour
@@ -85,7 +84,7 @@
     }),
     ...skipped.map((p) => ({
       value: 'skip:' + p.id, label: p.name,
-      sub: `OrcaSlicer has no profile for ${prettyModel(p.model || '') || 'this printer'}`, disabled: true
+      sub: 'OrcaSlicer has no profile for this printer model yet', disabled: true
     }))
   ]);
   const profileOpts = $derived(profiles.map((p) => ({ value: keyOf(p), label: p.name, sub: tierLabel(p) })));
@@ -299,6 +298,9 @@
           onchange={choosePrinter} disabled={slicing} />
         {#if farmPrinters.length === 0 && skipped.length === 0}
           <p class="muted hint">The farm has no printers yet.</p>
+        {/if}
+        {#if farmPrinter && profiles.length === 1 && profile}
+          <p class="muted hint">Slices as {profile.name}{nozzle ? `, the ${nozzle} mm nozzle ${farmPrinter.name} reports` : ''}.</p>
         {/if}
       </div>
 

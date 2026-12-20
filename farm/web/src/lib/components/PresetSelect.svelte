@@ -69,7 +69,8 @@
     } else if (e.key === 'Enter') {
       if (open) { e.preventDefault(); pick(shown[active]); }
     } else if (e.key === 'Escape') {
-      if (open) { e.preventDefault(); open = false; filter = ''; }
+      // Escape closes the open list only: the dialog the list sits in must not close with it.
+      if (open) { e.preventDefault(); e.stopPropagation(); open = false; filter = ''; }
     } else if (e.key === 'Tab') {
       open = false; filter = '';
     }
@@ -77,7 +78,9 @@
   function onWindowPointer(e) { if (wrap && !wrap.contains(e.target)) { open = false; filter = ''; } }
 </script>
 
-<svelte:window onclick={onWindowPointer} />
+<!-- Capture phase: a dialog that stops clicks from bubbling (so they don't close it) would otherwise keep
+     this list open when someone clicks elsewhere in the dialog, and the list would cover the next field. -->
+<svelte:window onpointerdowncapture={onWindowPointer} />
 
 <div class="ps" class:dis={disabled} bind:this={wrap}>
   {#if selected?.swatch && !open}<span class="sw lead" style="background:{selected.swatch}" aria-hidden="true"></span>{/if}
