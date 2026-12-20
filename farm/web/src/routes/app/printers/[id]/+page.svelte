@@ -434,14 +434,14 @@
     <PrinterFilamentPanel printerId={id} status={st} isBambu={isBambu}
                           refresh={() => loadStatus(false)} />
   {:else if s.key === 'console'}
-    <KlipperConsole printerId={id} connected={online} printing={isPrinting}
+    <KlipperConsole printerId={id} connected={online} printing={isPrinting} controls={st?.klipper_controls || null}
                     onhomed={(h) => (klipperHomed = h)} />
   {:else if s.key === 'power'}
     <PowerPanel printerId={id} />
   {:else if s.key === 'maintenance'}
     <MaintenancePanel printerId={id} />
   {:else if s.key === 'klipper-tuning'}
-    <KlipperTuning printerId={id} connected={online} printing={isPrinting} />
+    <KlipperTuning printerId={id} connected={online} printing={isPrinting} controls={st?.klipper_controls || null} />
   {:else if s.key === 'eject'}
     <EjectPanel printerId={id} connected={online} kind={meta?.connection_type} status={st} />
   {:else if s.key === 'gcode'}
@@ -610,8 +610,10 @@
     chamberHeater={!!meta?.chamber_heater}
     showFilamentPanel={meta?.show_filament_panel !== false}
     showBedEjection={!!meta?.show_bed_ejection}
+    klipperControls={st?.klipper_controls || null}
+    klipperOverrides={meta?.klipper_overrides || null}
     onclose={() => (settingsOpen = false)}
-    onsave={(cfg) => { meta = { ...meta, ...cfg }; }}
+    onsave={(cfg) => { meta = { ...meta, ...cfg }; if (cfg.klipper_overrides) setTimeout(() => loadStatus(false), 4000); }}
     ondelete={() => goto(basePath + '/app/printers')} />
 {/if}
 

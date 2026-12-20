@@ -8,7 +8,18 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
 
-  let { printerId, connected = false, printing = false } = $props();
+  // controls: status.klipper_controls, what this printer's own config offers
+  // (engine services/klipper/controls.py). A button for a module the config
+  // doesn't have is not shown: a U1 has no QUAD_GANTRY_LEVEL. null (an older
+  // engine) keeps the generic set.
+  let { printerId, connected = false, printing = false, controls = null } = $props();
+  const known = $derived(!!controls);
+  const level = $derived(known ? controls.level : { command: null, label: 'QGL or level' });
+  const hasMesh = $derived(!known || !!controls.bed_mesh);
+  const hasShaper = $derived(!known || !!controls.input_shaper);
+  const zApply = $derived(known ? controls.z_offset_apply : 'Z_OFFSET_APPLY_ENDSTOP');
+  const tools = $derived(known && (controls.extruders || []).length ? controls.extruders : ['extruder']);
+  let pidTool = $state('extruder');
 
   let nozzleTarget = $state(240);
   let bedTarget = $state(60);
@@ -53,16 +64,27 @@
     <span class="gl">Homing &amp; leveling</span>
     <div class="btns">
       <button class="btn btn-ghost btn-sm" onclick={() => ask('Home all axes (G28)', g('G28'))}>Home all</button>
-      <button class="btn btn-ghost btn-sm" onclick={() => ask('Quad gantry level', () => api.klipperLevel(printerId))}>QGL or level</button>
-      <button class="btn btn-ghost btn-sm" onclick={() => ask('Bed mesh calibrate', g('BED_MESH_CALIBRATE'))}>Bed mesh</button>
+      {#if !known || level}
+        <button class="btn btn-ghost btn-sm" onclick={() => ask(level?.label || 'Level', () => api.klipperLevel(printerId))}>{level?.label || 'QGL or level'}</button>
+      {/if}
+      {#if hasMesh}
+        <button class="btn btn-ghost btn-sm" onclick={() => ask('Bed mesh calibrate', g('BED_MESH_CALIBRATE'))}>Bed mesh</button>
+      {/if}
     </div>
   </fieldset>
 
   <fieldset class="grp" disabled={!connected || printing || busy}>
     <span class="gl">PID calibration</span>
     <div class="row">
+      {#if tools.length > 1}
+        <label>Tool
+          <select class="input sm" bind:value={pidTool}>
+            {#each tools as t, i (t)}<option value={t}>T{i}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <label>Nozzle °C <input class="input sm" type="number" min="150" max="300" bind:value={nozzleTarget} /></label>
-      <button class="btn btn-ghost btn-sm" onclick={() => ask(`PID calibrate hotend @ ${nozzleTarget}°C`, g(`PID_CALIBRATE HEATER=extruder TARGET=${nozzleTarget}`), true)}>Run</button>
+      <button class="btn btn-ghost btn-sm" onclick={() => ask(`PID calibrate ${tools.length > 1 ? 'T' + tools.indexOf(pidTool) : 'hotend'} @ ${nozzleTarget}°C`, g(`PID_CALIBRATE HEATER=${tools.includes(pidTool) ? pidTool : tools[0]} TARGET=${nozzleTarget}`), true)}>Run</button>
     </div>
     <div class="row">
       <label>Bed °C <input class="input sm" type="number" min="40" max="120" bind:value={bedTarget} /></label>
@@ -94,13 +116,15 @@
     <p class="muted tiny">Applies for this session. Put the winning value in your printer config to make it permanent.</p>
   </fieldset>
 
+  {#if hasShaper}
   <fieldset class="grp" disabled={!connected || printing || busy}>
     <span class="gl">Resonance / input shaper</span>
     <div class="btns">
       <button class="btn btn-ghost btn-sm" onclick={() => ask('Input shaper calibrate (needs accelerometer)', g('SHAPER_CALIBRATE'), true)}>Calibrate shaper</button>
     </div>
-    <p class="muted tiny">Requires an ADXL345 accelerometer configured on the printer.</p>
+    <p class="muted tiny">Uses the accelerometer in this printer's config ([resonance_tester]).</p>
   </fieldset>
+  {/if}
 
   <fieldset class="grp" disabled={!connected || printing || busy}>
     <span class="gl">Live Z offset (babystep)</span>
@@ -110,9 +134,11 @@
       <button class="btn btn-ghost btn-sm" onclick={() => babystep(0.01)} disabled={zBusy}>+0.01</button>
       <button class="btn btn-ghost btn-sm" onclick={() => babystep(0.05)} disabled={zBusy}>+0.05</button>
     </div>
-    <div class="btns">
-      <button class="btn btn-ghost btn-sm" onclick={() => ask('Persist Z offset to endstop + save', () => api.sendGcode(printerId, 'Z_OFFSET_APPLY_ENDSTOP'))}>Apply Z to endstop</button>
-    </div>
+    {#if zApply}
+      <div class="btns">
+        <button class="btn btn-ghost btn-sm" onclick={() => ask(zApply === 'Z_OFFSET_APPLY_PROBE' ? 'Persist Z offset to the probe (then Save config)' : 'Persist Z offset to the endstop (then Save config)', () => api.sendGcode(printerId, zApply))}>{zApply === 'Z_OFFSET_APPLY_PROBE' ? 'Apply Z to probe' : 'Apply Z to endstop'}</button>
+      </div>
+    {/if}
   </fieldset>
 
   <fieldset class="grp" disabled={!connected || busy}>

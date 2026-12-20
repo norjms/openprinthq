@@ -5,10 +5,16 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
   import { removePrinter, removeQuestion, removeErrorText, REMOVE_EXPLAINER } from '$lib/removePrinter.js';
+  import PresetSelect from '$lib/components/PresetSelect.svelte';
+  import { klipperPickOptions } from '$lib/klipperControls.js';
 
   let {
     printerId, name = 'Printer', isKlipper = false,
     chamberHeater = false, showFilamentPanel = true, showBedEjection = false,
+    // Klipper: what the printer's own config offers (live status) and the
+    // user's saved picks. The light / chamber sensor are only chosen without
+    // asking when the config has exactly one; otherwise they are picked here.
+    klipperControls = null, klipperOverrides = null,
     onclose, onsave, ondelete
   } = $props();
 
@@ -16,8 +22,13 @@
   let cfg = $state({
     chamberHeater: !!chamberHeater,
     showFilamentPanel: showFilamentPanel !== false,
-    showBedEjection: !!showBedEjection
+    showBedEjection: !!showBedEjection,
+    light: klipperOverrides?.light || '',
+    chamber: klipperOverrides?.chamber || ''
   });
+  const kc = $derived(klipperControls);
+  const lightOptions = $derived(klipperPickOptions(kc?.light_candidates, 'light'));
+  const chamberOptions = $derived(klipperPickOptions(kc?.chamber_candidates, 'chamber'));
   let saving = $state(false);
   let err = $state(null);
   let confirmDelete = $state(false);
@@ -26,12 +37,23 @@
   async function save() {
     saving = true; err = null;
     try {
-      await api.updatePrinter(printerId, {
+      const body = {
         chamber_heater: cfg.chamberHeater,
         show_filament_panel: cfg.showFilamentPanel,
         show_bed_ejection: cfg.showBedEjection
+      };
+      // Only sent when the user changed a pick: saving reconnects the printer
+      // so the new light / sensor is subscribed.
+      const overrides = { light: cfg.light || null, chamber: cfg.chamber || null };
+      const before = { light: klipperOverrides?.light || null, chamber: klipperOverrides?.chamber || null };
+      if (isKlipper && (overrides.light !== before.light || overrides.chamber !== before.chamber)) {
+        body.klipper_overrides = overrides;
+      }
+      await api.updatePrinter(printerId, body);
+      onsave?.({
+        chamber_heater: cfg.chamberHeater, show_filament_panel: cfg.showFilamentPanel, show_bed_ejection: cfg.showBedEjection,
+        ...(body.klipper_overrides ? { klipper_overrides: body.klipper_overrides } : {})
       });
-      onsave?.({ chamber_heater: cfg.chamberHeater, show_filament_panel: cfg.showFilamentPanel, show_bed_ejection: cfg.showBedEjection });
       onclose?.();
     } catch (e) {
       err = e?.message || 'could not save settings';
@@ -62,6 +84,43 @@
     </div>
 
     <div class="mbody">
+      {#if isKlipper}
+        <section data-testid="klipper-picks">
+          <h4>Light and chamber sensor</h4>
+          {#if !kc}
+            <p class="muted tiny">Connect the printer to list the lights and sensors its Klipper config defines.</p>
+          {:else}
+            <label class="pick" for="kl-light">
+              <span>Light</span>
+              <PresetSelect id="kl-light" options={lightOptions} bind:value={cfg.light} searchable={false} />
+              <span class="muted tiny block">
+                {#if kc.light_needs_choice}
+                  This printer's config has {kc.light_candidates.length} lights, so pick the one the Light button switches.
+                {:else if !kc.light_candidates.length}
+                  No light found in this printer's config (an [led], [neopixel], light [output_pin] or LIGHT_ON/OFF macros).
+                {:else if kc.light}
+                  In use: <span class="mono">{kc.light_label}</span>{kc.light_source === 'auto' ? ', found in its config' : ''}.
+                {/if}
+              </span>
+            </label>
+            <label class="pick" for="kl-chamber">
+              <span>Chamber temperature</span>
+              <PresetSelect id="kl-chamber" options={chamberOptions} bind:value={cfg.chamber} searchable={false} />
+              <span class="muted tiny block">
+                {#if kc.chamber_needs_choice}
+                  This printer's config has {kc.chamber_candidates.length} enclosure sensors, so pick the one to show.
+                {:else if !kc.chamber_candidates.length}
+                  No chamber, cavity or enclosure sensor found in this printer's config.
+                {:else if kc.chamber}
+                  In use: <span class="mono">{kc.chamber}</span>.
+                {/if}
+              </span>
+            </label>
+          {/if}
+        </section>
+      {/if}
+
+      {#if !isKlipper}
       <section>
         <h4>Hardware</h4>
         <label class="opt">
@@ -71,11 +130,11 @@
             <span class="muted tiny block">
               Turn on if this printer has a controllable chamber heater. A chamber
               temperature control appears below Bed on the Temperatures panel.
-              {#if isKlipper}Klipper: exposed as a <span class="mono">heater_generic</span> named <span class="mono">chamber</span>.{/if}
             </span>
           </span>
         </label>
       </section>
+      {/if}
 
       <section>
         <h4>Panels</h4>
@@ -143,6 +202,7 @@
   .mbody section h4 { margin: 0 0 0.7rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ophq-muted); }
   .opt { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.92rem; color: var(--ophq-text); cursor: pointer; }
   .opt input { width: auto; margin-top: 0.2rem; accent-color: var(--ophq-primary); }
+  .pick { display: grid; gap: 0.35rem; font-size: 0.92rem; color: var(--ophq-text); margin-bottom: 0.8rem; }
   .block { display: block; margin-top: 0.2rem; line-height: 1.45; }
   .tiny { font-size: 0.78rem; }
   .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0; }
