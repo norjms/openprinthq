@@ -1,21 +1,22 @@
 diff --git a/src/routes/slicing/models.ts b/src/routes/slicing/models.ts
-index 539651d..08a4019 100644
+index 2a5b1ba..90703e1 100644
 --- a/src/routes/slicing/models.ts
 +++ b/src/routes/slicing/models.ts
-@@ -7,6 +7,8 @@ export interface SlicingSettings {
+@@ -13,6 +13,9 @@ export interface SlicingSettings {
    multicolorOnePlate?: boolean;
    arrange?: boolean;
    orient?: boolean;
++  // OpenPrintHQ: arrange's turns about the vertical axis (see slicing.service.ts).
 +  allowRotations?: boolean | string;
 +  alignToYAxis?: boolean | string;
    exportType?: "gcode" | "3mf";
- }
- 
+   // Optional caller-provided id used to publish live progress to the
+   // ProgressStore. The same id is read back via `GET /slice/progress/:id`
 diff --git a/src/routes/slicing/slicing.service.ts b/src/routes/slicing/slicing.service.ts
-index 497e6c4..7dbd54b 100644
+index 301f558..6582e86 100644
 --- a/src/routes/slicing/slicing.service.ts
 +++ b/src/routes/slicing/slicing.service.ts
-@@ -61,6 +61,17 @@ export async function sliceModel(
+@@ -556,6 +556,17 @@ export function buildSliceArgs(opts: {
      args.push("--orient", settings.orient ? "1" : "0");
    }
  
@@ -30,6 +31,6 @@ index 497e6c4..7dbd54b 100644
 +    args.push(`--align-to-y-axis=${truthy(settings.alignToYAxis) ? "1" : "0"}`);
 +  }
 +
-   if (tempProfiles?.printer && tempProfiles?.preset) {
-     const settingsArg = `${inputDir}/printer.json;${inputDir}/preset.json`;
-     args.push("--load-settings", settingsArg);
+   if (printerPath && presetPath) {
+     args.push("--load-settings", `${printerPath};${presetPath}`);
+   }
