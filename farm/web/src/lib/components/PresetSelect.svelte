@@ -78,7 +78,9 @@
   function onWindowPointer(e) { if (wrap && !wrap.contains(e.target)) { open = false; filter = ''; } }
 </script>
 
-<svelte:window onclick={onWindowPointer} />
+<!-- Capture phase: a dialog that stops clicks from bubbling (so they don't close it) would otherwise keep
+     this list open when someone clicks elsewhere in the dialog, and the list would cover the next field. -->
+<svelte:window onpointerdowncapture={onWindowPointer} />
 
 <div class="ps" class:dis={disabled} bind:this={wrap}>
   {#if selected?.swatch && !open}<span class="sw lead" style="background:{selected.swatch}" aria-hidden="true"></span>{/if}
