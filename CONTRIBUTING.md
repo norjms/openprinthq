@@ -95,6 +95,11 @@ pip install pre-commit && pre-commit install
 - **Tests** for every change in behaviour, in `backend/tests/`. Fake the other services; tests never reach the
   network.
 - **Words.** Plain, short sentences in docs, UI text and messages.
+- **US English in the UI.** Everything a person reads in the hub, the farm, Laser and the OrcaSlicer add-on is
+  US English: color, gray, center, canceled, license, catalog, behavior, organize. Spell only the text that way:
+  API fields, enum and status values, database values, CSS class names and keys keep their existing names (many
+  stay `colour` or `cancelled`), so renaming them would break stored data and clients. A stored status shown as
+  text goes through `statusText()` in `frontend/src/lib/statusText.js` or `farm/web/src/lib/statusText.js`.
 
 ## Commits and pull requests
 

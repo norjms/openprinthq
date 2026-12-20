@@ -100,7 +100,7 @@
         {:else}<tr><td colspan="4" class="muted text-center py-4">No finished prints in this period.</td></tr>{/each}
       </tbody>
     </table>
-    <p class="text-xs muted mt-2">Klipper printers report what they really extruded; other prints are corrected when their spool is weighed in Spoolman (the difference is spread over the prints on that spool since the last weigh-in). Failed and cancelled prints count the estimate times how far they got. Costs in Profit use the measured figures once a model has any.</p>
+    <p class="text-xs muted mt-2">Klipper printers report what they really extruded; other prints are corrected when their spool is weighed in Spoolman (the difference is spread over the prints on that spool since the last weigh-in). Failed and canceled prints count the estimate times how far they got. Costs in Profit use the measured figures once a model has any.</p>
   </div>
   <div class="panel p-4 scroll-x">
     <h2 class="font-semibold mb-3">Recent weigh-ins</h2>

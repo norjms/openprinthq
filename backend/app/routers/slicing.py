@@ -929,8 +929,8 @@ def choose_filament(model_id: int, slot: int, body: SlotChoiceIn, db: Session = 
         raise HTTPException(404)
     pr = slicing.production_result(db, m)
     if pr is not None and pr.source == "file":
-        raise HTTPException(400, "the colours come from the file chosen for the default printer; choose another file "
-                                 "(or remove that slice) to pick colours here")
+        raise HTTPException(400, "the colors come from the file chosen for the default printer; choose another file "
+                                 "(or remove that slice) to pick colors here")
     c = next((c for c in filaments.bambu_catalog() if c["family"] == body.family and c["name"] == body.name), None)
     if not c:
         raise HTTPException(400, "not in the Bambu Lab catalog")

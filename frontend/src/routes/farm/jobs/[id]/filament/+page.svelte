@@ -19,9 +19,9 @@
   let busy = $state(false);
   let done = $state(null);
 
-  const LEVEL = { exact: 'Exact', close: 'Close', family: 'Colour family', any: 'Any colour' };
-  const GRADE = { same: ['Same', 'ok'], close: ['Close colour', 'ok'], family: ['Same colour family', 'warn'],
-    material: ['Same material', 'warn'], different_colour: ['Different colour', 'warn'],
+  const LEVEL = { exact: 'Exact', close: 'Close', family: 'Color family', any: 'Any color' };
+  const GRADE = { same: ['Same', 'ok'], close: ['Close color', 'ok'], family: ['Same color family', 'warn'],
+    material: ['Same material', 'warn'], different_colour: ['Different color', 'warn'],
     different_material: ['Different material: reslice', 'bad'], none: ['Nothing loaded', 'bad'] };
 
   async function load() {

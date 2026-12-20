@@ -79,7 +79,7 @@ test('slot names follow the printer\'s screen', () => {
   assert.equal(slotLabel(255, 0), 'External 1');
 });
 
-test('each plate filament maps to the loaded slot of the same material and the nearest colour', () => {
+test('each plate filament maps to the loaded slot of the same material and the nearest color', () => {
   const entry = {
     ams: [{ id: 0, is_ams_ht: false, trays: [
       { tray_id: 0, tray_type: 'PLA', tray_color: 'FFFFFFFF', exists: true },

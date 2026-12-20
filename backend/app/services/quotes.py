@@ -285,7 +285,7 @@ def price(db: Session, q: Quote, material_key: str, colour: str | None, qty: int
     if not m:
         raise ValueError("that material isn't offered")
     if colour and colour not in [x["name"] for x in m.get("colours") or []]:
-        raise ValueError("that colour isn't offered in this material")
+        raise ValueError("that color isn't offered in this material")
     qty = int(qty or 1)
     if not 1 <= qty <= int(c["max_quantity"]):
         raise ValueError(f"order between 1 and {c['max_quantity']} pieces")

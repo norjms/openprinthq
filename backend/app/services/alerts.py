@@ -38,7 +38,7 @@ EVENTS = {
     "print_paused": ("Print paused", False),
     "order_new": ("New paid order", False),
     "order_shipped": ("Order shipped", False),
-    "order_cancelled": ("Order cancelled or refunded", False),
+    "order_cancelled": ("Order canceled or refunded", False),
     "update_ready": ("An update is ready to install", False),
 }
 # Updates rather than problems: only to the phone app by default.

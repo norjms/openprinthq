@@ -61,7 +61,7 @@
             <td class="text-sm">{o.projected ? fmt(o.projected) : ''}</td>
             <td><span class="chip {stateCls[o.state]}">{stateLabel[o.state]}</span>{#if o.stuck}<div class="text-xs muted">{o.stuck} job(s) can't be placed</div>{/if}</td>
             <td>{o.jobs_left} of {o.jobs}</td>
-            <td>{#if can('farm') && o.jobs_left}<button class="btn sm" onclick={() => prioritise(o, o.state === 'late' ? 100 : 75)}>{o.state === 'late' ? 'Make urgent' : 'Prioritise'}</button>{/if}</td>
+            <td>{#if can('farm') && o.jobs_left}<button class="btn sm" onclick={() => prioritise(o, o.state === 'late' ? 100 : 75)}>{o.state === 'late' ? 'Make urgent' : 'Prioritize'}</button>{/if}</td>
           </tr>
         {:else}<tr><td colspan="6" class="muted text-center py-4">No orders waiting on prints.</td></tr>{/each}
       </tbody>

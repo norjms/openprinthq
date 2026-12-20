@@ -297,7 +297,7 @@ SUMMARIES = {
     "BSD": "BSD License: commercial use allowed; keep the copyright notice and license text.",
     "APACHE": "Apache License 2.0: commercial use allowed; keep the license and notices and mark changes.",
     "CERN-OHL": "CERN Open Hardware Licence v2: products may be made and sold; modified designs you distribute must "
-                "be released under the same licence with their source.",
+                "be released under the same license with their source.",
     "OCL": "Open Community License: internal and personal use and remixing are allowed, but commercial reselling of the "
            "design or its prints is not granted. Ask the creator for a business license.",
     "PR-SDFL": "Printables Standard Digital File License: personal use only. No selling of prints, no remixes, no sharing.",

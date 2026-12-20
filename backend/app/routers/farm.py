@@ -650,10 +650,10 @@ def farm_job_cancel(job_id: str, db: Session = Depends(get_db), p: Principal = D
         if fj and fj.status in ("printing", "paused", "resuming"):
             farm._client().cancel_job(int(job_id))
         else:
-            farm._client().cancel_queued(job_id, f"Cancelled from the Farm page by {_actor(p)}")
+            farm._client().cancel_queued(job_id, f"Canceled from the Farm page by {_actor(p)}")
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, (getattr(e, "message", None) or str(e))[:300])
-    event(db, "farm", f"Job {job_id} cancelled from the Farm page", actor=_actor(p))
+    event(db, "farm", f"Job {job_id} canceled from the Farm page", actor=_actor(p))
     db.commit()
     return {"ok": True}
 

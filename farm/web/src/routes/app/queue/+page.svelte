@@ -3,6 +3,7 @@
   import Icon from '$lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { statusText } from '$lib/statusText.js';
   import EngineError from '$lib/components/EngineError.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
@@ -24,10 +25,10 @@
   let matchLevel = $state(null);
   let levelSaving = $state(false);
   const LEVELS = [
-    ['exact', 'Exact colour'],
-    ['close', 'Close colour'],
-    ['family', 'Same colour family'],
-    ['any', 'Any colour']
+    ['exact', 'Exact color'],
+    ['close', 'Close color'],
+    ['family', 'Same color family'],
+    ['any', 'Any color']
   ];
   onMount(() => {
     loadHubNav().then((n) => (fromHub = !!n?.fromHub)).catch(() => {});
@@ -149,7 +150,7 @@
   async function cancelBatch() {
     if (!batch) return;
     batchActing = true;
-    try { await api.batchCancel(batch.id); await loadBatch(); await load(); showToast('ok', 'Batch cancelled, held jobs removed.'); }
+    try { await api.batchCancel(batch.id); await loadBatch(); await load(); showToast('ok', 'Batch canceled, held jobs removed.'); }
     catch (e) { showToast('err', e.message || 'could not cancel'); }
     finally { batchActing = false; }
   }
@@ -496,7 +497,7 @@
             </select>
           {/if}
         </span>
-        <span><span class="chip {tone(q.status)}">{String(q.status || '').replace(/^./, (c) => c.toUpperCase())}</span></span>
+        <span><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span></span>
         <span class="acts">
           {#if isPending(q.status)}
             <button class="ib" title={filtered ? 'Clear filter to reorder' : 'Move up'} onclick={() => move(i, -1)} disabled={busyId === q.id || i === 0 || filtered} aria-label="Move up"><Icon name="up" size={14} /></button>

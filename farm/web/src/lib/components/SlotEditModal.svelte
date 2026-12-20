@@ -147,10 +147,10 @@
       <input class="input" type="text" bind:value={form.tray_type} maxlength="16" disabled={saving} />
     </label>
     <label class="fld">
-      <span class="lb">Colour</span>
+      <span class="lb">Color</span>
       <span class="colorrow">
         <input class="swatch" type="color" bind:value={form.color} disabled={saving}
-               aria-label="Filament colour" />
+               aria-label="Filament color" />
         <input class="input mono" type="text" bind:value={form.color} maxlength="7" disabled={saving} />
       </span>
     </label>

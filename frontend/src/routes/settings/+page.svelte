@@ -199,7 +199,7 @@
         {@render sw('slice_paused', 'Pause slicing', 'Queued slices wait until you turn this off.', 'pause slicing')}
         <div class="panel ah-field" style="padding:12px 16px"><label for="fb">Filament brand</label>
           <select id="fb" class="input" bind:value={s.filament_brand} onchange={save}><option value={null}>Keep the requested filaments</option><option value="Bambu Lab">Bambu Lab</option></select>
-          <span class="ah-field-help">Replace each model's requested filament with this brand's closest colour (same finish when it has one). The designer's request is kept on the model.</span>
+          <span class="ah-field-help">Replace each model's requested filament with this brand's closest color (same finish when it has one). The designer's request is kept on the model.</span>
           {#if s.filament_brand}<button class="btn sm" style="align-self:flex-start" onclick={matchAll}>Match the whole library now</button>{/if}</div>
         <div class="panel ah-field" style="padding:12px 16px"><label for="sa">Slice new models automatically</label>
           <select id="sa" class="input" bind:value={s.slice_auto_new} onchange={save}>
@@ -220,7 +220,7 @@
       </section>
       <section class="ah-glass ah-card">
         <h2 class="ah-card-title">Cost per unit</h2>
-        <p class="ah-muted" style="margin-top:-6px">Filament price comes from Spoolman when the colour is linked to a Spoolman filament with a price, else from these prices. Printers can have their own hourly rate.</p>
+        <p class="ah-muted" style="margin-top:-6px">Filament price comes from Spoolman when the color is linked to a Spoolman filament with a price, else from these prices. Printers can have their own hourly rate.</p>
         <div class="grid grid-cols-2 gap-3">
           <div class="ah-field"><label for="mpk">Filament price per kg</label><input id="mpk" class="input" type="number" min="0" step="0.5" bind:value={s.default_material_price} onchange={() => { s.default_material_price = Number(s.default_material_price); save(); }} /></div>
           <div class="ah-field"><label for="phr">Printer time per hour</label><input id="phr" class="input" type="number" min="0" step="0.05" bind:value={s.printer_hourly_rate} onchange={() => { s.printer_hourly_rate = Number(s.printer_hourly_rate); save(); }} /></div>

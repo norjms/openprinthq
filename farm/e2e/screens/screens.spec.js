@@ -71,7 +71,7 @@ test.describe('phone', () => {
 
 // Every text colour the app's own names resolve to must pass 4.5:1 over the
 // lightest stop of the page gradient, which is where glass is at its brightest.
-test('text colours pass 4.5:1 over the lightest page stop', async ({ page }) => {
+test('text colors pass 4.5:1 over the lightest page stop', async ({ page }) => {
   await page.goto(at('/legal'), { waitUntil: 'networkidle' });
   const results = await page.evaluate(() => {
     const names = ['--ophq-text', '--ophq-text-2', '--ophq-muted', '--ophq-faint', '--ophq-primary-2', '--ophq-danger', '--ophq-success', '--ophq-warn', '--ophq-accent', '--ophq-info'];

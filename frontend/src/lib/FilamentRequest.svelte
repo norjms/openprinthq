@@ -28,10 +28,10 @@
     await attempt(() => api.put(`/api/models/${m.id}/filaments/${slot}`, { family, name }), 'Changed');
     editing = null; await load(); onsaved?.();
   }
-  const SRC = { note: 'colour code in the notes', 'product photo': 'read from the product photos (approved)', measured: 'measured from a printed swatch (FilamentColors.xyz, CC BY 4.0)', SpoolmanDB: "the brand's published colour (SpoolmanDB)", 'project file': "the designer's project file",
-    'Bambu colour of the same name': 'the Bambu Lab colour of the same name', 'colour name': 'the colour name',
-    'approximate (colour name)': 'approximated from the colour name' };
-  const closeness = (d) => (d == null ? '' : d < 3 ? 'same colour' : d < 6 ? 'very close' : d < 10 ? 'close' : 'nearest available');
+  const SRC = { note: 'color code in the notes', 'product photo': 'read from the product photos (approved)', measured: 'measured from a printed swatch (FilamentColors.xyz, CC BY 4.0)', SpoolmanDB: "the brand's published color (SpoolmanDB)", 'project file': "the designer's project file",
+    'Bambu colour of the same name': 'the Bambu Lab color of the same name', 'colour name': 'the color name',
+    'approximate (colour name)': 'approximated from the color name' };
+  const closeness = (d) => (d == null ? '' : d < 3 ? 'same color' : d < 6 ? 'very close' : d < 10 ? 'close' : 'nearest available');
   const families = $derived(cat ? [...new Set(cat.map((c) => c.family))] : []);
 </script>
 
@@ -46,11 +46,11 @@
       <p><span class="muted">Designer's recommendation:</span> <b>{f.request.note}</b>{#if f.request.link} · <a class="underline" target="_blank" rel="noopener" href={f.request.link}>link</a>{/if}</p>
     {/if}
     {#if f.request?.project_file}<p class="muted text-xs">Project file: {f.request.project_file}</p>{/if}
-    {#if f.production?.source === 'file'}<p class="text-xs mt-1" style="color:var(--warn)">The file chosen for {f.production.printer} ({f.production.file}) prints its own colours, so they are the materials list below, not the match here. Match again re-reads that file; to use these colours, slice for {f.production.printer} instead of using the file.</p>{/if}
+    {#if f.production?.source === 'file'}<p class="text-xs mt-1" style="color:var(--warn)">The file chosen for {f.production.printer} ({f.production.file}) prints its own colors, so they are the materials list below, not the match here. Match again re-reads that file; to use these colors, slice for {f.production.printer} instead of using the file.</p>{/if}
     {#if f.request?.slots?.length}
       <div class="scroll-x mt-2">
         <table class="grid">
-          <thead><tr><th>Colour</th><th>Requested</th><th>Colour code</th><th>{f.brand || 'Bambu Lab'} match</th><th></th></tr></thead>
+          <thead><tr><th>Color</th><th>Requested</th><th>Color code</th><th>{f.brand || 'Bambu Lab'} match</th><th></th></tr></thead>
           <tbody>
             {#each f.request.slots as s}
               <tr>
@@ -70,7 +70,7 @@
                   {#if editing === s.slot}
                     <div class="flex gap-2 mt-1">
                       <select class="input text-xs" bind:value={pick}>
-                        <option value="">Pick a Bambu Lab colour</option>
+                        <option value="">Pick a Bambu Lab color</option>
                         {#each families as fam}<optgroup label={fam}>{#each cat.filter((c) => c.family === fam) as c}<option value={`${c.family}|${c.name}`}>{c.name} ({c.hex})</option>{/each}</optgroup>{/each}
                       </select>
                       <button class="btn sm primary" onclick={() => choose(s.slot)} disabled={!pick}>Use</button>
@@ -84,7 +84,7 @@
           </tbody>
         </table>
       </div>
-      <p class="text-xs muted mt-2">The designer's request is kept as documentation. The {f.brand || 'Bambu Lab'} match goes into the materials list below and is what the slicer uses (its own filament preset and colour).</p>
+      <p class="text-xs muted mt-2">The designer's request is kept as documentation. The {f.brand || 'Bambu Lab'} match goes into the materials list below and is what the slicer uses (its own filament preset and color).</p>
     {:else if f.request}
       <p class="muted">No filament is recorded for this model.</p>
     {/if}

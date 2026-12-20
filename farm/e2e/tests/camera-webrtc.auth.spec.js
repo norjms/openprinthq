@@ -3,7 +3,7 @@
 // asserted here; these cover the parts that CAN regress silently.
 import { test, expect } from '@playwright/test';
 
-test.describe('camera WebRTC signalling', () => {
+test.describe('camera WebRTC signaling', () => {
   test('ICE endpoint returns servers and leads with STUN', async ({ request }) => {
     const res = await request.get('/api/camera/ice');
     expect(res.ok()).toBeTruthy();

@@ -162,7 +162,7 @@
               <p class="chip ok" style="align-self:flex-start">{pair.device} is connected</p>
               <p class="ah-muted">Its key is in the list below, tied to that phone.</p>
             {:else}
-              <p><b>This code {pair.state === 'expired' ? 'has expired' : 'was cancelled'}.</b></p>
+              <p><b>This code {pair.state === 'expired' ? 'has expired' : 'was canceled'}.</b></p>
             {/if}
             <div class="flex gap-2">
               {#if pair.state === 'waiting'}

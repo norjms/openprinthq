@@ -85,7 +85,7 @@
     {#each cells as c (c.key)}
       <g class="cell" class:busy={busy === `${c.dir}${c.mm}`}
          role="button" tabindex={disabled ? -1 : 0}
-         aria-label={`Move ${c.dir} by ${c.mm} millimetres`}
+         aria-label={`Move ${c.dir} by ${c.mm} millimeters`}
          aria-disabled={disabled}
          onclick={() => fire(c)} onkeydown={(e) => keyFire(e, c)}>
         <path class="seg" d={c.d} />

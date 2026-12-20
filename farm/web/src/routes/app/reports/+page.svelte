@@ -10,6 +10,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { statusText } from '$lib/statusText.js';
   import EngineError from '$lib/components/EngineError.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
@@ -212,7 +213,7 @@
                 <td class="nowrap">{fmtDate(r.created_at)}</td>
                 <td class="fn">{r.print_name || ''}</td>
                 <td>{r.printer_name || ''}</td>
-                <td><span class="badge {isDone(r.status) ? 'ok' : isFail(r.status) ? 'bad' : ''}">{r.status}</span></td>
+                <td><span class="badge {isDone(r.status) ? 'ok' : isFail(r.status) ? 'bad' : ''}">{statusText(r.status)}</span></td>
                 <td class="r nowrap">{fmtDur(r.duration_seconds)}</td>
                 <td class="r nowrap">{r._c.grams ? r._c.grams.toFixed(0) + ' g' : ''}</td>
                 <td class="r nowrap">{money(r._c.total)}{#if r._c.estimated}<span class="est" title="Estimated from filament weight">*</span>{/if}</td>

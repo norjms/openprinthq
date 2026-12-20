@@ -18,7 +18,7 @@ test('team mode follows OPHQ_TEAM_MODE', () => {
   delete process.env.OPHQ_TEAM_MODE;
 });
 
-test('the pushed list is checked and normalised', () => {
+test('the pushed list is checked and normalized', () => {
   assert.deepEqual(MAP.people['ana@shop.test'], 'all');
   assert.deepEqual(MAP.people['ben@shop.test'], [2, 3]);
   assert.deepEqual(MAP.owners, ['owner@shop.test']);

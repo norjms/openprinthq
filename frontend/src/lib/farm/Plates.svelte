@@ -114,7 +114,7 @@
           <select class="input" bind:value={edit.slicer_type}>{#each cat.slicer_types as t}<option value={t}>{t}</option>{/each}</select></label>
       </div>
       <input class="input" placeholder="Filaments it suits, e.g. PLA, PETG, ABS, PA (families; PA covers PA6, PA12, PAHT)" bind:value={edit.materials} />
-      <label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={edit.bambu_marker} /> Genuine Bambu plate (the printer can recognise it; detection stays on)</label>
+      <label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={edit.bambu_marker} /> Genuine Bambu plate (the printer can recognize it; detection stays on)</label>
       <input class="input" placeholder="Notes" bind:value={edit.notes} />
       <div class="flex gap-2"><button class="btn primary" onclick={savePlate}>Save plate</button><button class="btn" onclick={() => (edit = null)}>Cancel</button></div>
     </div>

@@ -172,12 +172,12 @@
   <div class="panel p-5 text-sm">{err}</div>
 {:else if sl}
   <div class="panel p-4 mb-4 flex flex-wrap items-center gap-3 text-sm">
-    <span><b>{sl.colors_needed}</b> colour{sl.colors_needed === 1 ? '' : 's'}</span>
+    <span><b>{sl.colors_needed}</b> color{sl.colors_needed === 1 ? '' : 's'}</span>
     {#if sl.size_mm}<span class="muted">{sl.size_mm.map((v) => Math.round(v)).join(' x ')} mm</span>{/if}
     <span class="muted">Slices {sl.sources.map((s) => s.filename).join(', ') || 'no model file yet'}</span>
     <span class="ml-auto flex gap-2">
       {#if can('slice')}
-        <button class="btn sm" onclick={inspect} title="Count painted colours and find the flat faces it can rest on">{sl.inspected_at ? 'Inspect again' : 'Inspect model'}</button>
+        <button class="btn sm" onclick={inspect} title="Count painted colors and find the flat faces it can rest on">{sl.inspected_at ? 'Inspect again' : 'Inspect model'}</button>
         {#if sl.printers.length > 1}<button class="btn sm" onclick={sliceAll}>Slice for every printer</button>{/if}
       {/if}
     </span>

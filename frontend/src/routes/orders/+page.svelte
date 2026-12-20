@@ -2,6 +2,7 @@
   import Page from '$lib/Page.svelte';
   import { onMount } from 'svelte';
   import { api, fmtMoney, ago } from '$lib/api.js';
+  import { statusText } from '$lib/statusText.js';
   import { attempt, toast } from '$lib/toast.svelte.js';
   import { can } from '$lib/session.svelte.js';
   let orders = $state([]);
@@ -40,7 +41,7 @@
           <td class="text-sm">{o.store}</td>
           <td class="text-xs muted">{ago(o.placed_at)}</td>
           <td>{o.customer || ''}</td>
-          <td><span class="chip {o.status === 'completed' ? 'ok' : o.status === 'processing' ? 'warn' : ''}">{o.status}</span></td>
+          <td><span class="chip {o.status === 'completed' ? 'ok' : o.status === 'processing' ? 'warn' : ''}">{statusText(o.status)}</span></td>
           <td class="text-sm">{#each o.lines as l}<div>{#if l.model_id}<a class="hover:underline" href={`/models/${l.model_id}`}>{l.qty} x {l.name}</a>{:else}<span>{l.qty} x {l.name}</span> <span class="chip bad">Unknown SKU {l.sku || '(none)'}</span>{/if}</div>{/each}</td>
           <td class="text-right">{fmtMoney(o.total)}</td>
           <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad" title={o.print.errors.join('; ')}>not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length && o.print.jobs}<div class="text-xs text-red-600">{o.print.errors.join('; ')}</div>{/if}{/if}</td>

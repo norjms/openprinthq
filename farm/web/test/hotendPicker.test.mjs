@@ -29,7 +29,7 @@ test('hotend_not_in_rack also opens it, other errors do not', () => {
   assert.equal(hotendRequest(new Error('network')), null);
 });
 
-test('options carry the position, nozzle, filament and colour', () => {
+test('options carry the position, nozzle, filament and color', () => {
   const o = hotendOptions(rack);
   assert.deepEqual(o[1], { value: '1', label: 'Hotend 2 · HS01 0.4 mm', sub: 'Rack position 2 · filament GFA01', swatch: '#DE4343' });
   // No nozzle info and a transparent colour: plain label, no swatch.

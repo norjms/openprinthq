@@ -380,10 +380,10 @@ def job_cancel(job_id: str, body: CancelIn, db: Session = Depends(get_db), p: Pr
         if fj and fj.status in ("printing", "paused", "resuming"):
             _farm().cancel_job(int(job_id))
         else:
-            _farm().cancel_queued(job_id, body.reason or f"Cancelled from the mobile API by {_actor(p)}")
+            _farm().cancel_queued(job_id, body.reason or f"Canceled from the mobile API by {_actor(p)}")
     except Exception as e:  # noqa: BLE001
         _err(e)
-    event(db, "farm", f"Job {job_id} cancelled from the mobile API", actor=_actor(p))
+    event(db, "farm", f"Job {job_id} canceled from the mobile API", actor=_actor(p))
     db.commit()
     return {"ok": True}
 
@@ -1272,7 +1272,7 @@ def _open_pairing(db: Session, code: str):
     if st == "connected":
         raise HTTPException(410, "this QR code was already used; make a new one in the hub")
     if st == "cancelled":
-        raise HTTPException(410, "this QR code was cancelled in the hub; make a new one")
+        raise HTTPException(410, "this QR code was canceled in the hub; make a new one")
     if st == "expired":
         raise HTTPException(410, "this QR code has expired (they last 10 minutes); make a new one in the hub")
     return pp

@@ -167,7 +167,7 @@
     <h3>Categories</h3>
     <div class="row">
       <input placeholder="New category" bind:value={newCategory} />
-      <input class="color" type="color" bind:value={newCategoryColor} aria-label="Category colour" />
+      <input class="color" type="color" bind:value={newCategoryColor} aria-label="Category color" />
       <button class="act" onclick={addCategory} disabled={busy || !newCategory.trim()}>Add</button>
     </div>
     <ul class="chips">

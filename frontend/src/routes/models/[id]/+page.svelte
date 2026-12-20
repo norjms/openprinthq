@@ -248,7 +248,7 @@
   </div>
 
   <div class="ah-tabs mt-2" role="tablist" aria-label="Model">
-    {#each [['overview', 'Overview'], ['listing', 'Edit details'], ['colors', 'Colours'], ['bom', 'Materials'], ['print', 'Print'], ['files', `Files (${m.files_all.length})`], ['photos', `Photos (${m.images_all.length})`], ['license', 'License and credit'], ['history', 'History']] as [k, l]}
+    {#each [['overview', 'Overview'], ['listing', 'Edit details'], ['colors', 'Colors'], ['bom', 'Materials'], ['print', 'Print'], ['files', `Files (${m.files_all.length})`], ['photos', `Photos (${m.images_all.length})`], ['license', 'License and credit'], ['history', 'History']] as [k, l]}
       <button role="tab" aria-selected={tab === k} onclick={() => (tab = k)}>{l}</button>
     {/each}
   </div>

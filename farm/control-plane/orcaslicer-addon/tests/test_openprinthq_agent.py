@@ -983,7 +983,7 @@ class JobTests(ServerCase):
         self.send(a)
         jid = next(iter(wt.HUB.jobs))
         for status, want in (("completed", "finished on H2D"), ("failed", "failed on H2D: nozzle clog"),
-                             ("cancelled", "was cancelled")):
+                             ("cancelled", "was canceled")):
             NOTIFICATIONS.clear()
             wt.HUB.jobs[jid].update(state="queued", notified=False)
             wt.HUB.update_job(jid, {"status": status, "assigned_printer": "H2D", "error_message": "nozzle clog"})
@@ -1024,7 +1024,7 @@ class JobTests(ServerCase):
         self.connected()
         wt.HUB._do({"cmd": "cancel", "id": 1})
         wt.HUB._do({"cmd": "cancel", "id": 5})
-        self.assertEqual(Eng.posted("POST", r"/queue/1/cancel")[0][3], {"reason": "Cancelled from OrcaSlicer",
+        self.assertEqual(Eng.posted("POST", r"/queue/1/cancel")[0][3], {"reason": "Canceled from OrcaSlicer",
                                                                       "by": "OrcaSlicer"})
         self.assertTrue(Eng.posted("POST", r"/queue/5/stop"))
         Eng.queue[5]["status"] = "printing"

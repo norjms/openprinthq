@@ -39,7 +39,7 @@ FAIL_REASONS = {
     "layer_shift": "Layer shift",
     "under_extrusion": "Under-extrusion or gaps",
     "cosmetic": "Cosmetic (stringing, blobs, seams)",
-    "wrong_filament": "Wrong colour or material",
+    "wrong_filament": "Wrong color or material",
     "dimensions": "Wrong size or doesn't fit",
     "other": "Other",
 }
@@ -802,7 +802,7 @@ def route_order(db: Session, order_id: int, force: bool = False) -> dict:
                 v = db.get(Variant, ln.variant_id)
                 if v:
                     event(db, f"order:{o.id}", f"Order #{o.number}: {p.title} in {v.color_name} was sent with the "
-                          "file's own colours; check the filament the farm picks", level="warn")
+                          "file's own colors; check the filament the farm picks", level="warn")
         except Exception as e:  # noqa: BLE001
             ln.farm_error = (getattr(e, "message", None) or str(e))[:500]
             problems.append(f"{ln.name}: {ln.farm_error}")
@@ -851,7 +851,7 @@ def cancel_order(db: Session, order_id: int) -> dict:
     if printing:
         event(db, f"order:{o.id}", f"Order #{o.number} is {o.status} but job(s) {printing} are printing; left running",
               level="warn")
-    event(db, f"order:{o.id}", f"Order #{o.number} {o.status}: cancelled {len(cancelled)} waiting print job(s)")
+    event(db, f"order:{o.id}", f"Order #{o.number} {o.status}: canceled {len(cancelled)} waiting print job(s)")
     return {"cancelled": cancelled, "still_printing": printing}
 
 
