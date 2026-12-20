@@ -88,8 +88,8 @@
     } finally { busy = false; }
   }
   async function cancelPrint(p) {
-    if (!confirm(`Stop the print on ${p.name}? The job is cancelled.`)) return;
-    await cmd(p, 'cancel', `Print on ${p.name} cancelled`, null, true);
+    if (!confirm(`Stop the print on ${p.name}? The job is canceled.`)) return;
+    await cmd(p, 'cancel', `Print on ${p.name} canceled`, null, true);
   }
   async function service(p, down) {
     const reason = down ? prompt(`Why is ${p.name} out of service? (optional)`, '') : null;
@@ -107,7 +107,7 @@
   }
   async function cancelJob(j) {
     if (!confirm(j.status === 'printing' ? `Stop "${j.name}"? It is printing on ${j.printer}.` : `Take "${j.name}" out of the queue?`)) return;
-    await attempt(() => api.post(`/api/farm/jobs/${encodeURIComponent(j.external_id)}/cancel`), 'Cancelled');
+    await attempt(() => api.post(`/api/farm/jobs/${encodeURIComponent(j.external_id)}/cancel`), 'Canceled');
     load();
   }
   // The farm's own answer to "why isn't this printing", printer by printer (farms with the preflight capability)
@@ -401,7 +401,7 @@
             <button class="btn {st.order_routing === 'off' ? 'primary' : ''}" disabled={!edit || st.order_routing === 'off'} onclick={() => setRouting('off')}>Queue by hand</button>
           </div>
           <p class="text-xs muted">{st.order_routing === 'hub'
-            ? 'Paid orders go to the farm from the hub (the approved print files). Cancelled orders pull jobs that have not started. When every job has printed the Woo order gets a private note.'
+            ? 'Paid orders go to the farm from the hub (the approved print files). Canceled orders pull jobs that have not started. When every job has printed the Woo order gets a private note.'
             : 'Orders are not sent to the farm: queue their prints by hand.'}</p>
           <label class="text-sm">Orders should ship within
             <input class="input inline-block" style="width: 5rem" type="number" min="1" max="60" disabled={!edit} value={st.ship_within_days}

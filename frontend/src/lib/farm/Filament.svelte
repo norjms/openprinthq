@@ -85,7 +85,7 @@
             <span class="flex-1 text-amber-600">{slot.live.tray_type} loaded, no spool linked</span>
             {#if can('inventory')}
               {@const m = matches(slot)}
-              {#if m[0]}<button class="btn primary sm" disabled={busy} onclick={() => link(p.name, slot, m[0])} title="Best match by material and colour">Link {m[0].code}</button>{/if}
+              {#if m[0]}<button class="btn primary sm" disabled={busy} onclick={() => link(p.name, slot, m[0])} title="Best match by material and color">Link {m[0].code}</button>{/if}
               <button class="btn sm" onclick={() => (picking = { printer: p.name, slot })}>Pick</button>
             {/if}
           {:else}

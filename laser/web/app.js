@@ -16,7 +16,7 @@ const STATUS = {
   'xcs-f2uuv': ['v', 'Checked', 'Same structure as xTool Studio 1.10 3D projects; the model, textures and size survive a round trip.'],
   'fds-t1': ['b', 'Beta', 'Same block layout as Falcon Design Space crystal projects; placement in the crystal may need adjusting.'],
   obj: ['v', 'Standard', 'Plain OBJ with its MTL and textures.'],
-  stl: ['v', 'Standard', 'Binary STL in millimetres, Z up.'],
+  stl: ['v', 'Standard', 'Binary STL in millimeters, Z up.'],
 };
 
 let doc = null, srcName = '', selected = null, plateIdx = 0;
@@ -85,7 +85,7 @@ function showInfo() {
     <h3 class="lc-title">${esc(m.title || srcName)}</h3>
     <dl class="lc-kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === 'Source' ? v : esc(v)}</dd>`).join('')}</dl>
     <div class="lc-chips">${chips.map((c, i) => `<span class="ah-chip${i === 0 ? ' ah-chip--live' : ''}">${esc(c)}</span>`).join('')}</div>
-    ${m.license ? `<div class="ah-banner ah-banner--live"><div><b>Licence:</b> ${esc(m.license)}. Converting for your own machine doesn’t change what the licence allows.</div></div>` : ''}
+    ${m.license ? `<div class="ah-banner ah-banner--live"><div><b>License:</b> ${esc(m.license)}. Converting for your own machine doesn’t change what the license allows.</div></div>` : ''}
     ${doc.warnings.map((w) => `<div class="ah-banner"><div>${esc(w)}</div></div>`).join('')}
     ${!s.plates && !doc.models.length ? '<div class="ah-banner ah-banner--bad"><div>Nothing convertible was found in this file.</div></div>' : ''}`;
 }

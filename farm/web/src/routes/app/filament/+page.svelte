@@ -349,8 +349,8 @@
         </div>
         <div class="fld"><label for="sub">Sub-type</label><input id="sub" class="input" bind:value={form.subtype} placeholder="Matte, Silk, CF" /></div>
         <div class="fld"><label for="brd">Brand</label><input id="brd" class="input" bind:value={form.brand} placeholder="Bambu, Polymaker" /></div>
-        <div class="fld"><label for="cn">Colour name</label><input id="cn" class="input" bind:value={form.color_name} placeholder="Galaxy Black" /></div>
-        <div class="fld"><label for="col">Colour</label><input id="col" class="input color" type="color" bind:value={form.color} /></div>
+        <div class="fld"><label for="cn">Color name</label><input id="cn" class="input" bind:value={form.color_name} placeholder="Galaxy Black" /></div>
+        <div class="fld"><label for="col">Color</label><input id="col" class="input color" type="color" bind:value={form.color} /></div>
         <div class="fld"><label for="wt">Net weight (g)</label><input id="wt" class="input" type="number" min="1" step="50" bind:value={form.label_weight} /></div>
         <div class="fld"><label for="cpk">Cost /kg ({sym.trim()})</label><input id="cpk" class="input" type="number" min="0" step="0.5" bind:value={form.cost_per_kg} placeholder="optional" /></div>
         <div class="fld">
@@ -400,7 +400,7 @@
           <div class="muted tiny pad">{presets ? 'No matching presets.' : ''}</div>
         {/each}
       </div>
-      <p class="muted hint">Only the preset link changes; brand, colour and weight stay as they are. Install the matching bundle in your slicer from the GenFilament tab.</p>
+      <p class="muted hint">Only the preset link changes; brand, color and weight stay as they are. Install the matching bundle in your slicer from the GenFilament tab.</p>
       <div class="flex gap dactions">
         {#if link.spool.presetId}<button class="btn btn-ghost" onclick={() => saveLink(null)} disabled={linkBusy}>Remove link</button>{/if}
         <button class="btn btn-ghost" onclick={() => (link = null)} disabled={linkBusy}>Cancel</button>

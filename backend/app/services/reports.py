@@ -95,7 +95,7 @@ def _farm(db: Session, days: int) -> dict:
             if chk is not None and chk.state == "failed":
                 key = FAIL_REASONS.get(chk.reason, chk.reason or "Other")
             elif fj.status == "cancelled":
-                key = "Cancelled mid-print"
+                key = "Canceled mid-print"
             else:
                 key = "Failed in the farm" + (f": {fj.error[:60]}" if fj.error else "")
             r = reasons[key]

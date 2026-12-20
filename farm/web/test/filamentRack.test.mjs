@@ -39,7 +39,7 @@ test('the dryer wraps positions 6 and 8 on the top row', () => {
   assert.equal(r.unit.humidity, 19);
 });
 
-test('hotends carry their size, flow, temperature and filament colour', () => {
+test('hotends carry their size, flow, temperature and filament color', () => {
   const r = filamentRack(live);
   assert.deepEqual(r.positions.map((p) => p.nozzle.flow), ['Std', 'Std', 'Std', 'Std', 'Std', 'Std', 'Std', 'TPU 2.85', 'Std']);
   assert.equal(r.positions[3].nozzle.currentTemp, 19);

@@ -72,7 +72,7 @@
       </div>
     {:else}<div class="panel p-6 muted text-center" style="grid-column: 1 / -1">No paid quotes waiting.</div>{/each}
   </div>
-  <p class="text-xs muted mt-3">Approving slices the model again in the customer's material and colour, uploads it to {farmName()} and queues the pieces on their order. Refusing puts the order on hold with a note to the customer; refund it in WooCommerce.</p>
+  <p class="text-xs muted mt-3">Approving slices the model again in the customer's material and color, uploads it to {farmName()} and queues the pieces on their order. Refusing puts the order on hold with a note to the customer; refund it in WooCommerce.</p>
 
 {:else if view === 'all'}
   <div class="panel p-4 scroll-x">
@@ -112,7 +112,7 @@
     <div class="panel p-4 flex flex-col gap-3">
       <h2 class="font-semibold">On the store</h2>
       {#if store?.product}
-        <div class="text-sm">Product: <b>{store.product.name}</b> <span class="chip {store.product.status === 'publish' ? 'ok' : ''}">{store.product.status}</span> (hidden from the catalogue; bought only through a quote)</div>
+        <div class="text-sm">Product: <b>{store.product.name}</b> <span class="chip {store.product.status === 'publish' ? 'ok' : ''}">{store.product.status}</span> (hidden from the catalog; bought only through a quote)</div>
       {:else}
         <div class="text-sm muted">The hidden "Custom 3D print" product is created as a draft the first time you open quotes.{#if store?.error} {store.error}{/if}</div>
       {/if}
@@ -126,7 +126,7 @@
     </div>
   </div>
   <div class="panel p-4 mt-4">
-    <div class="flex items-center mb-2"><h2 class="font-semibold mr-auto">Materials and colours offered</h2>{#if edit}<button class="btn sm" onclick={addMat}>Add a material</button>{/if}</div>
+    <div class="flex items-center mb-2"><h2 class="font-semibold mr-auto">Materials and colors offered</h2>{#if edit}<button class="btn sm" onclick={addMat}>Add a material</button>{/if}</div>
     {#each cfg.materials as m, i}
       <div class="border-t line py-3 flex flex-col gap-2">
         <div class="flex flex-wrap gap-2 items-end">
@@ -142,14 +142,14 @@
             <span class="chip"><span class="swatch" style="background: {col.hex || 'transparent'}"></span>
               <input class="bg-transparent" style="width: 7rem" disabled={!edit} bind:value={col.name} />
               <input type="color" disabled={!edit} value={col.hex || '#000000'} oninput={(e) => (col.hex = e.target.value.toUpperCase())} />
-              {#if edit}<button aria-label="Remove colour" onclick={() => (m.colours = m.colours.filter((_, j) => j !== k))}>x</button>{/if}</span>
+              {#if edit}<button aria-label="Remove color" onclick={() => (m.colours = m.colours.filter((_, j) => j !== k))}>x</button>{/if}</span>
           {/each}
-          {#if edit}<button class="btn sm" onclick={() => (m.colours = [...m.colours, { name: 'New colour', hex: '#808080' }])}>Add colour</button>{/if}
+          {#if edit}<button class="btn sm" onclick={() => (m.colours = [...m.colours, { name: 'New color', hex: '#808080' }])}>Add color</button>{/if}
         </div>
       </div>
     {/each}
     {#if edit}<div class="mt-3"><button class="btn primary" onclick={save}>Save</button></div>{/if}
-    <p class="text-xs muted mt-2">The model is sliced once in the first offered material; other materials scale its grams by density. Colours tied to a Spoolman filament show as out of stock when there isn't enough left.</p>
+    <p class="text-xs muted mt-2">The model is sliced once in the first offered material; other materials scale its grams by density. Colors tied to a Spoolman filament show as out of stock when there isn't enough left.</p>
   </div>
 {/if}
 </Page>

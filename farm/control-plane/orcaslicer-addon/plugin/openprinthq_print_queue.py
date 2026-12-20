@@ -1840,7 +1840,7 @@ class OpenPrintHQClient:
             if printing:
                 return self.request("POST", "/queue/%d/stop" % int(job_id))
             return self.request("POST", "/queue/%d/cancel" % int(job_id),
-                                {"reason": "Cancelled from OrcaSlicer", "by": "OrcaSlicer"})
+                                {"reason": "Canceled from OrcaSlicer", "by": "OrcaSlicer"})
         raise OpenPrintHQError("unknown job action: %s" % action)
 
     def set_priority(self, job_id, priority):
@@ -2452,7 +2452,7 @@ class Hub:
             _notify("job #%d '%s' failed on %s%s%s" % (job["id"], job["name"], where, tail, why or "."),
                     "ErrorNotificationLevel")
         else:
-            _notify("job #%d '%s' was cancelled on %s%s." % (job["id"], job["name"], where, tail))
+            _notify("job #%d '%s' was canceled on %s%s." % (job["id"], job["name"], where, tail))
 
     def ensure_watch(self):
         with self.lock:
@@ -4044,7 +4044,7 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
             update(STAGE_FINISHED, 100, "3")
             return SUCCESS
         if cancelled():
-            _notify("cancelled after upload; the file is in the OpenPrintHQ library but was not queued.")
+            _notify("canceled after upload; the file is in the OpenPrintHQ library but was not queued.")
             return ERR_CANCELED
 
         update(STAGE_SENDING, 0, "Adding to the queue")
@@ -4227,7 +4227,7 @@ button.link{border:none;background:none;color:var(--ah-link);padding:0 4px;heigh
     <label for="fnoz">Nozzle check</label><div><input id="fnoz" type="checkbox"></div>
     <div class="help">Before sending, compare the sliced nozzle size with the printer's nozzle in OpenPrintHQ.</div>
     <label for="ffil">Filament check</label><div><input id="ffil" type="checkbox"></div>
-    <div class="help">Before sending, ask OpenPrintHQ whether the printer has the plate's materials loaded, and name printers of the same model that do. OpenPrintHQ holds a job only for a missing material type, not for a colour.</div>
+    <div class="help">Before sending, ask OpenPrintHQ whether the printer has the plate's materials loaded, and name printers of the same model that do. OpenPrintHQ holds a job only for a missing material type, not for a color.</div>
     <label for="fmnt">Maintenance and stock</label><div><input id="fmnt" type="checkbox"></div>
     <div class="help">Stop when the printer is out of service, and warn when a spool of a material the job needs is low.</div>
   </div>
@@ -4273,7 +4273,7 @@ button.link{border:none;background:none;color:var(--ah-link);padding:0 4px;heigh
     <label for="jwin">Job window</label><div><input id="jwin" type="checkbox"></div>
     <div class="help">After each job is accepted, show a small window with its status, when it should start, and buttons to add copies or cancel.</div>
     <label for="notify">Finished alerts</label><div><input id="notify" type="checkbox"></div>
-    <div class="help">Show an OrcaSlicer notification when a job you sent finishes, fails or is cancelled, including which printer it ran on.</div>
+    <div class="help">Show an OrcaSlicer notification when a job you sent finishes, fails or is canceled, including which printer it ran on.</div>
     <label for="dedupe">Skip re-uploads</label><div><input id="dedupe" type="checkbox"></div>
     <div class="help">A sliced file the OpenPrintHQ library already has (same SHA-256) is queued from the library instead of being uploaded again.</div>
   </div>
@@ -5588,7 +5588,7 @@ h1{font-size:22px}
 var INIT = __WT_INIT__;
 function $(id){ return document.getElementById(id); }
 function el(t, a, txt){ var e = document.createElement(t); for (var k in (a||{})) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; }
-var LABEL = {queued:"Queued", active:"Printing", done:"Finished", failed:"Failed", cancelled:"Cancelled"};
+var LABEL = {queued:"Queued", active:"Printing", done:"Finished", failed:"Failed", cancelled:"Canceled"};
 var state = INIT.snapshot, armed = null;
 $("title").textContent = INIT.title;
 function msg(t, cls){ var m = $("msg"); m.textContent = t || ""; m.className = "msg " + (cls || ""); }
@@ -5618,7 +5618,7 @@ function render(){
       var c = el("button", {"class": armed === j.id ? "armed" : "danger"}, armed === j.id ? "Click again to cancel" : "Cancel job");
       c.onclick = function(){
         if (armed !== j.id) { armed = j.id; render(); setTimeout(function(){ if (armed === j.id) { armed = null; render(); } }, 4000); return; }
-        armed = null; send({cmd: "cancel", id: j.id}); msg("Cancelling...", ""); render();
+        armed = null; send({cmd: "cancel", id: j.id}); msg("Canceling...", ""); render();
       };
       a.appendChild(c); d.appendChild(a);
     }
@@ -5803,7 +5803,7 @@ priorities and send a job to print now on a chosen printer. OpenPrintHQ runs hig
 (function(){
 function $(id){ return document.getElementById(id); }
 function el(t, a, txt){ var e = document.createElement(t); for (var k in (a||{})) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; }
-var LABEL = {queued:"Queued", active:"Printing", done:"Finished", failed:"Failed", cancelled:"Cancelled"};
+var LABEL = {queued:"Queued", active:"Printing", done:"Finished", failed:"Failed", cancelled:"Canceled"};
 var state = null, armed = null;
 function msg(t, cls){ var m = $("msg"); m.textContent = t || ""; m.className = "msg " + (cls || ""); }
 function send(o){ if (window.orca && orca.postMessage) orca.postMessage(o); }
@@ -5929,7 +5929,7 @@ function renderJobs(){
     if (j.state === "active") { var pr = el("button", {}, j.status === "paused" ? "Resume" : "Pause"); pr.onclick = function(){ send({cmd: j.status === "paused" ? "resume" : "pause", id: j.id}); msg("Sending...", ""); }; c4.appendChild(pr); }
     if (j.state === "queued" || j.state === "active") {
       var cx = el("button", {"class": armed === j.id ? "armed" : "danger"}, armed === j.id ? "Confirm cancel" : "Cancel");
-      cx.onclick = function(){ if (armed !== j.id) { armed = j.id; renderJobs(); setTimeout(function(){ if (armed === j.id) { armed = null; renderJobs(); } }, 4000); return; } armed = null; send({cmd: "cancel", id: j.id}); msg("Cancelling...", ""); };
+      cx.onclick = function(){ if (armed !== j.id) { armed = j.id; renderJobs(); setTimeout(function(){ if (armed === j.id) { armed = null; renderJobs(); } }, 4000); return; } armed = null; send({cmd: "cancel", id: j.id}); msg("Canceling...", ""); };
       c4.appendChild(cx);
     }
     var cp = el("button", {}, "+1 copy"); cp.onclick = function(){ send({cmd: "copies", id: j.id, n: 1}); msg("Adding a copy...", ""); }; c4.appendChild(cp);
@@ -5992,7 +5992,7 @@ function renderQueue(){
     }
     if (j.state === "active") {
       var cx = el("button", {"class": armed === "q" + j.id ? "armed" : "danger"}, armed === "q" + j.id ? "Confirm cancel" : "Cancel");
-      cx.onclick = function(){ var key = "q" + j.id; if (armed !== key) { armed = key; renderQueue(); setTimeout(function(){ if (armed === key) { armed = null; renderQueue(); } }, 4000); return; } armed = null; send({cmd: "cancel", id: j.id}); msg("Cancelling...", ""); };
+      cx.onclick = function(){ var key = "q" + j.id; if (armed !== key) { armed = key; renderQueue(); setTimeout(function(){ if (armed === key) { armed = null; renderQueue(); } }, 4000); return; } armed = null; send({cmd: "cancel", id: j.id}); msg("Canceling...", ""); };
       c5.appendChild(cx);
     } else {
       var rkey = "r" + j.id;

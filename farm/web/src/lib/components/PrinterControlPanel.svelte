@@ -365,11 +365,11 @@
              machine: positive opens it, negative closes it. "Bed up" means the
              bed closer to the nozzle, so up is negative. This row had it the
              other way round, so "up 10" dropped the bed on an H2 or H3. -->
-        <button class="zb" onclick={() => zJog(-10)} disabled={disabled} data-tip="Bed 10 mm closer to the nozzle" aria-label="Move the bed up 10 millimetres, closer to the nozzle"><Icon name="up" size={14} /> 10</button>
-        <button class="zb" onclick={() => zJog(-1)} disabled={disabled} data-tip="Bed 1 mm closer to the nozzle" aria-label="Move the bed up 1 millimetre, closer to the nozzle"><Icon name="up" size={14} /> 1</button>
+        <button class="zb" onclick={() => zJog(-10)} disabled={disabled} data-tip="Bed 10 mm closer to the nozzle" aria-label="Move the bed up 10 millimeters, closer to the nozzle"><Icon name="up" size={14} /> 10</button>
+        <button class="zb" onclick={() => zJog(-1)} disabled={disabled} data-tip="Bed 1 mm closer to the nozzle" aria-label="Move the bed up 1 millimeter, closer to the nozzle"><Icon name="up" size={14} /> 1</button>
         <span class="zlbl">Bed</span>
-        <button class="zb" onclick={() => zJog(1)} disabled={disabled} data-tip="Bed 1 mm away from the nozzle" aria-label="Move the bed down 1 millimetre, away from the nozzle"><Icon name="down" size={14} /> 1</button>
-        <button class="zb" onclick={() => zJog(10)} disabled={disabled} data-tip="Bed 10 mm away from the nozzle" aria-label="Move the bed down 10 millimetres, away from the nozzle"><Icon name="down" size={14} /> 10</button>
+        <button class="zb" onclick={() => zJog(1)} disabled={disabled} data-tip="Bed 1 mm away from the nozzle" aria-label="Move the bed down 1 millimeter, away from the nozzle"><Icon name="down" size={14} /> 1</button>
+        <button class="zb" onclick={() => zJog(10)} disabled={disabled} data-tip="Bed 10 mm away from the nozzle" aria-label="Move the bed down 10 millimeters, away from the nozzle"><Icon name="down" size={14} /> 10</button>
       </div>
     </div>
 
@@ -401,7 +401,7 @@
 
       <label class="emm">
         <input class="input xs mono" type="number" min="1" max="100" bind:value={extrudeMm}
-               disabled={disabled} aria-label="Extrude or retract distance in millimetres" />
+               disabled={disabled} aria-label="Extrude or retract distance in millimeters" />
         <span class="muted tiny">mm</span>
       </label>
       <span class="elabel">{kc && (kc.extruders || []).length > 1 ? 'Active tool' : 'Extruder'}</span>

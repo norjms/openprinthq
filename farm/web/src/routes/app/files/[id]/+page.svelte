@@ -280,10 +280,10 @@
           {meta.creator || '-'}
           <button class="link" onclick={() => editMeta('creator', 'Creator')}>edit</button>
         </dd>
-        <dt>Licence</dt>
+        <dt>License</dt>
         <dd>
           {meta.license || '-'}
-          <button class="link" onclick={() => editMeta('license', 'Licence')}>edit</button>
+          <button class="link" onclick={() => editMeta('license', 'License')}>edit</button>
         </dd>
         <dt>Source</dt>
         <dd>

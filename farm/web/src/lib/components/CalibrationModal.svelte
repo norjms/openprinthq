@@ -13,10 +13,10 @@
 
   // Engine flags, in the order you'd sensibly run them.
   const ROUTINES = [
-    { key: 'bed_leveling', label: 'Bed levelling',
+    { key: 'bed_leveling', label: 'Bed leveling',
       hint: 'Re-probes the bed mesh. Run after moving the printer or changing the plate.', mins: '2–4 min' },
     { key: 'vibration', label: 'Vibration compensation',
-      hint: 'Measures resonance so ringing can be cancelled. The machine will shake audibly.', mins: '3–5 min' },
+      hint: 'Measures resonance so ringing can be canceled. The machine will shake audibly.', mins: '3–5 min' },
     { key: 'motor_noise', label: 'Motor noise cancellation',
       hint: 'Profiles the steppers to run quieter.', mins: '2–3 min' },
     { key: 'nozzle_offset', label: 'Nozzle offset',

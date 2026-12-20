@@ -246,7 +246,7 @@
           </div>
         {/if}
         <p class="mb-2">{edit.machine_preset}{entry ? ` has ${entry.tools || entry.extruders || 1} tool(s).` : ''} Set what each tool usually has loaded; the hub picks
-          filament presets from it and warns when a model needs colours or materials the printer doesn't have.</p>
+          filament presets from it and warns when a model needs colors or materials the printer doesn't have.</p>
         <div class="flex flex-wrap gap-2 mb-2 text-xs">
           <span class="muted">Set all:</span>
           {#each ['PLA', 'PETG'] as mt}<button class="btn sm" onclick={() => fillAll('material', mt)}>{mt}</button>{/each}
@@ -255,7 +255,7 @@
         </div>
         <div class="scroll-x">
           <table class="grid">
-            <thead><tr><th>Tool</th><th>Nozzle</th><th>Flow</th><th>Material</th><th>Colour</th><th>Filament preset</th><th></th></tr></thead>
+            <thead><tr><th>Tool</th><th>Nozzle</th><th>Flow</th><th>Material</th><th>Color</th><th>Filament preset</th><th></th></tr></thead>
             <tbody>
               {#each edit.tools as tl, i}
                 <tr>
@@ -263,7 +263,7 @@
                   <td><input class="input w-20" type="number" step="0.05" min="0.1" max="2" bind:value={tl.nozzle} /></td>
                   <td><select class="input w-28" bind:value={tl.flow}><option value="standard">Standard</option><option value="hf">High flow</option></select></td>
                   <td><select class="input w-28" bind:value={tl.material}><option value={null}>Any</option>{#each MATERIALS as mt}<option value={mt}>{mt}</option>{/each}</select></td>
-                  <td><input type="color" value={tl.color || '#cccccc'} oninput={(e) => (tl.color = e.target.value)} aria-label="Tool {tl.slot} colour" />
+                  <td><input type="color" value={tl.color || '#cccccc'} oninput={(e) => (tl.color = e.target.value)} aria-label="Tool {tl.slot} color" />
                     {#if tl.color}<button class="text-xs underline ml-1" onclick={() => (tl.color = null)}>clear</button>{/if}</td>
                   <td><select class="input" bind:value={tl.preset}><option value={null}>Automatic</option>{#each filsFor(tl.material) as f}<option value={f.name}>{f.name}</option>{/each}</select></td>
                   <td>{#if edit.tools.length > 1}<button class="btn sm" onclick={() => dropTool(i)} aria-label="Remove tool {tl.slot}">x</button>{/if}</td>
@@ -289,7 +289,7 @@
         <div class="flex flex-col gap-2 mt-3">
           {#if edit.engine === 'orca'}
             <label class="flex items-center gap-2"><input type="checkbox" checked={hasOv('wipe_tower_wall_type', 'rib')} onchange={(e) => setOv({ wipe_tower_wall_type: 'rib', wipe_tower_fillet_wall: '1' }, e.target.checked)} />
-              Rib prime tower (OrcaSlicer 2.5: a sturdier tower for multi-colour prints)</label>
+              Rib prime tower (OrcaSlicer 2.5: a sturdier tower for multi-color prints)</label>
           {/if}
           <label class="flex items-center gap-2"><input type="checkbox" checked={hasOv(edit.engine === 'orca' ? 'sparse_infill_pattern' : 'fill_pattern', 'adaptivecubic')} onchange={(e) => setOv({ [edit.engine === 'orca' ? 'sparse_infill_pattern' : 'fill_pattern']: 'adaptivecubic' }, e.target.checked)} />
             Adaptive infill (adaptive cubic: dense near the surface, sparse inside; overrides the designer's pattern)</label>
@@ -301,7 +301,7 @@
               {#each ['High Temp Plate', 'Textured PEI Plate', 'Cool Plate', 'Engineering Plate', 'Supertack Plate', 'Textured Cool Plate'] as b}<option value={b}>{b}</option>{/each}</select>
             <div class="text-[11px] muted">Used for every slice on this printer, including designer project files. Sets the bed temperature for each filament.</div></div>{/if}
           <div><label class="lbl" for="fs">Filament slots (including AMS)</label><input id="fs" class="input" type="number" min="1" max="64" step="1" bind:value={edit.filament_slots} placeholder="one per tool" />
-            <div class="text-[11px] muted">How many filaments it can hold at once. Models needing more colours than this are flagged.</div></div>
+            <div class="text-[11px] muted">How many filaments it can hold at once. Models needing more colors than this are flagged.</div></div>
           <div><label class="lbl" for="pd">Approved files go to</label>
             <select id="pd" class="input" bind:value={edit.dispatch}><option value="none">Nowhere (download them)</option><option value="farm">The print farm</option></select></div>
           {#if edit.dispatch === 'farm'}<div><label class="lbl" for="pw">Printer name on the farm</label><input id="pw" class="input" bind:value={edit.farm_printer} /></div>{/if}

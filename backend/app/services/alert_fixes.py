@@ -497,7 +497,7 @@ def _review(db: Session, a: Alert) -> dict:
     q = _quote(db, a)
     out = {"summary": [["File", q.filename if q else ""], ["How many", str(q.quantity) if q else ""],
                        ["Material", ((q.breakdown or {}).get("material") or q.material_key or "") if q else ""],
-                       ["Colour", (q.colour or "") if q else ""],
+                       ["Color", (q.colour or "") if q else ""],
                        ["Filament", f"{round(q.grams)} g each" if q and q.grams else ""]],
            "photos": [{"label": "Preview", "url": f"/api/quotes/{q.id}/preview/{q.previews[0]}", "app": None}]
            if q and q.previews else [], "camera": None, "paths": []}

@@ -122,7 +122,7 @@
   }
 </script>
 
-<Page title="Models" description="Every model as a product: photos, print settings, files, colours, parts and store listing.">
+<Page title="Models" description="Every model as a product: photos, print settings, files, colors, parts and store listing.">
 {#snippet actions()}
   <a href="/get-app" class="btn" data-sveltekit-reload title="Install the OpenPrintHQ app on an Android phone"><Icon name="download" size={16} />Get the app</a>
   <button class="btn" onclick={() => (byLink = true)} title="Paste a model link from Printables, Thingiverse, MakerWorld, Thangs, MyMiniFactory, Cults3D or any model file"><Glyph name="link" />Add by link</button>

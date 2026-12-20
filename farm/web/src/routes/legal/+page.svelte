@@ -120,7 +120,7 @@
       <p class="fine">Pinned to the exact version running here, {#if appCommit}app <span class="mono">{appCommit.slice(0, 10)}</span>{/if}{#if appCommit && engineCommit}, {/if}{#if engineCommit}engine <span class="mono">{engineCommit.slice(0, 10)}</span>{/if}.</p>
     {/if}
     <p class="fine">Public repositories, browsable and cloneable by anyone. Upstream copyright and
-      licences are preserved in the history; deployment secrets are never committed.</p>
+      licenses are preserved in the history; deployment secrets are never committed.</p>
   </section>
 </main>
 

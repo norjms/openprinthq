@@ -95,8 +95,8 @@
   async function cancel() {
     busy = true;
     try {
-      await attempt(() => api.post(`/api/mobile/v1/queue/${encodeURIComponent(job)}/cancel`, { reason: 'Cancelled from its filament alert' }), 'Job cancelled');
-      await fixed('the job was cancelled');
+      await attempt(() => api.post(`/api/mobile/v1/queue/${encodeURIComponent(job)}/cancel`, { reason: 'Canceled from its filament alert' }), 'Job canceled');
+      await fixed('the job was canceled');
     } finally { busy = false; }
   }
   const ordered = $derived(new Set(orderedList));
@@ -138,11 +138,11 @@
         <label>Slot <select class="input" bind:value={slotForm.gid}>
           {#each printerOf(slotForm.printer_id)?.loaded || [] as t (t.global_tray_id)}<option value={t.global_tray_id}>{t.label}: now {t.type || 'empty'} {t.color || ''}</option>{/each}</select></label>
         <label>Material <input class="input" bind:value={slotForm.type} placeholder="PETG" /></label>
-        <label>Colour <span class="flex gap-2"><input type="color" bind:value={slotForm.color} aria-label="Colour" /><input class="input" bind:value={slotForm.color} /></span></label>
+        <label>Color <span class="flex gap-2"><input type="color" bind:value={slotForm.color} aria-label="Color" /><input class="input" bind:value={slotForm.color} /></span></label>
       </div>
       <button class="btn primary mt-3" disabled={busy || slotForm.gid == null || slotForm.gid >= 254 || !slotForm.type} onclick={saveSlot}>Save to the printer and check again</button>
       {#if slotForm.gid >= 254}<p class="mt-2 muted">The external spool is set on the printer itself.</p>{/if}
-      {#if checked && !checked.ok}<p class="mt-2 warn">Saved, but it still doesn't match. Check the material and colour the model wants.</p>{/if}
+      {#if checked && !checked.ok}<p class="mt-2 warn">Saved, but it still doesn't match. Check the material and color the model wants.</p>{/if}
     {:else if path === 'file'}
       <h3 class="font-semibold mb-2">Use a different file</h3>
       <p class="mb-3">To print with what is loaded, "Use what is loaded" reslices the plate for you. To pick or slice another file of the model, open the model.</p>

@@ -347,7 +347,7 @@
   {#if !loading && !error && list.length > 0 && printers.length > 0}
     <div class="routing">
       <span class="gl">Printer routing</span>
-      <p class="muted tiny">Choose how each printer is reached. <b>Direct</b> = this instance talks to it on its own network; <b>via a connector</b> = tunnelled through that agent (for printers on a remote LAN). Assignment is saved immediately; it takes effect when the printer connects through the connector.</p>
+      <p class="muted tiny">Choose how each printer is reached. <b>Direct</b> = this instance talks to it on its own network; <b>via a connector</b> = tunneled through that agent (for printers on a remote LAN). Assignment is saved immediately; it takes effect when the printer connects through the connector.</p>
       <div class="rlist">
         {#each printers as p (p.id)}
           <div class="rrow">

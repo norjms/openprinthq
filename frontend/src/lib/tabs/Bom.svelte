@@ -71,9 +71,9 @@
                 <div class="text-[11px] muted truncate max-w-[18rem]" title={s.files.join(', ')}>{s.files.join(', ')}</div></td>
               <td>
                 {#each s.set as x}
-                  <div class="flex items-center gap-1.5"><span class="swatch" style="background:{x.color_hex || '#ccc'}"></span>{x.color_name || x.color_hex || 'any colour'} <span class="muted">{x.material} · {x.per_unit_g} g</span></div>
+                  <div class="flex items-center gap-1.5"><span class="swatch" style="background:{x.color_hex || '#ccc'}"></span>{x.color_name || x.color_hex || 'any color'} <span class="muted">{x.material} · {x.per_unit_g} g</span></div>
                 {/each}
-                {#if s.differs}<div class="text-xs mt-1" style="color:var(--warn)">different colours from production</div>{/if}
+                {#if s.differs}<div class="text-xs mt-1" style="color:var(--warn)">different colors from production</div>{/if}
               </td>
               <td>{s.grams} g</td>
               <td><b>{s.units ?? '?'}</b>{#if s.units === 0 && s.limiting}<div class="text-[11px] muted">short of {s.limiting}</div>{/if}</td>
@@ -87,7 +87,7 @@
 <div class="grid lg:grid-cols-2 gap-5">
   <div class="panel p-5">
     <div class="flex items-center justify-between mb-3">
-      <div><h3 class="font-semibold">Filament per unit</h3><p class="text-sm muted">{#if sets?.production}Set by the production slice on {sets.production.printer}{sets.production.source === 'file' ? ' (a chosen file: its colours too)' : ''}; a new production slice or file updates it.{:else}Grams come from the sliced file when there is one.{/if}{#if m.print_settings?.filament_estimate}{" "}Current figure: {m.print_settings.filament_estimate}.{/if}</p>
+      <div><h3 class="font-semibold">Filament per unit</h3><p class="text-sm muted">{#if sets?.production}Set by the production slice on {sets.production.printer}{sets.production.source === 'file' ? ' (a chosen file: its colors too)' : ''}; a new production slice or file updates it.{:else}Grams come from the sliced file when there is one.{/if}{#if m.print_settings?.filament_estimate}{" "}Current figure: {m.print_settings.filament_estimate}.{/if}</p>
         {#if m.files_all.some((f) => /\.(stl|3mf)$/i.test(f.filename))}<button class="btn sm mt-1" onclick={estimate} title="Measure the STL/3MF volume and estimate grams at 15% infill">Estimate from model files</button>{/if}</div>
       <button class="btn sm" onclick={addFil}>+ Filament</button>
     </div>

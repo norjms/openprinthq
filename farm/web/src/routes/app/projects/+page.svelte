@@ -202,7 +202,7 @@
     <div class="frow">
       <div class="fld grow"><label for="pn">Name</label><input id="pn" class="input" bind:value={nf.name} placeholder="Client order #1024" /></div>
       <div class="fld"><label for="pt">Target parts</label><input id="pt" class="input sm" type="number" min="0" bind:value={nf.target_count} placeholder="" /></div>
-      <div class="fld"><label for="pc">Colour</label><input id="pc" class="input color" type="color" bind:value={nf.color} /></div>
+      <div class="fld"><label for="pc">Color</label><input id="pc" class="input color" type="color" bind:value={nf.color} /></div>
     </div>
     <div class="fld"><label for="pd">Description</label><input id="pd" class="input" bind:value={nf.description} placeholder="Optional" /></div>
     {#if cErr}<p class="err">{cErr}</p>{/if}

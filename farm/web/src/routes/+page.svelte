@@ -26,7 +26,7 @@
     { icon: 'bolt', title: 'Staggered batch printing', body: 'Fire the same job across many printers at once. Heat-up is serialized per breaker circuit and runs in parallel across circuits, so no breaker trips.' },
     { icon: 'plug', title: 'Reach printers anywhere', body: 'Secure outbound connectors bridge LAN printers behind NAT or CGNAT: remote monitoring and control with no port forwarding.' },
     { icon: 'list-queue', title: 'Fleet queue and scheduling', body: 'One print queue across the whole farm. Assign jobs, reorder, and keep every machine busy from a single command center.' },
-    { icon: 'film', title: 'Timelapses and projects', body: 'Automatic per-print timelapses and project organisation: capture, group and revisit every build.' },
+    { icon: 'film', title: 'Timelapses and projects', body: 'Automatic per-print timelapses and project organization: capture, group and revisit every build.' },
     { icon: 'spool', title: 'Filament and spool tracking', body: 'Track spools, usage and cost automatically. Know what you have on hand and what a print really costs.' },
     { icon: 'chart', title: 'Statistics and reports', body: 'Success rates, throughput and usage across the fleet, with printable reports for your records or clients.' },
     { icon: 'puzzle', title: 'Integrations', body: 'Per-user read-only tokens expose fleet status to Home Assistant, Homepage and Prometheus, so OpenPrintHQ Farm plugs into your dashboards.' },

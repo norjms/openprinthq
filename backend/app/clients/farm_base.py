@@ -30,7 +30,7 @@ CAPABILITIES = {
     "locations": "Storage and printer locations with scan codes",
     "nozzles": "Nozzles per extruder, filament paths and what each slot has loaded",
     "pin_printer": "Send a job to one named printer (Print now on a model's Print tab)",
-    "alarms": "The farm's alarm feed: what every printer reports right now, with acknowledgement",
+    "alarms": "The farm's alarm feed: what every printer reports right now, with acknowledgment",
     "filament_matching": "Checks loaded filament against each job and takes a mapping when it doesn't match",
 }
 

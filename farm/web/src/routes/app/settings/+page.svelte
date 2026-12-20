@@ -243,7 +243,7 @@ scrape_configs:
 
 <div class="card card-pad circ-card">
   <span class="eyebrow">Power circuits</span>
-  <p class="muted">Group printers by the breaker circuit they're plugged into. <a href="{basePath}/app/queue">Temperature-staggered batch printing</a> serialises heat-up within a circuit so machines on the same breaker never surge together, printers on different circuits preheat in parallel. Leave blank for a printer that shares no circuit.</p>
+  <p class="muted">Group printers by the breaker circuit they're plugged into. <a href="{basePath}/app/queue">Temperature-staggered batch printing</a> serializes heat-up within a circuit so machines on the same breaker never surge together, printers on different circuits preheat in parallel. Leave blank for a printer that shares no circuit.</p>
   {#if circPrinters.length === 0}
     <p class="muted">No printers yet, add printers to assign circuits.</p>
   {:else}

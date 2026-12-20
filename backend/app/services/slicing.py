@@ -120,7 +120,7 @@ def clean_tools(tools: list | None) -> list[dict]:
         t = t or {}
         color = (t.get("color") or "").strip() or None
         if color and not re.fullmatch(r"#?[0-9A-Fa-f]{6}", color):
-            raise ValueError(f"tool {i + 1}: colour must look like #RRGGBB")
+            raise ValueError(f"tool {i + 1}: color must look like #RRGGBB")
         try:
             nozzle = float(t.get("nozzle") or 0.4)
         except (TypeError, ValueError):
@@ -460,14 +460,14 @@ def build_spec(db: Session, model: Model, prof: PrinterProfile, opts: dict, sour
         len(names) > 1 or any(f.kind == "3mf_project" for f in (sources or [])))
     if single:
         if len(names) > 1:
-            one_colour_note = f"Printed in one colour: {prof.name} holds one filament"
+            one_colour_note = f"Printed in one color: {prof.name} holds one filament"
         names, colors, tool_of = names[:1], colors[:1], tool_of[:1]
     elif eng == "orca" and not cap and len(names) > 1 and sources and all(f.kind != "3mf_project" for f in sources):
         # plain model files can't say which part prints in which colour, so every part prints in the first one
         # (OrcaSlicer also rejects three or more filaments for them on the H2D)
         names, colors, tool_of = names[:1], colors[:1], tool_of[:1]
-        one_colour_note = ("Plain model files print in one colour: they can't say which part gets which colour, "
-                           "so only the first colour was used")
+        one_colour_note = ("Plain model files print in one color: they can't say which part gets which color, "
+                           "so only the first color was used")
     proc_over = {**over, **(prof.process_overrides or {}), **(opts.get("process_overrides") or {})}
     mach_over = {**(prof.machine_overrides or {}), **(opts.get("machine_overrides") or {})}
     orient, warn = orientation_spec(opts.get("orientation"), eng)
@@ -1326,7 +1326,7 @@ def skips_on(db: Session, model: Model, prof: PrinterProfile) -> str | None:
         return "slicing is turned off for this model"
     if filament_capacity(prof) == 1 and filaments_used(db, model) > 1:
         # One-filament printers (Voron, Prusas) only get single-colour models
-        return f"multi-colour model, and {prof.name} holds one filament"
+        return f"multi-color model, and {prof.name} holds one filament"
     return None
 
 

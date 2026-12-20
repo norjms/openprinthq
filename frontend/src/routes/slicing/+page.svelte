@@ -107,7 +107,7 @@
   const KIND = { failed: ['Failed', 'bad'], stale: ['Out of date', 'warn'], problem: ['Problem', 'warn'], review: ['Needs review', 'warn'], unsliced: ['Not sliced', ''] };
 </script>
 
-<Page title="Slicing" description="Every model on every printer. A new slice waits for review; once approved it is the file that printer uses. A slice goes out of date when its files, the printer, the colours or the slicer version change.">
+<Page title="Slicing" description="Every model on every printer. A new slice waits for review; once approved it is the file that printer uses. A slice goes out of date when its files, the printer, the colors or the slicer version change.">
 <div class="ah-tabs" role="tablist" aria-label="Slicing">
   {#each [['review', `Review${rv ? ` (${rv.total})` : ''}`], ['grid', 'All models'], ['problems', `Problems${pr ? ` (${pr.items.length})` : ''}`], ['printers', 'Printer profiles']] as [k, l]}
     <button role="tab" aria-selected={view === k} onclick={() => pick(k)}>{l}</button>
@@ -159,7 +159,7 @@
             <span><b>{fmtTime(x.time_s)}</b></span><span><b>{x.per_unit_g} g</b>/unit</span>
             {#if x.cost}<span><b>{fmtMoney(x.cost.total)}</b></span>{/if}
             {#if (x.plates || 1) > 1 || (x.copies || 1) > 1}<span class="muted">{x.plates} plate(s) · {x.copies} cop{x.copies === 1 ? 'y' : 'ies'}</span>{/if}
-            {#if x.tools.length > 1}<span class="muted">{x.tools.length} colours{x.tower_g ? ` · tower ${x.tower_g} g` : ''}</span>{/if}
+            {#if x.tools.length > 1}<span class="muted">{x.tools.length} colors{x.tower_g ? ` · tower ${x.tower_g} g` : ''}</span>{/if}
           </div>
           {#if x.replaces}<div class="text-xs mt-1" style="color:var(--warn)">Replaces approved: {fmtTime(x.replaces.time_s)}, {x.replaces.per_unit_g} g</div>{/if}
           <div class="text-[11px] muted truncate" title={x.process}>{x.process}</div>
@@ -216,7 +216,7 @@
     {:else}
       <div class="panel scroll-x">
         <table class="grid text-sm">
-          <thead><tr><th></th><th>Model</th><th>Colours</th>
+          <thead><tr><th></th><th>Model</th><th>Colors</th>
             {#each g.printers as p}<th class="whitespace-nowrap">{p.name}<div class="text-[10px] muted font-normal">{ENGINE[p.engine] || p.engine} · {p.tools}T{p.is_default ? ' · default' : ''}</div></th>{/each}
           </tr></thead>
           <tbody>

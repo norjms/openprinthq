@@ -80,7 +80,7 @@
     inv = { email: '', name: '', role: 'member', custom: false, perms: [] };
     load();
   }
-  async function revoke(i) { await attempt(() => api.del(`/api/team/invites/${i.id}`), 'Invite cancelled'); load(); }
+  async function revoke(i) { await attempt(() => api.del(`/api/team/invites/${i.id}`), 'Invite canceled'); load(); }
   async function leave() {
     if (!confirm(`Leave ${t.name}? You lose access to its models and settings.`)) return;
     await attempt(() => api.post('/api/team/leave')); location.href = '/';
@@ -228,7 +228,7 @@
     add = { email: '', name: '', role: 'member', custom: false, perms: [] };
     loadHub();
   }
-  async function cancelHub(i) { await attempt(() => api.del(`/api/platform/invites/${i.id}`), 'Invite cancelled'); loadHub(); }
+  async function cancelHub(i) { await attempt(() => api.del(`/api/platform/invites/${i.id}`), 'Invite canceled'); loadHub(); }
   async function removePerson(u) {
     if (!confirm(`Remove ${u.name} from every team and turn off their hub sign-in?`)) return;
     await attempt(() => api.post(`/api/platform/users/${u.id}/remove`), 'Removed'); loadHub();

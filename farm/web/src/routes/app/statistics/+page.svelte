@@ -2,6 +2,7 @@
   import { base as basePath } from '$app/paths';
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { statusText } from '$lib/statusText.js';
   import EngineError from '$lib/components/EngineError.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import Icon from '$lib/components/AppIcon.svelte';
@@ -147,7 +148,7 @@
               {#if r.fcolor}<span class="dot" style="background:{r.fcolor}"></span>{/if}{r.ftype || ''}{#if r.grams} · {Math.round(r.grams)} g{/if}
             </span>
             <span class="mono">{fmtDur(r.dur)}</span>
-            <span><span class="chip {rtone(r.status)}">{r.status}</span></span>
+            <span><span class="chip {rtone(r.status)}">{statusText(r.status)}</span></span>
             <span class="ar muted mono">{fmtWhen(r.when)}</span>
           </div>
         {/each}

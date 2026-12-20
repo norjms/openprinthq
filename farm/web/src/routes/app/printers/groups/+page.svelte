@@ -153,7 +153,7 @@
         <input type="text" bind:value={newDesc} placeholder="Optional" />
       </label>
       <label class="fld color">
-        <span>Colour</span>
+        <span>Color</span>
         <input type="color" bind:value={newColor} />
       </label>
     </div>
@@ -216,7 +216,7 @@
               <input type="text" bind:value={editDesc} />
             </label>
             <label class="fld color">
-              <span>Colour</span>
+              <span>Color</span>
               <input type="color" bind:value={editColor} />
             </label>
           </div>

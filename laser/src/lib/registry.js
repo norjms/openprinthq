@@ -17,7 +17,7 @@ export const TARGETS = [
   { id: 'xcs-f2uuv', label: 'xTool Studio .xcs', sub: 'F2 Ultra UV inner engraving, 3D', kind: '3d', format: xcs, template: 'xtool-f2uuv-inner' },
   { id: 'fds-t1', label: 'Falcon Design Space .fds', sub: 'Crystal engraving, 3D', kind: '3d', format: fds, template: 'falcon-t1' },
   { id: 'obj', label: 'OBJ', sub: '3D model with materials and textures', kind: '3d', format: obj },
-  { id: 'stl', label: 'STL', sub: '3D model, millimetres', kind: '3d', format: stl },
+  { id: 'stl', label: 'STL', sub: '3D model, millimeters', kind: '3d', format: stl },
 ];
 
 export async function detect(bytes, name) {
