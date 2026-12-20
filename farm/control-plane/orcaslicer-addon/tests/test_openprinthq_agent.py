@@ -67,8 +67,39 @@ class FakeBundle:
 
 NOTIFICATIONS = []
 WINDOWS = []
+DOCKS = []          # the OpenPrintHQ panels docked beside the 3D view
+EXPORT = {"data": None, "error": None, "calls": 0}   # what the fake plater writes for export_3mf_copy
+STORAGE = tempfile.mkdtemp()
 MODAL_ANSWER = {}   # what the fake pre-send window answers: {"action": "send"|"", "printer": ...}
 BUNDLE = FakeBundle()
+
+
+class FakeDock:
+    """A docked panel: its page answers {"type": "export"} the way SEND_PANEL_HTML does."""
+
+    def __init__(self, html, title, on_message, on_close):
+        self.html, self.title, self.on_message, self.on_close = html, title, on_message, on_close
+        self.posted, self.open = [], True
+
+    def post(self, data):
+        self.posted.append(data)
+        if isinstance(data, dict) and data.get("type") == "export":
+            self.on_message({"cmd": "export", "token": data.get("token")})
+
+    def close(self):
+        self.open = False
+
+    def is_open(self):
+        return self.open
+
+
+def project_zip(objects=b"<object id='1'/>", stamp="2026-12-20"):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("3D/3dmodel.model", b"<model><metadata name=\"CreationDate\">" + stamp.encode()
+                    + b"</metadata>" + objects + b"</model>")
+        zf.writestr("Metadata/model_settings.config", "<config/>")
+    return buf.getvalue()
 
 
 class FakeWindow:
@@ -130,8 +161,23 @@ def make_fake_orca():
             answer = dict(MODAL_ANSWER)
             threading.Timer(0.05, lambda: on_submit(answer) if answer.get("action") else on_close()).start()
         return w
+    def create_dock_panel(html, title="", width=300, height=360, on_message=None, on_close=None, dock="right"):
+        d = FakeDock(html, title, on_message, on_close)
+        DOCKS.append(d)
+        threading.Timer(0.01, lambda: on_message({"cmd": "hello"})).start()   # the page's first message
+        return d
     ui = types.SimpleNamespace(NotificationLevel=Levels, create_window=create_window,
+                               create_dock_panel=create_dock_panel,
                                push_notification=lambda level, text: NOTIFICATIONS.append((level, text)))
+
+    class Plater:
+        def export_3mf_copy(self, path):
+            EXPORT["calls"] += 1
+            if EXPORT["error"]:
+                raise RuntimeError(EXPORT["error"])
+            with open(path, "wb") as fh:
+                fh.write(EXPORT["data"] if EXPORT["data"] is not None else project_zip())
+            return True
     pages = types.ModuleType("orca.pages")
 
     class PagesPluginCapabilityBase:
@@ -142,7 +188,8 @@ def make_fake_orca():
             self.posted.append(data)
     pages.PagesPluginCapabilityBase = PagesPluginCapabilityBase
     orca.pages = pages
-    orca.host = types.SimpleNamespace(preset_bundle=lambda: BUNDLE, ui=ui)
+    orca.host = types.SimpleNamespace(preset_bundle=lambda: BUNDLE, ui=ui, plater=lambda: Plater(),
+                                      plugin=types.SimpleNamespace(storage=lambda: STORAGE))
 
     class base:
         pass
@@ -248,6 +295,11 @@ class Eng:
         cls.settings = {"low_stock_threshold": 20.0}
         cls.reasons = {}        # printer name -> preflight reasons (default: [])
         cls.preflights = []
+        cls.projects = [{"id": 7, "name": "Brackets", "status": "active"},
+                        {"id": 8, "name": "Old", "status": "archived"},
+                        {"id": 9, "name": "Template", "status": "active", "is_template": True}]
+        cls.versions = {}       # project id -> [version dicts]
+        cls.next_folder = 500
 
     @classmethod
     def add_item(cls, **kw):
@@ -269,7 +321,7 @@ class Eng:
 
 Eng.reset()
 
-SUBMIT_WRITES = (r"/queue/?", r"/library/files/?", r"/printers/\d+/clear-plate/?")
+SUBMIT_WRITES = (r"/queue/?", r"/library/files/?", r"/printers/\d+/clear-plate/?", r"/projects/\d+/versions/?")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -355,7 +407,25 @@ class Handler(BaseHTTPRequestHandler):
             return 200, E.spools
         if method == "GET" and path == "/settings/":
             return 200, E.settings
+        if method == "GET" and path == "/projects/":
+            return 200, E.projects
+        pv = re.fullmatch(r"/projects/(\d+)/versions/?", path)
+        if method == "POST" and pv:
+            pid = int(pv.group(1))
+            proj = next((p for p in E.projects if p["id"] == pid), None)
+            if proj is None:
+                return 404, {"detail": "Project not found"}
+            rows = E.versions.setdefault(pid, [])
+            E.next_folder += 1
+            n = len(rows) + 1
+            v = {"project_id": pid, "project_name": proj["name"], "root_folder_id": 499, "folder_id": E.next_folder,
+                 "version": n, "name": "v%d \u00b7 2026-12-20 15:30 UTC" % n, "created_at": "2026-12-20T15:30:00"}
+            rows.append(v)
+            return 200, v
         if method == "POST" and path == "/library/files":
+            if query.get("folder_id") and int(query["folder_id"]) not in {
+                    v["folder_id"] for rows in E.versions.values() for v in rows}:
+                return 404, {"detail": "Folder not found"}
             name = re.search(rb'filename="([^"]+)"', raw).group(1).decode()
             data = raw.split(b"\r\n\r\n", 1)[1].rsplit(b"\r\n--", 1)[0]
             digest = hashlib.sha256(data).hexdigest()
@@ -364,7 +434,8 @@ class Handler(BaseHTTPRequestHandler):
                     if f["file_hash"] == digest:
                         return 200, dict(f, data=None, reused=True)
             E.next_file += 1
-            E.library[E.next_file] = {"id": E.next_file, "filename": name, "file_hash": digest, "data": data}
+            E.library[E.next_file] = {"id": E.next_file, "filename": name, "file_hash": digest, "data": data,
+                                      "folder_id": int(query["folder_id"]) if query.get("folder_id") else None}
             return 200, {"id": E.next_file, "filename": name, "reused": False, "duplicate_of": None}
         h = re.fullmatch(r"/library/files/by-hash/([0-9a-f]{64})", path)
         if method == "GET" and h:
@@ -385,7 +456,9 @@ class Handler(BaseHTTPRequestHandler):
                 item = E.add_item(id=E.next_item, printer_id=body.get("printer_id"), priority=body.get("priority", 50),
                                   position=(0 if body.get("insert_at_top") else 10) + i, batch_id=batch,
                                   library_file_id=body["library_file_id"],
-                                  library_file_name=E.library[body["library_file_id"]]["filename"])
+                                  library_file_name=E.library[body["library_file_id"]]["filename"],
+                                  manual_start=bool(body.get("manual_start")), project_id=body.get("project_id"),
+                                  plate_id=body.get("plate_id"))
                 first = first or item
             return 200, first
         if method == "POST" and path == "/queue/reorder":
@@ -446,7 +519,7 @@ def printer_view(name):
     return wt.printer_view(row, Eng.status[row["id"]])
 
 
-def make_3mf(plates=1, text=b"; gcode\nG28\n", filaments=None, nozzle=None):
+def make_3mf(plates=1, text=b"; gcode\nG28\n", filaments=None, nozzle=None, numbers=None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("3D/3dmodel.model", "<model/>")
@@ -463,7 +536,7 @@ def make_3mf(plates=1, text=b"; gcode\nG28\n", filaments=None, nozzle=None):
                 info.append("</plate>")
             info.append("</config>")
             zf.writestr("Metadata/slice_info.config", "\n".join(info))
-        for i in range(1, plates + 1):
+        for i in (numbers or range(1, plates + 1)):
             zf.writestr("Metadata/plate_%d.gcode" % i, text + b"; plate %d\n" % i)
     return buf.getvalue()
 
@@ -499,7 +572,10 @@ class ServerCase(unittest.TestCase):
         cls.server.shutdown()
 
     def setUp(self):
-        NOTIFICATIONS.clear(); WINDOWS.clear(); MODAL_ANSWER.clear(); Eng.reset()
+        NOTIFICATIONS.clear(); WINDOWS.clear(); DOCKS.clear(); MODAL_ANSWER.clear(); Eng.reset()
+        EXPORT.update(data=None, error=None, calls=0)
+        for leftover in os.listdir(STORAGE):     # remembered project versions belong to one test
+            os.remove(os.path.join(STORAGE, leftover))
         sys.modules.pop(wt.SYNC_BUS_NAME, None)  # each test starts with a fresh in-process sync bus
         wt.HUB._watch_stop.set()
         wt.HUB.__init__()
@@ -609,7 +685,7 @@ class AgentTests(ServerCase):
 
     def test_send_to_queue_for_octoprint_extracts_gcode(self):
         a = self.connected("Original Prusa MK3S 0.6", "MK3S")
-        path = self.write("p.gcode.3mf", make_3mf(plates=2))
+        path = self.write("p.gcode.3mf", make_3mf(numbers=[2]))      # Orca's one-plate export of plate 2
         rc = a.start_send_gcode_to_sdcard(Params(project_name="Plate", filename=path, plate_index=1), None,
                                           lambda: False, None)
         self.assertEqual(rc, wt.SUCCESS, self.notes())
@@ -617,7 +693,9 @@ class AgentTests(ServerCase):
         self.assertIn(b'filename="Plate.gcode"', up)
         self.assertIn(b"; plate 2\n", up)
         self.assertNotIn(b"PK\x03\x04", up)
-        self.assertEqual(self.queued(), [{"library_file_id": 41, "printer_id": 2, "priority": 50, "quantity": 1}])
+        self.assertEqual(self.queued(), [{"library_file_id": 41, "printer_id": 2, "priority": 50, "quantity": 1,
+                                          "manual_start": True}])
+        self.assertIn("Held in the queue: job #", self.notes())
 
     def test_custom_priorities(self):
         a = self.connected(print_now_priority=80, queue_priority=20)
@@ -1112,7 +1190,7 @@ class FarmTests(ServerCase):
         Eng.add_item(id=50, printer_id=1, priority=100, position=0, library_file_name="ahead.gcode.3mf")
         a = self.connected(queue_priority=50)
         path = self.write("q.gcode.3mf", make_3mf())
-        a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Later"), None, None, None)
+        a.start_local_print(Params(filename=path, project_name="Later"), None, None)
         self.assertIn("2nd in line for H2D (of 2 waiting)", self.notes())
 
     def test_tab_shows_farm_queue_and_alerts(self):
@@ -2178,6 +2256,177 @@ class DeclarePermissionsTests(unittest.TestCase):
 
     def test_import_did_not_fail_with_the_fake_orca(self):
         self.assertIsNone(wt.DECLARED_PERMISSIONS)  # the fake orca has no request_permissions
+
+
+
+class SendModeTests(ServerCase):
+    """0.16.0: Send holds jobs or files them in a project; Print all / Send all make one job per plate."""
+
+    def wait_panel(self):
+        deadline = time.time() + 3
+        while time.time() < deadline and not wt.HUB.panel_ready.is_set():
+            time.sleep(0.01)
+        self.assertTrue(wt.HUB.panel_ready.is_set(), "the panel never said hello")
+
+    def project_uploads(self):
+        return [(c[2].get("folder_id"), c[3]) for c in Eng.posted("POST", r"/library/files")]
+
+    def test_connect_docks_the_panel(self):
+        self.connected()
+        self.assertEqual(len(DOCKS), 1)
+        self.assertEqual(DOCKS[0].title, "OpenPrintHQ")
+        self.wait_panel()
+        wt.HUB.refresh_projects(max_age=0)
+        state = wt.HUB.panel_state()
+        self.assertEqual(state["send_to"], "held")
+        self.assertEqual(state["projects"], [{"id": 7, "name": "Brackets"}])   # no archived project, no template
+
+    def test_panel_choice_is_saved_in_the_settings(self):
+        a = self.connected()
+        a._stored_config = a.get_config()
+        a.get_config = lambda: a._stored_config
+        wt.HUB.on_panel_message({"cmd": "set", "send_to": "project", "project_id": "7"})
+        saved = json.loads(a._stored_config)
+        self.assertEqual((saved["send_to"], saved["project_id"]), ("project", 7))
+        wt.HUB.on_panel_message({"cmd": "set", "send_to": "printer", "project_id": "x"})   # not a choice: ignored
+        saved = json.loads(a._stored_config)
+        self.assertEqual((saved["send_to"], saved["project_id"]), ("project", 7))
+
+    def test_send_holds_the_job_by_default(self):
+        a = self.connected()
+        path = self.write("h.gcode.3mf", make_3mf())
+        self.assertEqual(a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Hinge"), None, None, None),
+                         wt.SUCCESS, self.notes())
+        self.assertEqual(self.queued(), [{"library_file_id": 41, "printer_id": 1, "priority": 50, "quantity": 1,
+                                          "manual_start": True}])
+        job = max(Eng.queue)
+        self.assertTrue(Eng.queue[job]["manual_start"])
+        self.assertIn("Held in the queue: job #%d 'Hinge' on H2D. Release it on the Queue page" % job, self.notes())
+        self.assertFalse(Eng.preflights)          # a held job is checked when it is released
+
+    def test_print_is_released_even_when_send_files_in_a_project(self):
+        a = self.connected(send_to="project", project_id=7)
+        path = self.write("r.gcode.3mf", make_3mf())
+        self.assertEqual(a.start_local_print(Params(filename=path, project_name="Rail"), None, None), wt.SUCCESS,
+                         self.notes())
+        body = self.queued()[0]
+        self.assertNotIn("manual_start", body)
+        self.assertTrue(body["insert_at_top"])
+        self.assertEqual(body["project_id"], 7)    # still recorded in the project, as its version
+        self.assertIn("Print now: job #", self.notes())
+
+    def test_print_all_on_bambu_is_one_upload_and_one_job_per_plate_plate_one_first(self):
+        a = self.connected()
+        path = self.write("all.gcode.3mf", make_3mf(plates=3))
+        self.assertEqual(a.start_local_print(Params(filename=path, project_name="Set"), None, None), wt.SUCCESS,
+                         self.notes())
+        self.assertEqual(len(Eng.posted("POST", r"/library/files")), 1)
+        bodies = self.queued()
+        self.assertEqual([b["plate_id"] for b in bodies], [3, 2, 1])   # each goes in at the top: plate 1 ends first
+        self.assertTrue(all(b["insert_at_top"] for b in bodies))
+        first = min(Eng.queue.values(), key=lambda i: (i["position"], -i["id"]) if i["printer_id"] == 1 else (99, 0))
+        self.assertEqual(first["plate_id"], 1)
+        self.assertIn("(plate 1, plate 2, plate 3)", self.notes())
+
+    def test_send_all_for_octoprint_holds_one_gcode_per_plate(self):
+        a = self.connected("Original Prusa MK3S 0.6", "MK3S")
+        path = self.write("two.gcode.3mf", make_3mf(plates=2))
+        self.assertEqual(a.start_send_gcode_to_sdcard(Params(project_name="Plate", filename=path), None, None, None),
+                         wt.SUCCESS, self.notes())
+        ups = Eng.posted("POST", r"/library/files")
+        self.assertEqual(len(ups), 2)
+        self.assertIn(b'filename="Plate - plate 1.gcode"', ups[0][3])
+        self.assertIn(b"; plate 1\n", ups[0][3])
+        self.assertIn(b'filename="Plate - plate 2.gcode"', ups[1][3])
+        self.assertIn(b"; plate 2\n", ups[1][3])
+        self.assertEqual([(b["library_file_id"], b.get("manual_start")) for b in self.queued()], [(41, True), (42, True)])
+
+    def test_project_only_saves_a_version_and_queues_nothing(self):
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf(plates=2))
+        self.assertEqual(a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Brackets set"), None, None,
+                                                      None), wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.versions[7]), 1)
+        folder = Eng.versions[7][0]["folder_id"]
+        ups = self.project_uploads()
+        self.assertEqual([u[0] for u in ups], [str(folder), str(folder)])
+        self.assertIn(b'filename="Brackets set.3mf"', ups[0][1])           # the project file, for re-slicing
+        self.assertIn(b'filename="Brackets set - plates 1,2.gcode.3mf"', ups[1][1])
+        self.assertFalse(self.queued())
+        self.assertIn("Saved to project 'Brackets', v1", self.notes())
+        self.assertIn("2 plates, nothing queued", self.notes())
+        self.assertEqual(wt.HUB.panel_state()["last"]["plates"], 2)
+
+    def test_project_only_without_a_project_is_refused(self):
+        a = self.connected(send_to="project")
+        path = self.write("p.gcode.3mf", make_3mf())
+        self.assertEqual(a.start_send_gcode_to_sdcard(Params(filename=path), None, None, None), wt.ERR_INVALID_RESULT)
+        self.assertIn("no project is picked", self.notes())
+        self.assertFalse(Eng.posted("POST", r"/library/files"))
+
+    def test_held_project_send_carries_the_project(self):
+        a = self.connected(project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf())
+        a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None)
+        body = self.queued()[0]
+        self.assertEqual((body["project_id"], body["manual_start"]), (7, True))
+        self.assertEqual(Eng.queue[max(Eng.queue)]["project_id"], 7)
+        self.assertIn("in project 'Brackets', v1", self.notes())
+
+    def test_unchanged_project_keeps_its_version_and_an_edit_starts_a_new_one(self):
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf())
+        send = lambda: a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None)
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        EXPORT["data"] = project_zip(stamp="2026-12-21")       # saved again, nothing changed but the date
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.versions[7]), 1)
+        self.assertEqual(len(Eng.posted("POST", r"/library/files")), 2)  # project file and G-code, once each
+        EXPORT["data"] = project_zip(objects=b"<object id='1'/><object id='2'/>")   # an edited project
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.versions[7]), 2)
+        self.assertEqual(len(Eng.posted("POST", r"/library/files")), 4)
+        self.assertIn("v2", self.notes())
+
+    def test_a_version_deleted_on_the_farm_is_replaced(self):
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf())
+        send = lambda: a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None)
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        Eng.versions[7].clear()                     # someone deleted v1's folder in the library
+        self.write("p.gcode.3mf", make_3mf(text=b"; changed\n"))
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.versions[7]), 1)  # a fresh version, with the project file uploaded again
+        last = Eng.posted("POST", r"/library/files")[-2:]
+        self.assertIn(b'filename="Arm.3mf"', last[0][3])
+
+    def test_a_project_orca_cannot_write_is_still_saved_with_a_note(self):
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        EXPORT["error"] = "disk full"
+        path = self.write("p.gcode.3mf", make_3mf())
+        self.assertEqual(a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None),
+                         wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.posted("POST", r"/library/files")), 1)   # the G-code only
+        self.assertIn("the project file was not saved with it (disk full)", self.notes())
+
+    def test_a_submit_key_may_file_a_project_version(self):
+        Eng.scope = "submit"
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf())
+        self.assertEqual(a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None),
+                         wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.versions[7]), 1)
+
+    def test_project_key_ignores_dates_and_pictures(self):
+        one, two = project_zip(stamp="a"), project_zip(stamp="b")
+        self.assertEqual(wt.project_key(one), wt.project_key(two))
+        self.assertNotEqual(wt.project_key(one), wt.project_key(project_zip(objects=b"<object id='9'/>")))
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@
 # name = "OpenPrintHQ Print Queue"
 # description = "Printer agent that sends OrcaSlicer prints to an OpenPrintHQ print farm through its API: Print puts the job first in line on the mapped printer, Send adds it to that printer's queue."
 # author = "Norman Networks"
-# version = "0.15.2"
+# version = "0.16.0"
 # ///
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """OpenPrintHQ Print Queue: an OrcaSlicer printer-agent plugin.
@@ -22,8 +22,14 @@ talking to the printer directly:
   * Print (start_local_print and friends): upload the file to the library (or reuse an
     identical file already there), then queue it on the mapped printer at the "print
     now" priority (default 100), at the top of that printer's queue.
-  * Send (start_send_gcode_to_sdcard): the same, at the "queue" priority (default 50),
-    at the end of the queue.
+  * Send (start_send_gcode_to_sdcard): since 0.16.0 it follows the OpenPrintHQ panel beside the
+    3D view: "Queue, held" adds the job at the "queue" priority (default 50), held until someone
+    releases it on the farm's Queue page; "Project only" files the plates in the picked project and
+    queues nothing.
+  * A project picked in the panel gets every send's files, Print's too: a version of the project for
+    each edited state of it, holding the project file (the 3MF with the models, from Orca's plugin API)
+    and the sliced plates, so the farm can re-slice it or open it in OrcaSlicer again later.
+  * Print all and Send all hand over one file with every plate: each plate becomes its own job.
 
 Since 0.12.0 the plugin talks to OpenPrintHQ only. Legacy farm support was removed.
 
@@ -81,7 +87,7 @@ import zipfile
 
 import orca
 
-VERSION = "0.15.2"
+VERSION = "0.16.0"
 AGENT_ID = "openprinthq"   # printer presets store it in printer_agent (0.14.0)
 AGENT_NAME = "OpenPrintHQ"
 CONTROL_PLANE_API = "/api/engine/api/v1"   # an ophqk_ key, through the OpenPrintHQ control plane
@@ -177,7 +183,28 @@ DEFAULT_CONFIG = {
     # uses openprinthq-ui's glass-dark theme, and saved values are ignored.
     "hub_url": "",
     "hub_key": "",
+    # 0.16.0: what Send does ("held" in the queue, or "project" only) and the project sends go into (0 = none).
+    # Set in the OpenPrintHQ panel beside the 3D view.
+    "send_to": "held",
+    "project_id": 0,
 }
+
+SEND_TARGETS = ("held", "project")
+
+
+def send_target(cfg):
+    """What Send does: "held" (queued, waiting for release on the Queue page) or "project" (filed, not queued)."""
+    v = str((cfg or {}).get("send_to") or "held").strip().lower()
+    return v if v in SEND_TARGETS else "held"
+
+
+def project_choice(cfg):
+    """The project id sends go into, or None."""
+    try:
+        v = int((cfg or {}).get("project_id") or 0)
+    except (TypeError, ValueError):
+        return None
+    return v if v > 0 else None
 
 # Legacy farm settings from before 0.12.0. Nothing reads them any more. The two secrets among them
 # are deleted from the OS credential store and blanked in Orca's config once (OpenPrintHQAgent._config).
@@ -1246,6 +1273,50 @@ def extract_plate_gcode(data, plate_index=None):
         return zf.read(wanted)
 
 
+def sliced_plate_numbers(data):
+    """The plates a sliced .gcode.3mf carries G-code for, in order (Print all / Send all carry every plate)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            nums = []
+            for n in zf.namelist():
+                m = re.fullmatch(r"Metadata/plate_(\d+)\.gcode", n)
+                if m:
+                    nums.append(int(m.group(1)))
+            return sorted(nums)
+    except (zipfile.BadZipFile, OSError, ValueError):
+        return []
+
+
+def plate_gcode(data, number):
+    """Plate ``number``'s G-code from a sliced .gcode.3mf, or None."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            return zf.read("Metadata/plate_%d.gcode" % int(number))
+    except (KeyError, zipfile.BadZipFile, OSError, ValueError):
+        return None
+
+
+_DATE_META = re.compile(rb'<metadata name="(?:CreationDate|ModificationDate)"[^>]*>[^<]*</metadata>')
+
+
+def project_key(data):
+    """What makes two copies of a project the same project: models and settings, not pictures or save dates.
+
+    Orca writes a fresh copy of the open project at each send; an unchanged project gives the same key, so its
+    sends share one version, and an edited one starts a new version.
+    """
+    h = hashlib.sha256()
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        for name in sorted(zf.namelist()):
+            if re.search(r"\.(png|jpe?g|gcode|md5|bmp|webp)$", name, re.I):
+                continue
+            raw = zf.read(name)
+            if name.endswith((".model", ".config", ".xml", ".rels")):
+                raw = _DATE_META.sub(b"", raw)
+            h.update(name.encode("utf-8") + b"\0" + raw + b"\0")
+    return h.hexdigest()[:32]
+
+
 def job_basename(params, fallback_path):
     """A readable job name without .gcode / .3mf suffixes."""
     for candidate in (getattr(params, "project_name", ""), getattr(params, "task_name", ""),
@@ -1648,14 +1719,43 @@ class OpenPrintHQClient:
         return printer_view(self.printer_row(name, timeout=timeout), self.raw_status(name, timeout=timeout))
 
     # ---- files and jobs -------------------------------------------------------
-    def upload(self, filename, data, reuse=True):
-        """POST /library/files. With reuse, a file the library already has comes back with reused: true."""
+    def upload(self, filename, data, reuse=True, folder_id=None):
+        """POST /library/files. With reuse, a file the library already has comes back with reused: true.
+        With folder_id, the file goes into that folder (a project version)."""
         boundary = "----orca-openprinthq-" + uuid.uuid4().hex
         head = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\n'
                 "Content-Type: application/octet-stream\r\n\r\n" % (boundary, filename.replace('"', "_"))).encode("utf-8")
         body = head + data + ("\r\n--%s--\r\n" % boundary).encode("ascii")
-        url = self.api + "/library/files" + ("?reuse_duplicate=true" if reuse else "")
+        query = {}
+        if reuse:
+            query["reuse_duplicate"] = "true"
+        if folder_id:
+            query["folder_id"] = str(int(folder_id))
+        url = self.api + "/library/files" + ("?" + urllib.parse.urlencode(query) if query else "")
         return self._open("POST", url, body, "multipart/form-data; boundary=" + boundary)
+
+    # ---- projects (0.16.0) --------------------------------------------------
+    def projects(self, timeout=None):
+        """Active projects: [{"id", "name"}], by name."""
+        rows = self.request("GET", "/projects/", timeout=timeout) or []
+        if isinstance(rows, dict):
+            rows = rows.get("projects") or rows.get("items") or []
+        out = []
+        for p in rows:
+            if not isinstance(p, dict) or p.get("is_template"):
+                continue
+            if str(p.get("status") or "active").lower() not in ("active", ""):
+                continue
+            try:
+                out.append({"id": int(p["id"]), "name": str(p.get("name") or "Project %s" % p["id"])})
+            except (KeyError, TypeError, ValueError):
+                continue
+        return sorted(out, key=lambda p: p["name"].lower())
+
+    def create_version(self, project_id, label=None, timeout=None):
+        """A new version of a project: {"folder_id", "version", "name", ...} (POST /projects/{id}/versions)."""
+        return self.request("POST", "/projects/%d/versions" % int(project_id), {"label": label} if label else {},
+                            timeout=timeout) or {}
 
     def file_by_hash(self, sha256, timeout=None):
         """The library file with this SHA-256, or None."""
@@ -1666,13 +1766,23 @@ class OpenPrintHQClient:
                 return None
             raise
 
-    def submit(self, file_id, priority, printer_name, quantity=1, at_top=False):
-        """Queue a library file on one printer. Returns {"job_ids": [...], "item": first item}."""
+    def submit(self, file_id, priority, printer_name, quantity=1, at_top=False, plate_id=None, project_id=None,
+               held=False):
+        """Queue a library file on one printer. Returns {"job_ids": [...], "item": first item}.
+
+        plate_id picks one plate of a file with several; project_id files the job under a project; held leaves it
+        waiting until someone releases it on the farm's Queue page (manual_start)."""
         quantity = max(1, int(quantity))
         body = {"library_file_id": int(file_id), "printer_id": self.printer_id(printer_name),
                 "priority": max(0, min(100, int(priority))), "quantity": quantity}
         if at_top:
             body["insert_at_top"] = True
+        if plate_id:
+            body["plate_id"] = int(plate_id)
+        if project_id:
+            body["project_id"] = int(project_id)
+        if held:
+            body["manual_start"] = True
         item = self.request("POST", "/queue/", body) or {}
         ids = [item["id"]] if item.get("id") else []
         if quantity > 1 and item.get("batch_id"):
@@ -2245,6 +2355,17 @@ class Hub:
         self.hub_data = None         # the hub's summary (0.11.0)
         self.hub_error = ""
         self.hub_at = 0.0
+        # 0.16.0: the send panel beside the 3D view, project versions and project-file exports
+        self.panel = None
+        self.panel_ready = threading.Event()
+        self.projects = []
+        self.projects_at = 0.0
+        self.projects_error = ""
+        self.versions = {}           # "project_id:project key" -> {"folder_id", "version", "name", "project_file"}
+        self.version_files = {}      # (folder_id, sha256) -> library file id
+        self.last_version = None     # the version the last send went into, for the panel
+        self._exports = {}           # token -> {"event", "path", "ok", "error"}
+        self._versions_loaded = False
 
     # ---- connection ------------------------------------------------
     def config(self):
@@ -2876,6 +2997,252 @@ class Hub:
             return ("send", r.get("printer") or printer)
         return ("cancel", None)
 
+    # ---- the send panel (0.16.0) ----------------------------------------
+    def ensure_panel(self, wait=0.0):
+        """Open the OpenPrintHQ panel beside the 3D view if it is not open. Returns it, or None.
+
+        The panel holds Send's switch and the project picker, and runs Orca's project export for a send: Orca writes
+        a copy of the project only on its UI thread, where the panel's messages arrive."""
+        with self.lock:
+            panel = self.panel
+        try:
+            if panel is not None and panel.is_open():
+                if wait:
+                    self.panel_ready.wait(wait)
+                return panel
+        except Exception:
+            pass
+        try:
+            ui = orca.host.ui
+            make = getattr(ui, "create_dock_panel", None)
+            if make is None:
+                return None
+            self.panel_ready.clear()
+            html = themed(SEND_PANEL_HTML, self.look(), hub_connection(self.config())[0])
+            panel = make(html, title="OpenPrintHQ", width=300, height=360, on_message=self.on_panel_message,
+                         on_close=self._panel_closed, dock="right")
+        except Exception as exc:
+            print("[openprinthq] could not open the send panel: %s" % exc)
+            return None
+        with self.lock:
+            self.panel = panel
+        if wait:
+            self.panel_ready.wait(wait)
+        return panel
+
+    def _panel_closed(self):
+        with self.lock:
+            self.panel = None
+        self.panel_ready.clear()
+
+    def panel_state(self):
+        cfg = self.config()
+        pid = project_choice(cfg)
+        with self.lock:
+            projects = list(self.projects)
+            error = self.projects_error
+            last = dict(self.last_version) if self.last_version else None
+        return {"type": "panel", "send_to": send_target(cfg), "project_id": pid or 0, "projects": projects,
+                "error": error, "last": last, "connected": self.client() is not None, "version": VERSION}
+
+    def post_panel(self, data=None):
+        with self.lock:
+            panel = self.panel
+        if panel is None:
+            return
+        try:
+            panel.post(data if data is not None else self.panel_state())
+        except Exception:
+            pass
+
+    def refresh_projects(self, max_age=30.0):
+        if time.time() - self.projects_at < max_age:
+            return
+        client = self.client()
+        if client is None:
+            with self.lock:
+                self.projects, self.projects_error = [], "Not connected: add the farm's address and key on the Config page."
+            return
+        try:
+            rows = client.projects(timeout=10)
+            with self.lock:
+                self.projects, self.projects_error, self.projects_at = rows, "", time.time()
+        except OpenPrintHQError as exc:
+            with self.lock:
+                self.projects_error = "Projects could not be read: %s" % exc
+                self.projects_at = time.time()
+
+    def on_panel_message(self, msg):
+        """The panel's messages, on Orca's UI thread."""
+        if isinstance(msg, str):
+            try:
+                msg = json.loads(msg)
+            except ValueError:
+                return
+        if not isinstance(msg, dict):
+            return
+        cmd = msg.get("cmd")
+        if cmd == "export":
+            self._run_export(str(msg.get("token") or ""))
+            return
+        if cmd == "hello":
+            self.panel_ready.set()
+        if cmd == "set":
+            changes = {}
+            if msg.get("send_to") in SEND_TARGETS:
+                changes["send_to"] = msg["send_to"]
+            if "project_id" in msg:
+                try:
+                    changes["project_id"] = max(0, int(msg.get("project_id") or 0))
+                except (TypeError, ValueError):
+                    pass
+            agent = self.agent
+            if changes and agent is not None:
+                agent._save_options(changes)
+
+        def run():
+            self.refresh_projects(max_age=0 if cmd == "refresh" else 30)
+            self.post_panel()
+        threading.Thread(target=run, name="openprinthq-panel", daemon=True).start()
+
+    def _run_export(self, token):
+        with self.lock:
+            job = self._exports.get(token)
+        if job is None:
+            return
+        try:
+            orca.host.plater().export_3mf_copy(job["path"])
+            job["ok"] = True
+        except Exception as exc:
+            job["error"] = str(exc)
+        finally:
+            job["event"].set()
+
+    def export_project(self, timeout=60.0):
+        """The open project as a 3MF (its models and settings, no G-code): (bytes, "") or (None, why)."""
+        try:
+            folder = orca.host.plugin.storage()
+        except Exception as exc:
+            return None, "OrcaSlicer gave no folder to write the project to (%s)" % exc
+        panel = self.ensure_panel(wait=10.0)
+        if panel is None or not self.panel_ready.is_set():
+            return None, "the OpenPrintHQ panel is not open"
+        token = uuid.uuid4().hex
+        path = os.path.join(str(folder), "openprinthq-send-%s.3mf" % token[:12])
+        job = {"event": threading.Event(), "path": path, "ok": False, "error": ""}
+        with self.lock:
+            self._exports[token] = job
+        try:
+            panel.post({"type": "export", "token": token})
+            if not job["event"].wait(timeout):
+                return None, "OrcaSlicer did not write the project in time"
+            if not job["ok"]:
+                return None, job["error"] or "OrcaSlicer could not write the project"
+            with open(path, "rb") as fh:
+                return fh.read(), ""
+        except OSError as exc:
+            return None, str(exc)
+        finally:
+            with self.lock:
+                self._exports.pop(token, None)
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    def _versions_path(self):
+        try:
+            return os.path.join(str(orca.host.plugin.storage()), "project-versions.json")
+        except Exception:
+            return ""
+
+    def _load_versions(self):
+        if self._versions_loaded:
+            return
+        self._versions_loaded = True
+        path = self._versions_path()
+        if path and os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+                if isinstance(data, dict):
+                    self.versions.update({k: v for k, v in data.items() if isinstance(v, dict)})
+            except (OSError, ValueError):
+                pass
+
+    def _save_versions(self):
+        path = self._versions_path()
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.versions, fh)
+        except OSError:
+            pass
+
+    def project_version(self, client, project_id, job_name):
+        """The version of the project this send goes into: (version dict, warning text).
+
+        An unchanged project keeps its version; an edited one, or one whose copy Orca could not write, starts a new
+        one. The project file is uploaded into a new version once."""
+        self._load_versions()
+        data, why = self.export_project()
+        key = project_key(data) if data else None
+        with self.lock:
+            hit = self.versions.get("%d:%s" % (project_id, key)) if key else None
+        if hit:
+            return dict(hit, cached=True), ""
+        info = client.create_version(project_id)
+        if not info.get("folder_id"):
+            raise OpenPrintHQError("the farm made no folder for the project version")
+        version = {"folder_id": int(info["folder_id"]), "version": info.get("version"), "name": info.get("name") or "",
+                   "project_name": info.get("project_name") or "", "project_file": None}
+        warning = ""
+        if data:
+            stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", job_name or "project").strip(" ._") or "project"
+            up = client.upload(stem + ".3mf", data, reuse=False, folder_id=version["folder_id"]) or {}
+            version["project_file"] = up.get("id")
+        else:
+            warning = ("the project file was not saved with it (%s), so the farm cannot re-slice this version or open "
+                       "it in OrcaSlicer" % why)
+        if key:
+            with self.lock:
+                self.versions["%d:%s" % (project_id, key)] = version
+            self._save_versions()
+        return version, warning
+
+    def forget_version(self, project_id, version):
+        """Drop a remembered version (its folder was deleted on the farm) and what was uploaded into it."""
+        folder = int((version or {}).get("folder_id") or 0)
+        with self.lock:
+            for k in [k for k, v in self.versions.items()
+                      if k.startswith("%d:" % int(project_id)) and int(v.get("folder_id") or 0) == folder]:
+                del self.versions[k]
+            for k in [k for k in self.version_files if k[0] == folder]:
+                del self.version_files[k]
+        self._save_versions()
+
+    def note_version(self, version, project_id, plates):
+        with self.lock:
+            self.last_version = {"project_id": project_id, "name": (version or {}).get("name") or "",
+                                 "project_name": (version or {}).get("project_name") or "", "plates": plates,
+                                 "at": time.time()}
+        self.post_panel()
+
+    def upload_into(self, client, folder_id, upload_name, data):
+        """Upload into a project version once: the same bytes sent again into the same version are not repeated."""
+        digest = hashlib.sha256(data).hexdigest()
+        with self.lock:
+            hit = self.version_files.get((int(folder_id), digest))
+        if hit:
+            return hit, True
+        up = client.upload(upload_name, data, reuse=False, folder_id=folder_id) or {}
+        if not up.get("id"):
+            raise OpenPrintHQError("upload succeeded but OpenPrintHQ returned no file id")
+        with self.lock:
+            self.version_files[(int(folder_id), digest)] = int(up["id"])
+        return int(up["id"]), False
+
     # ---- duplicate uploads ----------------------------------------------
     def find_upload(self, client, upload_name, data):
         """(sha256, library file id or None, why) for identical bytes OpenPrintHQ already has."""
@@ -3064,6 +3431,23 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
         if not isinstance(cfg.get("printers"), dict):
             cfg["printers"] = {}
         return cfg
+
+    def _save_options(self, changes):
+        """Keep the panel's choices (Send's target, the project) in the plugin's settings."""
+        try:
+            stored = json.loads(self.get_config())
+        except Exception:
+            print("[openprinthq] settings are not readable yet; the panel choice was not saved")
+            return False
+        if not isinstance(stored, dict):
+            return False
+        stored.update(changes)
+        try:
+            self.save_config(json.dumps(stored))
+            return True
+        except Exception as exc:
+            print("[openprinthq] could not save the panel choice: %s" % exc)
+            return False
 
     # ---- config page ---------------------------------------------------
 
@@ -3271,6 +3655,7 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
 
         dev_id = params.dev_id
         self._send_version(dev_id)
+        HUB.ensure_panel()
         self._dispatch_connected(dev_id)
         if status:
             self._dispatch_message(dev_id, build_status_payload(status, self._busy_as_idle, self._extras))
@@ -3441,6 +3826,11 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
         return ERR_INVALID_RESULT
 
     def _submit(self, params, update_fn, cancel_fn, mode):
+        """Print (mode "now") or Send (mode "queue") one sliced file.
+
+        Print queues each plate first in line on the printer, released. Send follows the panel: "held" queues it
+        held for release on the farm's Queue page, "project" files it in the picked project and queues nothing.
+        With a project picked, the files go into a version of that project, beside the project file."""
         def update(stage, code, info):
             if update_fn:
                 try:
@@ -3462,6 +3852,12 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
                     "ErrorNotificationLevel")
             return ERR_CONNECTION
         cfg = self._config()
+        target = "release" if mode == "now" else send_target(cfg)
+        project_id = project_choice(cfg)
+        if target == "project" and not project_id:
+            _notify("not sent: Send is set to Project only, but no project is picked. Pick one in the OpenPrintHQ "
+                    "panel beside the 3D view.", "ErrorNotificationLevel")
+            return ERR_INVALID_RESULT
         priority = cfg["print_now_priority"] if mode == "now" else cfg["queue_priority"]
 
         update(STAGE_CREATE, 0, "Preparing...")
@@ -3492,19 +3888,44 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
         name = job_basename(params, path)
         kind = file_kind(data)
         raw_3mf = data if kind == "3mf" else None
+        plates = sliced_plate_numbers(data) if kind == "3mf" else []
+        many = len(plates) > 1
+        ext = {"3mf": ".gcode.3mf", "bgcode": ".bgcode", "gcode": ".gcode"}
+        # uploads: [(name, bytes)]; jobs: [(upload index, plate id or None, label)]. Print all and Send all hand
+        # over every plate in one file: each plate is its own job.
+        uploads, jobs = [], []
         if kind == "3mf" and family != "bambu":
-            gcode = extract_plate_gcode(data, getattr(params, "plate_index", None))
-            if gcode is None:
-                _notify("could not find the plate G-code inside the sliced 3MF.", "ErrorNotificationLevel")
+            if many:
+                for n in plates:
+                    gcode = plate_gcode(data, n)
+                    if gcode is None:
+                        _notify("could not find plate %d's G-code inside the sliced 3MF." % n, "ErrorNotificationLevel")
+                        return ERR_INVALID_RESULT
+                    uploads.append(("%s - plate %d.gcode" % (name, n), gcode))
+                    jobs.append((len(uploads) - 1, None, "plate %d" % n))
+            else:
+                gcode = extract_plate_gcode(data, getattr(params, "plate_index", None))
+                if gcode is None:
+                    _notify("could not find the plate G-code inside the sliced 3MF.", "ErrorNotificationLevel")
+                    return ERR_INVALID_RESULT
+                uploads.append((name + ".gcode", gcode))
+                jobs.append((0, None, ""))
+        else:
+            if family == "bambu" and kind != "3mf":
+                _notify("%s is a Bambu printer and needs a .3mf; enable 'Use 3MF instead of G-code' "
+                        "in the printer preset." % printer, "ErrorNotificationLevel")
                 return ERR_INVALID_RESULT
-            data, kind = gcode, "gcode"
-        if family == "bambu" and kind != "3mf":
-            _notify("%s is a Bambu printer and needs a .3mf; enable 'Use 3MF instead of G-code' "
-                    "in the printer preset." % printer, "ErrorNotificationLevel")
-            return ERR_INVALID_RESULT
-        upload_name = name + {"3mf": ".gcode.3mf", "bgcode": ".bgcode", "gcode": ".gcode"}[kind]
+            if many:
+                uploads.append(("%s - plates %s%s" % (name, ",".join(str(n) for n in plates), ext[kind]), data))
+                jobs.extend((0, n, "plate %d" % n) for n in plates)
+            else:
+                uploads.append((name + ext[kind], data))
+                jobs.append((0, None, ""))
 
-        if cfg.get("filament_check", True) or cfg.get("maintenance_check", True) or cfg.get("nozzle_check", True):
+        # The pre-send check stays with Print: a held job is checked again when it is released, and a project
+        # send queues nothing.
+        if target == "release" and (cfg.get("filament_check", True) or cfg.get("maintenance_check", True)
+                                    or cfg.get("nozzle_check", True)):
             update(STAGE_CREATE, 0, "Checking filament and printer status")
             source = raw_3mf if raw_3mf is not None else b""
             plate = getattr(params, "plate_index", None)
@@ -3515,13 +3936,13 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
             except Exception as exc:
                 check = {"issues": [], "warnings": ["Pre-send check failed: %s." % exc], "alternatives": []}
             if check["issues"]:
-                action, target = HUB.ask("Before sending to %s" % printer, check["issues"], check["warnings"],
+                action, chosen = HUB.ask("Before sending to %s" % printer, check["issues"], check["warnings"],
                                          check["alternatives"], printer, cancelled)
                 if action != "send":
                     _notify("not sent: you stopped it at the pre-send check.")
                     return ERR_CANCELED
-                if target and target != printer:
-                    printer = target
+                if chosen and chosen != printer:
+                    printer = chosen
             elif check["warnings"]:
                 _notify(" ".join(check["warnings"]))
 
@@ -3531,85 +3952,155 @@ class OpenPrintHQAgent(orca.printer_agent.PrinterAgentBase):
         except (TypeError, ValueError):
             copies = 1
 
-        dedupe = cfg.get("skip_duplicate_uploads", True)
-        digest, file_id, reused_why = hashlib.sha256(data).hexdigest(), None, ""
-        if dedupe:
-            update(STAGE_UPLOAD, 0, "Checking the OpenPrintHQ library")
-            digest, file_id, reused_why = HUB.find_upload(client, upload_name, data)
-
-        def do_upload():
-            update(STAGE_UPLOAD, 0, "Uploading to OpenPrintHQ")
-            uploaded = client.upload(upload_name, data, reuse=dedupe) or {}
-            if not uploaded.get("id"):
-                raise OpenPrintHQError("upload succeeded but OpenPrintHQ returned no file id")
-            HUB.remember_upload(digest, upload_name, len(data), int(uploaded["id"]))
-            why = "identical file already in the OpenPrintHQ library" if uploaded.get("reused") else ""
-            return int(uploaded["id"]), why
-
-        if not file_id:
+        # A project: the files go into the version of it this send belongs to.
+        version, version_note = None, ""
+        if project_id:
+            update(STAGE_UPLOAD, 0, "Saving the project to OpenPrintHQ")
             try:
-                file_id, reused_why = do_upload()
+                version, version_note = HUB.project_version(client, project_id, name)
+            except OpenPrintHQError as exc:
+                _notify("not sent: the project version could not be made: %s%s" % (exc, scope_hint(exc, "submit")),
+                        "ErrorNotificationLevel")
+                return upload_err
+            if cancelled():
+                return ERR_CANCELED
+
+        file_ids, reused_why = [], ""
+        dedupe = cfg.get("skip_duplicate_uploads", True)
+        update(STAGE_UPLOAD, 0, "Uploading to OpenPrintHQ")
+        for up_name, up_data in uploads:
+            try:
+                if version:
+                    try:
+                        fid, again = HUB.upload_into(client, version["folder_id"], up_name, up_data)
+                    except OpenPrintHQError as exc:
+                        if exc.code not in (400, 403, 404) or not version.get("cached"):
+                            raise
+                        # The version this project was filed in before is gone from the farm: start a new one.
+                        HUB.forget_version(project_id, version)
+                        version, version_note = HUB.project_version(client, project_id, name)
+                        fid, again = HUB.upload_into(client, version["folder_id"], up_name, up_data)
+                    if again:
+                        reused_why = "already in this project version"
+                    file_ids.append((fid, None))
+                    continue
+                digest, fid, why = (HUB.find_upload(client, up_name, up_data) if dedupe
+                                    else (hashlib.sha256(up_data).hexdigest(), None, ""))
+                if not fid:
+                    got = client.upload(up_name, up_data, reuse=dedupe) or {}
+                    if not got.get("id"):
+                        raise OpenPrintHQError("upload succeeded but OpenPrintHQ returned no file id")
+                    fid = int(got["id"])
+                    HUB.remember_upload(digest, up_name, len(up_data), fid)
+                    why = "identical file already in the OpenPrintHQ library" if got.get("reused") else ""
+                reused_why = reused_why or why
+                file_ids.append((int(fid), (digest, up_name, up_data) if why else None))
             except OpenPrintHQError as exc:
                 _notify("upload failed: %s%s" % (exc, scope_hint(exc, "submit")), "ErrorNotificationLevel")
                 return upload_err
         update(STAGE_UPLOAD, 100, "Uploaded" if not reused_why else "Already in OpenPrintHQ, not uploaded again")
+        version_text = ""
+        if version:
+            pname = version.get("project_name") or self._project_name(project_id)
+            version_text = "project '%s'%s" % (pname, (", " + version["name"]) if version.get("name") else "")
+        if target == "project":
+            what = "%d plate%s" % (len(jobs), "" if len(jobs) == 1 else "s")
+            _notify("Saved to %s: %s, nothing queued. Queue it from the Queue page when you are ready.%s"
+                    % (version_text, what, (" Note: " + version_note + ".") if version_note else ""),
+                    "PrintInfoNotificationLevel")
+            HUB.note_version(version, project_id, len(jobs))
+            update(STAGE_FINISHED, 100, "3")
+            return SUCCESS
         if cancelled():
-            _notify("cancelled after upload; %s is in the OpenPrintHQ library but was not queued." % upload_name)
+            _notify("cancelled after upload; the file is in the OpenPrintHQ library but was not queued.")
             return ERR_CANCELED
 
         update(STAGE_SENDING, 0, "Adding to the queue")
-        result = None
-        for attempt in (1, 2):
-            try:
-                result = client.submit(file_id, priority, printer, quantity=copies, at_top=(mode == "now")) or {}
-                break
-            except OpenPrintHQError as exc:
-                if attempt == 1 and reused_why and exc.code in (400, 404, 422):
-                    # The library copy we pointed at is gone (deleted or in the trash): upload after all.
-                    HUB.forget_upload(digest)
-                    reused_why = ""
-                    try:
-                        file_id, reused_why = do_upload()
-                    except OpenPrintHQError as up_exc:
-                        _notify("upload failed: %s" % up_exc, "ErrorNotificationLevel")
-                        return upload_err
-                    continue
-                _notify("adding the job to the queue failed: %s%s" % (exc, scope_hint(exc, "submit")),
-                        "ErrorNotificationLevel")
-                return ERR_PRINT_PUBLISH
-        job_ids = (result or {}).get("job_ids") or []
+        held = target == "held"
+        job_ids, labels = [], []
+        # "Print" puts each job first in line, so the plates go in last first and plate 1 starts first.
+        order = list(reversed(jobs)) if mode == "now" else list(jobs)
+        for up_index, plate_id, label in order:
+            fid, refetch = file_ids[up_index]
+            result = None
+            for attempt in (1, 2):
+                try:
+                    result = client.submit(fid, priority, printer, quantity=copies, at_top=(mode == "now"),
+                                           plate_id=plate_id, project_id=project_id, held=held) or {}
+                    break
+                except OpenPrintHQError as exc:
+                    if attempt == 1 and refetch and exc.code in (400, 404, 422):
+                        # The library copy we pointed at is gone (deleted or in the trash): upload after all.
+                        digest, up_name, up_data = refetch
+                        HUB.forget_upload(digest)
+                        try:
+                            got = client.upload(up_name, up_data, reuse=False) or {}
+                            fid = int(got["id"])
+                            HUB.remember_upload(digest, up_name, len(up_data), fid)
+                            file_ids[up_index] = (fid, None)
+                        except (OpenPrintHQError, KeyError, TypeError, ValueError) as up_exc:
+                            _notify("upload failed: %s" % up_exc, "ErrorNotificationLevel")
+                            return upload_err
+                        continue
+                    _notify("adding the job to the queue failed: %s%s" % (exc, scope_hint(exc, "submit")),
+                            "ErrorNotificationLevel")
+                    return ERR_PRINT_PUBLISH
+            got_ids = (result or {}).get("job_ids") or []
+            job_ids.extend(got_ids)
+            labels.extend([label] * len(got_ids))
         if not job_ids:
             _notify("OpenPrintHQ accepted the request but created no job.", "ErrorNotificationLevel")
             return ERR_PRINT_PUBLISH
+        if mode == "now":
+            job_ids.reverse()
+            labels.reverse()
 
         job_id = job_ids[0]
         with self._lock:
             status = (self._last_status or {}) if printer == self._printer else {}
         ahead = HUB.ahead_on(printer)
-        HUB.track(job_ids, name, printer, printer, priority, file_id, mode)
+        HUB.track(job_ids, name, printer, printer, priority, file_ids[0][0], mode)
         try:
             HUB.update_job(job_id, client.job(job_id, timeout=8))
         except OpenPrintHQError:
             pass
-        what = "Print now" if mode == "now" else "Queued"
         ids_text = ", ".join("#%s" % j for j in job_ids)
-        count = (" x%d" % len(job_ids)) if len(job_ids) > 1 else ""
-        note = queue_note(printer, status, ahead)
-        with HUB.lock:
-            HUB._cache.pop("queue", None)
-        jobs_now = HUB.queue_jobs()
-        if jobs_now:
-            pos, total = queue_position(jobs_now, printer, job_id)
-            if pos:
-                note = ("%s; " % note.rstrip(".") if note else "") + "%s in line for %s%s." % (
-                    ordinal(pos), printer, (" (of %d waiting)" % total) if total > 1 else "")
+        plates_text = (" (%s)" % ", ".join(l for l in dict.fromkeys(labels) if l)) if many else ""
+        in_project = (" in " + version_text) if version_text else ""
         extra = (" Not uploaded again: %s." % reused_why) if reused_why else ""
-        _notify("%s: job %s '%s'%s on %s, priority %s. %s%s" % (what, ids_text, name, count, printer, priority,
-                                                               note, extra), "PrintInfoNotificationLevel")
+        if version_note:
+            extra += " Note: " + version_note + "."
+        if held:
+            _notify("Held in the queue: job %s '%s'%s on %s%s. Release it on the Queue page when you are ready.%s"
+                    % (ids_text, name, plates_text, printer, in_project, extra), "PrintInfoNotificationLevel")
+        else:
+            note = queue_note(printer, status, ahead)
+            with HUB.lock:
+                HUB._cache.pop("queue", None)
+            jobs_now = HUB.queue_jobs()
+            if jobs_now:
+                pos, total = queue_position(jobs_now, printer, job_id)
+                if pos:
+                    note = ("%s; " % note.rstrip(".") if note else "") + "%s in line for %s%s." % (
+                        ordinal(pos), printer, (" (of %d waiting)" % total) if total > 1 else "")
+            count = (" x%d" % copies) if copies > 1 else ""
+            what = "Print now" if mode == "now" else "Queued"
+            _notify("%s: job %s '%s'%s%s on %s%s, priority %s. %s%s" % (
+                what, ids_text, name, plates_text, count, printer, in_project, priority, note, extra),
+                "PrintInfoNotificationLevel")
+        if version:
+            HUB.note_version(version, project_id, len(jobs))
         if cfg.get("show_job_window", True):
-            HUB.open_job_window(job_ids, "%s on %s" % ("Printing next" if mode == "now" else "Queued", printer))
+            HUB.open_job_window(job_ids, "%s on %s" % ("Held in the queue" if held else "Printing next", printer))
         update(STAGE_FINISHED, 100, "3")
         return SUCCESS
+
+    def _project_name(self, project_id):
+        with HUB.lock:
+            for p in HUB.projects:
+                if p.get("id") == project_id:
+                    return p.get("name") or ""
+        return "#%s" % project_id
 
 CONFIG_PAGE_HTML = r"""<!doctype html>
 <html><head><meta charset="utf-8">
@@ -4971,6 +5462,74 @@ def themed(html, look=None, hub_url=""):
     return html.replace("<head>", "<head><style>" + AH_FONT_CSS + "</style>", 1)
 
 
+SEND_PANEL_HTML = r"""<!doctype html><html><head><meta charset="utf-8"><style>""" + SHARED_CSS + r"""
+html,body{height:100%}
+body{padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+h1{font-size:18px;margin:0}
+.sub{font-size:12px;color:var(--ah-text-3);margin:0}
+.seg{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--ah-field-line);border-radius:12px;cursor:pointer}
+.opt.on{border-color:var(--ah-accent);background:var(--ah-selected)}
+.opt.on .t,.opt.on .d{color:var(--ah-text-on-selected)}
+.opt input{margin-top:3px}
+.opt .t{font-weight:600}
+.opt .d{font-size:12px;color:var(--ah-text-3)}
+label.l{font-size:12px;color:var(--ah-text-2);display:block;margin-bottom:4px}
+.row{display:flex;gap:6px;align-items:center}
+.row select{flex:1;min-width:0}
+.last{font-size:12px;color:var(--ah-text-2);margin:0}
+.err{font-size:12px;color:var(--ah-chip-bad-text);margin:0}
+</style></head><body>
+<h1>OpenPrintHQ</h1>
+<p class="sub">Print sends a plate to the printer's queue, released to start when the printer is ready.</p>
+<div>
+  <label class="l">Send goes to</label>
+  <div class="seg">
+    <label class="opt" data-v="held"><input type="radio" name="t" value="held"><span><span class="t">Queue, held</span><br><span class="d">Waits in the queue until you release it on the Queue page.</span></span></label>
+    <label class="opt" data-v="project"><input type="radio" name="t" value="project"><span><span class="t">Project only</span><br><span class="d">Saved in the project, nothing queued.</span></span></label>
+  </div>
+</div>
+<div>
+  <label class="l" for="proj">Project</label>
+  <div class="row"><select id="proj"></select><button class="ghost" id="reload" title="Read the projects again">&#8635;</button></div>
+  <p class="sub" id="projnote"></p>
+</div>
+<p class="last" id="last"></p>
+<p class="err" id="err"></p>
+<script>
+(function(){
+function $(id){ return document.getElementById(id); }
+function send(m){ if (window.orca && orca.postMessage) orca.postMessage(m); }
+var state = {send_to: "held", project_id: 0, projects: []};
+function render(){
+  Array.prototype.forEach.call(document.querySelectorAll(".opt"), function(o){
+    var on = o.getAttribute("data-v") === state.send_to; o.className = "opt" + (on ? " on" : ""); o.querySelector("input").checked = on; });
+  var sel = $("proj"), keep = String(state.project_id || 0); sel.innerHTML = "";
+  var none = document.createElement("option"); none.value = "0"; none.textContent = "No project"; sel.appendChild(none);
+  (state.projects || []).forEach(function(p){ var o = document.createElement("option"); o.value = String(p.id); o.textContent = p.name; sel.appendChild(o); });
+  sel.value = keep; if (sel.value !== keep) sel.value = "0";
+  $("projnote").textContent = state.project_id ? "Print and Send file their plates in this project, one version for each change to the project."
+    : (state.send_to === "project" ? "Pick a project: Project only needs one." : "Make projects on the hub's Projects page.");
+  var L = state.last;
+  $("last").textContent = L ? ("Last send: " + L.plates + " plate" + (L.plates === 1 ? "" : "s") + " to " + (L.project_name || "the project") + (L.name ? ", " + L.name : "") + ".") : "";
+  $("err").textContent = state.connected === false ? "Not connected to OpenPrintHQ." : (state.error || "");
+}
+Array.prototype.forEach.call(document.querySelectorAll(".opt"), function(o){ o.onclick = function(){
+  state.send_to = o.getAttribute("data-v"); render(); send({cmd: "set", send_to: state.send_to}); }; });
+$("proj").onchange = function(){ state.project_id = parseInt($("proj").value, 10) || 0; render(); send({cmd: "set", project_id: state.project_id}); };
+$("reload").onclick = function(){ send({cmd: "refresh"}); };
+if (window.orca && orca.onMessage) orca.onMessage(function(m){
+  if (!m) return;
+  if (m.type === "export") { send({cmd: "export", token: m.token}); return; }
+  if (m.type === "panel") { state = m; render(); }
+});
+render();
+send({cmd: "hello"});
+setInterval(function(){ if (!document.hidden) send({cmd: "poll"}); }, 60000);
+})();
+</script></body></html>"""
+
+
 JOB_WINDOW_HTML = r"""<!doctype html><html><head><meta charset="utf-8"><style>""" + SHARED_CSS + r"""
 html,body{height:100%}
 body{padding:18px 20px;display:flex;flex-direction:column;overflow:hidden}
@@ -5731,6 +6290,7 @@ if _PagesBase is not None:
 
         def get_ui(self):
             HUB.page = self
+            HUB.ensure_panel()
             return themed(TAB_HTML, HUB.look(), hub_connection(HUB.config())[0])
 
         def on_message(self, msg):

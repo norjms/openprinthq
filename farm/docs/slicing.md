@@ -24,7 +24,10 @@ slices a library file with the engine's OrcaSlicer for one of the farm's printer
 Slice & queue adds the sliced file to the queue for the printer it was sliced for.
 
 The dialog is a component of its own: other pages give it a library file (`file`) and hear the result through
-`ondone({ libraryFileId, printerId, queued })`.
+`ondone({ libraryFileId, libraryFileIds, printerId, queued })`. The Projects page re-slices a whole project with it:
+`allPlates` slices every plate into its own file, `beforeSlice(printer)` runs once first and returns fields for the
+slice request (the project's new version as `output_folder_id`), and `extraBody` adds fields to every request
+(`fit_to_bed`). See [projects.md](projects.md).
 
 ## The person's own presets: Orca Cloud
 
@@ -49,3 +52,7 @@ The farm's own changes ride on top as patches (`slicer/patches/`, applied at bui
   `compatible_printers_condition` (most vendors besides Bambu Lab) get their printers worked out from the condition.
   Every vendor costs listing time and size (all of them come to some 16 MB), so the default keeps to the vendors of
   the printers the farm supports.
+
+- `0002-arrange-flat-turns.patch`: `allowRotations` and `alignToYAxis` fields, passed to OrcaSlicer as
+  `--allow-rotations` and `--align-to-y-axis=0|1`. Both turn objects only about the vertical axis; the engine's
+  `fit_to_bed` uses them to fit a project onto a smaller bed without tipping a model (see projects.md).

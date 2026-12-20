@@ -6,6 +6,8 @@
   import EngineError from '$lib/components/EngineError.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
+  import SliceDialog from '$lib/components/SliceDialog.svelte';
+  import { prettyModel } from '$lib/models.js';
 
   let loading = $state(true);
   let error = $state(null);
@@ -62,14 +64,16 @@
   }
 
   async function toggleOpen(id) {
-    if (openId === id) { openId = null; detail = null; bom = []; return; }
-    openId = id; detail = null; bom = []; detailLoading = true;
+    if (openId === id) { openId = null; detail = null; bom = []; versions = []; return; }
+    openId = id; detail = null; bom = []; versions = []; showAllVersions = false; vMsg = null; detailLoading = true;
     try {
-      const [archives, queue, bomList] = await Promise.all([
+      const [archives, queue, bomList, vers] = await Promise.all([
         api.projectArchives(id).catch(() => []),
         api.projectQueue(id).catch(() => []),
-        api.projectBom(id).catch(() => [])
+        api.projectBom(id).catch(() => []),
+        api.projectVersions(id).catch(() => null)
       ]);
+      versions = normVersions(vers);
       detail = {
         archives: Array.isArray(archives) ? archives : (archives?.items || archives?.archives || []),
         queue: Array.isArray(queue) ? queue : (queue?.items || queue?.queue || [])
@@ -77,6 +81,65 @@
       bom = normBom(bomList);
     } catch { detail = { archives: [], queue: [] }; }
     finally { detailLoading = false; }
+  }
+
+  // ---- versions: what OrcaSlicer sent and what was re-sliced, newest first ----
+  // A version without a project file of its own (a re-slice) uses the newest older one's, so it can be
+  // re-sliced again or opened in OrcaSlicer.
+  let versions = $state([]);
+  let showAllVersions = $state(false);
+  let vMsg = $state(null);               // { kind, text }
+  let desktopOpenOk = $state(false);
+  let opening = $state(null);            // version folder id being opened in OrcaSlicer
+  let reslice = $state(null);            // { projectId, version, file }
+  onMount(() => { api.slicerInfo().then((i) => (desktopOpenOk = Boolean(i?.desktop_open))).catch(() => {}); });
+
+  const FIT = { as_laid_out: '', moved: 'moved on the bed to fit', turned_flat: 'turned flat on the bed to fit' };
+  function normVersions(d) {
+    const list = (d?.versions || []).map((v) => {
+      const files = (v.files || []).map((f) => ({
+        id: f.id, name: f.filename, project: !!f.is_project_file, sliced: !!f.sliced,
+        model: f.sliced_for_model ? (prettyModel(f.sliced_for_model) || f.sliced_for_model) : '',
+        fit: FIT[f.fit_to_bed] || '', time: f.print_time_seconds || null
+      }));
+      return { id: v.folder_id, name: v.name, isVersion: !!v.is_version, files,
+        own: files.find((f) => f.project) || null, sliced: files.filter((f) => f.sliced) };
+    });
+    let older = null;
+    for (let i = list.length - 1; i >= 0; i--) {
+      list[i].projectFile = list[i].own || older;
+      if (list[i].own) older = list[i].own;
+    }
+    return list;
+  }
+  const shownVersions = $derived(showAllVersions ? versions : versions.slice(0, 3));
+  async function reloadVersions(id) { versions = normVersions(await api.projectVersions(id).catch(() => null)); }
+
+  function startReslice(p, v) { vMsg = null; reslice = { projectId: p.id, projectName: p.name, version: v, file: v.projectFile }; }
+  async function newVersionFor(printer) {
+    const made = await api.createProjectVersion(reslice.projectId, 'for ' + printer.name);
+    return { output_folder_id: made.folder_id };
+  }
+  async function resliced(r) {
+    const pid = reslice?.projectId;
+    reslice = null;
+    if (pid) await reloadVersions(pid);
+    const n = r?.libraryFileIds?.length || 0;
+    vMsg = { kind: 'ok', text: `Re-sliced ${n} plate${n === 1 ? '' : 's'} into a new version. Queue it from the Queue page.` };
+  }
+  async function openInOrca(v) {
+    if (!v.projectFile) return;
+    opening = v.id; vMsg = null;
+    try {
+      const r = await api.desktopOpen(v.projectFile.id, v.projectFile.name);
+      window.location.href = '/open/orcaslicer?sent=' + encodeURIComponent(r?.sent || v.projectFile.name);
+    } catch (e) { vMsg = { kind: 'err', text: e.message || 'could not send it to OrcaSlicer' }; }
+    finally { opening = null; }
+  }
+  function fmtTime(sec) {
+    if (!sec) return '';
+    const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
   }
 
   // ---- BOM / bill of materials (#22) ----
@@ -193,6 +256,46 @@
             {/if}
           </div>
           {#if !detailLoading}
+            <div class="vers">
+              <div class="vhead">
+                <span class="dh">Versions{#if versions.length} ({versions.length}){/if}</span>
+                {#if versions.some((v) => v.sliced.length)}
+                  <a class="btn btn-ghost btn-sm" href="{basePath}/app/queue?project={p.id}">Queue it on the Queue page</a>
+                {/if}
+              </div>
+              {#if vMsg}<p class={vMsg.kind === 'ok' ? 'okmsg' : 'err'}>{vMsg.text}</p>{/if}
+              {#if versions.length === 0}
+                <p class="muted tiny">Nothing sent yet. In OrcaSlicer, pick this project in the OpenPrintHQ panel, then Print or Send: each send is kept here as a version.</p>
+              {:else}
+                {#each shownVersions as v (v.id)}
+                  <div class="ver">
+                    <div class="vtop">
+                      <span class="vn">{v.name}</span>
+                      <span class="vacts">
+                        <button class="btn btn-ghost btn-sm" onclick={() => startReslice(p, v)} disabled={!v.projectFile}
+                          title={v.projectFile ? 'Slice it again for another printer, keeping each model at its angle to the bed' : 'This version has no project file to slice again'}>Reslice for another printer</button>
+                        {#if desktopOpenOk}
+                          <button class="btn btn-ghost btn-sm" onclick={() => openInOrca(v)} disabled={!v.projectFile || opening === v.id}>
+                            <Icon name="external" size={13} />{opening === v.id ? 'Opening' : 'Open in OrcaSlicer'}</button>
+                        {/if}
+                      </span>
+                    </div>
+                    <div class="vfiles">
+                      {#each v.files as f (f.id)}
+                        <div class="vf">
+                          <span class="vfn">{f.name}</span>
+                          <span class="muted mono vfm">{f.project ? 'project file' : [f.model ? 'for ' + f.model : '', fmtTime(f.time), f.fit].filter(Boolean).join(' · ')}</span>
+                        </div>
+                      {/each}
+                      {#if !v.own && v.projectFile}<p class="muted tiny">Sliced from {v.projectFile.name}.</p>{/if}
+                    </div>
+                  </div>
+                {/each}
+                {#if versions.length > 3}
+                  <button class="btn btn-ghost btn-sm" onclick={() => (showAllVersions = !showAllVersions)}>{showAllVersions ? 'Show fewer' : `Show all ${versions.length}`}</button>
+                {/if}
+              {/if}
+            </div>
             <div class="bom">
               <div class="bomh">
                 <span class="dh">Bill of materials{#if bomRollup.total}, {bomRollup.done}/{bomRollup.total} complete{#if bomRollup.cost > 0} · {money(bomRollup.cost)}{/if}{/if}</span>
@@ -229,7 +332,26 @@
   </div>
 {/if}
 
+{#if reslice}
+  <SliceDialog file={{ id: reslice.file.id, name: reslice.file.name }} title={`Reslice “${reslice.projectName}” for another printer`}
+    note="Each model keeps its angle to the bed. It is moved on the bed to fit, and turned flat on the bed only if it still does not fit; it is never tipped or flipped, so it needs the same supports. If it cannot fit without that, slicing stops. The plates go into a new version of the project."
+    allPlates queueOption={false} showOpenInOrca={false} extraBody={{ fit_to_bed: true }}
+    beforeSlice={newVersionFor} onclose={() => (reslice = null)} ondone={resliced} />
+{/if}
+
 <style>
+  .vers { padding: 0.4rem 1.1rem 0.9rem; border-top: 1px solid var(--ophq-border); }
+  .vhead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin: 0.6rem 0 0.4rem; }
+  .vhead .dh { margin: 0; }
+  .ver { border: 1px solid var(--ophq-border-soft); border-radius: var(--radius-sm); background: var(--ophq-surface); padding: 0.55rem 0.7rem; margin-bottom: 0.5rem; }
+  .vtop { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .vn { font-weight: 600; font-size: 0.9rem; }
+  .vacts { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+  .vfiles { margin-top: 0.35rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .vf { display: flex; justify-content: space-between; gap: 0.8rem; font-size: 0.84rem; }
+  .vfn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .vfm { font-size: 0.76rem; white-space: nowrap; }
+  .okmsg { color: var(--ophq-success); font-size: 0.88rem; }
   .form { margin-bottom: 1.2rem; display: flex; flex-direction: column; gap: 0.7rem; }
   .frow { display: flex; gap: 0.8rem; flex-wrap: wrap; }
   .fld { display: flex; flex-direction: column; gap: 0.3rem; }

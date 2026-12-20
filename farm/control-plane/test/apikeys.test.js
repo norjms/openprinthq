@@ -17,6 +17,12 @@ test('reads need read, getting work in needs submit, the rest needs control', ()
   assert.equal(scopeFor('POST', '/api/v1/printers/x/clear-plate'), 'control');
   assert.equal(scopeFor('DELETE', '/api/v1/printers/3/clear-plate'), 'control');
   assert.equal(scopeFor('POST', '/api/v1/printers/3/print/pause'), 'control');
+  assert.equal(scopeFor('POST', '/api/v1/projects/4/versions'), 'submit');
+  assert.equal(scopeFor('POST', '/api/v1/projects/4/versions/'), 'submit');
+  assert.equal(scopeFor('POST', '/api/v1/projects/'), 'control');
+  assert.equal(scopeFor('PATCH', '/api/v1/projects/4'), 'control');
+  assert.equal(scopeFor('POST', '/api/v1/projects/4/add-queue'), 'control');
+  assert.equal(scopeFor('GET', '/api/v1/projects/4/versions'), 'read');
   assert.equal(scopeFor('PATCH', '/api/v1/queue/9'), 'control');
   assert.equal(scopeFor('DELETE', '/api/v1/library/files/12'), 'control');
   assert.equal(scopeFor('PUT', '/api/v1/settings/'), 'control');
