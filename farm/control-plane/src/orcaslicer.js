@@ -64,7 +64,13 @@ const BAMBU = {
   H2S: 'Bambu Lab H2S 0.4 nozzle', X1C: 'Bambu Lab X1 Carbon 0.4 nozzle', 'X1 CARBON': 'Bambu Lab X1 Carbon 0.4 nozzle',
   X1E: 'Bambu Lab X1E 0.4 nozzle', X1: 'Bambu Lab X1 0.4 nozzle', P1S: 'Bambu Lab P1S 0.4 nozzle',
   P1P: 'Bambu Lab P1P 0.4 nozzle', P2S: 'Bambu Lab P2S 0.4 nozzle', A1: 'Bambu Lab A1 0.4 nozzle',
-  'A1 MINI': 'Bambu Lab A1 mini 0.4 nozzle'
+  'A1 MINI': 'Bambu Lab A1 mini 0.4 nozzle', H3C: 'Bambu Lab H3C 0.4 nozzle'
+};
+// Bambu printers often report their internal model code rather than the name (models.js in the web app keeps the
+// same table for display). The P3C (N11) is missing on purpose: OrcaSlicer ships no profile for it yet.
+const BAMBU_CODES = {
+  O1D: 'H2D', O1E: 'H2D PRO', O2D: 'H2D PRO', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S', C11: 'X1C', C12: 'X1', C13: 'X1E',
+  N10: 'H3C', A11: 'A1', A12: 'A1 MINI', N1: 'A1 MINI', N2S: 'A1', A04: 'A1 MINI'
 };
 const OTHERS = [
   [/\bMK4S\b/i, 'Prusa MK4S 0.4 nozzle'],
@@ -72,14 +78,16 @@ const OTHERS = [
   [/\bMK3\.5\b/i, 'Prusa MK3.5 0.4 nozzle'],
   [/\bMK3S\+?(?![\w.])/i, 'Prusa MK3S 0.4 nozzle'],
   [/\bcore\s*one\b/i, 'Prusa CORE One 0.4 nozzle'],
-  [/\bvoron\s*2\.4\s*(250|300|350)\b/i, (m) => `Voron 2.4 ${m[1]} 0.4 nozzle`]
+  [/\bvoron\s*2\.4\s*(250|300|350)\b/i, (m) => `Voron 2.4 ${m[1]} 0.4 nozzle`],
+  [/\bsnapmaker\s*u1\b/i, 'Snapmaker U1 (0.4 nozzle)']
 ];
 
 export function orcaPrinterPreset(printer) {
   const model = String(printer?.model || '').trim();
   const name = String(printer?.name || '').trim();
   if (String(printer?.connection_type || '').toLowerCase() === 'bambu') {
-    const key = model.toUpperCase().replace(/^BAMBU\s*LAB\s*/, '').replace(/\s+/g, ' ');
+    let key = model.toUpperCase().replace(/^BAMBU\s*LAB\s*/, '').replace(/\s+/g, ' ');
+    if (BAMBU_CODES[key]) key = BAMBU_CODES[key];
     if (BAMBU[key]) return BAMBU[key];
   }
   for (const text of [model, name]) {

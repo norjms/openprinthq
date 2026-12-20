@@ -25,7 +25,11 @@
   --ok-bg: var(--ah-chip-ok-bg); --warn-bg: var(--ah-chip-warn-bg); --bad-bg: var(--ah-chip-bad-bg);
   --table-head: var(--ah-table-head); --row-hover: var(--ah-segment);
   --radius: var(--ah-radius-choice); --radius-ctl: var(--ah-radius-btn-sm);
+  /* Native pickers (a <select>'s list, date pickers, datalist suggestions) draw dark like the rest of the hub. */
+  color-scheme: dark;
 }
+/* A <select>'s open list is the browser's own; its rows get a solid panel so they are never see-through. */
+select option, select optgroup { background: var(--ah-solid-panel); color: var(--ah-text); }
 
 @layer base {
   html, body { margin: 0; background: var(--ah-page); color: var(--ah-text); font-family: var(--ah-font-sans); }

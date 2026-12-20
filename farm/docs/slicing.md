@@ -1,0 +1,51 @@
+# Slicing in the farm
+
+The Files page's **Slice** dialog (`web/src/lib/components/SliceDialog.svelte`, choices in `web/src/lib/slice.js`)
+slices a library file with the engine's OrcaSlicer for one of the farm's printers.
+
+## What the dialog offers
+
+- **Printer**: the farm's own printers only, from the control-plane's `GET /api/slicer/printers`. Each comes with the
+  OrcaSlicer printer it is (`inherits`, for example `Bambu Lab H2D 0.4 nozzle`, from `orcaPrinterPreset` in
+  `control-plane/src/orcaslicer.js`) and the name of the person's own printer for it in OrcaSlicer
+  (`<printer name> - OpenPrintHQ Farm`, the printer the OrcaSlicer desktop gets for each farm printer). A farm printer
+  OrcaSlicer has no profile for (the P3C today) is listed but cannot be chosen. The printer's reported nozzle moves
+  it to OrcaSlicer's printer for that nozzle when OrcaSlicer has one.
+- **Printer profile** (shown when there is more than one): the person's own printer for that farm printer first,
+  then their other printers saved from the same OrcaSlicer printer, then OrcaSlicer's own.
+- **Process**: only the processes for that printer: OrcaSlicer's own that name it (`compatible_printers`, worked
+  out by the slicing service, conditions included), and the person's own that do or were saved from one that does.
+- **Filaments**: one row per filament the chosen plate uses (`GET /library/files/{id}/filament-requirements`). Each
+  row maps the plate's filament to a filament loaded in the printer (AMS, AMS HT, rack, external spool, from the
+  engine's `/slicer/loaded-spools`), defaulting to the same material and the nearest colour. The filament preset
+  follows from the slot (the preset the slot is set to, else the closest fitting one) and can be changed. A printer
+  that reports no loaded filament gets a filament preset per row instead.
+
+Slice & queue adds the sliced file to the queue for the printer it was sliced for.
+
+The dialog is a component of its own: other pages give it a library file (`file`) and hear the result through
+`ondone({ libraryFileId, printerId, queued })`.
+
+## The person's own presets: Orca Cloud
+
+OrcaSlicer 2.4 and later keep a person's own printers, processes and filaments in their Orca Cloud account
+(orcaslicer.com). The OrcaSlicer desktop syncs with it. The engine signs in to the same account from
+**Settings, Orca Cloud account**: Orca Cloud pairs the farm by a short code the person approves on Orca Cloud's own
+page (OAuth device sign-in), so the farm never sees the password. Once signed in, the Slice dialog lists the same
+printers and presets as the desktop.
+
+## The slicing service
+
+`farm/slicer` builds `openprinthq-farm-slicer`: OrcaSlicer (the release in `slicer/orcaslicer.env`) behind
+maziggy/orca-slicer-api, built from the `bambuddy/profile-resolver` branch the engine is written against
+(`ORCA_SLICER_API_COMMIT`). That API lists OrcaSlicer's own presets (`GET /profiles/bundled`), flattens a preset's
+`inherits:` chain before slicing, and takes one filament per plate filament.
+
+The farm's own changes ride on top as patches (`slicer/patches/`, applied at build):
+
+- `0001-multi-vendor-bundled-profiles.patch`: vendors beside Bambu Lab. `BUNDLED_PROFILES_PATH` is the primary
+  vendor (Bambu Lab); `BUNDLED_PROFILES_VENDORS` (default `Prusa,Snapmaker,Voron`, or `*` for every vendor) names
+  the others. Each is listed and resolved against its own presets, and presets that name their printers by
+  `compatible_printers_condition` (most vendors besides Bambu Lab) get their printers worked out from the condition.
+  Every vendor costs listing time and size (all of them come to some 16 MB), so the default keeps to the vendors of
+  the printers the farm supports.

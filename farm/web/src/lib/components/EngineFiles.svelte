@@ -5,8 +5,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
   import EngineError from '$lib/components/EngineError.svelte';
-  import PresetSelect from '$lib/components/PresetSelect.svelte';
-  import { filterPresetsForConnected } from '$lib/models.js';
+  import SliceDialog from '$lib/components/SliceDialog.svelte';
   import GcodeViewer from '$lib/components/GcodeViewer.svelte';
 
   let loading = $state(true);
@@ -162,200 +161,15 @@
     } finally { batchBusy = false; }
   }
 
-  // ---- slice dialog ----
+  // ---- slice dialog (SliceDialog.svelte) ----
   let sliceFile = $state(null);
-  let presetsLoading = $state(false);
-  let printerPresets = $state([]);
-  let processPresets = $state([]);
-  let filamentPresets = $state([]);
-  let selPrinter = $state('');
-  let selProcess = $state('');
-  let selFilament = $state('');
-  let slicing = $state(false);
-  let sliceErr = $state(null);
-  let sliceMsg = $state(null);
-  let sliceProgress = $state(null);      // 0-100 while a job is running
-  let addQueueWhenDone = $state(true);   // one-click: slice → queue
-
-  function flatten(cats, kind) {
-    const out = [];
-    for (const c of ['standard', 'local', 'cloud', 'orca_cloud']) {
-      const arr = cats?.[c]?.[kind];
-      if (Array.isArray(arr)) for (const p of arr) if (p?.id && p?.source) out.push({ source: p.source, id: p.id, name: p.name || p.id });
-    }
-    return out;
-  }
-  function key(p) { return `${p.source}::${p.id}`; }
-  function fromKey(list, k) { return list.find((p) => key(p) === k) || null; }
-
-  const toOpts = (list) => list.map((p) => ({ value: key(p), label: p.name }));
-  // Only offer profiles for the printers the user has connected (not OrcaSlicer's
-  // full catalogue). A toggle reveals the full list for edge cases.
-  let connectedPrinters = $state([]);
-  let showAllPrinters = $state(false);
-  const shownPrinterPresets = $derived(
-    showAllPrinters ? printerPresets : filterPresetsForConnected(printerPresets, connectedPrinters)
-  );
-  const printerOpts = $derived(toOpts(shownPrinterPresets));
-  const isPrinterFiltered = $derived(
-    !showAllPrinters && connectedPrinters.length > 0 && shownPrinterPresets.length < printerPresets.length
-  );
-
-  // Real compatibility: the control-plane joins OrcaSlicer's compatible_printers
-  // data, so process/filament are filtered to what actually fits the printer
-  // (182→~10, 974→~69), not a name heuristic. `null` = not loaded yet / failed.
-  let compat = $state({ process: null, filament: null });
-  let showAllPresets = $state(false);
-  let compatLoading = $state(false);
-
-  const selPrinterName = $derived.by(() => {
-    const p = fromKey(printerPresets, selPrinter);
-    return p ? p.name : '';
-  });
-
-  function compatFilter(list, set) {
-    // Keep non-standard (user local/cloud) presets always; filter stock ones.
-    if (showAllPresets || !set || set.size === 0) return list;
-    return list.filter((p) => p.source !== 'standard' || set.has(p.name));
-  }
-  const processOpts = $derived(toOpts(compatFilter(processPresets, compat.process)));
-  const filamentOpts = $derived(toOpts(compatFilter(filamentPresets, compat.filament)));
-  const compatCount = $derived(
-    compat.process && compat.filament && !showAllPresets
-      ? { proc: processOpts.length, fil: filamentOpts.length } : null
-  );
-
-  function repickDefaults() {
-    const badNozzle = /0\.[2368]\s*nozzle/i;
-    const procList = compatFilter(processPresets, compat.process);
-    const dp = procList.find((p) => /0\.20mm.*standard/i.test(p.id) && !badNozzle.test(p.id))
-      || procList.find((p) => /standard/i.test(p.id) && !badNozzle.test(p.id))
-      || procList[0];
-    selProcess = dp ? key(dp) : '';
-    const filList = compatFilter(filamentPresets, compat.filament);
-    const df = filList.find((p) => /pla\s*basic/i.test(p.id))
-      || filList.find((p) => /\bpla\b/i.test(p.id))
-      || filList[0];
-    selFilament = df ? key(df) : '';
-  }
-
-  // Load compatibility whenever the chosen printer changes, then re-default
-  // process + filament to compatible picks.
-  $effect(() => {
-    const name = selPrinterName;
-    if (!name) { compat = { process: null, filament: null }; return; }
-    let cancelled = false;
-    compatLoading = true;
-    api.compatiblePresets(name)
-      .then((c) => {
-        if (cancelled) return;
-        compat = { process: new Set(c.process || []), filament: new Set(c.filament || []) };
-        repickDefaults();
-      })
-      .catch(() => { if (!cancelled) compat = { process: null, filament: null }; })
-      .finally(() => { if (!cancelled) compatLoading = false; });
-    return () => { cancelled = true; };
-  });
-
-  async function openSlice(f) {
-    sliceFile = f; sliceErr = null; sliceMsg = null;
-    presetsLoading = true;
-    try {
-      const [cats, pl] = await Promise.all([
-        api.slicerPresets(),
-        api.printers().catch(() => [])
-      ]);
-      connectedPrinters = Array.isArray(pl) ? pl : (pl?.printers || pl?.items || []);
-      printerPresets = flatten(cats, 'printer');
-      processPresets = flatten(cats, 'process');
-      filamentPresets = flatten(cats, 'filament');
-      // Concrete machines (e.g. " 0.4 nozzle") are the sliceable ones; bare
-      // model presets are inherited bases the slicer rejects. Default to 0.4mm,
-      // chosen from the user's connected-printer profiles.
-      const pool = filterPresetsForConnected(printerPresets, connectedPrinters);
-      const dfltPrinter =
-        pool.find((p) => /0\.4\s*nozzle/i.test(p.id)) ||
-        pool.find((p) => /nozzle/i.test(p.id)) ||
-        pool[0];
-      selPrinter = dfltPrinter ? key(dfltPrinter) : '';
-      // Process + filament defaults are chosen from the printer's COMPATIBLE
-      // presets by the $effect (repickDefaults) once compatibility loads.
-      selProcess = ''; selFilament = '';
-    } catch (e) { sliceErr = e.message || 'could not load presets'; }
-    finally { presetsLoading = false; }
-  }
+  function openSlice(f) { sliceFile = f; }
   function closeSlice() { sliceFile = null; }
-
-  // Open in OrcaSlicer (B49): the file goes to the person's OrcaSlicer desktop, which opens it, and the page
-  // goes to the desktop: the hub's page for it (the hub's docs/apps.md), which names the file while it opens.
-  // Offered when the installer added the desktop.
-  let desktopOpen = $state(false);
-  let opening = $state(false);
-  onMount(async () => {
-    try { desktopOpen = Boolean((await api.slicerInfo())?.desktop_open); } catch { desktopOpen = false; }
-  });
-  async function openInDesktop() {
-    opening = true; sliceErr = null;
-    try {
-      const r = await api.desktopOpen(sliceFile.id, sliceFile.name);
-      const name = r?.sent || sliceFile.name;
-      closeSlice();
-      window.location.href = '/open/orcaslicer?sent=' + encodeURIComponent(name);
-    } catch (e) { sliceErr = e.message || 'could not send it to OrcaSlicer'; }
-    finally { opening = false; }
-  }
-
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  async function doSlice() {
-    slicing = true; sliceErr = null; sliceMsg = null; sliceProgress = null;
-    const body = {};
-    const pr = fromKey(printerPresets, selPrinter);
-    const pc = fromKey(processPresets, selProcess);
-    const fl = fromKey(filamentPresets, selFilament);
-    if (pr) body.printer_preset = { source: pr.source, id: pr.id };
-    if (pc) body.process_preset = { source: pc.source, id: pc.id };
-    if (fl) body.filament_preset = { source: fl.source, id: fl.id };
-    try {
-      const started = await api.slice(sliceFile.id, body);
-      const jobId = started?.job_id;
-      if (!addQueueWhenDone || !jobId) {
-        // fire-and-forget: G-code just lands in the library
-        sliceMsg = 'Slicing started, the G-code will appear in your library shortly.';
-        setTimeout(load, 4000); setTimeout(load, 12000);
-        setTimeout(() => { if (sliceFile) closeSlice(); }, 1500);
-        return;
-      }
-      // One-click: poll the slice job to completion, then queue the output.
-      sliceMsg = 'Slicing';
-      let result = null;
-      for (let i = 0; i < 150; i++) { // ~5 min ceiling at 2s
-        await sleep(2000);
-        let job;
-        try { job = await api.sliceJob(jobId); } catch { continue; }
-        if (typeof job?.progress === 'number') sliceProgress = Math.round(job.progress);
-        if (job?.status === 'completed') { result = job.result; break; }
-        if (job?.status === 'failed') {
-          throw new Error(job.error_detail || job.error_status || 'slicing failed');
-        }
-      }
-      if (!result) throw new Error('slicing timed out, check the library shortly');
-      const newId = result.library_file_id;
-      sliceMsg = 'Sliced, adding to the print queue';
-      const q = await api.addToQueue([newId]);
-      if (q?.errors?.length) {
-        sliceErr = q.errors[0].error || 'sliced, but could not add to queue';
-        showToast('err', sliceErr);
-      } else {
-        sliceMsg = 'Sliced and added to the print queue.';
-        showToast('ok', 'Sliced and added to the print queue.');
-      }
-      load();
-      setTimeout(() => { if (sliceFile) closeSlice(); }, 1600);
-    } catch (e) {
-      sliceErr = e.message || 'slice failed';
-      showToast('err', sliceErr);
-    } finally { slicing = false; sliceProgress = null; }
+  function sliced(r) {
+    load();
+    if (r?.queued) showToast('ok', 'Sliced and added to the print queue.');
+    setTimeout(load, 4000);
+    setTimeout(() => { if (sliceFile) closeSlice(); }, 1600);
   }
 </script>
 
@@ -534,67 +348,7 @@
 {/if}
 
 {#if sliceFile}
-  <div class="overlay" role="presentation" onclick={closeSlice}>
-    <div class="dialog card" role="dialog" onclick={(e) => e.stopPropagation()}>
-      <div class="dhead">
-        <div><span class="eyebrow">OrcaSlicer</span><h3>Slice “{sliceFile.name}”</h3></div>
-        <button class="btn btn-ghost btn-sm" onclick={closeSlice} aria-label="Close"><Icon name="x" size={16} /></button>
-      </div>
-      {#if presetsLoading}
-        <p class="muted">Loading presets</p>
-      {:else}
-        <div class="field">
-          <label for="pr">Printer</label>
-          <PresetSelect id="pr" options={printerOpts} bind:value={selPrinter} placeholder="Search printers" />
-          {#if connectedPrinters.length > 0}
-            <p class="muted hint">
-              {#if isPrinterFiltered}Showing profiles for your connected printers.{:else}Your connected printers.{/if}
-              <button type="button" class="linkbtn" onclick={() => (showAllPrinters = !showAllPrinters)}>
-                {showAllPrinters ? 'Show only my printers' : 'Show all OrcaSlicer printers'}
-              </button>
-            </p>
-          {/if}
-        </div>
-        <div class="field">
-          <label for="pc">Process / quality</label>
-          <PresetSelect id="pc" options={processOpts} bind:value={selProcess} placeholder="Search processes" />
-        </div>
-        <div class="field">
-          <label for="fl">Filament</label>
-          <PresetSelect id="fl" options={filamentOpts} bind:value={selFilament} placeholder="Search filaments" />
-        </div>
-        <p class="muted hint">
-          {#if compatLoading}Checking compatible presets
-          {:else if compatCount}Showing {compatCount.proc} process &amp; {compatCount.fil} filament presets compatible with this printer.
-          {:else}Presets must match the printer's model &amp; nozzle.{/if}
-        </p>
-        <label class="q-opt">
-          <input type="checkbox" bind:checked={showAllPresets} disabled={slicing} />
-          <span>Show all presets (ignore printer compatibility)</span>
-        </label>
-        <label class="q-opt">
-          <input type="checkbox" bind:checked={addQueueWhenDone} disabled={slicing} />
-          <span>Add to print queue when slicing finishes</span>
-        </label>
-        {#if slicing && sliceProgress != null}
-          <div class="bar"><div class="fill" style="width:{sliceProgress}%"></div></div>
-        {/if}
-        {#if sliceErr}<p class="err">{sliceErr}</p>{/if}
-        {#if sliceMsg}<p class="ok-msg">{sliceMsg}{#if slicing && sliceProgress != null} {sliceProgress}%{/if}</p>{/if}
-        <div class="flex gap dactions">
-          <button class="btn btn-primary" onclick={doSlice} disabled={slicing}>
-            {slicing ? 'Slicing' : (addQueueWhenDone ? 'Slice & queue' : 'Slice')}
-          </button>
-          {#if desktopOpen}
-            <button class="btn" onclick={openInDesktop} disabled={slicing || opening} data-testid="open-in-orcaslicer">
-              <Icon name="external" size={15} />{opening ? 'Opening' : 'Open in OrcaSlicer'}
-            </button>
-          {/if}
-          <button class="btn btn-ghost" onclick={closeSlice} disabled={slicing}>Cancel</button>
-        </div>
-      {/if}
-    </div>
-  </div>
+  <SliceDialog file={sliceFile} onclose={closeSlice} ondone={sliced} />
 {/if}
 
 <style>
@@ -664,10 +418,7 @@
   .dhead h3 { margin: 0.2rem 0 0; font-size: 1.1rem; word-break: break-word; }
   .dactions { margin-top: 1.2rem; }
   .hint { font-size: 0.8rem; margin: 0.2rem 0 0; }
-  .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ophq-primary-2);
-    cursor: pointer; text-decoration: underline; }
   .err { color: var(--ophq-danger); font-size: 0.9rem; }
-  .ok-msg { color: var(--ophq-success); font-size: 0.9rem; }
 
   .toast { display: flex; align-items: center; gap: 1rem; justify-content: space-between;
     padding: 0.7rem 1rem; border-radius: var(--radius-sm); margin: -0.6rem 0 1.1rem; font-size: 0.9rem; border: 1px solid; }
@@ -676,6 +427,4 @@
   .toast .tlink { color: inherit; font-weight: 600; white-space: nowrap; }
   .q-opt { display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0.2rem; font-size: 0.9rem; color: var(--ophq-text-2); cursor: pointer; }
   .q-opt input { width: auto; accent-color: var(--ophq-primary); }
-  .bar { height: 8px; background: var(--ophq-bg-2); border: 1px solid var(--ophq-border); border-radius: 999px; overflow: hidden; margin: 0.6rem 0 0.2rem; }
-  .fill { height: 100%; background: linear-gradient(90deg, var(--ophq-primary), var(--ophq-primary-2)); transition: width 0.4s ease; }
 </style>

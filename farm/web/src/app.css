@@ -66,6 +66,15 @@
   --shadow-glow: none;
   --ophq-tooltip-bg: var(--ah-solid-panel);
   --ophq-tooltip-fg: var(--ah-text);
+
+  /* Anything that opens over the page (a dropdown's list, a menu, a popover) is solid: glass shows the fields
+     and text behind it through the list, which made the options unreadable. Every dropdown takes these. */
+  --ophq-popover: var(--ah-solid-panel);
+  --ophq-popover-line: var(--ah-glass-line);
+  --ophq-popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  /* Native pickers (a <select>'s list, a date picker, a datalist's suggestions) draw in the dark scheme. */
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -166,7 +175,18 @@ textarea.input, .field textarea { padding: 8px 12px; }
 .field { margin-bottom: 1rem; }
 .field label { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
 input, select, textarea, button { font-family: inherit; }
-select option { background: var(--ah-solid-panel); color: var(--ah-text); }
+select option, select optgroup { background: var(--ah-solid-panel); color: var(--ah-text); }
+
+/* The shared look for a list that opens over the page. PresetSelect and the shell's menus use it; new dropdowns
+   should too, so none of them is ever see-through. */
+.ophq-popover {
+  background: var(--ophq-popover);
+  border: 1px solid var(--ophq-popover-line);
+  box-shadow: var(--ophq-popover-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--ah-text);
+}
 
 /* ---- utility ---- */
 .grid { display: grid; gap: 14px; }

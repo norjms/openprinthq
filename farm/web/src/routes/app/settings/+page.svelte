@@ -5,6 +5,7 @@
   import NotificationSettings from '$lib/components/NotificationSettings.svelte';
   import ObicoSettings from '$lib/components/ObicoSettings.svelte';
   import BambuAccount from '$lib/components/BambuAccount.svelte';
+  import OrcaCloudAccount from '$lib/components/OrcaCloudAccount.svelte';
   import ApiKeys from '$lib/components/ApiKeys.svelte';
   import AccessKeys from '$lib/components/AccessKeys.svelte';
   import IntegrationKeys from '$lib/components/IntegrationKeys.svelte';
@@ -265,6 +266,7 @@ scrape_configs:
 </div>
 
 <BambuAccount />
+<OrcaCloudAccount />
 
 <NotificationSettings />
 

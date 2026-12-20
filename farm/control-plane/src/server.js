@@ -411,6 +411,27 @@ async function connectDesktop(dir, perPerson, actor, instanceUserId, access) {
   return { pending: true, scope, printers, skipped };
 }
 
+// The farm's printers as the Slice dialog offers them: each with the OrcaSlicer printer it is (the system preset its
+// "<name> - OpenPrintHQ Farm" printer inherits, orcaslicer.js) and the name of that printer in the person's
+// OrcaSlicer, so the dialog can pick the person's own printer profile (synced through their Orca Cloud account) and
+// fall back to OrcaSlicer's own. Printers OrcaSlicer has no profile for come back as skipped, named, so the dialog
+// can say why it cannot slice for them.
+app.get('/api/slicer/printers', async (req, reply) => {
+  const user = await requireUser(req, reply); if (!user) return;
+  try {
+    const list = await farmPrinterList(user.id, await printerAccess(req, user));
+    const byId = new Map(list.map((p) => [p.id, p]));
+    const { printers, skipped } = desktopPrinters(list);
+    const shape = (p) => {
+      const src = byId.get(p.id) || {};
+      return { ...p, model: src.model ?? null, connection_type: src.connection_type ?? null };
+    };
+    return { printers: printers.map(shape), skipped: skipped.map(shape) };
+  } catch (e) {
+    return reply.code(502).send({ error: e.message || String(e) });
+  }
+});
+
 // The add-on for OrcaSlicer on a computer, declared for this farm's address.
 app.get('/api/slicer/addon', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
