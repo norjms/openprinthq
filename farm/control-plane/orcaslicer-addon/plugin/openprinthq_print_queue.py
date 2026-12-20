@@ -7,7 +7,7 @@
 # name = "OpenPrintHQ Print Queue"
 # description = "Printer agent that sends OrcaSlicer prints to an OpenPrintHQ print farm through its API: Print puts the job first in line on the mapped printer, Send adds it to that printer's queue."
 # author = "Norman Networks"
-# version = "0.16.0"
+# version = "0.16.1"
 # ///
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """OpenPrintHQ Print Queue: an OrcaSlicer printer-agent plugin.
@@ -87,7 +87,7 @@ import zipfile
 
 import orca
 
-VERSION = "0.16.0"
+VERSION = "0.16.1"
 AGENT_ID = "openprinthq"   # printer presets store it in printer_agent (0.14.0)
 AGENT_NAME = "OpenPrintHQ"
 CONTROL_PLANE_API = "/api/engine/api/v1"   # an ophqk_ key, through the OpenPrintHQ control plane
@@ -1757,6 +1757,15 @@ class OpenPrintHQClient:
         return self.request("POST", "/projects/%d/versions" % int(project_id), {"label": label} if label else {},
                             timeout=timeout) or {}
 
+    def library_file(self, file_id, timeout=None):
+        """A library file's details ({"id", "folder_id", ...}), or None when it is gone (GET /library/files/{id})."""
+        try:
+            return self.request("GET", "/library/files/%d" % int(file_id), timeout=timeout)
+        except OpenPrintHQError as exc:
+            if exc.code == 404:
+                return None
+            raise
+
     def file_by_hash(self, sha256, timeout=None):
         """The library file with this SHA-256, or None."""
         try:
@@ -3230,18 +3239,41 @@ class Hub:
         self.post_panel()
 
     def upload_into(self, client, folder_id, upload_name, data):
-        """Upload into a project version once: the same bytes sent again into the same version are not repeated."""
+        """Upload into a project version once: the same bytes sent again into the same version are not repeated,
+        also after OrcaSlicer restarts (the plate's file id is kept with the remembered version, and checked on the
+        farm before it is used again)."""
+        folder = int(folder_id)
         digest = hashlib.sha256(data).hexdigest()
         with self.lock:
-            hit = self.version_files.get((int(folder_id), digest))
+            hit = self.version_files.get((folder, digest))
+            kept = None
+            if not hit:
+                for v in self.versions.values():
+                    if int(v.get("folder_id") or 0) == folder and (v.get("files") or {}).get(digest):
+                        kept = int(v["files"][digest])
+                        break
         if hit:
             return hit, True
-        up = client.upload(upload_name, data, reuse=False, folder_id=folder_id) or {}
+        if kept:
+            try:
+                info = client.library_file(kept)
+            except OpenPrintHQError:
+                info = None
+            if info and int(info.get("folder_id") or 0) == folder:
+                with self.lock:
+                    self.version_files[(folder, digest)] = kept
+                return kept, True
+        up = client.upload(upload_name, data, reuse=False, folder_id=folder) or {}
         if not up.get("id"):
             raise OpenPrintHQError("upload succeeded but OpenPrintHQ returned no file id")
+        fid = int(up["id"])
         with self.lock:
-            self.version_files[(int(folder_id), digest)] = int(up["id"])
-        return int(up["id"]), False
+            self.version_files[(folder, digest)] = fid
+            for v in self.versions.values():
+                if int(v.get("folder_id") or 0) == folder:
+                    v.setdefault("files", {})[digest] = fid
+        self._save_versions()
+        return fid, False
 
     # ---- duplicate uploads ----------------------------------------------
     def find_upload(self, client, upload_name, data):
