@@ -270,6 +270,9 @@
         {#if farmPrinters.length === 0 && skipped.length === 0}
           <p class="muted hint">The farm has no printers yet.</p>
         {/if}
+        {#if farmPrinter && profiles.length === 1 && profile}
+          <p class="muted hint">Slices as {profile.name}{nozzle ? `, the ${nozzle} mm nozzle ${farmPrinter.name} reports` : ''}.</p>
+        {/if}
       </div>
 
       {#if profiles.length > 1}
