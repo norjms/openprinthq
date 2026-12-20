@@ -218,6 +218,8 @@
   .pl .sub { font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pm { font-size: 0.76rem; white-space: nowrap; }
   .opt { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; color: var(--ophq-text); font-weight: 400; cursor: pointer; }
+  /* The app's form rule sizes every input in a .field like a text box; radios and ticks keep their own size. */
+  .field input[type='radio'], .field input[type='checkbox'] { width: auto; min-height: 0; padding: 0; margin: 0; flex: none; }
   .sub-in { margin: 0 0 0.3rem 1.6rem; width: auto; max-width: 320px; }
   .frow2 { display: flex; gap: 1.2rem; align-items: flex-end; flex-wrap: wrap; }
   .cp { max-width: 140px; margin-bottom: 0; }
