@@ -1,0 +1,35 @@
+diff --git a/src/routes/slicing/models.ts b/src/routes/slicing/models.ts
+index 539651d..08a4019 100644
+--- a/src/routes/slicing/models.ts
++++ b/src/routes/slicing/models.ts
+@@ -7,6 +7,8 @@ export interface SlicingSettings {
+   multicolorOnePlate?: boolean;
+   arrange?: boolean;
+   orient?: boolean;
++  allowRotations?: boolean | string;
++  alignToYAxis?: boolean | string;
+   exportType?: "gcode" | "3mf";
+ }
+ 
+diff --git a/src/routes/slicing/slicing.service.ts b/src/routes/slicing/slicing.service.ts
+index 497e6c4..7dbd54b 100644
+--- a/src/routes/slicing/slicing.service.ts
++++ b/src/routes/slicing/slicing.service.ts
+@@ -61,6 +61,17 @@ export async function sliceModel(
+     args.push("--orient", settings.orient ? "1" : "0");
+   }
+ 
++  // OpenPrintHQ: arrange's own turns, both about the vertical axis. --allow-rotations lets arrange turn an object
++  // flat on the bed to fit; --align-to-y-axis=0|1 says whether arrange first turns each object's long side onto
++  // the Y axis (left out, OrcaSlicer turns that on for bed-slinger printers). Multipart fields arrive as strings.
++  const truthy = (v: unknown) => v === true || v === "true" || v === "1";
++  if (settings.allowRotations !== undefined && truthy(settings.allowRotations)) {
++    args.push("--allow-rotations");
++  }
++  if (settings.alignToYAxis !== undefined && settings.alignToYAxis !== "") {
++    args.push(`--align-to-y-axis=${truthy(settings.alignToYAxis) ? "1" : "0"}`);
++  }
++
+   if (tempProfiles?.printer && tempProfiles?.preset) {
+     const settingsArg = `${inputDir}/printer.json;${inputDir}/preset.json`;
+     args.push("--load-settings", settingsArg);

@@ -4,8 +4,15 @@ An OrcaSlicer add-on (a Python plugin for OrcaSlicer 2.5.1 and later) that sends
 print queue instead of straight to a printer. It works for every kind of printer the farm runs, Bambu Lab
 included, and adds an OpenPrintHQ tab for watching the farm and managing its queue.
 
-- **Print** puts the job first in line on the printer; OrcaSlicer's **Send** adds it to the end of that
-  printer's queue. Nothing starts on the spot: the farm starts each job when the printer is ready.
+- **Print** puts the job first in line on the printer, released: the farm starts it when the printer is ready.
+- **Send** does what the OpenPrintHQ panel beside the 3D view says:
+  - **Queue, held**: the job waits in the farm's queue until someone releases it on the Queue page.
+  - **Project only**: the plates are filed in the picked project and nothing is queued. Queue them later from the
+    Queue page, on one printer or on any printer of the same model.
+- With a project picked in the panel, every send is kept as a version of that project, with the project file
+  beside the sliced plates, so the farm can re-slice it for another printer or open it in OrcaSlicer again. An
+  unchanged project keeps its version; an edited one starts the next.
+- **Print all** and **Send all** make one job per plate.
 - Before sending, one check against the farm: out of service, missing material, nozzle size, build plate, or a
   file sliced for another model. It offers a printer of the same model that can take the job.
 - Sync filaments from the printer's AMS, or from the spools assigned to it in the farm.
