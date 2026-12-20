@@ -205,6 +205,11 @@ export const api = {
   addBomItem: (id, body) => req('/engine/api/v1/projects/' + id + '/bom', { method: 'POST', body: JSON.stringify(body) }),
   updateBomItem: (id, itemId, body) => req('/engine/api/v1/projects/' + id + '/bom/' + itemId, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteBomItem: (id, itemId) => req('/engine/api/v1/projects/' + id + '/bom/' + itemId, { method: 'DELETE' }),
+  // Versions: every send from OrcaSlicer and every re-slice is kept as a folder under the project, with the
+  // project file and the sliced plates. { project_id, root_folder_id, versions: [{ folder_id, name, files }] }
+  projectVersions: (id) => req('/engine/api/v1/projects/' + id + '/versions'),
+  createProjectVersion: (id, label) =>
+    req('/engine/api/v1/projects/' + id + '/versions', { method: 'POST', body: JSON.stringify(label ? { label } : {}) }),
   // ---- inventory (spools) ----
   // Make sure the tenant's Spoolman is up (and existing spools moved into it)
   // before the inventory is read. Returns { mode: 'spoolman' | 'internal' }.
@@ -402,6 +407,13 @@ export const api = {
     req('/engine/api/v1/queue/' + id, { method: 'PATCH', body: JSON.stringify(body) }),
   queueDelete: (id) => req('/engine/api/v1/queue/' + id, { method: 'DELETE' }),
   queueStart: (id) => req('/engine/api/v1/queue/' + id + '/start', { method: 'POST' }),
+  // Release a held job (manual_start): the farm starts it when its printer is ready. 409 when the loaded
+  // filament falls short; release anyway with skipFilamentCheck.
+  queueRelease: (id, skipFilamentCheck = false) =>
+    req('/engine/api/v1/queue/' + id + '/start' + (skipFilamentCheck ? '?skip_filament_check=true' : ''), { method: 'POST' }),
+  queuePreflight: (id) => req('/engine/api/v1/queue/' + id + '/preflight'),
+  // One job: { library_file_id, printer_id | target_model, plate_id?, project_id?, quantity, manual_start? }
+  queueAdd: (body) => req('/engine/api/v1/queue/', { method: 'POST', body: JSON.stringify(body) }),
   queueCancel: (id) => req('/engine/api/v1/queue/' + id + '/cancel', { method: 'POST' }),
   queueStop: (id) => req('/engine/api/v1/queue/' + id + '/stop', { method: 'POST' }),
   queueReorder: (items) =>

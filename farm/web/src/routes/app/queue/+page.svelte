@@ -7,6 +7,7 @@
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
   import { loadHubNav } from '$lib/hubnav.js';
+  import QueueProjectDialog from '$lib/components/QueueProjectDialog.svelte';
 
   let loading = $state(true);
   let error = $state(null);
@@ -51,8 +52,82 @@
     try {
       const pid = new URLSearchParams(location.search).get('printer');
       if (pid) filterPrinter = pid;
+      const proj = new URLSearchParams(location.search).get('project');
+      if (proj) queueProject = { projectId: proj };
     } catch { /* */ }
   });
+
+  // ---- projects: held jobs (sent from OrcaSlicer with Send, or queued held), and queueing a project ----
+  let queueProject = $state(null);       // { projectId } while the dialog is open
+  let projectNames = $state({});         // project id -> name
+  let releasing = $state(null);          // { item, reasons: [..], code, text } while asking before release
+  const heldItems = $derived(items.filter((q) => q.held && isPending(q.status)));
+  const heldGroups = $derived.by(() => {
+    const by = new Map();
+    for (const q of heldItems) {
+      const k = q.projectId ?? 0;
+      if (!by.has(k)) by.set(k, { id: k, name: k ? (projectNames[k] || 'Project ' + k) : 'No project', items: [] });
+      by.get(k).items.push(q);
+    }
+    return [...by.values()].sort((a, b) => (a.id === 0) - (b.id === 0) || a.name.localeCompare(b.name));
+  });
+  async function loadProjectNames() {
+    try {
+      const list = await api.projects();
+      const arr = Array.isArray(list) ? list : (list?.projects || list?.items || []);
+      projectNames = Object.fromEntries(arr.map((p) => [p.id, p.name]));
+    } catch { /* names are a nicety */ }
+  }
+  // What stops a job now, other than waiting its turn: offline, out of service, filament, nozzle, plate, model.
+  const WAITING = /^(busy|plate not cleared)$/i;
+  async function release(q) {
+    busyId = q.id;
+    try {
+      const pre = await api.queuePreflight(q.id).catch(() => null);
+      const list = pre?.printers || [];
+      const ready = list.some((p) => (p.reasons || []).every((r) => WAITING.test(r)));
+      if (list.length && !ready) {
+        releasing = { item: q, reasons: list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`) };
+        return;
+      }
+      await doRelease(q, false);
+    } finally { busyId = null; }
+  }
+  function filamentText(d) {
+    if (d?.code === 'insufficient_filament') return 'The filament loaded is not enough for this job.';
+    if (d?.code === 'unmatched_filament') {
+      const m = (d.missing || []).map((x) => (typeof x === 'string' ? x : [x.type || x.filament_type, x.color_name || x.color].filter(Boolean).join(' '))).filter(Boolean);
+      return 'The printer has no filament loaded for ' + (m.join(', ') || 'this job') + '.';
+    }
+    return null;
+  }
+  async function doRelease(q, skipFilament) {
+    busyId = q.id;
+    try {
+      await api.queueRelease(q.id, skipFilament);
+      releasing = null;
+      showToast('ok', 'Released. It starts when its printer is ready.');
+      await load();
+    } catch (e) {
+      const text = e.status === 409 ? filamentText(e.detail?.detail) : null;
+      if (text) releasing = { item: q, reasons: [text], filament: true };
+      else { releasing = null; showToast('err', e.message || 'could not release it'); }
+    } finally { busyId = null; }
+  }
+  async function releaseGroup(g) {
+    for (const q of g.items) {
+      busyId = q.id;
+      try { await api.queueRelease(q.id, false); }
+      catch (e) { showToast('err', `${q.name}: ${filamentText(e.detail?.detail) || e.message || 'not released'}`); }
+    }
+    busyId = null;
+    await load();
+  }
+  async function queuedProject(n) {
+    queueProject = null;
+    showToast('ok', `Queued ${n} plate${n === 1 ? '' : 's'}.`);
+    await load();
+  }
 
   // ---- active temperature-staggered batch ----
   let batch = $state(null);
@@ -87,10 +162,11 @@
   const batchNextIdx = $derived(batch ? (batch.steps || []).findIndex((s) => !s.released) : -1);
 
   const filtered = $derived(filterPrinter !== 'all');
+  const liveItems = $derived(items.filter((q) => !(q.held && isPending(q.status))));
   const shownItems = $derived(
-    filterPrinter === 'all' ? items
-      : filterPrinter === 'unassigned' ? items.filter((q) => q.printerId == null)
-        : items.filter((q) => String(q.printerId) === String(filterPrinter))
+    filterPrinter === 'all' ? liveItems
+      : filterPrinter === 'unassigned' ? liveItems.filter((q) => q.printerId == null)
+        : liveItems.filter((q) => String(q.printerId) === String(filterPrinter))
   );
 
   function showToast(kind, text) {
@@ -112,6 +188,9 @@
       filament: q.filament_type ?? '',
       timeSec: q.print_time_seconds ?? null,
       targetModel: q.target_model ?? null,
+      held: !!q.manual_start,
+      projectId: q.project_id ?? null,
+      plateId: q.plate_id ?? null,
       reqMaterials: Array.isArray(q.required_filament_types) ? q.required_filament_types.map((m) => String(m).toUpperCase()) : [],
       unmatched: unmatchedOf(q)
     }));
@@ -136,6 +215,7 @@
   onMount(() => {
     load();
     loadBatch();
+    loadProjectNames();
     batchTimer = setInterval(loadBatch, 5000);
     return () => clearInterval(batchTimer);
   });
@@ -248,11 +328,12 @@
   // Move an item up/down by swapping with its neighbor, then send the full order.
   async function move(idx, dir) {
     const j = idx + dir;
-    if (j < 0 || j >= items.length) return;
-    const reordered = items.slice();
+    const list = liveItems;
+    if (j < 0 || j >= list.length) return;
+    const reordered = list.slice();
     [reordered[idx], reordered[j]] = [reordered[j], reordered[idx]];
     const payload = reordered.map((it, i) => ({ id: it.id, position: i + 1 }));
-    await act(items[idx].id, () => api.queueReorder(payload));
+    await act(list[idx].id, () => api.queueReorder(payload));
   }
 </script>
 
@@ -274,6 +355,7 @@
         {#each LEVELS as [v, label]}<option value={v}>Match: {label}</option>{/each}
       </select>
     {/if}
+    <button class="btn" onclick={() => (queueProject = { projectId: null })}><Icon name="folder" size={16} />Queue a project</button>
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
     {#if !loading && !error && unassignedCount > 0}
       <button class="btn btn-primary" onclick={smartRoute} disabled={routing} title="Assign unassigned jobs to the best-matched printer (material, model, load)">
@@ -323,12 +405,60 @@
   </div>
 {/if}
 
+{#if !loading && !error && heldGroups.length}
+  <div class="card held">
+    <div class="hhead">
+      <span class="eyebrow">Held</span>
+      <span class="muted tiny">Waiting for you to release them. Each starts when its printer is ready.</span>
+    </div>
+    {#each heldGroups as g (g.id)}
+      <div class="hgroup">
+        <div class="hg">
+          <span class="hgn">{g.name}</span>
+          <span class="muted tiny">{g.items.length} job{g.items.length === 1 ? '' : 's'}</span>
+          {#if g.items.length > 1}<button class="btn btn-ghost btn-sm" onclick={() => releaseGroup(g)} disabled={busyId != null}>Release all</button>{/if}
+        </div>
+        {#each g.items as q (q.id)}
+          <div class="hrow" class:busy={busyId === q.id}>
+            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span></span>
+            <span class="acts">
+              <button class="btn btn-primary btn-sm" onclick={() => release(q)} disabled={busyId === q.id}>Release</button>
+              {#if confirmDel === q.id}
+                <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>
+                <button class="btn btn-ghost btn-sm" onclick={() => (confirmDel = null)}>Keep</button>
+              {:else}
+                <button class="ib" title="Remove" onclick={() => (confirmDel = q.id)} disabled={busyId === q.id} aria-label="Remove"><Icon name="x" size={14} /></button>
+              {/if}
+            </span>
+          </div>
+          {#if releasing?.item?.id === q.id}
+            <div class="rel">
+              <p>{releasing.filament ? '' : 'No printer can take it right now:'}</p>
+              <ul>{#each releasing.reasons as r}<li>{r}</li>{/each}</ul>
+              <div class="flex gap">
+                <button class="btn btn-sm" onclick={() => doRelease(q, !!releasing.filament)} disabled={busyId === q.id}>Release anyway</button>
+                <button class="btn btn-ghost btn-sm" onclick={() => (releasing = null)}>Keep it held</button>
+              </div>
+            </div>
+          {/if}
+        {/each}
+      </div>
+    {/each}
+  </div>
+{/if}
+
+{#if queueProject}
+  <QueueProjectDialog {printers} projectId={queueProject.projectId} onclose={() => (queueProject = null)} ondone={queuedProject} />
+{/if}
+
 {#if loading}
   <div class="card card-pad muted">Loading queue</div>
 {:else if error === 'no-instance'}
   <div class="card card-pad"><p class="muted">Provision your instance from the <a href="{basePath}/app">overview</a> first.</p></div>
 {:else if error}
   <EngineError {error} onretry={load} />
+{:else if liveItems.length === 0 && heldItems.length}
+  <div class="card card-pad muted flt-empty">Nothing else is queued.</div>
 {:else if items.length === 0}
   <div class="card card-pad empty">
     <div class="ic"><Icon name="list-queue" size={28} /></div>
@@ -392,6 +522,17 @@
 {/if}
 
 <style>
+  .held { padding: 14px 16px; flex: none; border-color: var(--ah-chip-live-line); }
+  .hhead { display: flex; align-items: baseline; gap: 0.8rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+  .hgroup { margin-top: 0.5rem; }
+  .hg { display: flex; align-items: center; gap: 0.7rem; padding: 0.3rem 0; border-bottom: 1px solid var(--ah-row-line); }
+  .hgn { font-weight: 600; }
+  .hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--ah-row-line); }
+  .hrow.busy { opacity: 0.55; }
+  .rel { margin: 0.2rem 0 0.6rem; padding: 0.6rem 0.8rem; border: 1px solid rgba(255,179,138,0.35); background: rgba(255,179,138,0.07); border-radius: var(--radius-sm); font-size: 0.86rem; }
+  .rel p { margin: 0 0 0.3rem; }
+  .rel ul { margin: 0 0 0.5rem 1.1rem; padding: 0; }
+  .tiny { font-size: 0.78rem; }
     .filt { width: auto; }
   .flt-empty { display: flex; align-items: center; gap: 0.8rem; }
   .empty { text-align: center; padding: 40px; display: flex; flex-direction: column; align-items: center; }

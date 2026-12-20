@@ -10,7 +10,9 @@
   //   external spool); the filament preset follows from the slot and can be changed. A printer that reports no
   //   loaded filament (a Prusa, a Klipper printer) gets a filament preset per row instead.
   // The choices are pure functions in $lib/slice.js. Other pages reuse this dialog: give it the library file, and
-  // `ondone` hears the sliced file and the printer it was sliced for.
+  // `ondone` hears the sliced file and the printer it was sliced for. The Projects page re-slices a whole project
+  // with it: `allPlates` slices every plate (one file each), `beforeSlice` makes the project's new version first and
+  // returns fields for the slice request (its folder), and `extraBody` adds fields such as fit_to_bed.
   import { base as basePath } from '$app/paths';
   import { onMount } from 'svelte';
   import Icon from '$lib/components/AppIcon.svelte';
@@ -28,7 +30,11 @@
     ondone = undefined,       // ({ libraryFileId, printerId, queued }) after a slice
     queueOption = true,       // offer "Add to print queue when slicing finishes"
     showOpenInOrca = true,
-    title = undefined
+    title = undefined,
+    note = undefined,         // a line under the title
+    allPlates = false,        // slice every plate of the file, each into its own sliced file
+    beforeSlice = undefined,  // async (printer) => extra slice-request fields, run once before slicing
+    extraBody = undefined     // fields added to every slice request
   } = $props();
 
   let loading = $state(true);
@@ -127,7 +133,7 @@
   async function loadPlate() {
     filsLoading = true;
     try {
-      const r = await api.libraryFilaments(file.id, plates.length > 1 ? plateId : null);
+      const r = await api.libraryFilaments(file.id, plates.length > 1 && !allPlates ? plateId : null);
       const list = r?.filaments || [];
       plateFils = list.length ? list : [{ slot_id: 1, type: '', color: '', used_in_plate: true }];
     } catch {
@@ -202,23 +208,43 @@
     };
   }
 
+  // One slice job, followed to its end: the job's result, or null when the engine started no job to follow.
+  async function sliceOne(b) {
+    const started = await api.slice(file.id, b);
+    const jobId = started?.job_id;
+    if (!jobId) return null;
+    progress = null;
+    for (let i = 0; i < 300; i++) { // ~10 min ceiling at 2s
+      await sleep(2000);
+      let job;
+      try { job = await api.sliceJob(jobId); } catch { continue; }
+      if (typeof job?.progress === 'number') progress = Math.round(job.progress);
+      if (job?.status === 'completed') return job.result;
+      if (job?.status === 'failed') throw new Error(job.error_detail || job.error_status || 'slicing failed');
+    }
+    throw new Error('slicing is taking long, check the library shortly');
+  }
+
   async function doSlice() {
     slicing = true; err = null; msg = null; progress = null;
     try {
-      const started = await api.slice(file.id, body());
-      const jobId = started?.job_id;
-      msg = 'Slicing';
-      let result = null;
-      for (let i = 0; jobId && i < 300; i++) { // ~10 min ceiling at 2s
-        await sleep(2000);
-        let job;
-        try { job = await api.sliceJob(jobId); } catch { continue; }
-        if (typeof job?.progress === 'number') progress = Math.round(job.progress);
-        if (job?.status === 'completed') { result = job.result; break; }
-        if (job?.status === 'failed') throw new Error(job.error_detail || job.error_status || 'slicing failed');
+      const request = body();
+      const extra = beforeSlice ? ((await beforeSlice(farmPrinter)) || {}) : {};
+      const req = { ...request, ...(extraBody || {}), ...extra };
+      if (allPlates && plates.length > 1) {
+        const ids = [];
+        for (const [i, p] of plates.entries()) {
+          msg = `Slicing plate ${p.index}, ${i + 1} of ${plates.length}`;
+          const r = await sliceOne({ ...req, plate: p.index });
+          if (r?.library_file_id) ids.push(r.library_file_id);
+        }
+        msg = `Sliced ${ids.length} plate${ids.length === 1 ? '' : 's'} for ${farmPrinter.name}.`;
+        ondone?.({ libraryFileId: ids[0] ?? null, libraryFileIds: ids, printerId: farmPrinter.id, queued: false });
+        return;
       }
-      if (!jobId) { msg = 'Slicing started, the G-code will appear in your library shortly.'; ondone?.({ libraryFileId: null, printerId: farmPrinter.id, queued: false }); return; }
-      if (!result) throw new Error('slicing is taking long, check the library shortly');
+      msg = 'Slicing';
+      const result = await sliceOne(req);
+      if (!result) { msg = 'Slicing started, the G-code will appear in your library shortly.'; ondone?.({ libraryFileId: null, printerId: farmPrinter.id, queued: false }); return; }
       const newId = result.library_file_id;
       let queued = false;
       if (queueOption && addQueue) {
@@ -230,7 +256,7 @@
       } else {
         msg = 'Sliced. The G-code is in your library.';
       }
-      ondone?.({ libraryFileId: newId, printerId: farmPrinter.id, queued });
+      ondone?.({ libraryFileId: newId, libraryFileIds: [newId], printerId: farmPrinter.id, queued });
     } catch (e) {
       err = e.message || 'slice failed';
     } finally {
@@ -257,7 +283,10 @@
         </p>
       {/if}
 
-      {#if plates.length > 1}
+      {#if note}<p class="note">{note}</p>{/if}
+      {#if allPlates && plates.length > 1}
+        <p class="muted hint">All {plates.length} plates are sliced, each into its own file.</p>
+      {:else if plates.length > 1}
         <div class="field">
           <label for="sd-plate">Plate</label>
           <PresetSelect id="sd-plate" options={plateOpts} value={String(plateId)} searchable={false} onchange={choosePlate} disabled={slicing} />
@@ -289,7 +318,7 @@
         </div>
 
         <div class="field">
-          <span class="lbl-row">Filaments on this plate</span>
+          <span class="lbl-row">{allPlates && plates.length > 1 ? 'Filaments in this project' : 'Filaments on this plate'}</span>
           {#if filsLoading}
             <p class="muted hint">Reading the plate</p>
           {:else}
