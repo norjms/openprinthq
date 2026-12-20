@@ -437,6 +437,10 @@ class Handler(BaseHTTPRequestHandler):
             E.library[E.next_file] = {"id": E.next_file, "filename": name, "file_hash": digest, "data": data,
                                       "folder_id": int(query["folder_id"]) if query.get("folder_id") else None}
             return 200, {"id": E.next_file, "filename": name, "reused": False, "duplicate_of": None}
+        g = re.fullmatch(r"/library/files/(\d+)", path)
+        if method == "GET" and g:
+            f = E.library.get(int(g.group(1)))
+            return (200, {k: v for k, v in f.items() if k != "data"}) if f else (404, {"detail": "File not found"})
         h = re.fullmatch(r"/library/files/by-hash/([0-9a-f]{64})", path)
         if method == "GET" and h:
             f = next((f for f in E.library.values() if f["file_hash"] == h.group(1)), None)
@@ -2403,6 +2407,38 @@ class SendModeTests(ServerCase):
         self.assertEqual(len(Eng.versions[7]), 1)  # a fresh version, with the project file uploaded again
         last = Eng.posted("POST", r"/library/files")[-2:]
         self.assertIn(b'filename="Arm.3mf"', last[0][3])
+
+    def restart_orca(self):
+        """What OrcaSlicer keeps across a restart: the plugin's storage, not its memory."""
+        wt.HUB.version_files.clear()
+        wt.HUB.versions.clear()
+        wt.HUB._versions_loaded = False
+
+    def test_the_same_plate_is_not_uploaded_again_after_orca_restarts(self):
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf())
+        send = lambda: a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None)
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        self.restart_orca()
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        self.assertEqual(len(Eng.versions[7]), 1)
+        self.assertEqual(len(Eng.posted("POST", r"/library/files")), 2)   # project file and plate, once each
+        self.assertTrue(Eng.posted("GET", r"/library/files/\d+"))         # the kept plate was checked first
+
+    def test_a_kept_plate_deleted_on_the_farm_is_uploaded_again(self):
+        a = self.connected(send_to="project", project_id=7)
+        self.wait_panel()
+        path = self.write("p.gcode.3mf", make_3mf())
+        send = lambda: a.start_send_gcode_to_sdcard(Params(filename=path, project_name="Arm"), None, None, None)
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        plate = max(Eng.library)
+        del Eng.library[plate]                       # someone deleted the plate from the version
+        self.restart_orca()
+        self.assertEqual(send(), wt.SUCCESS, self.notes())
+        ups = self.project_uploads()
+        self.assertEqual(len(ups), 3)
+        self.assertEqual(ups[2][0], ups[1][0])       # back into the same version
 
     def test_a_project_orca_cannot_write_is_still_saved_with_a_note(self):
         a = self.connected(send_to="project", project_id=7)

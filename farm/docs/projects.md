@@ -22,7 +22,9 @@ OrcaSlicer's buttons then do this:
 Each send into a project uploads OrcaSlicer's project file (its models and settings, no G-code) beside the sliced
 plates, in a version folder under the project's top folder (`v3 · 2026-12-20 15:30 UTC`). An unchanged project keeps
 its version, so sending it twice does not make a second one; an edited one starts the next version. A version
-deleted in the library is replaced by a new one on the next send.
+deleted in the library is replaced by a new one on the next send. A plate already in the version is not uploaded
+again, also after OrcaSlicer restarts (0.16.1); the add-on checks that the file is still in that version first.
+Reopening a project in OrcaSlicer can rewrite its project file, which starts a new version.
 
 ## The Projects page
 
