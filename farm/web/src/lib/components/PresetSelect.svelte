@@ -75,12 +75,35 @@
       open = false; filter = '';
     }
   }
-  function onWindowPointer(e) { if (wrap && !wrap.contains(e.target)) { open = false; filter = ''; } }
+  function onWindowPointer(e) {
+    if (wrap && !wrap.contains(e.target) && !listEl?.contains(e.target)) { open = false; filter = ''; }
+  }
+
+  // The list is moved to <body> and placed against the viewport, so a dialog's scrolling body (or any other
+  // clipping box) never cuts it off. It opens upward when there is more room above than below.
+  let menuStyle = $state('');
+  function place() {
+    if (!wrap || !open) return;
+    const r = wrap.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const gap = 4, edge = 8, want = 280;
+    const below = vh - r.bottom - gap - edge;
+    const above = r.top - gap - edge;
+    const up = below < Math.min(want, 180) && above > below;
+    const h = Math.max(96, Math.min(want, up ? above : below));
+    menuStyle = `left:${r.left}px;width:${r.width}px;max-height:${h}px;` +
+      (up ? `bottom:${vh - r.top + gap}px;` : `top:${r.bottom + gap}px;`);
+  }
+  function portal(node) {
+    document.body.appendChild(node);
+    place();
+    return { destroy() { node.remove(); } };
+  }
 </script>
 
 <!-- Capture phase: a dialog that stops clicks from bubbling (so they don't close it) would otherwise keep
      this list open when someone clicks elsewhere in the dialog, and the list would cover the next field. -->
-<svelte:window onpointerdowncapture={onWindowPointer} />
+<svelte:window onpointerdowncapture={onWindowPointer} onscrollcapture={place} onresize={place} />
 
 <div class="ps" class:dis={disabled} bind:this={wrap}>
   {#if selected?.swatch && !open}<span class="sw lead" style="background:{selected.swatch}" aria-hidden="true"></span>{/if}
@@ -105,7 +128,7 @@
   />
   <span class="caret" aria-hidden="true"><Icon name="down" size={14} /></span>
   {#if open}
-    <div class="menu ophq-popover" role="listbox" id={listId} bind:this={listEl}>
+    <div class="menu ophq-popover" role="listbox" id={listId} bind:this={listEl} use:portal style={menuStyle}>
       {#if shown.length === 0}
         <div class="none">No matches</div>
       {:else}
@@ -147,8 +170,8 @@
   .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); flex: 0 0 auto; }
   .sw.lead { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
   .menu {
-    position: absolute; z-index: 80; top: calc(100% + 4px); left: 0; right: 0;
-    max-height: 280px; overflow-y: auto;
+    position: fixed; z-index: 1000;
+    max-height: 280px; overflow-y: auto; box-sizing: border-box;
     border-radius: var(--radius-sm); padding: 0.3rem;
   }
   .opt {
