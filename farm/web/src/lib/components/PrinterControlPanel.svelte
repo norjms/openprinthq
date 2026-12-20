@@ -9,6 +9,7 @@
   // whole panel. What survives on a Klipper machine is temps, the wheel, Z,
   // extrude/retract and (if its profile defines a light macro) the lamp.
   import { api } from '$lib/api';
+  import { bambuIgnoresControl, UNSIGNED_CONTROL_NOTE } from '$lib/bambuControl.js';
   import PrinterJogWheel from '$lib/components/PrinterJogWheel.svelte';
   import PrintOptionsModal from '$lib/components/PrintOptionsModal.svelte';
   import CalibrationModal from '$lib/components/CalibrationModal.svelte';
@@ -149,13 +150,13 @@
   // the prompt is surfaced before the user hits it.
   const needsHome = $derived(isKlipper && homedAxes != null && !/x/i.test(homedAxes));
 
-  // A Bambu printer outside Developer Mode drops every move, temperature change
-  // and print it gets from here (HMS 0500-0500-0001-0007), while the engine's
-  // endpoints still answer 200 because the rejection only comes back later as
-  // an HMS. Without this note a jog just looks like nothing happened. The lamp
-  // is not checked by the firmware, so it keeps working, which makes it look
-  // even more like the printer is fine.
-  const devModeOff = $derived(isBambu && st.developer_mode === false);
+  // A Bambu printer outside Developer Mode drops every unsigned move,
+  // temperature change and print (HMS 0500-0500-0001-0007) while the engine's
+  // endpoints still answer 200, so without a note a jog just looks like nothing
+  // happened. The engine signs those commands when it can (signed_control), and
+  // then the printer accepts them: the note is only for a printer it can't sign
+  // for. See $lib/bambuControl.js.
+  const devModeOff = $derived(bambuIgnoresControl(st, isBambu));
 
   async function jog(dx, dy, mm) {
     acting = `${dx ? (dx > 0 ? 'X' : '-X') : (dy > 0 ? 'Y' : '-Y')}${mm}`; err = null;
@@ -223,11 +224,7 @@
   {:else if !connected}
     <p class="note">The printer is offline, controls are disabled.</p>
   {:else if devModeOff}
-    <p class="note warn">
-      This printer is not in Developer Mode, so it ignores moves, temperature changes and prints sent
-      from here. To allow them, turn on LAN Only Mode and Developer Mode in the printer's own
-      network settings, then restart it. LAN Only Mode turns off Bambu's cloud for that printer.
-    </p>
+    <p class="note warn">{UNSIGNED_CONTROL_NOTE}</p>
   {:else if needsHome}
     <p class="note warn">
       Not homed yet, so moves will be refused.
