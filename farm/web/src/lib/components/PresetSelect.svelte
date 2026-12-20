@@ -69,7 +69,8 @@
     } else if (e.key === 'Enter') {
       if (open) { e.preventDefault(); pick(shown[active]); }
     } else if (e.key === 'Escape') {
-      if (open) { e.preventDefault(); open = false; filter = ''; }
+      // Escape closes the open list only: the dialog the list sits in must not close with it.
+      if (open) { e.preventDefault(); e.stopPropagation(); open = false; filter = ''; }
     } else if (e.key === 'Tab') {
       open = false; filter = '';
     }
