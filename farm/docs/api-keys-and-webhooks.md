@@ -32,7 +32,7 @@ A browser can also play any of them live: `POST /api/camera/webrtc/{printer_id}?
 | Scope | What it can do |
 |---|---|
 | `read` | Every `GET`: printers and their status, the queue, files, spools, history |
-| `submit` | `read`, plus getting work in: upload a library file, add to the queue, print or slice a library file, upload or reprint an archive, MakerWorld import, mark a printer's bed clear (`POST .../printers/{id}/clear-plate`, Set ready) |
+| `submit` | `read`, plus getting work in: upload a library file, add to the queue, print or slice a library file, upload or reprint an archive, MakerWorld import, mark a printer's bed clear (`POST .../printers/{id}/clear-plate`, Set ready), start a project version (`POST .../projects/{id}/versions`, for OrcaSlicer's Send) |
 | `control` | `submit`, plus every other change a person can make: printer commands, queue edits, settings |
 
 Never with a key, whatever the scope: sign-in and tokens, users, groups, MFA, the engine's own API keys, cloud
