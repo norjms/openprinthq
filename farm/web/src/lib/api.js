@@ -434,7 +434,21 @@ export const api = {
   engineSettings: () => req('/engine/api/v1/settings'),
   updateEngineSettings: (body) => req('/engine/api/v1/settings', { method: 'PATCH', body: JSON.stringify(body) }),
   slicerModels: () => req('/engine/api/v1/slicer/printer-models'),
-  slicerPresets: () => req('/engine/api/v1/slicer/presets'),
+  slicerPresets: (refresh = false) => req('/engine/api/v1/slicer/presets' + (refresh ? '?refresh=true' : '')),
+  // The farm's printers as the Slice dialog offers them, each with its OrcaSlicer printer (control-plane).
+  slicerPrinters: () => req('/slicer/printers'),
+  // What each connected printer has loaded (AMS, rack, external spools), with the preset its slot is set to.
+  loadedSpools: () => req('/engine/api/v1/slicer/loaded-spools'),
+  // A library file's plates, and the filaments a plate uses (every project slot, positional).
+  libraryPlates: (fileId) => req('/engine/api/v1/library/files/' + fileId + '/plates'),
+  libraryFilaments: (fileId, plateId) =>
+    req('/engine/api/v1/library/files/' + fileId + '/filament-requirements?full_slots=true' +
+      (plateId ? '&plate_id=' + plateId : '')),
+  // The engine's Orca Cloud pairing (device code), so it lists the same presets as the OrcaSlicer desktop.
+  orcaCloudStatus: () => req('/engine/api/v1/orca-cloud/status'),
+  orcaCloudStart: () => req('/engine/api/v1/orca-cloud/device/start', { method: 'POST' }),
+  orcaCloudPoll: () => req('/engine/api/v1/orca-cloud/device/poll', { method: 'POST' }),
+  orcaCloudLogout: () => req('/engine/api/v1/orca-cloud/logout', { method: 'POST' }),
   // The slicing service's OrcaSlicer version, the optional OrcaSlicer desktop, and
   // the key OrcaSlicer uses to send plates here as an OctoPrint print host.
   slicerInfo: () => req('/slicer/info'),
@@ -467,9 +481,10 @@ export const api = {
   sliceJob: (jobId) => req('/engine/api/v1/slice-jobs/' + jobId),
   // Add sliced library files (.gcode / .gcode.3mf) to the print queue as
   // unassigned items, the engine scheduler dispatches to a compatible printer.
-  addToQueue: (fileIds) =>
+  // `printerId` aims the items at the printer they were sliced for (the Slice dialog's choice).
+  addToQueue: (fileIds, printerId = null) =>
     req('/engine/api/v1/library/files/add-to-queue', {
-      method: 'POST', body: JSON.stringify({ file_ids: fileIds })
+      method: 'POST', body: JSON.stringify(printerId != null ? { file_ids: fileIds, printer_id: printerId } : { file_ids: fileIds })
     }),
   // Multipart upload straight through the gateway to the user's engine library.
   // Presign a single object operation, and ask both indexes to re-read the

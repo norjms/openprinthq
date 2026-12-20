@@ -247,7 +247,7 @@
   .bell { width: 38px; height: 38px; margin: 0; position: relative; }
   .bell-n { position: absolute; top: -4px; right: -6px; margin: 0; }
   .avatar { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--ah-accent); color: var(--ah-on-accent); font: 700 13px var(--ah-font-sans); cursor: pointer; display: grid; place-items: center; }
-  .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 80; min-width: 260px; display: flex; flex-direction: column; padding: 8px; border-radius: var(--ah-radius-choice); background: var(--ah-solid-panel); border: 1px solid var(--ah-glass-line); }
+  .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 80; min-width: 260px; display: flex; flex-direction: column; padding: 8px; border-radius: var(--ah-radius-choice); background: var(--ophq-popover); border: 1px solid var(--ophq-popover-line); box-shadow: var(--ophq-popover-shadow); }
   .menu-who { display: flex; flex-direction: column; padding: 6px 10px 10px; border-bottom: 1px solid var(--ah-row-line); margin-bottom: 6px; }
   .ophq-shell .menu a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; color: var(--ah-text); text-decoration: none; }
   .ophq-shell .menu a:hover { background: var(--ah-segment); }

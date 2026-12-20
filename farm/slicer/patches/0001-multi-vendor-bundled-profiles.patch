@@ -1,0 +1,639 @@
+diff --git a/src/routes/profiles/compat-condition.ts b/src/routes/profiles/compat-condition.ts
+new file mode 100644
+index 0000000..9fedd60
+--- /dev/null
++++ b/src/routes/profiles/compat-condition.ts
+@@ -0,0 +1,238 @@
++/**
++ * OrcaSlicer's `compatible_printers_condition` (and the PrusaSlicer language it
++ * comes from), evaluated against one printer preset.
++ *
++ * Bambu Lab's bundle names its printers in `compatible_printers`. Most other
++ * vendors (Prusa, Voron, Creality, ...) leave that list empty and write a
++ * condition instead, for example
++ *
++ *   printer_notes=~/.*MK4S.*\/ and nozzle_diameter[0]==0.4
++ *
++ * so a listing that only read the list offered a Prusa MK4S no process at all.
++ * This is the subset of the slicer's expression language the bundled profiles
++ * use: `and` / `or` / `not` (and `&&` / `||` / `!`), parentheses, the
++ * comparisons `== != < > <= >=`, regex matches `=~ /re/` and `!~ /re/`, option
++ * names with an optional `[index]`, numbers, quoted strings and true/false.
++ * A bare option name reads as a boolean ("1" is true).
++ *
++ * SPDX-License-Identifier: AGPL-3.0-or-later
++ */
++
++type Get = (key: string) => unknown;
++
++type Tok =
++  | { t: "num"; v: number }
++  | { t: "str"; v: string }
++  | { t: "re"; v: string }
++  | { t: "id"; v: string; index: number | null }
++  | { t: "op"; v: string }
++  | { t: "lp" }
++  | { t: "rp" };
++
++export class ConditionError extends Error {}
++
++function tokenize(src: string): Tok[] {
++  const out: Tok[] = [];
++  let i = 0;
++  const prevIsMatch = () => {
++    const p = out[out.length - 1];
++    return p && p.t === "op" && (p.v === "=~" || p.v === "!~");
++  };
++  while (i < src.length) {
++    const c = src[i];
++    if (/\s/.test(c)) { i += 1; continue; }
++    if (c === "(") { out.push({ t: "lp" }); i += 1; continue; }
++    if (c === ")") { out.push({ t: "rp" }); i += 1; continue; }
++    if (c === "/" && prevIsMatch()) {
++      let j = i + 1;
++      let body = "";
++      while (j < src.length && src[j] !== "/") {
++        if (src[j] === "\\" && j + 1 < src.length) { body += src[j] + src[j + 1]; j += 2; continue; }
++        body += src[j];
++        j += 1;
++      }
++      if (j >= src.length) throw new ConditionError("unterminated regex");
++      out.push({ t: "re", v: body });
++      i = j + 1;
++      continue;
++    }
++    if (c === '"' || c === "'") {
++      let j = i + 1;
++      let body = "";
++      while (j < src.length && src[j] !== c) {
++        if (src[j] === "\\" && j + 1 < src.length) { body += src[j + 1]; j += 2; continue; }
++        body += src[j];
++        j += 1;
++      }
++      if (j >= src.length) throw new ConditionError("unterminated string");
++      out.push({ t: "str", v: body });
++      i = j + 1;
++      continue;
++    }
++    const two = src.slice(i, i + 2);
++    if (["==", "!=", "<=", ">=", "=~", "!~", "&&", "||"].includes(two)) {
++      out.push({ t: "op", v: two === "&&" ? "and" : two === "||" ? "or" : two });
++      i += 2;
++      continue;
++    }
++    if (c === "<" || c === ">") { out.push({ t: "op", v: c }); i += 1; continue; }
++    if (c === "!") { out.push({ t: "op", v: "not" }); i += 1; continue; }
++    const num = /^-?\d+(\.\d+)?([eE][-+]?\d+)?/.exec(src.slice(i));
++    if (num && (c === "-" ? /\d/.test(src[i + 1] ?? "") : true) && /[\d-]/.test(c)) {
++      out.push({ t: "num", v: Number(num[0]) });
++      i += num[0].length;
++      continue;
++    }
++    const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i));
++    if (id) {
++      i += id[0].length;
++      const word = id[0];
++      if (word === "and" || word === "or" || word === "not") { out.push({ t: "op", v: word }); continue; }
++      let index: number | null = null;
++      const idx = /^\s*\[\s*(\d+)\s*\]/.exec(src.slice(i));
++      if (idx) { index = Number(idx[1]); i += idx[0].length; }
++      out.push({ t: "id", v: word, index });
++      continue;
++    }
++    throw new ConditionError(`unexpected character ${JSON.stringify(c)}`);
++  }
++  return out;
++}
++
++type Val = string | number | boolean | null;
++
++function asBool(v: Val): boolean {
++  if (typeof v === "boolean") return v;
++  if (typeof v === "number") return v !== 0;
++  if (v === null) return false;
++  const s = v.trim().toLowerCase();
++  return !(s === "" || s === "0" || s === "false" || s === "nil");
++}
++
++function asNumber(v: Val): number | null {
++  if (typeof v === "number") return v;
++  if (typeof v === "boolean") return v ? 1 : 0;
++  if (v === null) return null;
++  const n = Number(String(v).trim().replace(/%$/, ""));
++  return Number.isFinite(n) && String(v).trim() !== "" ? n : null;
++}
++
++function compare(op: string, a: Val, b: Val): boolean {
++  const na = asNumber(a);
++  const nb = asNumber(b);
++  if (na !== null && nb !== null) {
++    switch (op) {
++      case "==": return Math.abs(na - nb) < 1e-9;
++      case "!=": return Math.abs(na - nb) >= 1e-9;
++      case "<": return na < nb;
++      case ">": return na > nb;
++      case "<=": return na <= nb;
++      case ">=": return na >= nb;
++    }
++  }
++  const sa = a === null ? "" : String(a);
++  const sb = b === null ? "" : String(b);
++  switch (op) {
++    case "==": return sa === sb;
++    case "!=": return sa !== sb;
++    case "<": return sa < sb;
++    case ">": return sa > sb;
++    case "<=": return sa <= sb;
++    case ">=": return sa >= sb;
++  }
++  throw new ConditionError(`unknown operator ${op}`);
++}
++
++/** Whether `condition` holds for the printer whose option values `get` returns. Empty holds for every printer. */
++export function evalCondition(condition: string, get: Get): boolean {
++  const src = String(condition ?? "").trim();
++  if (!src) return true;
++  const toks = tokenize(src);
++  let pos = 0;
++  const peek = () => toks[pos];
++  const isOp = (v: string) => { const t = peek(); return t !== undefined && t.t === "op" && t.v === v; };
++
++  const value = (tok: Tok): Val => {
++    if (tok.t === "num") return tok.v;
++    if (tok.t === "str") return tok.v;
++    if (tok.t === "id") {
++      if (tok.v === "true") return true;
++      if (tok.v === "false") return false;
++      const raw = get(tok.v);
++      const list = Array.isArray(raw) ? raw : null;
++      const one = list ? list[tok.index ?? 0] : tok.index !== null && typeof raw === "string" && raw.includes(",")
++        ? raw.split(",")[tok.index]
++        : raw;
++      if (one === undefined || one === null) return null;
++      return typeof one === "number" || typeof one === "boolean" ? one : String(one);
++    }
++    throw new ConditionError("expected a value");
++  };
++
++  const primary = (): boolean | Val => {
++    const t = peek();
++    if (!t) throw new ConditionError("unexpected end");
++    if (t.t === "lp") {
++      pos += 1;
++      const v = orExpr();
++      if (peek()?.t !== "rp") throw new ConditionError("missing )");
++      pos += 1;
++      return v;
++    }
++    if (t.t === "op" && t.v === "not") {
++      pos += 1;
++      return !asBool(primary() as Val);
++    }
++    pos += 1;
++    return value(t);
++  };
++
++  const comparison = (): boolean | Val => {
++    const left = primary();
++    const t = peek();
++    if (t && t.t === "op" && (t.v === "=~" || t.v === "!~")) {
++      pos += 1;
++      const re = peek();
++      if (!re || re.t !== "re") throw new ConditionError("expected /regex/");
++      pos += 1;
++      let rx: RegExp;
++      try {
++        rx = new RegExp(`^(?:${re.v})$`, "s");
++      } catch {
++        throw new ConditionError("bad regex");
++      }
++      const hit = rx.test(left === null ? "" : String(left));
++      return t.v === "=~" ? hit : !hit;
++    }
++    if (t && t.t === "op" && ["==", "!=", "<", ">", "<=", ">="].includes(t.v)) {
++      pos += 1;
++      const right = primary();
++      return compare(t.v, left as Val, right as Val);
++    }
++    return left;
++  };
++
++  const andExpr = (): boolean | Val => {
++    let v = comparison();
++    while (isOp("and")) {
++      pos += 1;
++      const r = comparison();
++      v = asBool(v as Val) && asBool(r as Val);
++    }
++    return v;
++  };
++
++  function orExpr(): boolean | Val {
++    let v = andExpr();
++    while (isOp("or")) {
++      pos += 1;
++      const r = andExpr();
++      v = asBool(v as Val) || asBool(r as Val);
++    }
++    return v;
++  }
++
++  const result = orExpr();
++  if (pos !== toks.length) throw new ConditionError("trailing tokens");
++  return asBool(result as Val);
++}
+diff --git a/src/routes/profiles/route.ts b/src/routes/profiles/route.ts
+index 07ca520..a13516c 100644
+--- a/src/routes/profiles/route.ts
++++ b/src/routes/profiles/route.ts
+@@ -16,6 +16,7 @@ import {
+   deleteBundle,
+ } from "./bundle.service";
+ import { AppError } from "../../middleware/error";
++import { evalCondition } from "./compat-condition";
+ import {
+   loadProfileIndex,
+   type ProfileScope,
+@@ -147,9 +148,40 @@ export async function buildBundledIndex(
+   // ahead of a library HIPS.
+   const vendorFilaments = listProfiles(filaments, "filament", filamentParents) as BundledFilament[];
+   vendorFilaments.sort(preferredFirst);
+-  const libraryFilaments = listLibraryFilaments(library, filaments, printerPresets(machines), filamentParents);
++
++  // The other vendor trees (BUNDLED_PROFILES_VENDORS): each listed against its
++  // own presets and the library, never against the primary vendor's, since
++  // base names such as `fdm_filament_pla` differ from vendor to vendor.
++  const allPrinters = printerPresets(machines);
++  const supersededBy: Array<{ filaments: Map<string, BundledProfile>; parentOf: ParentOf }> = [
++    { filaments, parentOf: filamentParents },
++  ];
++  const otherFilaments: BundledFilament[] = [];
++  for (const other of index.others ?? []) {
++    const oMachines = await readProfiles(other.tree.files.machine);
++    const oProcesses = await readProfiles(other.tree.files.process);
++    const oFilaments = await readProfiles(other.tree.files.filament);
++    const oParents = withLibrary(oFilaments, library);
++    printer.push(...listProfiles(oMachines, "printer", vendorOnly(oMachines)));
++    const oProcList = listProfiles(oProcesses, "process", vendorOnly(oProcesses)) as BundledCompatEntry[];
++    fillFromConditions(oProcList, oProcesses, vendorOnly(oProcesses), oMachines);
++    process.push(...oProcList);
++    const listed = listProfiles(oFilaments, "filament", oParents) as BundledFilament[];
++    fillFromConditions(listed, oFilaments, oParents, oMachines);
++    listed.sort(preferredFirst);
++    otherFilaments.push(...listed);
++    allPrinters.push(...printerPresets(oMachines));
++    supersededBy.push({ filaments: oFilaments, parentOf: oParents });
++  }
++  if ((index.others ?? []).length > 0) {
++    printer.sort((a, b) => a.name.localeCompare(b.name));
++    process.sort((a, b) => a.name.localeCompare(b.name));
++    allPrinters.sort((a, b) => a.localeCompare(b));
++  }
++
++  const libraryFilaments = listLibraryFilaments(library, supersededBy, allPrinters, filamentParents);
+   libraryFilaments.sort(preferredFirst);
+-  return { printer, process, filament: [...vendorFilaments, ...libraryFilaments] };
++  return { printer, process, filament: [...vendorFilaments, ...otherFilaments, ...libraryFilaments] };
+ }
+ 
+ const VENDOR_RANK: Record<string, number> = { "Bambu Lab": 0, Generic: 1 };
+@@ -300,24 +332,62 @@ function listProfiles(
+  * The list is spelled out rather than left null: null tells the consumer to
+  * guess the printer from the preset NAME, and `@System` names none.
+  */
++/**
++ * Name the printers of a vendor tree whose presets say which printers they fit
++ * by `compatible_printers_condition` rather than by `compatible_printers`.
++ *
++ * Only for the other vendor trees (BUNDLED_PROFILES_VENDORS): Bambu Lab's
++ * bundle names its printers, and the primary vendor keeps the listing it has
++ * always had. An empty condition there means every printer of that vendor, as
++ * in the slicer; a condition that cannot be read leaves the entry as it was.
++ */
++function fillFromConditions(
++  entries: BundledCompatEntry[],
++  byName: Map<string, BundledProfile>,
++  parentOf: ParentOf,
++  machines: Map<string, BundledProfile>,
++): void {
++  const printers = [...machines.values()].filter(
++    (json) => json.instantiation === "true" && json.type !== "machine_model" && typeof json.name === "string",
++  );
++  const machineParents = vendorOnly(machines);
++  for (const entry of entries) {
++    if (entry.compatible_printers !== null) continue;
++    const json = byName.get(entry.name);
++    if (!json) continue;
++    const raw = inheritedFieldIn(parentOf, json, "vendor", "compatible_printers_condition");
++    const condition = typeof raw === "string" ? raw : "";
++    try {
++      const fits = printers
++        .filter((machine) => evalCondition(condition, (key) => inheritedFieldIn(machineParents, machine, "vendor", key)))
++        .map((machine) => machine.name as string)
++        .sort((a, b) => a.localeCompare(b));
++      entry.compatible_printers = fits;
++    } catch {
++      // Leave it null: the consumer falls back to the name, as before.
++    }
++  }
++}
++
+ function listLibraryFilaments(
+   library: Map<string, BundledProfile>,
+-  vendor: Map<string, BundledProfile>,
++  vendors: Map<string, BundledProfile> | Array<{ filaments: Map<string, BundledProfile>; parentOf: ParentOf }>,
+   printers: string[],
+   parentOf: ParentOf,
+ ): BundledFilament[] {
++  const vendorList = vendors instanceof Map ? [{ filaments: vendors, parentOf }] : vendors;
+   if (library.size === 0) return [];
+ 
+   const superseded = new Map<string, Set<string>>();
+-  const supersede = (json: BundledProfile, scope: ProfileScope) => {
+-    const names = stringList(inheritedFieldIn(parentOf, json, scope, "compatible_printers"));
++  const supersede = (json: BundledProfile, scope: ProfileScope, walk: ParentOf = parentOf) => {
++    const names = stringList(inheritedFieldIn(walk, json, scope, "compatible_printers"));
+     if (!names) return;
+     const alias = presetAlias(json);
+     const set = superseded.get(alias) ?? new Set<string>();
+     for (const name of names) set.add(name);
+     superseded.set(alias, set);
+   };
+-  for (const json of vendor.values()) supersede(json, "vendor");
++  for (const v of vendorList) for (const json of v.filaments.values()) supersede(json, "vendor", v.parentOf);
+   for (const json of library.values()) supersede(json, "library");
+ 
+   const allPrinters = printers;
+diff --git a/src/routes/slicing/profile-index.ts b/src/routes/slicing/profile-index.ts
+index 480ba5b..a0e8aa9 100644
+--- a/src/routes/slicing/profile-index.ts
++++ b/src/routes/slicing/profile-index.ts
+@@ -24,7 +24,16 @@ import type { ProfileCategory } from "./profile-resolver";
+ 
+ export const FILAMENT_LIBRARY = "OrcaFilamentLibrary";
+ 
+-export type ProfileScope = "vendor" | "library";
++// "vendor" is the vendor tree BUNDLED_PROFILES_PATH names; "vendor:<name>" is
++// one of the other vendor trees beside it (BUNDLED_PROFILES_VENDORS), so a
++// multi-vendor farm (a Prusa or a Snapmaker next to the Bambu printers) can
++// list and resolve every printer it has; "library" is OrcaFilamentLibrary.
++export type ProfileScope = "vendor" | "library" | `vendor:${string}`;
++
++/** Whether ``scope`` is a vendor tree (the primary one or another), not the library. */
++export function isVendorScope(scope: ProfileScope): boolean {
++  return scope !== "library";
++}
+ 
+ export interface ProfileTree {
+   root: string;
+@@ -34,6 +43,9 @@ export interface ProfileTree {
+ export interface ProfileIndex {
+   vendor: ProfileTree;
+   library: ProfileTree | null;
++  // The other vendor trees, in name order. Empty unless
++  // BUNDLED_PROFILES_VENDORS names some (or "*" for all of them).
++  others?: Array<{ name: string; tree: ProfileTree }>;
+ }
+ 
+ const LIST_KEYS: Record<string, ProfileCategory> = {
+@@ -69,7 +81,65 @@ export async function loadProfileIndex(
+       library.files.process.clear();
+     }
+   }
+-  return { vendor, library };
++  const others = await loadOtherVendors(bundledProfilesPath);
++  return { vendor, library, others };
++}
++
++// The other vendor trees never change inside an image, and "*" means some 70
++// manifests and their folders, so they are read once per process.
++const otherVendorsCache = new Map<string, Array<{ name: string; tree: ProfileTree }>>();
++
++/**
++ * The vendor trees beside ``bundledProfilesPath`` that BUNDLED_PROFILES_VENDORS
++ * asks for: a comma-separated list of vendor folder names, or "*" for every
++ * folder that has its ``<vendor>.json`` manifest beside it. Unset, there are
++ * none, which is the single-vendor behaviour this module always had.
++ */
++export async function loadOtherVendors(
++  bundledProfilesPath: string,
++  wanted: string | undefined = process.env.BUNDLED_PROFILES_VENDORS,
++): Promise<Array<{ name: string; tree: ProfileTree }>> {
++  const spec = (wanted ?? "").trim();
++  if (!spec) return [];
++  const root = path.dirname(bundledProfilesPath);
++  const primary = path.basename(bundledProfilesPath);
++  const key = `${root}|${primary}|${spec}`;
++  const cached = otherVendorsCache.get(key);
++  if (cached) return cached;
++
++  let names: string[];
++  if (spec === "*") {
++    let entries: string[] = [];
++    try {
++      entries = await fs.readdir(root);
++    } catch {
++      entries = [];
++    }
++    names = [];
++    for (const entry of entries) {
++      if (!(await isDirectory(path.join(root, entry)))) continue;
++      try {
++        await fs.access(path.join(root, `${entry}.json`));
++        names.push(entry);
++      } catch {
++        // Not a vendor tree (no manifest beside it).
++      }
++    }
++  } else {
++    names = spec.split(",").map((n) => n.trim()).filter((n) => n.length > 0);
++  }
++  names = names
++    .filter((n) => n !== primary && n !== FILAMENT_LIBRARY && !n.includes("/") && !n.includes(".."))
++    .sort((a, b) => a.localeCompare(b));
++
++  const out: Array<{ name: string; tree: ProfileTree }> = [];
++  for (const name of names) {
++    const dir = path.join(root, name);
++    if (!(await isDirectory(dir))) continue;
++    out.push({ name, tree: await readTree(dir) });
++  }
++  otherVendorsCache.set(key, out);
++  return out;
+ }
+ 
+ /**
+@@ -87,6 +157,18 @@ export function lookupProfile(
+   if (from === "vendor") {
+     const file = index.vendor.files[category].get(name);
+     if (file) return { file, scope: "vendor" };
++    // Not the primary vendor's: the first other vendor that has it. The walk
++    // then stays in that vendor (and its library fallback), because names
++    // such as `fdm_machine_common` exist in every vendor with other contents.
++    for (const other of index.others ?? []) {
++      const own = other.tree.files[category].get(name);
++      if (own) return { file: own, scope: `vendor:${other.name}` };
++    }
++  } else if (from.startsWith("vendor:")) {
++    const vendorName = from.slice("vendor:".length);
++    const other = (index.others ?? []).find((o) => o.name === vendorName);
++    const own = other?.tree.files[category].get(name);
++    if (own) return { file: own, scope: from };
+   }
+   const file = index.library?.files[category].get(name);
+   return file ? { file, scope: "library" } : null;
+diff --git a/src/routes/slicing/profile-resolver.ts b/src/routes/slicing/profile-resolver.ts
+index 245d35b..137949e 100644
+--- a/src/routes/slicing/profile-resolver.ts
++++ b/src/routes/slicing/profile-resolver.ts
+@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
+ import * as path from "path";
+ import { AppError } from "../../middleware/error";
+ import {
++  isVendorScope,
+   loadProfileIndex,
+   lookupProfile,
+   type ProfileScope,
+@@ -150,7 +151,7 @@ export async function resolveProfile(
+     }
+     if (
+       systemParent === undefined &&
+-      found.scope === "vendor" &&
++      isVendorScope(found.scope) &&
+       parent.instantiation === "true"
+     ) {
+       systemParent = parentName;
+diff --git a/tests/unit/multi-vendor.spec.ts b/tests/unit/multi-vendor.spec.ts
+new file mode 100644
+index 0000000..d8db681
+--- /dev/null
++++ b/tests/unit/multi-vendor.spec.ts
+@@ -0,0 +1,128 @@
++import { afterEach, beforeEach, describe, expect, it } from "vitest";
++import { promises as fs } from "fs";
++import * as os from "os";
++import * as path from "path";
++import { loadProfileIndex, lookupProfile } from "../../src/routes/slicing/profile-index";
++import { resolveProfile } from "../../src/routes/slicing/profile-resolver";
++import { buildBundledIndex } from "../../src/routes/profiles/route";
++import { evalCondition } from "../../src/routes/profiles/compat-condition";
++
++// BBL as the primary vendor, Prusa beside it (BUNDLED_PROFILES_VENDORS). Both
++// carry an `fdm_machine_common` with different contents, the way OrcaSlicer's
++// vendors do, and Prusa's processes name their printers by condition only.
++
++let profiles: string;
++type Profile = Record<string, unknown> & { name: string };
++
++async function put(vendor: string, sub: string, p: Profile) {
++  const file = path.join(profiles, vendor, sub);
++  await fs.mkdir(path.dirname(file), { recursive: true });
++  await fs.writeFile(file, JSON.stringify(p));
++}
++async function manifest(vendor: string, lists: Record<string, Array<{ name: string; sub_path: string }>>) {
++  await fs.writeFile(path.join(profiles, `${vendor}.json`), JSON.stringify({ name: vendor, ...lists }));
++}
++
++beforeEach(async () => {
++  profiles = await fs.mkdtemp(path.join(os.tmpdir(), "mv-"));
++  await put("BBL", "machine/fdm_machine_common.json", { name: "fdm_machine_common", instantiation: "false", gcode_flavor: "marlin", printer_notes: "" });
++  await put("BBL", "machine/Bambu Lab X1 Carbon 0.4 nozzle.json", { name: "Bambu Lab X1 Carbon 0.4 nozzle", inherits: "fdm_machine_common", instantiation: "true", nozzle_diameter: ["0.4"] });
++  await manifest("BBL", { machine_list: [
++    { name: "fdm_machine_common", sub_path: "machine/fdm_machine_common.json" },
++    { name: "Bambu Lab X1 Carbon 0.4 nozzle", sub_path: "machine/Bambu Lab X1 Carbon 0.4 nozzle.json" },
++  ] });
++
++  await put("Prusa", "machine/fdm_machine_common.json", { name: "fdm_machine_common", instantiation: "false", gcode_flavor: "marlin2", printer_notes: "" });
++  await put("Prusa", "machine/Prusa MK4S 0.4 nozzle.json", { name: "Prusa MK4S 0.4 nozzle", inherits: "fdm_machine_common", instantiation: "true", nozzle_diameter: ["0.4"], printer_notes: "PRINTER_MODEL_MK4S" });
++  await put("Prusa", "machine/Prusa MK4S 0.6 nozzle.json", { name: "Prusa MK4S 0.6 nozzle", inherits: "fdm_machine_common", instantiation: "true", nozzle_diameter: ["0.6"], printer_notes: "PRINTER_MODEL_MK4S" });
++  await put("Prusa", "process/process_common.json", { name: "process_common", instantiation: "false", compatible_printers: [] });
++  await put("Prusa", "process/0.20mm SPEED @MK4S 0.4.json", { name: "0.20mm SPEED @MK4S 0.4", inherits: "process_common", instantiation: "true", compatible_printers_condition: "printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.4" });
++  await put("Prusa", "process/0.20mm ANY.json", { name: "0.20mm ANY", inherits: "process_common", instantiation: "true", compatible_printers_condition: "" });
++  await manifest("Prusa", {
++    machine_list: [
++      { name: "fdm_machine_common", sub_path: "machine/fdm_machine_common.json" },
++      { name: "Prusa MK4S 0.4 nozzle", sub_path: "machine/Prusa MK4S 0.4 nozzle.json" },
++      { name: "Prusa MK4S 0.6 nozzle", sub_path: "machine/Prusa MK4S 0.6 nozzle.json" },
++    ],
++    process_list: [
++      { name: "process_common", sub_path: "process/process_common.json" },
++      { name: "0.20mm SPEED @MK4S 0.4", sub_path: "process/0.20mm SPEED @MK4S 0.4.json" },
++      { name: "0.20mm ANY", sub_path: "process/0.20mm ANY.json" },
++    ],
++  });
++});
++
++afterEach(async () => {
++  delete process.env.BUNDLED_PROFILES_VENDORS;
++  await fs.rm(profiles, { recursive: true, force: true });
++});
++
++describe("other vendor trees", () => {
++  it("are not read unless BUNDLED_PROFILES_VENDORS asks for them", async () => {
++    const index = await loadProfileIndex(path.join(profiles, "BBL"));
++    expect(index.others).toEqual([]);
++    expect(lookupProfile(index, "machine", "Prusa MK4S 0.4 nozzle")).toBeNull();
++  });
++
++  it("resolve a Prusa preset through Prusa's own bases, not BBL's", async () => {
++    process.env.BUNDLED_PROFILES_VENDORS = "Prusa";
++    const resolved = await resolveProfile(
++      { name: "MK4S - Farm", inherits: "Prusa MK4S 0.4 nozzle", from: "User" },
++      "machine",
++      { bundledProfilesPath: path.join(profiles, "BBL"), keepSystemParent: true },
++    );
++    expect(resolved.gcode_flavor).toBe("marlin2");
++    expect(resolved.printer_notes).toBe("PRINTER_MODEL_MK4S");
++    expect(resolved.inherits).toBe("Prusa MK4S 0.4 nozzle");
++  });
++
++  it("keep BBL's walk in BBL", async () => {
++    process.env.BUNDLED_PROFILES_VENDORS = "*";
++    const resolved = await resolveProfile(
++      { name: "X1C copy", inherits: "Bambu Lab X1 Carbon 0.4 nozzle", from: "User" },
++      "machine",
++      { bundledProfilesPath: path.join(profiles, "BBL") },
++    );
++    expect(resolved.gcode_flavor).toBe("marlin");
++  });
++
++  it("list Prusa's printers and name a process's printers from its condition", async () => {
++    process.env.BUNDLED_PROFILES_VENDORS = "*";
++    const index = await buildBundledIndex(path.join(profiles, "BBL"));
++    expect(index.printer.map((p) => p.name)).toEqual([
++      "Bambu Lab X1 Carbon 0.4 nozzle",
++      "Prusa MK4S 0.4 nozzle",
++      "Prusa MK4S 0.6 nozzle",
++    ]);
++    const speed = index.process.find((p) => p.name === "0.20mm SPEED @MK4S 0.4");
++    expect(speed?.compatible_printers).toEqual(["Prusa MK4S 0.4 nozzle"]);
++    const any = index.process.find((p) => p.name === "0.20mm ANY");
++    expect(any?.compatible_printers).toEqual(["Prusa MK4S 0.4 nozzle", "Prusa MK4S 0.6 nozzle"]);
++  });
++});
++
++describe("evalCondition", () => {
++  const cfg: Record<string, unknown> = {
++    printer_notes: "PRINTER_MODEL_MK4S HF_NOZZLE",
++    nozzle_diameter: ["0.4", "0.4"],
++    single_extruder_multi_material: "0",
++    printer_model: "Prusa MK4S",
++  };
++  const get = (k: string) => cfg[k];
++  it.each([
++    ["", true],
++    ["printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.4", true],
++    ["printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.6", false],
++    ["printer_notes!~/.*HF_NOZZLE.*/", false],
++    ["single_extruder_multi_material", false],
++    ["not single_extruder_multi_material", true],
++    ["(nozzle_diameter[0]>0.3 && nozzle_diameter[1]<0.5) || false", true],
++    ['printer_model=="Prusa MK4S"', true],
++    ["printer_notes=~/.*PRINTER_MODEL_MK4[^_a-zA-Z0-9].*/", false],
++  ])("%s -> %s", (cond, want) => {
++    expect(evalCondition(cond as string, get)).toBe(want);
++  });
++  it("throws on what it cannot read", () => {
++    expect(() => evalCondition("nozzle_diameter[0] ==", get)).toThrow();
++  });
++});

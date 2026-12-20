@@ -41,6 +41,11 @@ test('farm printers become OrcaSlicer printers where OrcaSlicer has one', () => 
   assert.equal(orcaPrinterPreset({ name: 'v', model: 'Voron 2.4 300', connection_type: 'klipper' }), 'Voron 2.4 300 0.4 nozzle');
   // Not sure which: left for the person to set up.
   assert.equal(orcaPrinterPreset({ name: 'voron01', model: 'Voron 2.4', connection_type: 'klipper' }), null);
+  // Bambu model codes, as the printers report them (H3C is N10), and the Snapmaker U1.
+  assert.equal(orcaPrinterPreset({ name: 'H3C', model: 'N10', connection_type: 'bambu' }), 'Bambu Lab H3C 0.4 nozzle');
+  assert.equal(orcaPrinterPreset({ name: 'left', model: 'O1D', connection_type: 'bambu' }), 'Bambu Lab H2D 0.4 nozzle');
+  assert.equal(orcaPrinterPreset({ name: 'P3C', model: 'N11', connection_type: 'bambu' }), null);
+  assert.equal(orcaPrinterPreset({ name: 'u1.lan', model: 'Snapmaker U1', connection_type: 'klipper' }), 'Snapmaker U1 (0.4 nozzle)');
   assert.equal(orcaPrinterPreset({ name: 'Ender', model: 'Ender 3', connection_type: 'octoprint' }), null);
   assert.equal(orcaPrinterPreset({ name: 'MK3.5', connection_type: 'prusalink' }), 'Prusa MK3.5 0.4 nozzle');
 });

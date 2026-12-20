@@ -8,14 +8,21 @@
 ARG ORCASLICER_VERSION
 ARG ORCA_SLICER_API_COMMIT
 
+# The API is the one Bambuddy's engine is written against (maziggy/orca-slicer-api, branch
+# bambuddy/profile-resolver): it lists OrcaSlicer's own presets (GET /profiles/bundled), flattens a preset's
+# `inherits:` chain before slicing (POST /profiles/resolve), and takes one filament per plate filament. The farm's
+# own changes ride on top as patches (patches/): other vendors beside Bambu Lab (BUNDLED_PROFILES_VENDORS), so a
+# Prusa MK4S or a Snapmaker U1 in the farm lists and slices with its own presets.
 FROM node:22-bookworm AS api
 ARG ORCA_SLICER_API_COMMIT
 WORKDIR /src
+COPY patches/ /patches/
 RUN test -n "$ORCA_SLICER_API_COMMIT" \
  && git init -q . \
  && git remote add origin https://github.com/maziggy/orca-slicer-api.git \
  && git fetch -q --depth 1 origin "$ORCA_SLICER_API_COMMIT" \
  && git checkout -q FETCH_HEAD \
+ && for p in /patches/*.patch; do git apply --whitespace=nowarn "$p"; done \
  && npm ci --no-audit --no-fund \
  && npm run build \
  && npm prune --omit=dev
@@ -63,8 +70,12 @@ COPY --from=api /src/dist/src /app/dist
 COPY --from=api /src/node_modules /app/node_modules
 COPY --from=orca /opt/squashfs-root /app/squashfs-root
 RUN mkdir -p /app/data
+# BUNDLED_PROFILES_PATH is the primary vendor (Bambu Lab); BUNDLED_PROFILES_VENDORS the others listed beside it.
+# The OrcaSlicer builds the farm runs ship their presets as JSON, so the API reads them in place.
 ENV PORT=3000 \
     ORCASLICER_PATH=/app/squashfs-root/AppRun \
+    BUNDLED_PROFILES_PATH=/app/squashfs-root/resources/profiles/BBL \
+    BUNDLED_PROFILES_VENDORS=Prusa,Snapmaker,Voron \
     DATA_PATH=/app/data \
     NODE_ENV=production \
     ORCASLICER_VERSION=${ORCASLICER_VERSION}
