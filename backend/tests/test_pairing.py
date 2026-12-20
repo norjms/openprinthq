@@ -141,7 +141,7 @@ def test_pair_page_bad_used_and_missing_codes():
     raw, _ = _maker()
     d, code, _ = _make(c, raw)
     c.delete(f"/api/mobile/v1/pairings/{d['id']}", headers=H(raw))
-    assert "cancelled" in c.get(f"/pair?code={code}").text
+    assert "canceled" in c.get(f"/pair?code={code}").text
 
 
 def test_get_app_page_and_apk(tmp_path, monkeypatch):
