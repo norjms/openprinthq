@@ -434,8 +434,6 @@
   .hprompt { margin: 0 0 0.9rem; color: var(--ophq-text-2); line-height: 1.45; }
   .hlabel { display: block; margin-bottom: 0.4rem; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ophq-muted); }
   .hnote-line { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--ophq-primary-2); }
-  /* The hotend list opens below the field; give it room inside the dialog. */
-  :global(.mbody:has(#home-hotend)) { min-height: 330px; overflow: visible; }
   .ctl { padding: 0; overflow: visible; }
   .chead {
     display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;
