@@ -101,7 +101,11 @@
     return slot ? presetForSlot(slot, filaments, presets.filament) : presetForType(f.type, filaments);
   }
 
+  let dialogEl = $state(null);
+
   onMount(async () => {
+    // Focus the dialog so Escape closes it straight away, without a click inside first.
+    dialogEl?.focus();
     try {
       const [cats, pr, spools, pl, info] = await Promise.all([
         api.slicerPresets(),
@@ -265,7 +269,7 @@
 </script>
 
 <div class="overlay" role="presentation" onclick={() => { if (!slicing) onclose(); }}>
-  <div class="dialog card" role="dialog" aria-modal="true" aria-label="Slice {file.name}" tabindex="-1"
+  <div class="dialog card" role="dialog" aria-modal="true" aria-label="Slice {file.name}" tabindex="-1" bind:this={dialogEl}
     onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape' && !slicing) onclose(); }}>
     <div class="dhead">
       <div><span class="eyebrow">OrcaSlicer</span><h3>{title || `Slice “${file.name}”`}</h3></div>

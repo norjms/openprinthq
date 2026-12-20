@@ -7,6 +7,7 @@
   // so this dialog opens from there.
   import { onMount } from 'svelte';
   import Icon from '$lib/components/AppIcon.svelte';
+  import PresetSelect from '$lib/components/PresetSelect.svelte';
   import { api } from '$lib/api';
   import { prettyModel } from '$lib/models.js';
 
@@ -26,6 +27,10 @@
   let copies = $state(1);
   let hold = $state(false);
   let busy = $state(false);
+  let dialogEl = $state(null);
+  const projectOpts = $derived(projects.map((p) => ({ value: String(p.id), label: p.name })));
+  const versionOpts = $derived(versions.map((v) => ({ value: String(v.id), label: v.name })));
+  const printerOpts = $derived(fitPrinters.map((p) => ({ value: String(p.id), label: p.name })));
 
   const squash = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const sameModel = (a, b) => { a = squash(prettyModel(a) || a); b = squash(prettyModel(b) || b); return !!a && !!b && (a === b || a.endsWith(b) || b.endsWith(a)); };
@@ -37,6 +42,8 @@
   const canAny = $derived(chosen.length > 0 && !unknownModel);
 
   onMount(async () => {
+    // Focus the dialog so Escape closes it straight away, without a click inside first.
+    dialogEl?.focus();
     try {
       const list = await api.projects();
       const arr = Array.isArray(list) ? list : (list?.projects || list?.items || []);
@@ -112,7 +119,7 @@
 </script>
 
 <div class="overlay" role="presentation" onclick={() => { if (!busy) onclose(); }}>
-  <div class="dialog card" role="dialog" aria-modal="true" aria-label="Queue a project" tabindex="-1"
+  <div class="dialog card" role="dialog" aria-modal="true" aria-label="Queue a project" tabindex="-1" bind:this={dialogEl}
     onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape' && !busy) onclose(); }}>
     <div class="dhead">
       <div><span class="eyebrow">Print queue</span><h3>Queue a project</h3></div>
@@ -126,9 +133,8 @@
     {:else}
       <div class="field">
         <label for="qp-project">Project</label>
-        <select id="qp-project" class="input" value={selProject} onchange={(e) => chooseProject(e.target.value)} disabled={busy}>
-          {#each projects as p}<option value={String(p.id)}>{p.name}</option>{/each}
-        </select>
+        <PresetSelect id="qp-project" options={projectOpts} value={selProject} searchable={projects.length > 8}
+          placeholder="Search projects" onchange={chooseProject} disabled={busy} />
       </div>
 
       {#if versions.length === 0}
@@ -136,9 +142,8 @@
       {:else}
         <div class="field">
           <label for="qp-version">Version</label>
-          <select id="qp-version" class="input" value={selVersion} onchange={(e) => chooseVersion(e.target.value)} disabled={busy}>
-            {#each versions as v}<option value={String(v.id)}>{v.name}</option>{/each}
-          </select>
+          <PresetSelect id="qp-version" options={versionOpts} value={selVersion} searchable={false}
+            onchange={chooseVersion} disabled={busy} />
         </div>
 
         <div class="field">
@@ -166,10 +171,8 @@
             <span>A specific printer</span>
           </label>
           {#if target === 'printer'}
-            <select class="input sub-in" bind:value={selPrinter} disabled={busy} aria-label="Printer">
-              <option value="">Choose a printer</option>
-              {#each fitPrinters as p}<option value={String(p.id)}>{p.name}</option>{/each}
-            </select>
+            <div class="sub-in"><PresetSelect id="qp-printer" options={printerOpts} bind:value={selPrinter}
+              placeholder="Choose a printer" searchable={false} disabled={busy} /></div>
             {#if models.length && fitPrinters.length === 0}<p class="err hint">No printer here takes {models.map((m) => prettyModel(m) || m).join(' and ')}.</p>{/if}
           {/if}
           <label class="opt" title={canAny ? '' : 'Some ticked plates do not say which printer they were sliced for'}>
