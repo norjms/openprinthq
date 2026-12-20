@@ -8,8 +8,11 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
   import { onMount } from 'svelte';
+  import { klipperConsoleMacros } from '$lib/klipperControls.js';
 
-  let { printerId, connected = false, printing = false, onhomed = null } = $props();
+  // controls: status.klipper_controls, so the quick buttons are the ones this
+  // printer's config supports.
+  let { printerId, connected = false, printing = false, onhomed = null, controls = null } = $props();
 
   let input = $state('');
   let busy = $state(false);
@@ -18,7 +21,7 @@
   let histIdx = $state(-1);
   let sentHistory = $state([]);  // commands the user typed, for ↑/↓ recall
 
-  const MACROS = ['G28', 'QUAD_GANTRY_LEVEL', 'BED_MESH_CALIBRATE', 'M84', 'GET_POSITION', 'M114', 'TURN_OFF_HEATERS', 'FIRMWARE_RESTART'];
+  const MACROS = $derived(klipperConsoleMacros(controls));
 
   // Classify a store line for colour. Moonraker marks each entry command|response;
   // within responses, "!!" = error/alert, "//" = echo/info.

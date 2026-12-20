@@ -6,8 +6,9 @@
   //
   // One layout for every printer type. Anything the machine can't do simply
   // isn't rendered, no greyed-out chrome, no vendor-specific variants of the
-  // whole panel. What survives on a Klipper machine is temps, the wheel, Z,
-  // extrude/retract and (if its profile defines a light macro) the lamp.
+  // whole panel. What survives on a Klipper machine is temps (one row per tool
+  // its config defines), the wheel, Z, extrude/retract and, when its config has
+  // a light the engine found or the user picked in Settings, the lamp.
   import { api } from '$lib/api';
   import { bambuIgnoresControl, UNSIGNED_CONTROL_NOTE } from '$lib/bambuControl.js';
   import PrinterJogWheel from '$lib/components/PrinterJogWheel.svelte';
@@ -17,6 +18,7 @@
   import PresetSelect from '$lib/components/PresetSelect.svelte';
   import { hotendRequest, hotendOptions, hotendPrompt } from '$lib/hotendPicker.js';
   import MaintenancePanel from '$lib/components/MaintenancePanel.svelte';
+  import { klipperToolRows } from '$lib/klipperControls.js';
 
   let {
     printerId, status = null, meta = null, printing = false,
@@ -37,12 +39,23 @@
   // A printer that declares one nozzle never gets Left/Right cards, whatever the
   // status payload carries. A single-nozzle machine was rendering an empty
   // "R" row next to the real one.
+  // Left/right is Bambu's dual-nozzle layout; a Klipper machine's tools come
+  // from its own config (klipper_controls.extruders) instead.
   const dualNozzle = $derived(
-    Number(meta?.nozzle_count) === 1
+    !isBambu || Number(meta?.nozzle_count) === 1
       ? false
       : ((st.nozzles?.length || 0) > 1 || T.nozzle_2 != null)
   );
-  const canChamber = $derived(isBambu && (!!st.supports_chamber_heater || chamberHeater));
+  // What this Klipper printer's config offers (engine services/klipper/controls.py).
+  const kc = $derived(isKlipper ? (st.klipper_controls || null) : null);
+  // A Klipper chamber is settable only when it is a heater_generic.
+  const canChamber = $derived(
+    isBambu
+      ? (!!st.supports_chamber_heater || chamberHeater)
+      : String(kc?.chamber || '').startsWith('heater_generic ')
+  );
+  // No light (or several and none picked yet): no lamp button.
+  const hasLamp = $derived(isBambu || st.chamber_light != null);
   const canFans = $derived(isBambu);
   const canAirduct = $derived(isBambu && st.airduct_mode != null);
   const canSelectExtruder = $derived(isBambu && dualNozzle);
@@ -64,7 +77,10 @@
   // nozzle_2. Getting this backwards means every card drives the other nozzle.
   const tempRows = $derived.by(() => {
     const rows = [];
-    if (dualNozzle) {
+    const tools = klipperToolRows(kc, T, num);
+    if (tools) {
+      rows.push(...tools);
+    } else if (dualNozzle) {
       rows.push({ key: 'nzL', kind: 'nozzle', nozzle: 1, badge: 'L', label: 'Left nozzle',
                   cur: num(T.nozzle), target: num(T.nozzle_target) || 0, max: 320 });
       rows.push({ key: 'nzR', kind: 'nozzle', nozzle: 0, badge: 'R', label: 'Right nozzle',
@@ -133,12 +149,8 @@
   async function toggleLamp() {
     acting = 'lamp'; err = null;
     try { await api.chamberLight(printerId, !st.chamber_light); await refresh(); }
-    catch (e) {
-      // Klipper only has a light if its machine profile defines the macro.
-      err = isKlipper
-        ? 'This printer has no light macro in its Klipper profile.'
-        : (e?.message || 'Could not toggle the light.');
-    } finally { acting = null; }
+    catch (e) { err = e?.message || 'Could not toggle the light.'; }
+    finally { acting = null; }
   }
   async function setAirduct(mode) {
     acting = 'airduct'; err = null;
@@ -331,13 +343,17 @@
         </div>
       {/if}
 
-      <button class="lamp" class:on={st.chamber_light} onclick={toggleLamp}
-              disabled={!connected || acting === 'lamp'}
-              data-tip={st.chamber_light ? 'Turn the light off' : 'Turn the light on'}
-              aria-label="Toggle the chamber light" aria-pressed={!!st.chamber_light}>
-        <span class="lampico" aria-hidden="true"><Icon name="light" size={18} /></span>
-        <span>Lamp</span>
-      </button>
+      {#if hasLamp}
+        <button class="lamp" class:on={st.chamber_light} onclick={toggleLamp}
+                disabled={!connected || acting === 'lamp'}
+                data-tip={st.chamber_light ? 'Turn the light off' : 'Turn the light on'}
+                aria-label="Toggle the chamber light" aria-pressed={!!st.chamber_light}>
+          <span class="lampico" aria-hidden="true"><Icon name="light" size={18} /></span>
+          <span>Lamp</span>
+        </button>
+      {:else if kc?.light_needs_choice}
+        <p class="lampnote">This printer's config has {kc.light_candidates.length} lights. Pick the Lamp's in Settings.</p>
+      {/if}
     </div>
 
     <!-- ============ XY wheel + Z ============ -->
@@ -388,7 +404,7 @@
                disabled={disabled} aria-label="Extrude or retract distance in millimetres" />
         <span class="muted tiny">mm</span>
       </label>
-      <span class="elabel">Extruder</span>
+      <span class="elabel">{kc && (kc.extruders || []).length > 1 ? 'Active tool' : 'Extruder'}</span>
     </div>
   </div>
 
@@ -451,6 +467,7 @@
   .pill:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: 2px; }
 
   .note { margin: 0; padding: 0.5rem 0.8rem; font-size: 0.84rem; color: var(--ophq-muted); border-bottom: 1px solid var(--ophq-border-soft); }
+  .lampnote { margin: 0; font-size: 0.8rem; color: var(--ophq-muted); }
   .note.warn { color: var(--ophq-warn); display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
   .btn-xs { padding: 0.1rem 0.5rem; font-size: 0.78rem; }
 
