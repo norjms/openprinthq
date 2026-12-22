@@ -31,7 +31,7 @@ import { registerConnectorRoutes, connectorOnline, isConnectorOnline, proxyViaCo
 import { provisionForUser, ensureEngineBucketMount, ensureVault, vaultScan, vaultBase, vaultEnabled, joinVaultNetwork } from './provisioner.js';
 import { ensureSpoolman, touchSpoolman, spoolmanEnabled } from './spoolman.js';
 import { registerTagWriterRoutes, accessKeyUser } from './tagwriter.js';
-import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope } from './apikeys.js';
+import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope, withoutSecrets } from './apikeys.js';
 import { registerGenFilamentRoutes } from './genfilament.js';
 import { registerTagPageRoutes, spoolCode } from './tagpage.js';
 import { vaultUserHeaders } from './vault-auth.js';
@@ -2714,9 +2714,16 @@ app.all('/api/engine/*', async (req, reply) => {
     // cameras now rather than at the next background pass.
     if (res.ok && method !== 'GET' && /^\/api\/v1\/printers\/?(\d+\/?)?(\?|$)/.test(enginePath)) resyncSoon(req.log);
     const ct = res.headers.get('content-type');
-    if (!isAll(access) && /json/i.test(String(ct || ''))) {
+    const lesserKey = req.apiKey && req.apiKey.scope !== 'control';
+    if ((!isAll(access) || lesserKey) && /json/i.test(String(ct || ''))) {
       const text = await res.text();
       let json; try { json = text ? JSON.parse(text) : null; } catch { json = undefined; }
+      if (json !== undefined && lesserKey) json = withoutSecrets(json);
+      if (json !== undefined && isAll(access)) {
+        reply.code(res.status);
+        reply.header('content-type', 'application/json');
+        return reply.send(JSON.stringify(json));
+      }
       if (json !== undefined) {
         if (res.ok && answerHidden(access, json)) return reply.code(404).send({ error: 'printer not found' });
         reply.code(res.status);

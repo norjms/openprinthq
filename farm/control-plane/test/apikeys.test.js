@@ -1,7 +1,7 @@
 // Scoped API keys: what each scope may reach, and how a key holder is resolved.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scopeFor, allows, presentedKey, keyCaller, normalizeScope, API_KEY_PREFIX } from '../src/apikeys.js';
+import { scopeFor, allows, presentedKey, keyCaller, normalizeScope, feedMay, withoutSecrets, API_KEY_PREFIX } from '../src/apikeys.js';
 
 test('reads need read, getting work in needs submit, the rest needs control', () => {
   assert.equal(scopeFor('GET', '/api/v1/printers/'), 'read');
@@ -95,4 +95,28 @@ test('a key holder is resolved, and refused past their scope', async () => {
   const other = { ...deps, resolveToken: async () => ({ userId: 4, kind: 'slicer', scope: null }) };
   assert.equal(await keyCaller(req, r4, 'read', other), null);
   assert.equal(r4.statusCode, 401);
+});
+
+test('a feed key reaches the status, the loaded spools, the totals and camera stills, and nothing else', async () => {
+  const E = '/api/engine/api/v1';
+  for (const p of [`${E}/printers/`, `${E}/printers/3/status`, `${E}/printers/3/cover`, `${E}/inventory/assignments`, `${E}/archives/stats`,
+    `${E}/spoolman/inventory/slot-assignments/all`, '/api/cameras', '/api/cameras/frame.jpeg?src=p3']) assert.ok(feedMay('GET', p), p);
+  for (const [m, p] of [['POST', `${E}/printers/3/print/stop`], ['POST', `${E}/printers/`], ['GET', `${E}/printers/3`], ['GET', `${E}/printers/3/files`], ['GET', `${E}/settings/`],
+    ['GET', `${E}/queue/`], ['GET', `${E}/archives/`], ['GET', `${E}/library/files`], ['GET', `${E}/printers/3/status/../files`], ['GET', '/api/me'], ['POST', '/api/cameras'],
+    ['GET', '/api/cameras/stream.m3u8?src=p3'], ['HEAD', `${E}/printers/`]]) assert.ok(!feedMay(m, p), `${m} ${p}`);
+  const deps = { resolveToken: async () => ({ userId: 4, kind: 'api', scope: 'feed', tokenId: 'tid' }), getUser: async () => ({ id: 4 }) };
+  const call = async (method, url, need) => {
+    let code = 200; const reply = { code(c) { code = c; return this; }, send() { return this; } };
+    await keyCaller({ method, url, headers: { authorization: `Bearer ${API_KEY_PREFIX}x` } }, reply, need, deps); return code;
+  };
+  assert.equal(await call('GET', `${E}/printers/`, 'read'), 200);
+  assert.equal(await call('GET', '/api/me', 'read'), 403);
+  assert.equal(await call('POST', `${E}/queue/`, 'submit'), 403);
+  assert.equal(await call('GET', `${E}/printers/`, 'deny'), 403);
+  assert.equal(allows('feed', 'read'), false);
+});
+
+test('a key below control never sees a stored credential', () => {
+  const got = withoutSecrets([{ id: 1, name: 'H2C', access_code: '12345678', moonraker_api_key: 'k', has_moonraker_api_key: true, external_camera_url: 'rtsp://me:pw@10.0.0.2/a', nested: { ha_token: 't', mqtt_password: '', temps: [1, 2] } }]);
+  assert.deepEqual(got, [{ id: 1, name: 'H2C', access_code: '', moonraker_api_key: '', has_moonraker_api_key: true, external_camera_url: 'rtsp://10.0.0.2/a', nested: { ha_token: '', mqtt_password: '', temps: [1, 2] } }]);
 });
