@@ -21,6 +21,7 @@
 // only ever sent to go2rtc on the internal network; listings show it with the
 // credentials removed.
 
+import { withoutSecrets } from './apikeys.js';
 import { pool } from './db.js';
 import { singleTenant } from './tenancy.js';
 
@@ -283,7 +284,7 @@ export function redact(url) {
   try {
     const u = new URL(url);
     u.username = ''; u.password = '';
-    return u.toString();
+    return withoutSecrets(u.toString());
   } catch { return null; }
 }
 
@@ -455,7 +456,7 @@ export function orderCameras(list) {
 
 /** The list as the API serves it: in orderCameras order, with nothing private (no source with its password). */
 export function forApi(list) {
-  return orderCameras(list).map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !k.startsWith('_'))));
+  return withoutSecrets(orderCameras(list).map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !k.startsWith('_')))));
 }
 
 // ---- go2rtc ----------------------------------------------------------------

@@ -37,7 +37,8 @@ A browser can also play any of them live: `POST /api/camera/webrtc/{printer_id}?
 | `feed` | Only what a status display needs, all `GET`: the printer list, each printer's status and the current print's picture, loaded spools, the farm's totals, the camera list and one still at a time. Nothing else, not even `/api/me`. The public demo's program at home uses it (`docs/demo.md`) |
 
 A key below `control` never sees a stored credential: printer access codes, passwords, tokens and API keys come back
-blank, and camera addresses come back without their sign-in.
+blank, and camera addresses come back without their sign-in. In team mode the same goes for everyone who is not an
+owner, and for their keys whatever the scope (`docs/single-tenant.md`).
 
 Never with a key, whatever the scope: sign-in and tokens, users, groups, MFA, the engine's own API keys, cloud
 logins, backup and restore, support bundles. Those answer 403 and need a signed-in person.

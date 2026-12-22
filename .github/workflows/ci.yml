@@ -164,6 +164,15 @@ jobs:
 
   farm-control-plane:
     runs-on: ubuntu-latest
+    # An empty database for the tests that run the real server (test/credentials.test.js).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: farm
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres -d farm" --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4.2.2
       - uses: actions/setup-node@v4.4.0
@@ -190,6 +199,7 @@ jobs:
         working-directory: farm/control-plane
         env:
           OPHQ_AGENT_SRC: ${{ runner.temp }}/agent.js
+          OPHQ_TEST_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/farm
         run: npm test
 
   farm-orcaslicer-addon:
