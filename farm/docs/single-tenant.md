@@ -74,6 +74,9 @@ installation is:
   refused when they have several, so the scheduler never places it elsewhere.
 - Adding a printer, changing or removing one, connectors, cameras' setup, circuits, automation, the integration
   token, logging and the look are for owners.
+- Stored credentials are for owners. Everyone else, whichever printers they have, gets every answer with printer
+  access codes, passwords, tokens and API keys blank and camera addresses without their sign-in, and gets 403 for
+  the engine's backups and support files, which hold them. Saving a form that shows a blank keeps the stored value.
 
 Without `OPHQ_TEAM_MODE` nothing of this applies.
 

@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Farm: printer access codes and other stored passwords, tokens and keys now go only to an owner's browser. Someone
+  on the team who is not an owner gets the same pages with those fields blank, and the live camera stream no longer
+  passes on an error message that names the camera's sign-in. Backups and support files from the farm's engine are for
+  owners.
 - Settings, Updates (`docs/updates.md`): choose the release train this hub follows (stable, beta or nightly), see the
   version it runs and what a new one changes, install it with Update now, and turn automatic updates on or off. The
   OpenPrintHQ installer does the work: it backs up first, waits for printers to finish, checks every part afterward
