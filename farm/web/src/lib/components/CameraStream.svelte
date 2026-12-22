@@ -16,7 +16,7 @@
   import { onMount, onDestroy } from 'svelte';
   import CameraImg from './CameraImg.svelte';
   import { api } from '$lib/api';
-  import { stillsFrom, engineStreamFor, engineStreamUrl } from '$lib/cameraChoice.js';
+  import { stillsFrom, engineStreamFor, engineStreamFirst, engineStreamUrl } from '$lib/cameraChoice.js';
 
   let {
     printerId, tick = 0, alt = 'camera', title = '',
@@ -37,12 +37,12 @@
   const frameUrl = camera && stillsFrom(camera) === 'stream'
     ? (t) => api.cameraFrameUrl(camera.stream_name, t) : null;
 
-  // Where video does not play, a Bambu printer's own camera plays as the engine's MJPEG stream: the port 6000
-  // preview at once, then the Bambu cloud camera at up to 10 frames a second. Pictures (CameraImg) show until
+  // Where video does not play, a camera the engine holds plays as the engine's MJPEG stream: a Klipper webcam, or a
+  // Bambu printer's port 6000 preview at once, then its cloud camera at up to 10 frames a second. Pictures (CameraImg) show until
   // its first frame, and again if it fails.
   const engineStream = engineStreamFor(camera);
   const mjpegFps = mode === 'fill' ? 5 : 10;     // a grid tile needs fewer frames than the big view
-  let mjpegOn = $state(!videoPossible && engineStream);
+  let mjpegOn = $state(engineStreamFirst(camera));
   let mjpegShowing = $state(false);
   let mjpegKey = $state(0);
   let mjpegEl = $state(null);

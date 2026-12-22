@@ -77,3 +77,17 @@ test('a camera that stops answering keeps its live view and comes back on its ow
   await page.clock.runFor(61_000);
   await expect(page.locator('.live-pill')).toHaveText('Live view');
 });
+
+test('a webcam the engine holds plays its stream at once, not a still a minute', async ({ page }) => {
+  // A Snapmaker U1: MJPEG over HTTP, which no browser plays as WebRTC or MSE video.
+  await page.route('**/api/cameras', async (r) => {
+    const res = await r.fetch();
+    const body = await res.json();
+    Object.assign(body.streams.find((c) => c.printer_id === 4), { vendor: 'klipper', live: true, engine: true, source: 'http://192.0.2.24/webcam/stream.mjpg' });
+    return r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/printers\/4\/camera\/stream/, (r) => r.continue({ url: r.request().url().replace(/stream\?.*/, 'snapshot') }));
+  await page.goto(at('/app/printers/4'));
+  await expect(page.locator('.feed-bg img.mjpeg')).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('.feed-bg .badge')).toHaveText('Live');
+});

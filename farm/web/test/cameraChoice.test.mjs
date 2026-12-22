@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, engineStreamFor, engineStreamUrl, hasCamera } from '../src/lib/cameraChoice.js';
+import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, engineStreamFor, engineStreamUrl, engineStreamFirst, hasCamera } from '../src/lib/cameraChoice.js';
 
 const own = { printer_id: 8, kind: 'builtin', vendor: 'bambu', camera_name: 'Chamber cam', stream_name: 'p8', enabled: true, live: false, source: 'rtsps://192.0.2.70:322/streaming/live/1' };
 const nozzle = { printer_id: 8, kind: 'extra', vendor: 'bambu', id: 2, camera_name: 'Nozzle cam', stream_name: 'p8_c2', enabled: true, live: true, source: 'rtsp://192.0.2.70:8554/nozzle' };
@@ -61,6 +61,13 @@ test("a Bambu printer's own camera plays the engine's MJPEG stream when video do
   assert.equal(engineStreamFor(null), true, 'no camera known yet: the engine, as for stills');
   assert.equal(engineStreamFor(nozzle), false, 'an added camera has its own stream');
   assert.equal(engineStreamFor({ ...own, vendor: 'klipper' }), false);
+  const u1 = { kind: 'builtin', vendor: 'klipper', stream_name: 'p9', enabled: true, live: true, source: 'http://192.0.2.58/webcam/stream.mjpg' };
+  assert.equal(engineStreamFor({ ...u1, engine: true }), true, "the U1: the engine holds the same webcam");
+  assert.equal(engineStreamFirst({ ...u1, engine: true }), true, 'MJPEG never plays as video: no wait for it to fail');
+  assert.equal(engineStreamFirst({ ...u1, engine: false }), false, 'the engine has another camera, or none');
+  assert.equal(engineStreamFirst({ ...own, live: true }), false, 'RTSP video plays: try it first');
+  assert.equal(engineStreamFirst(own), true);
+  assert.equal(engineStreamFirst(null), false);
   assert.equal(engineStreamUrl('/farm', 8), '/farm/api/engine/api/v1/printers/8/camera/stream?fps=10');
   assert.equal(engineStreamUrl('', '8', 5), '/api/engine/api/v1/printers/8/camera/stream?fps=5');
   assert.equal(engineStreamUrl('', 8, 99), '/api/engine/api/v1/printers/8/camera/stream?fps=30');

@@ -309,12 +309,12 @@ test("a Klipper printer's own camera plays its stream, and the engine's camera o
     process.env.OPHQ_ENGINE_URL = 'http://openprinthq-engine:8000';
     const ctx = { base: 'http://engine', inst: { subdomain: 'single' }, userId: 0 };
     let list = await c.cameraList(ctx, { withSource: true });
-    assert.deepEqual(list.map((x) => [x.kind, x.stream_name, x._source]),
-      [['builtin', 'p9', 'http://192.0.2.58/webcam/stream.mjpg']]);
+    assert.deepEqual(list.map((x) => [x.kind, x.stream_name, x._source, x.engine]),
+      [['builtin', 'p9', 'http://192.0.2.58/webcam/stream.mjpg', true]]);
     // Another camera set on the engine is still listed as its own.
     u1.external_camera_url = 'http://192.0.2.99/cam.mjpg';
     list = await c.cameraList(ctx, { withSource: true });
-    assert.deepEqual(list.map((x) => x.stream_name), ['p9', 'p9_ext']);
+    assert.deepEqual(list.map((x) => [x.stream_name, x.engine]), [['p9', false], ['p9_ext', true]]);
   } finally {
     pool.query = realQuery; globalThis.fetch = realFetch; delete process.env.OPHQ_ENGINE_URL; c.forgetStreamProbes();
   }
