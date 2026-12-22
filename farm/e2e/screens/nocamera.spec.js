@@ -91,3 +91,26 @@ test('a webcam the engine holds plays its stream at once, not a still a minute',
   await expect(page.locator('.feed-bg img.mjpeg')).toBeVisible({ timeout: 5_000 });
   await expect(page.locator('.feed-bg .badge')).toHaveText('Live');
 });
+
+test('a stream that breaks while it plays goes back to stills and comes back live on its own', async ({ page, request }, info) => {
+  // The engine restarting, or the network changing under an open page: Chrome blanks the picture and fires no event.
+  const id = `${info.testId}-${info.repeatEachIndex}-${info.retry}`;
+  const cut = async () => (await (await request.get(at(`/api/test/break?id=${id}`))).json()).opened;
+  await page.route('**/api/cameras', async (r) => {
+    const res = await r.fetch();
+    const body = await res.json();
+    Object.assign(body.streams.find((c) => c.printer_id === 4), { vendor: 'klipper', live: true, engine: true, source: 'http://192.0.2.24/webcam/stream.mjpg' });
+    return r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/printers\/4\/camera\/stream/, (r) => r.continue({ url: at(`/api/test/stream?id=${id}`) }));
+  await page.goto(at('/app/printers/4'));
+  const badge = page.locator('.feed-bg .badge');
+  await expect(badge).toHaveText('Live');
+  await page.waitForTimeout(1500);
+  expect(await cut()).toBe(1);                    // a stream that plays is left alone
+  await expect(badge).toHaveText('Snapshot', { timeout: 3_000 });
+  await expect(page.locator('.feed-bg img')).toBeVisible();
+  await expect(badge).toHaveText('Live', { timeout: 8_000 });
+  await expect(page.locator('.live-pill')).toHaveText('Live view');
+  expect(await cut()).toBe(2);
+});

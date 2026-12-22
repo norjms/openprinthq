@@ -35,7 +35,8 @@ where it does not.
   window: the page itself never scrolls and nothing is hidden (`screens/check.mjs`).
 - `hubnav.spec.js`: the sidebar is the hub's list, read from the hub or from the built-in copy when the hub does
   not answer; farm pages link inside `/apps/farm` and hub pages to the hub's root.
-- `nocamera.spec.js`: a printer with no camera (MK4S-01) says so once, and no page asks it for a picture.
+- `nocamera.spec.js`: a printer with no camera (MK4S-01) says so once, and no page asks it for a picture. Cameras that
+  fail or whose stream breaks come back on their own.
 
 ```sh
 (cd ../web && npm ci && BASE_PATH=/apps/farm npm run build)
