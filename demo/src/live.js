@@ -7,6 +7,10 @@ const HEAT = { PLA: [220, 60], PETG: [250, 70], ABS: [260, 100], ASA: [260, 100]
 const round = (v, d = 0) => Math.round(v * 10 ** d) / 10 ** d;
 const wobble = (now, seed, amp) => amp * Math.sin(now / 9000 + seed * 1.7);
 
+/** How a printer's camera stands in what home sent: 'on' (there is a picture), 'starting' (switched on, first picture on
+ *  its way: home takes pictures only while someone watches) or 'off'. */
+export const cameraKind = (state, n) => (!state?.cameras ? 'off' : (state.cams || []).includes(n) ? 'on' : (state.starting || []).includes(n) ? 'starting' : 'off');
+
 export const isBusy = (s) => !!(s?.connected && BUSY.test(s.state || ''));
 
 /** Where an example print is at `now` (ms): minutes in, progress, layer; or finished and waiting for its plate. */

@@ -1,7 +1,7 @@
 // The demo's service worker: every address the hub and the farm would answer is answered here, in the visitor's own
 // browser, from files of the demo. The only addresses it ever asks are this site's own: its files and the live feed
 // (/feed/). Changes are kept in this browser until the next reset. SPDX-License-Identifier: AGPL-3.0-or-later
-import { createSim, epochOf } from './sim.js';
+import { cameraKind, cameraSign, createSim, epochOf } from './sim.js';
 
 const BUILD = '__BUILD__', STORE = 'demo-changes';
 const MINE = /^\/(apps\/farm\/)?(api|media|public|hooks|auth|account|oauth|\.well-known|healthz|pair|get-app|theme-api)(\/|$)/;
@@ -27,10 +27,10 @@ async function ready() {
 }
 const save = () => caches.open(STORE).then((c) => c.put('/demo/changes', new Response(JSON.stringify({ epoch: epochOf(Date.now()), ops: sim.ops })))).catch(() => {});
 
-/** The live status, asked for at most every 8 seconds and only while a page wants it. */
-async function live() {
+/** The live status, asked for at most every 8 seconds (or `age`) and only while a page wants it. */
+async function live(age = 8000) {
   const now = Date.now();
-  if (feed && now - feed.asked < 8000) return feed;
+  if (feed && now - feed.asked < age) return feed;
   asking ||= (async () => {
     const f = { asked: now, at: 0, state: null };
     try {
@@ -38,7 +38,7 @@ async function live() {
       if (r.status === 200) { const d = await r.json(); f.state = d.state; f.at = now - (d.age || 0); }
     } catch { /* no feed: the recording stands in */ }
     if (!f.state && feed?.state && now - feed.at < 45_000) { f.state = feed.state; f.at = feed.at; }
-    feed = f;
+    feed = f; turned();
   })().finally(() => { asking = null; });
   await asking;
   return feed;
@@ -54,6 +54,27 @@ async function picture(kind, n) {
   pictures.delete(key);
   return null;
 }
+/** What pages were last shown for each camera: 'on', 'starting' or 'off'. When that changes they are told, and boot.js
+ *  loads those pictures again: the farm's pages ask for a new one only once a minute. */
+const shown = new Map(); let waiting = false;
+function turned() {
+  const now = [...shown].filter(([n, kind]) => cameraKind(feed.state, n) !== kind).map(([n]) => n);
+  if (!now.length) return;
+  for (const n of now) { shown.set(n, cameraKind(feed.state, n)); if (shown.get(n) !== 'on') pictures.delete(`cam/${n}`); }
+  self.clients.matchAll().then((all) => { for (const c of all) c.postMessage({ demoCameras: now }); });
+}
+/** While a camera is starting, look every 3 seconds, for up to a minute and a half and only for a page someone can see. */
+async function wait() {
+  if (waiting) return;
+  waiting = true;
+  try {
+    for (let i = 0; i < 30 && [...shown.values()].includes('starting'); i++) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      if ((await self.clients.matchAll()).some((c) => c.visibilityState === 'visible')) await live(2500);
+    }
+  } finally { waiting = false; }
+}
+
 /** Camera stills asked for at the same moment, and those looked at just before, come in one request. */
 const wanted = new Map(); let together = null;
 async function still(n) {
@@ -70,19 +91,24 @@ async function still(n) {
 
 const WANTS_FEED = /\/(status|cover|snapshot|frame\.jpeg|cameras|stats|queue\/?|spools|assignments|loaded|farm|jobs|timeline|printers)$|capability|\/mobile\/v1\/printers/;
 
-async function answer(req) {
+async function answer(req, e) {
   const url = new URL(req.url), s = await ready();
   const method = req.method, body = method === 'GET' || method === 'HEAD' ? null : await small(req);
   if (method === 'GET' && /^\/auth\//.test(url.pathname)) return Response.redirect('/', 302);
   const before = s.ops.length, f = WANTS_FEED.test(url.pathname) ? await live() : feed;
-  const r = s.handle({ method, url: url.pathname + url.search, body }, { now: Date.now(), feed: f });
+  let r = s.handle({ method, url: url.pathname + url.search, body }, { now: Date.now(), feed: f });
   if (s.ops.length !== before) save();
   if (r.blob) { const x = await fetch(`/demo/files/${r.blob}`); return new Response(x.body, { status: x.ok ? r.status : 404, headers: r.headers }); }
   if (r.feed) {
     const b = await picture(r.feed, r.n);
+    if (b && r.feed === 'cam' && !shown.has(r.n)) shown.set(r.n, 'on');
     if (b) return new Response(b, { headers: { ...r.headers, 'content-type': b.type || 'image/jpeg' } });
-    const off = r.feed === 'cam' && s.handle({ url: '/apps/farm/api/cameras/frame.jpeg?src=p0' }, { feed: null });
-    return off ? new Response(off.body, { headers: off.headers }) : new Response(null, { status: 404 });
+    if (r.feed !== 'cam') return new Response(null, { status: 404 });
+    // Said to be there, but it is not: switched off a moment ago, or late.
+    r = cameraSign(cameraKind((await live(1000)).state, r.n), r.n);
+  }
+  if (r.sign) {
+    if (r.sign !== 'off') { shown.set(r.n, 'starting'); e.waitUntil(wait()); } else if (!shown.has(r.n)) shown.set(r.n, 'off');
   }
   return new Response(r.body, { status: r.status, headers: { 'cache-control': 'no-store', ...r.headers } });
 }
@@ -111,7 +137,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;         // the page's own security policy decides (it allows none)
   if (MINE.test(url.pathname)) {
-    e.respondWith(answer(e.request).catch(() => new Response(JSON.stringify({ detail: 'The demo is still starting. Try again in a moment.' }), { status: 503, headers: { 'content-type': 'application/json' } })));
+    e.respondWith(answer(e.request, e).catch(() => new Response(JSON.stringify({ detail: 'The demo is still starting. Try again in a moment.' }), { status: 503, headers: { 'content-type': 'application/json' } })));
     return;
   }
   if (/^\/(apps\/farm\/)?(_app|demo)\/.*\.(js|css)$/.test(url.pathname)) { e.respondWith(file(e.request)); return; }

@@ -101,7 +101,7 @@ export class Relay {
     if (b.hide) {                                          // the camera switch at home: these pictures go now, whatever else is late
       const gone = (Array.isArray(b.hide) ? b.hide : []).map(Number);
       for (const n of gone) this.pictures.delete(`cam/${n}`);
-      if (this.state) this.state = { ...this.state, cams: (this.state.cams || []).filter((n) => !gone.includes(n)), cameras: b.cameras === true };
+      if (this.state) this.state = { ...this.state, cams: (this.state.cams || []).filter((n) => !gone.includes(n)), starting: b.cameras === true ? (this.state.starting || []).filter((n) => !gone.includes(n)) : [], cameras: b.cameras === true };
       return out({ ok: true });
     }
     this.state = b.state && typeof b.state === 'object' ? b.state : null; this.at = now;

@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Relay } from './relay/relay.mjs';
-import { createSim } from './src/sim.js';
+import { cameraSign, createSim } from './src/sim.js';
 import { TYPES } from './tools/types.mjs';
 
 export async function serve({ dist, port = 0, host = '127.0.0.1', key = '', clock = Date.now }) {
@@ -37,7 +37,7 @@ export async function serve({ dist, port = 0, host = '127.0.0.1', key = '', cloc
         relay.watchedAt = now;
         let r = sim.handle({ method: req.method, url: req.url, body: /json/.test(req.headers['content-type'] || '') ? body.toString() : null }, { now, feed });
         if (r.blob) return file(res, `demo/files/${r.blob}`, r.headers);
-        if (r.feed) { const p = relay.pictures.get(`${r.feed}/${r.n}`); if (p) { res.writeHead(200, { ...r.headers, 'content-type': p.bytes[0] === 0xff ? 'image/jpeg' : 'image/webp' }); return res.end(Buffer.from(p.bytes)); } r = sim.handle({ url: '/apps/farm/api/cameras/frame.jpeg?src=p0' }, { now, feed: null }); }
+        if (r.feed) { const p = relay.pictures.get(`${r.feed}/${r.n}`); if (p) { res.writeHead(200, { ...r.headers, 'content-type': p.bytes[0] === 0xff ? 'image/jpeg' : 'image/webp' }); return res.end(Buffer.from(p.bytes)); } if (r.feed !== 'cam') { res.writeHead(404); return res.end(); } r = cameraSign('starting', r.n); }
         res.writeHead(r.status, { 'cache-control': 'no-store', ...r.headers }); return res.end(r.body);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end('This is only a demo.'); }

@@ -2,7 +2,8 @@
 // and what this visitor changed. It has no way out: it never opens a connection, and what it does not know it refuses.
 // The service worker (sw.js) runs it in each visitor's browser; serve.mjs runs it for a preview without https.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { printerStates, engineStatus, isBusy } from './live.js';
+export { cameraKind } from './live.js';
+import { cameraKind, printerStates, engineStatus, isBusy } from './live.js';
 
 export const RESET_MS = 4 * 3600 * 1000;
 export const epochOf = (now) => Math.floor(now / RESET_MS);
@@ -85,7 +86,7 @@ export function createSim(data) {
     const live = feed && feed.state && now - feed.at < 90_000 ? feed.state : null;
     const src = live || data.recorded;
     const st = printerStates({ printers: data.recorded.printers, status: src.status || {} }, data.examples, now);
-    return { live, st, stats: src.stats, spools: src.spools || [], cameras: !!(live && live.cameras), cams: live?.cams || [], pics: live?.pics || [] };
+    return { live, st, stats: src.stats, spools: src.spools || [], camera: (n) => cameraKind(live, n), pics: live?.pics || [] };
   }
   const running = (w, n) => isBusy(w.st[n]?.status);
   const until = (now, w, n) => new Date(now + (w.st[n].status.remaining_time || 0) * 60000).toISOString();
@@ -145,8 +146,8 @@ export function createSim(data) {
   }
 
   const cameras = (w) => data.recorded.printers.filter((p) => p.n !== 2).map((p) => ({ id: null, printer_id: p.n, printer_name: p.name, kind: 'builtin', vendor: p.connection_type, camera_name: 'Printer camera', stream_name: `p${p.n}`, enabled: true,
-    state: w.cameras && w.cams.includes(p.n) ? 'ONLINE' : 'OFFLINE', checked_at: null, live: false, source: 'engine', engine: false }));
-  const camera = (w, n) => (w.cameras && w.cams.includes(n) ? { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }, feed: 'cam', n } : { status: 200, headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }, body: CAMERA_OFF });
+    state: { on: 'ONLINE', starting: 'UNKNOWN', off: 'OFFLINE' }[w.camera(p.n)], checked_at: null, live: false, source: 'engine', engine: false }));
+  const camera = (w, n) => { const kind = w.camera(n); return kind === 'on' ? { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }, feed: 'cam', n } : cameraSign(kind, n); };
   const mobileSpool = (s, a) => ({ id: s.id, code: `S${s.id}`, filament_id: null, vendor: s.brand, name: s.color_name || s.material, material: s.material, subtype: s.subtype, color_hex: hexOf(s.rgba), color_name: s.color_name, remaining_g: Math.max(0, s.label_weight - s.weight_used), label_weight_g: s.label_weight, location: s.storage_location, location_id: s.location_id,
     location_code: null, assigned: a ? { printer: NAMES[a.printer], printer_id: a.printer, ams_id: a.ams_id, tray_id: a.tray_id, slot_label: slotLabel(a.ams_id, a.tray_id, false) } : null, barcode: null, archived: false, note: null, source: 'farm' });
 
@@ -302,4 +303,8 @@ export function createSim(data) {
   };
 }
 
-const CAMERA_OFF = '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" fill="#1c262f"/><g fill="none" stroke="#5f7383" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><rect x="360" y="190" width="170" height="120" rx="16"/><path d="M530 235l70-35v100l-70-35M345 175l270 150"/></g><text x="480" y="385" text-anchor="middle" font-family="sans-serif" font-size="30" fill="#a9bac7">Camera off</text></svg>';
+// Two short lines: a phone shows only the middle of it, behind the printer page.
+const sign = (words, line, color) => `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" fill="#1c262f"/><g fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><rect x="360" y="115" width="170" height="120" rx="16"/><path d="M530 160l70-35v100l-70-35${line}"/></g><g text-anchor="middle" font-family="sans-serif" font-size="56" fill="#a9bac7"><text x="480" y="335">Camera</text><text x="480" y="400">${words}</text></g></svg>`;
+const CAMERA_OFF = sign('off', 'M345 100l270 150', '#5f7383'), CAMERA_STARTING = sign('starting', '', '#8fb3cc');
+/** The drawing shown where a camera picture goes when there is none: kind 'starting' or 'off'. */
+export const cameraSign = (kind, n) => ({ status: 200, headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }, body: kind === 'off' ? CAMERA_OFF : CAMERA_STARTING, sign: kind, n });
