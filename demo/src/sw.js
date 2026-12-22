@@ -100,6 +100,13 @@ async function page(path) {
   return r.redirected ? new Response(r.body, { status: r.status, headers: r.headers }) : r;
 }
 
+/** A script or style. Right after an update Cloudflare may not have it everywhere yet and answers with the page instead: ask again. */
+async function file(req) {
+  let r = await fetch(req);
+  for (let i = 1; i <= 5 && /html/.test(r.headers.get('content-type') || ''); i++) { await new Promise((ok) => setTimeout(ok, 500 * i)); r = await fetch(req.url, { cache: 'reload' }); }
+  return /html/.test(r.headers.get('content-type') || '') ? new Response('Not here yet.', { status: 404 }) : r;
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;         // the page's own security policy decides (it allows none)
@@ -107,6 +114,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(answer(e.request).catch(() => new Response(JSON.stringify({ detail: 'The demo is still starting. Try again in a moment.' }), { status: 503, headers: { 'content-type': 'application/json' } })));
     return;
   }
+  if (/^\/(apps\/farm\/)?(_app|demo)\/.*\.(js|css)$/.test(url.pathname)) { e.respondWith(file(e.request)); return; }
   if (e.request.mode === 'navigate') {                      // a page's address: the hub's or the farm's one page
     if (/^\/apps\/(?!farm(\/|$))/.test(url.pathname)) { e.respondWith(Response.redirect('/', 302)); return; }
     if (!/\.\w{2,5}$/.test(url.pathname)) e.respondWith(page(/^\/apps\/farm(\/|$)/.test(url.pathname) ? '/apps/farm/' : '/'));

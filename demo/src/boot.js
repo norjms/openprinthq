@@ -18,7 +18,8 @@
     const n = +sessionStorage.getItem('demo-again') || 0; if (again || n >= 3) return;
     again = true; sessionStorage.setItem('demo-again', n + 1); setTimeout(() => location.reload(), 2000 * (n + 1));
   };
-  setTimeout(() => { if (!again) sessionStorage.removeItem('demo-again'); }, 15000);
+  setTimeout(() => { if (!again && document.querySelector('nav, h1')) sessionStorage.removeItem('demo-again'); }, 15000);
+  addEventListener('load', () => setTimeout(() => { if (started && !document.querySelector('nav, h1')) retry(); }, 5000)); // the page's own router keeps some of these to itself
   addEventListener('unhandledrejection', (e) => { if (missing(e.reason?.message)) retry(); });
   addEventListener('error', (e) => { const u = e.target?.src || (e.target?.rel === 'modulepreload' && e.target.href); if (missing(e.message) || (u && e.target.tagName !== 'IMG' && new URL(u, location.href).origin === location.origin && /\.js$/.test(u))) retry(); }, true);
 
