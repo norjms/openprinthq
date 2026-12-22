@@ -108,7 +108,8 @@
   {:else}
     <div class="skel" aria-label="Loading the camera on {name}"></div>
   {/if}
-  {#if loading && (slow || (!src && !failed))}
+  <!-- With no picture and a failed ask, the line above stays as it is while the camera is asked again. -->
+  {#if loading && (src ? slow : !failed)}
     <span class="badge refreshing" role="status"><span class="spin" aria-hidden="true"></span>{src ? 'Refreshing' : 'Loading'}</span>
   {/if}
   {#if src && at}

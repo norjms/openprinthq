@@ -144,6 +144,8 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         self._alarms_at = 0.0
         self._fmatch: bool | None = None
         self._fmatch_at = 0.0
+        self._cam_states: list[dict] | None = None
+        self._cam_states_at = 0.0
 
     def e(self, method, path, **kw):
         """One engine call through the control plane."""
@@ -309,8 +311,14 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         except ApiError:
             return None
 
-    def camera_states(self) -> list[dict]:
+    def camera_states(self, max_age: float = 0) -> list[dict]:
+        now = time.monotonic()
+        if self._cam_states is not None and now - self._cam_states_at < max_age:
+            return self._cam_states
         streams = self._camera_list()
+        if streams is None and self._cam_states is not None and max_age:
+            self._cam_states_at = now      # not answering just now: the last answer still holds
+            return self._cam_states
         out = []
         for p in self._printers_raw():
             if not p.get("is_active", True):
@@ -319,6 +327,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             state = (None if streams is None else "none" if not mine
                      else "on" if any(c.get("enabled", True) for c in mine) else "off")
             out.append({"id": p.get("id"), "name": p.get("name"), "camera": state})
+        self._cam_states, self._cam_states_at = out, now
         return out
 
     def camera_sources(self, printer: str) -> list[str]:
