@@ -48,7 +48,7 @@ import { readAddon, addonFor, addonVersion, ADDON_FILE_NAME, desktopPrinters, wr
   dropPendingConnection, DESKTOP_KEY_LABEL, ADDON_KEY_LABEL } from './orcaslicer.js';
 import { engineBaseOf, singleTenant, engineUrl } from './tenancy.js';
 import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwner, allows, onlyPrinter, isAll,
-  checkEngineRequest, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
+  checkEngineRequest, engineReads, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
   setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
@@ -240,8 +240,13 @@ function ownerOnlyInTeam(req, reply, user) {
 // in team mode for everyone who is not an owner, their keys included (credentials.js).
 async function credentialsHidden(req, user) {
   if (req.apiKey && req.apiKey.scope !== 'control') return true;
-  if (!teamMode() || isOwner(req.apiKey ? null : req, user)) return false;
-  return !listedOwner(await teamAccessMap(), actorOf(user)?.email);
+  return !(await ownsFarm(req, user));
+}
+// Is this caller an owner of the farm: the first account, the owner group, or an owner in the hub's list? Without team
+// mode everyone owns their own.
+async function ownsFarm(req, user) {
+  if (!teamMode() || isOwner(req.apiKey ? null : req, user)) return true;
+  return listedOwner(await teamAccessMap(), actorOf(user)?.email);
 }
 
 // The hub owns who may use which printer and pushes the whole list here
@@ -2025,6 +2030,7 @@ app.get('/api/pub/metrics', async (req, reply) => {
 // Token management (authenticated). Returns the token + ready-to-use URLs.
 app.get('/api/integration-token', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
+  if (ownerOnlyInTeam(req, reply, user)) return;
   let token = await getIntegrationToken(user.id);
   if (!token) token = await setIntegrationToken(user.id, 'ophq_' + randomBytes(24).toString('hex'));
   return { token };
@@ -2677,11 +2683,14 @@ app.all('/api/engine/*', async (req, reply) => {
   touchSpoolman(inst.subdomain, req.log);
   const enginePath = req.url.replace(/^\/api\/engine/, '') || '/';
   const method = req.method;
-  // Team mode: only the printers the hub lets this person use (team.js).
+  // Team mode: only the printers the hub lets this person use, and their settings only for an owner (team.js).
   const access = await printerAccess(req, user);
-  if (!isAll(access)) {
-    const [pathOnly, search = ''] = enginePath.split('?');
-    const chk = checkEngineRequest(access, { method, path: pathOnly, search, body: req.body,
+  const owner = await ownsFarm(req, user);
+  const readPath = engineReads(enginePath);
+  if (!owner) {
+    if (readPath === null) return reply.code(400).send({ error: 'that address cannot be read' });
+    const search = enginePath.split('?').slice(1).join('?');
+    const chk = checkEngineRequest(access, { method, path: readPath, search, body: req.body, owner,
       isMultipart: /multipart/i.test(String(req.headers['content-type'] || '')) });
     if (!chk.ok) return reply.code(chk.status).send({ error: chk.error });
     if (chk.body) req.body = chk.body;
@@ -2751,7 +2760,7 @@ app.all('/api/engine/*', async (req, reply) => {
         if (res.ok && answerHidden(access, json)) return reply.code(404).send({ error: 'printer not found' });
         reply.code(res.status);
         reply.header('content-type', 'application/json');
-        return reply.send(JSON.stringify(filterEngineAnswer(access, enginePath.split('?')[0], json)));
+        return reply.send(JSON.stringify(filterEngineAnswer(access, readPath ?? enginePath.split('?')[0], json)));
       }
       reply.code(res.status);
       if (ct) reply.header('content-type', ct);

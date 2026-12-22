@@ -102,6 +102,16 @@ export function onlyPrinter(access) {
   return access instanceof Set && access.size === 1 ? [...access][0] : null;
 }
 
+/**
+ * An engine path as the engine will read it: dot parts resolved, escapes decoded, no doubled slashes, no query. The
+ * rules below are asked about this one, so /api/v1/printers/%31 is printer 1. Null when it cannot be read.
+ */
+export function engineReads(path) {
+  try {
+    return decodeURIComponent(new URL('http://engine' + String(path || '/')).pathname).replace(/\/{2,}/g, '/');
+  } catch { return null; }
+}
+
 /** The printer an engine path is about, e.g. /api/v1/printers/12/status -> 12. */
 export function printerIdFromPath(path) {
   const p = String(path || '').split('?')[0];
@@ -150,29 +160,38 @@ function idsInMultipart(buf) {
 }
 
 /**
- * May this person make this request to the engine? Owners and people with every
- * printer always may. Otherwise:
- *  - creating, changing or deleting a printer's own configuration is for owners;
+ * What only an owner does in the engine, whichever printers a person has: adding a printer, changing its settings or
+ * removing it, and restoring or resetting the engine, which rewrites every printer. Returns the reason, or null.
+ */
+export function ownerOnlyInEngine(method, path) {
+  const m = String(method || 'GET').toUpperCase();
+  if (['GET', 'HEAD', 'OPTIONS'].includes(m)) return null;
+  if (isPrintersCollection(path)) return 'only an owner adds printers';
+  if (/^\/api\/v1\/printers\/[^/]+\/?$/.test(path) && ['PUT', 'PATCH', 'DELETE'].includes(m)) return "only an owner changes a printer's settings";
+  if (/^\/api\/v1\/settings\/(restore|reset)(\/|$)/i.test(path)) return 'only an owner restores or resets the farm';
+  return null;
+}
+
+/**
+ * May this person make this request to the engine? Owners always may. Otherwise:
+ *  - adding, changing or removing a printer is for owners (ownerOnlyInEngine);
+ *  - someone with every printer may do the rest; the others:
  *  - a path about one printer needs that printer;
  *  - a printer named in the query or the body needs that printer;
  *  - adding to the queue with no printer (the scheduler would pick any) is pinned
  *    to their one printer, or refused when they have several or none.
  * Returns { ok: true, body? } (body when it was rewritten) or { ok: false, status, error }.
  */
-export function checkEngineRequest(access, { method, path, search, body, isMultipart }) {
-  if (access === ALL) return { ok: true };
+export function checkEngineRequest(access, { method, path, search, body, isMultipart, owner = false }) {
+  if (owner) return { ok: true };
   const m = String(method || 'GET').toUpperCase();
   const write = !['GET', 'HEAD', 'OPTIONS'].includes(m);
   const pid = printerIdFromPath(path);
   const notFound = { ok: false, status: 404, error: 'printer not found' };
-  if (write && isPrintersCollection(path)) return { ok: false, status: 403, error: 'only an owner adds printers' };
-  if (pid !== null) {
-    if (!allows(access, pid)) return notFound;
-    const rest = String(path).split('?')[0].replace(/^\/api\/v1\/printers\/\d+\/?/, '');
-    if (write && rest === '' && ['PUT', 'PATCH', 'DELETE'].includes(m)) {
-      return { ok: false, status: 403, error: "only an owner changes a printer's settings" };
-    }
-  }
+  if (pid !== null && !allows(access, pid)) return notFound;
+  const forOwner = ownerOnlyInEngine(m, String(path || '').split('?')[0]);
+  if (forOwner) return { ok: false, status: 403, error: forOwner };
+  if (access === ALL) return { ok: true };
   for (const id of idsInQuery(search)) if (!allows(access, id)) return notFound;
   if (write && body !== undefined && body !== null) {
     if (Buffer.isBuffer(body)) {

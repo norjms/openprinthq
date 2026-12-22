@@ -171,6 +171,21 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.equal(await rtc.text(), 'dial rtsps://192.0.2.1:322/x: refused');
   });
 
+  test('only an owner changes a printer or sees the totals token', async () => {
+    writes.length = 0;
+    const patch = (who, path) => ask(who, path, { method: 'PATCH', body: JSON.stringify({ name: 'Renamed' }) });
+    for (const [name, who] of viewers()) {
+      for (const p of ['/api/engine/api/v1/printers/1', '/api/engine/api/v1/printers/%31', '/api/engine/api/v1/printers%2F1']) assert.equal((await patch(who, p)).status, 403, `${name}: ${p}`);
+      assert.equal((await ask(who, '/api/engine/api/v1/printers/1', { method: 'DELETE' })).status, 403, name);
+      assert.equal((await ask(who, '/api/engine/api/v1/printers/', { method: 'POST', body: '{}' })).status, 403, name);
+    }
+    assert.deepEqual(writes, [], 'nothing reached the engine');
+    for (const who of [ALL, ONE]) assert.equal((await ask(who, '/api/integration-token')).status, 403);
+    assert.match((await (await ask(OWNER, '/api/integration-token')).json()).token, /^ophq_/);
+    for (const who of [OWNER, controlKey]) assert.equal((await patch(who, '/api/engine/api/v1/printers/1')).status, 200);
+    assert.deepEqual(writes, [{ name: 'Renamed' }, { name: 'Renamed' }]);
+  });
+
   test('a viewer saving settings neither sees nor blanks a credential', async () => {
     writes.length = 0;
     const res = await ask(ALL, '/api/engine/api/v1/settings', { method: 'PATCH', body: JSON.stringify({ currency: 'EUR', ha_token: '', obico_ml_url: 'http://192.0.2.8:3333' }) });
