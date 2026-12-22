@@ -101,8 +101,12 @@ other Workers need that day.
 ```
 demo/publish.sh trial      # at its workers.dev address, for a last look
 demo/publish.sh live       # at demo.openprinthq.com
+demo/publish.sh check      # what a stranger can reach; add an address to check the trial copy
 demo/publish.sh offline    # takes demo.openprinthq.com away in one step; live brings it back
 ```
+
+`check` fetches every file and compares it with the build, looks for anything private, and tries to upload, to act on a
+printer, to push false status and to read or flood suggestions. It exits 1 when something gives.
 
 It runs where the keys are: a Cloudflare token that may edit Workers (`CF_KEY`) and the mailbox's own key
 (`FEED_KEY`), each in a file. The mailbox's key is the only secret that goes to Cloudflare. A leak of it lets someone
