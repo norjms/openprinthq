@@ -51,22 +51,28 @@
 
   function startMjpeg() {
     if (destroyed || live || !engineStream || mjpegOn) return;
+    clearTimeout(mjpegTimer); mjpegTimer = null;
     mjpegOn = true;
   }
-  // Some browsers never fire load for a stream that has not ended, so a first frame is also seen by its size.
+  // The size of the picture says what the events do not. Some browsers never fire load for a stream that has not
+  // ended, and when a playing stream breaks (the engine restarts, a laptop changes networks) Chrome and Safari blank
+  // the picture and fire nothing at all. So this watches for as long as the stream is up: twice without a picture in
+  // a row is a broken one, which goes back to stills at once and opens again after two seconds.
   function watchMjpeg() {
     clearInterval(mjpegWatch);
+    let blank = 0;
     mjpegWatch = setInterval(() => {
       if (!mjpegOn) { clearInterval(mjpegWatch); return; }
-      if (mjpegEl && mjpegEl.naturalWidth > 0) { mjpegLoaded(); clearInterval(mjpegWatch); }
+      if (mjpegEl && mjpegEl.naturalWidth > 0) { blank = 0; if (!mjpegShowing) mjpegLoaded(); return; }
+      if (mjpegShowing && (blank += 1) > 1) mjpegFailed(2000);
     }, 250);
   }
   function mjpegLoaded() { mjpegShowing = true; onframe?.(); }
-  function mjpegFailed() {
+  function mjpegFailed(retryIn = 20000) {
     mjpegShowing = false;
     mjpegOn = false;
     clearTimeout(mjpegTimer);
-    mjpegTimer = setTimeout(() => { mjpegTimer = null; mjpegKey += 1; startMjpeg(); }, 20000);
+    mjpegTimer = setTimeout(() => { mjpegTimer = null; mjpegKey += 1; startMjpeg(); }, retryIn);
   }
   function stopMjpeg() {
     mjpegOn = false;
@@ -75,6 +81,8 @@
     clearInterval(mjpegWatch);
   }
   $effect(() => { if (mjpegOn && mjpegEl) watchMjpeg(); });
+  // A still that fails late, once live pictures are up, says nothing about the camera.
+  function stillFailed() { if (!live && !mjpegShowing) onerror?.(); }
 
   let videoEl;
   let pc = null;
@@ -337,11 +345,11 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <img bind:this={mjpegEl} class="mjpeg {mode}" class:hidden={!mjpegShowing} {alt} {title}
            src={`${engineStreamUrl(basePath, printerId, mjpegFps)}&v=${mjpegKey}`}
-           onload={mjpegLoaded} onerror={mjpegFailed} onclick={onclick} />
+           onload={mjpegLoaded} onerror={() => mjpegFailed()} onclick={onclick} />
     {/key}
   {/if}
   {#if !live && !mjpegShowing}
-    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} {onerror} {onframe} {frameUrl}
+    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} onerror={stillFailed} {onframe} {frameUrl}
                cacheKey={camera && frameUrl ? camera.stream_name : printerId} />
   {/if}
   <!-- A still frame and a live stream look identical, so say which this is.

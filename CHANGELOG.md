@@ -7,7 +7,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Printers with no camera (such as a Prusa on PrusaLink): every page now says so once and stays still. The Cameras
   page, the plate pages and the farm's printer pages no longer ask them for pictures over and over, which made the
   Cameras tile flip between a message and a loading box every 2 seconds. A camera added later appears on its own, and
-  one that stops answering keeps its last picture and comes back by itself. The phone app is told the same (`has_camera`
+  one that stops answering keeps its last picture and comes back by itself, also when its live stream breaks while the
+  page is open (it used to stay on Live with no picture until a reload). The phone app is told the same (`has_camera`
   on its printers, `docs/mobile-api.md`).
 - Printer page control panel: the Bed arrows were reversed. Up now brings the bed closer to the nozzle and down
   moves it away, on every printer. A Bambu printer that is not in Developer Mode now shows a note saying it ignores

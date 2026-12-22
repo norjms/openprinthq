@@ -101,6 +101,25 @@ function route(method, p, q) {
   return null;
 }
 
+// A live MJPEG stream for a test to break: /api/test/stream?id=x plays until /api/test/break?id=x cuts it off, which
+// answers how many times x has been opened.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const streams = new Map();
+function testStream(ap, id, res) {
+  const s = streams.get(id) || streams.set(id, { open: new Set(), opened: 0 }).get(id);
+  if (ap === '/test/break') {
+    for (const r of s.open) r.destroy();
+    return json(res, 200, { opened: s.opened });
+  }
+  s.opened += 1;
+  s.open.add(res);
+  res.writeHead(200, { 'content-type': 'multipart/x-mixed-replace; boundary=frame', 'cache-control': 'no-store' });
+  const frame = () => res.write(Buffer.concat([Buffer.from('--frame\r\nContent-Type: image/png\r\n\r\n'), PIXEL, Buffer.from('\r\n')]));
+  const t = setInterval(frame, 100);
+  res.on('close', () => { clearInterval(t); s.open.delete(res); });
+  return frame();
+}
+
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   let p = u.pathname;
@@ -113,6 +132,7 @@ http.createServer((req, res) => {
   if (BASE && p.startsWith(BASE + '/api/')) p = p.slice(BASE.length);
   if (p.startsWith('/api/')) {
     const ap = p.slice(4);
+    if (ap === '/test/stream' || ap === '/test/break') return testStream(ap, u.searchParams.get('id'), res);
     let r;
     if ((r = ap.match(/^\/engine\/api\/v1\/printers\/(\d+)\/camera\/snapshot$/)) || (r = ap.match(/^\/cameras\/frame\.jpeg$/)) ||
         (r = ap.match(/^\/engine\/api\/v1\/archives\/(\d+)\/thumbnail$/))) {
