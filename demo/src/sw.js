@@ -79,6 +79,13 @@ async function small(req) {
   return t.length < 20000 ? t : null;
 }
 
+/** One of the two pages. Asked for by its folder: Cloudflare sends index.html on to the folder, and a browser refuses a
+ *  page that was sent on. */
+async function page(path) {
+  const r = await fetch(path);
+  return r.redirected ? new Response(r.body, { status: r.status, headers: r.headers }) : r;
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;         // the page's own security policy decides (it allows none)
@@ -88,6 +95,6 @@ self.addEventListener('fetch', (e) => {
   }
   if (e.request.mode === 'navigate') {                      // a page's address: the hub's or the farm's one page
     if (/^\/apps\/(?!farm(\/|$))/.test(url.pathname)) { e.respondWith(Response.redirect('/', 302)); return; }
-    if (!/\.\w{2,5}$/.test(url.pathname)) e.respondWith(fetch(/^\/apps\/farm(\/|$)/.test(url.pathname) ? '/apps/farm/index.html' : '/index.html'));
+    if (!/\.\w{2,5}$/.test(url.pathname)) e.respondWith(page(/^\/apps\/farm(\/|$)/.test(url.pathname) ? '/apps/farm/' : '/'));
   }
 });
