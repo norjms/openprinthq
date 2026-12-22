@@ -18,10 +18,13 @@ export function safeName(v, fallback = null) {
   let s = text(v, 200);
   if (!s) return fallback;
   s = s.split(/[\\/]/).pop();                                             // a path: its last part
-  s = s.replace(/\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b/g, '')                    // an email address
-    .replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b/g, '')                     // an IPv4 address
-    .replace(/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, '')               // a MAC address
-    .replace(/\b(?:[a-z0-9-]+\.)+(?:lan|local|home|internal|org|net|com|us|io)\b/gi, (h) => h.split('.')[0]); // a host name: its first part
+  const L = '(?<![A-Za-z0-9])', R = '(?![A-Za-z0-9])', all = (r, f = 'gi') => new RegExp(L + r + R, f); // an underscore ends a word too
+  s = s.replace(all('[A-Za-z0-9.+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+'), '')                     // an email address
+    .replace(all('\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?'), '')                                         // an IPv4 address
+    .replace(all('([0-9a-f]{2}[:-]){5}[0-9a-f]{2}'), '')                                          // a MAC address
+    .replace(all('[0-9a-f]{0,4}(:[0-9a-f]{0,4}){3,7}'), '')                                       // an IPv6 address
+    .replace(all('(?=(?:[A-Z]*\\d){8})\\d{2}[0-9A-Z]{13}'), '')                   // a printer's serial number
+    .replace(all('([a-z0-9-]+\\.)+(lan|local|home|internal|arpa|org|net|com|us|io|dev|app|me|co|cloud|xyz|info|biz)'), (h) => h.split('.')[0]); // a host name: its first part
   s = s.replace(/\.(gcode\.3mf|3mf|gcode|bgcode|stl|step)$/i, '').replace(/\s+/g, ' ').trim();
   return s.slice(0, 120) || fallback;
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,18 +47,18 @@ test('only listed printers are read, only clean fields are sent, and it only eve
 test('no camera is asked for while the switch is off or nobody watches', async () => {
   const w = world(); await w.watch(); await w.feeder.round(); w.now += CAM_MS; await w.feeder.round();
   assert.ok(!w.asked.some((p) => p.includes('camera')));
-  w.now += 100_000; await w.feeder.round(); w.box.turn(true, []); w.now += CAM_MS;
+  w.now += 100_000; await w.feeder.round(); w.box.turn({ all: true }); w.now += CAM_MS;
   assert.equal(await w.feeder.round(), REST_MS);
   assert.ok(!w.asked.some((p) => p.includes('frame.jpeg')), 'nobody is watching');
 });
 test('stills go out while someone watches, and turning the switch off removes them', async () => {
-  const w = world(); w.box.turn(true, []); await w.watch(); await w.feeder.round();
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round();
   w.now += 5000; assert.equal(await w.feeder.round(), LOOK_MS); assert.equal(await w.cam(), 200);
   assert.ok(w.asked.includes('/api/cameras/frame.jpeg?src=p7'), "the printer's own camera, not an added one");
-  w.box.turn(false, []); await w.feeder.round(); assert.equal(await w.cam(), 404); assert.equal(w.feeder.frames.size, 0);
-  w.box.turn(true, [1]); w.now += CAM_MS; await w.feeder.round(); assert.equal(await w.cam(), 404, 'this camera alone is off');
+  w.box.turn({ all: false }); await w.feeder.round(); assert.equal(await w.cam(), 404); assert.equal(w.feeder.frames.size, 0);
+  w.box.turn({ all: true }); w.box.turn({ camera: 1, on: false }); w.now += CAM_MS; await w.feeder.round(); assert.equal(await w.cam(), 404, 'this camera alone is off');
 });
-test("a switch that cannot be read means cameras off", () => { const w = world(); w.box.turn(true, []); writeFileSync(join(w.dir, 'switch.json'), '{oops'); assert.equal(w.box.cameras(), false); });
+test("a switch that cannot be read means cameras off", () => { const w = world(); w.box.turn({ all: true }); assert.equal(new Box(w.dir).cameras(), true); writeFileSync(join(w.dir, 'switch.json'), '{oops'); assert.equal(new Box(w.dir).cameras(), false); });
 test("the print's picture is sent once for each print, and leaves with it", async () => {
   const w = world(); await w.feeder.round(); assert.equal(await w.cam('pic/1'), 200);
   w.now += 20_000; await w.feeder.round(); assert.ok(!('pic/1' in w.sent.at(-1)[1].pictures));
@@ -78,9 +79,42 @@ test('suggestions are on disk at home before the mailbox forgets them, and nothi
 test('a bad id from the mailbox never becomes a file name', () => { const w = world(); assert.equal(w.box.keep({ id: '../../etc/x', text: 'hello', kind: 'problem' }), false); assert.deepEqual(readdirSync(join(w.dir, 'suggestions')), []); });
 test('the switch page changes nothing for a page from elsewhere', async () => {
   const w = world(), s = switchPage(w.feeder, w.box); await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
-  const at = `http://127.0.0.1:${s.address().port}`, on = (h) => fetch(at + '/switch', { method: 'POST', headers: h, body: '{"cameras":true,"off":[]}' }).then((r) => r.status);
+  const at = `http://127.0.0.1:${s.address().port}`, on = (h) => fetch(at + '/switch', { method: 'POST', headers: h, body: '{"all":true}' }).then((r) => r.status);
   assert.equal(await on({ 'content-type': 'application/json', origin: 'https://evil.example' }), 403);
   assert.equal(await on({ 'content-type': 'text/plain', origin: at }), 403); assert.equal(w.box.cameras(), false);
   assert.equal(await on({ 'content-type': 'application/json', origin: at }), 200); assert.equal(w.box.cameras(), true);
+  const raw = (host, body) => new Promise((ok) => { const r = http.request({ port: s.address().port, host: '127.0.0.1', path: body ? '/switch' : '/state', method: body ? 'POST' : 'GET', headers: { host, origin: `http://${host}`, 'content-type': 'application/json' } }, (x) => { x.resume(); ok(x.statusCode); }); r.end(body); });
+  assert.equal(await raw('evil.example:8790', '{"all":false}'), 403, 'a name that is made to lead here'); assert.equal(await raw('evil.example:8790'), 403);
+  assert.equal(await raw('192.168.1.5:8790'), 200); assert.equal(w.box.cameras(), true);
   s.close();
+});
+
+test('off takes the picture down at once, for one camera too, even when the farm does not answer', async () => {
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round(); w.now += CAM_MS; await w.feeder.round(); assert.equal(await w.cam(), 200);
+  w.feeder.farm = async () => { throw new Error('the farm is away'); };
+  w.box.turn({ camera: 1, on: false }); await w.feeder.switched();
+  assert.equal(await w.cam(), 404);
+  assert.deepEqual((await (await w.watch()).json()).state.cams, []);
+});
+test('off is tried again when the mailbox does not answer', async () => {
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round(); w.now += CAM_MS; await w.feeder.round();
+  const relay = w.feeder.relay; w.feeder.relay = async () => { throw new Error('no line'); };
+  w.box.turn({ all: false }); await assert.rejects(w.feeder.switched()); assert.equal(await w.cam(), 200);
+  w.feeder.relay = relay; w.now += 1000; w.feeder.farm = async () => new Response('{}', { status: 500 }); w.feeder.listAt = 0;
+  await assert.rejects(w.feeder.round(), /the farm/); assert.equal(await w.cam(), 404);
+});
+test('a camera switched off while its picture is on the way is not sent', async () => {
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round(); w.now += CAM_MS;
+  const farm = w.feeder.farm; w.feeder.farm = async (p) => { if (p.includes('frame.jpeg')) w.box.turn({ camera: 1, on: false }); return farm(p); };
+  await w.feeder.round(); assert.equal(await w.cam(), 404); assert.equal(w.sent.at(-1)[1].pictures['cam/1'], null);
+});
+test('off holds when the disk is full', () => { const w = world(); w.box.turn({ all: true }); w.box.write = () => { throw new Error('ENOSPC'); }; w.box.turn({ all: false }); assert.equal(w.box.cameras(), false); assert.equal(new Box(w.dir).cameras(), false); });
+test('a mailbox gone bad cannot fill the disk', async () => {
+  const w = world(), many = Array.from({ length: 5000 }, () => ({ id: crypto.randomUUID(), kind: 'suggestion', text: 'hello there', page: '/' }));
+  w.feeder.relay = async (p) => (p === '/feed/held' ? Response.json({ suggestions: many.splice(0, 3000) }) : Response.json({ ok: true, held: 9 }));
+  await w.feeder.round(); assert.equal(readdirSync(join(w.dir, 'suggestions')).length, 50);
+  w.feeder.relay = async (p) => (p === '/feed/held' ? new Response('x'.repeat(2_000_000)) : Response.json({ ok: true, held: 9 }));
+  w.now += 20_000; await assert.rejects(w.feeder.round(), /too much/);
+  w.box.waiting = () => Array(1000); assert.equal(w.box.keep({ id: crypto.randomUUID(), kind: 'problem', text: 'one more', page: '/' }), false);
+  const before = readdirSync(join(w.dir, 'suggestions')).length; w.box.keep({ id: crypto.randomUUID(), kind: 'nonsense', text: 'x' }); assert.equal(readdirSync(join(w.dir, 'suggestions')).length, before);
 });

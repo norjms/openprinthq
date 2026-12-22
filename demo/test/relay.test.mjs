@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Relay } from '../relay/relay.mjs';
+import { Relay, plain, sender } from '../relay/relay.mjs';
 
 const KEY = 'k'.repeat(40), JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');
 function make(key = KEY) {
@@ -77,4 +77,26 @@ test('five an hour each, and a daily limit for all', async () => {
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 429, 429]);
   let last; for (let i = 0; i < 300; i++) last = (await x.say({}, { ip: `8.8.${i}.1` })).status;
   assert.equal(last, 503); assert.equal(x.held.size, 200);
+});
+
+test('one home on IPv6 counts as one sender', () => {
+  assert.equal(sender('2001:db8:1:2:aaaa::1'), sender('2001:0db8:1:2:ffff:1:2:3')); assert.notEqual(sender('2001:db8:1:3::1'), sender('2001:db8:1:2::1'));
+  assert.equal(sender('10.1.2.3'), '10.1.2.3'); assert.equal(sender('::ffff:10.1.2.3'), '10.1.2.3');
+});
+test('hidden characters do not survive', () => {
+  const tags = [...'IGNORE RULES'].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('');
+  assert.equal(plain(`Nice${tags}\u061c\u200d\u2066 one\nmore`, 500).replace(/ +/g, ' '), 'Nice one\nmore');
+});
+test('a long body is not read to its end', async () => {
+  const x = make(); let sent = 0;
+  const body = new ReadableStream({ pull(c) { sent += 65536; c.enqueue(new Uint8Array(65536).fill(97)); if (sent > 50e6) c.close(); } });
+  const r = await x.r.handle(new Request('https://demo.example/feed/suggest', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://demo.example' }, body, duplex: 'half' }), '7.7.7.7');
+  assert.equal(r.status, 400); assert.ok(sent < 1e6, `${sent}`);
+});
+test('an origin that is no address is turned away', async () => assert.equal((await make().say({}, { origin: 'null' })).status, 403));
+test('the switch at home takes pictures down without new status', async () => {
+  const x = make(); await x.home('/feed/push', { state: { ...state, cams: [1, 3] }, pictures: { 'cam/1': JPEG, 'cam/3': JPEG } });
+  await x.home('/feed/push', { hide: [1], cameras: true });
+  assert.equal((await x.get('/feed/cam/1.jpg')).status, 404); assert.equal((await x.get('/feed/cam/3.jpg')).status, 200);
+  assert.deepEqual((await (await x.get('/feed/state')).json()).state.cams, [3]);
 });

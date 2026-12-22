@@ -5,6 +5,7 @@
 //   RELAY_URL       https://demo.openprinthq.com       RELAY_KEY_FILE  the mailbox's key
 //   PRINTERS        H2D=1,MK4S=2,...  the farm's name for a printer = its number in the demo; no other is ever sent
 //   DATA_DIR        /data             PORT  8790, the camera switch, for the home network only
+//   SWITCH_HOSTS    names the switch page may be opened by, besides an IP address or localhost
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -26,16 +27,37 @@ export function readMap(s) {
   return m;
 }
 
+/** An answer's text, up to a length: the mailbox is on the internet. */
+async function limited(r, max) {
+  const parts = []; let n = 0;
+  for await (const c of r.body || []) { n += c.length; if (n > max) throw new Error('the mailbox answered too much'); parts.push(c); }
+  return Buffer.concat(parts).toString('utf8');
+}
+
 export class Feeder {
   /** farm(path) -> Response; relay(path, body) -> Response; box: suggestions and the switch; shrink: {frame(buf), picture(buf)} -> Buffer or null */
   constructor({ farm, relay, box, shrink, printers, clock = Date.now, log = console.log }) {
-    Object.assign(this, { farm, relay, box, shrink, map: printers, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), last: null, trouble: null });
+    Object.assign(this, { farm, relay, box, shrink, map: printers, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), turns: 0, hidden: true, trouble: null });
   }
   async json(path) { const r = await this.farm(path); if (!r.ok) throw new Error(`the farm answered ${r.status} to ${path.split('?')[0]}`); return r.json(); }
+
+  /** The switch was used: pictures of cameras that are off leave the mailbox now, before and whatever the farm does. */
+  async switched() {
+    this.turns += 1; this.hidden = false;
+    for (const n of this.frames.keys()) if (!this.box.camera(n)) this.frames.delete(n);
+    await this.hide();
+  }
+  async hide() {
+    const off = [...this.map.values()].filter((n) => !this.box.camera(n));
+    const r = await this.relay('/feed/push', { hide: off, cameras: this.box.cameras() });
+    if (!r.ok) throw new Error(`the mailbox answered ${r.status}`);
+    this.hidden = true;
+  }
 
   /** One round: read, clean, drop off. Answers how long to wait for the next one. */
   async round() {
     const now = this.clock();
+    if (!this.hidden) await this.hide();
     if (now - this.listAt > SPOOLS_MS || !this.list.length) {
       const all = await this.json(`${E}/printers/`);       // only id and name are used
       this.list = all.map((p) => ({ id: p.id, n: this.map.get(String(p.name || '').trim().toLowerCase()) })).filter((p) => p.n);
@@ -51,20 +73,20 @@ export class Feeder {
     if (now - this.spoolsAt > SPOOLS_MS) { this.spools = await this.loaded(numberOf).catch((e) => { this.note(e); return this.spools; }); this.spoolsAt = now; }
     if (now - this.statsAt > STATS_MS) { this.stats = cleanStats(await this.json(`${E}/archives/stats`).catch((e) => { this.note(e); return null; }), numberOf); this.statsAt = now; }
 
-    const on = this.box.cameras(), pictures = {};
-    if (!on) { this.frames.clear(); this.framesAt = 0; }
-    else if (this.watched && now - this.framesAt >= CAM_MS) { await this.look(now); this.framesAt = now; for (const [n, f] of this.frames) if (f.at === now) pictures[`cam/${n}`] = f.bytes.toString('base64'); }
-    for (const [n, f] of this.frames) if (now - f.at > STALE_FRAME) this.frames.delete(n);
+    const pictures = {};
     for (const n of this.covers.keys()) if (!busy.has(n)) { this.covers.delete(n); pictures[`pic/${n}`] = null; }
     for (const [n, b] of busy) await this.cover(n, b, pictures);
+    if (this.watched && this.box.cameras() && now - this.framesAt >= CAM_MS) { await this.look(now); this.framesAt = now; }
 
-    const state = { status, spools: this.spools, stats: this.stats, cameras: on, cams: on ? [...this.frames.keys()].sort() : [], pics: [...this.covers].filter(([, c]) => c.bytes).map(([n]) => n).sort() };
-    // Look again: the switch may have been used while pictures were being fetched.
-    if (on && !this.box.cameras()) { state.cameras = false; state.cams = []; this.frames.clear(); for (const k of Object.keys(pictures)) if (k.startsWith('cam/')) delete pictures[k]; }
-    this.last = state;
+    // From here to the push nothing waits, so what is off now is what is left out.
+    const on = this.box.cameras(), turns = this.turns;
+    for (const [n, f] of this.frames) if (!this.box.camera(n) || now - f.at > STALE_FRAME) this.frames.delete(n);
+    for (const n of this.map.values()) { const f = this.frames.get(n); if (!f) pictures[`cam/${n}`] = null; else if (f.at === now) pictures[`cam/${n}`] = f.bytes.toString('base64'); }
+    const state = { status, spools: this.spools, stats: this.stats, cameras: on, cams: [...this.frames.keys()].sort(), pics: [...this.covers].filter(([, c]) => c.bytes).map(([n]) => n).sort() };
     const r = await this.relay('/feed/push', { state, pictures });
     if (!r.ok) throw new Error(`the mailbox answered ${r.status}`);
-    const a = await r.json();
+    if (this.turns !== turns) await this.hide();           // switched while this was on its way: take it down again
+    const a = JSON.parse(await limited(r, 20_000));
     this.watched = a.watched === true; this.have = new Set(Array.isArray(a.have) ? a.have.map(String) : []);
     if (a.held > 0) await this.collect();
     this.trouble = null;
@@ -84,11 +106,11 @@ export class Feeder {
     const { streams = [] } = await this.json('/api/cameras').catch((e) => { this.note(e); return {}; });
     await Promise.all(this.list.map(async ({ id, n }) => {
       if (!this.box.camera(n)) { this.frames.delete(n); return; }
-      const c = streams.find((s) => s.printer_id === id && s.enabled && s.kind === 'builtin') || streams.find((s) => s.printer_id === id && s.enabled && s.kind === 'engine');
+      const c = streams.find((s) => s.printer_id === id && s.enabled && s.kind === 'builtin'); // never a camera added by hand, which may look at the room
       if (!c) return;
       const r = await this.farm(`/api/cameras/frame.jpeg?src=${encodeURIComponent(c.stream_name)}`).catch(() => null);
       const bytes = r?.ok ? bareJpeg(await this.shrink.frame(Buffer.from(await r.arrayBuffer())).catch(() => null) || Buffer.alloc(0)) : null;
-      if (bytes) this.frames.set(n, { at: now, bytes });
+      if (bytes && this.box.camera(n)) this.frames.set(n, { at: now, bytes });
     }));
   }
 
@@ -108,7 +130,7 @@ export class Feeder {
   async collect() {
     const r = await this.relay('/feed/held', {});
     if (!r.ok) throw new Error(`the mailbox answered ${r.status}`);
-    const got = (await r.json()).suggestions || [], ids = got.filter((s) => this.box.keep(s)).map((s) => s.id);
+    const all = JSON.parse(await limited(r, 1_000_000)).suggestions, got = Array.isArray(all) ? all.slice(0, 50) : [], ids = got.filter((s) => this.box.keep(s)).map((s) => s.id);
     if (ids.length) { await this.relay('/feed/picked-up', { ids }); this.log(`${ids.length} suggestion(s) picked up`); }
   }
 
@@ -145,7 +167,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     relay: (path, body) => fetch(relayUrl + path, { method: 'POST', headers: { authorization: `Bearer ${relayKey}`, 'content-type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20_000) }),
     box, shrink: await shrinker(), printers: readMap(env.PRINTERS)
   });
-  switchPage(f, box).listen(Number(env.PORT || 8790), () => console.log('The camera switch is up.'));
+  f.hidden = false;                                        // first of all, the mailbox gets to know how the switch stands
+  switchPage(f, box, (env.SWITCH_HOSTS || '').split(',')).listen(Number(env.PORT || 8790), () => console.log('The camera switch is up.'));
   const stop = new AbortController();
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { stop.abort(); process.exit(0); });
   await f.run(stop.signal);

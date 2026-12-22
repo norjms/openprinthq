@@ -48,12 +48,15 @@ and the status after 90; the demo then shows a recorded status and a plain "came
 only while someone is watching, made smaller and drawn again from their pixels, so no metadata is left.
 
 **The camera switch** is the home program's page on the home network, port 8790. It shows exactly what visitors can
-see, turns all cameras off at once, or one at a time. Cameras start off, and are off when the switch cannot be read.
+see, turns all cameras off at once, or one at a time. Off takes the pictures out of the mailbox at that moment, even
+when the farm or the disk at home is in trouble. Cameras start off, and are off when the switch cannot be read. The
+page opens by IP address, or by a name listed in `SWITCH_HOSTS`. Only a printer's own camera is ever used, never one
+added by hand, which may look at the room.
 
 ## Suggestions
 
 The **Suggest** button is on every page. A visitor chooses suggestion, question or problem and writes; the email field
-shows when they want an answer. The mailbox checks length and kind, allows five an hour from one address and 200 a
+shows when they want an answer. The mailbox checks length and kind, allows five an hour from one home and 200 a
 day, and keeps the text as plain text. It is not shown to anyone else, and the four-hour reset does not touch it. The
 home program writes each one to its own disk, then has the mailbox delete it.
 

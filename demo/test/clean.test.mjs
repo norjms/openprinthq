@@ -37,6 +37,9 @@ test('names lose paths, addresses and host names', () => {
   assert.equal(safeName('C:\\Users\\me\\Clip.gcode.3mf'), 'Clip');
   assert.equal(safeName('u1.lan.example.org'), 'u1');
   assert.equal(safeName('for me@example.com 10.1.2.3 bracket'), 'for bracket');
+  assert.equal(safeName('job_192.168.1.50_x'), 'job__x'); assert.equal(safeName('a_AA:BB:CC:DD:EE:FF_b'), 'a__b'); assert.equal(safeName('fe80::1:2:3 x'), 'x');
+  assert.equal(safeName('part_0948AB123456789_v2'), 'part__v2'); assert.equal(safeName('hub.example.dev'), 'hub');
+  for (const ok of ['Raizer_BL', 'Gift box 2:1 scale', 'Clip v1.2.3', 'M3x12 (x4)', 'Bracket 100-200']) assert.equal(safeName(ok), ok);
   assert.equal(safeName('', 'Print'), 'Print');
   assert.deepEqual(cleanPrinter({ id: 9, name: 'u1.lan.example.org', serial_number: 'S', ip_address: '10.0.0.1', model: 'U1', connection_type: 'klipper' }, 4), { n: 4, name: 'U1', model: 'U1', connection_type: 'klipper', nozzle_count: 1 });
 });

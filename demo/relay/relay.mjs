@@ -17,9 +17,34 @@ async function sameKey(given, want) {
   for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
   return d === 0;
 }
+/** What was sent, or null when it is longer than max: it stops reading there. */
+async function read(req, max) {
+  if (Number(req.headers.get('content-length') || 0) > max) return null;
+  if (!req.body) return '';
+  const parts = [], from = req.body.getReader();
+  for (let n = 0; ;) {
+    const { done, value } = await from.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { await from.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0;
+  for (const p of parts) { all.set(p, i); i += p.length; }
+  return new TextDecoder().decode(all);
+}
+/** Who a sender counts as: an IPv4 address, or the /64 an IPv6 address is in, since one home has all of that. */
+export function sender(ip) {
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.toLowerCase().split('%')[0].split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : [];
+  if (/\./.test(ip)) return ip.split(':').pop();
+  const all = b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r];
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':');
+}
+const hostOf = (v) => { try { return new URL(v).host; } catch { return null; } };
 const isPicture = (b) => (b[0] === 0xff && b[1] === 0xd8) || (String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP');
 /** One line or several of plain text: no control characters, no invisible or direction-changing ones, trimmed. */
-export const plain = (v, max) => (typeof v === 'string' ? v.normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, ' ').trim().slice(0, max) : '');
+export const plain = (v, max) => (typeof v === 'string' ? v.normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, (c) => (c === '\n' ? c : ' ')).trim().slice(0, max) : '');
 
 /** A suggestion as it is kept, or why it is not: {ok: {...}} | {error} | {drop: true} (a robot; it is told all is well). */
 export function checkSuggestion(b) {
@@ -60,10 +85,16 @@ export class Relay {
     if (!/^\/feed\/(push|held|picked-up)$/.test(path) || req.method !== 'POST') return out({ error: 'not found' }, 404);
     if (!await sameKey((req.headers.get('authorization') || '').replace(/^Bearer /, ''), this.key)) return out({ error: 'no' }, 401);
     if (path === '/feed/held') return out({ suggestions: (await this.store.list()).slice(0, 50) });
-    const text = await req.text();
-    if (text.length > MAX_PUSH) return out({ error: 'too big' }, 413);
+    const text = await read(req, MAX_PUSH);
+    if (text === null) return out({ error: 'too big' }, 413);
     let b; try { b = JSON.parse(text); } catch { return out({ error: 'not JSON' }, 400); }
     if (path === '/feed/picked-up') { for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 50)) await this.store.delete(String(id)); return out({ ok: true }); }
+    if (b.hide) {                                          // the camera switch at home: these pictures go now, whatever else is late
+      const gone = (Array.isArray(b.hide) ? b.hide : []).map(Number);
+      for (const n of gone) this.pictures.delete(`cam/${n}`);
+      if (this.state) this.state = { ...this.state, cams: (this.state.cams || []).filter((n) => !gone.includes(n)), cameras: b.cameras === true };
+      return out({ ok: true });
+    }
     this.state = b.state && typeof b.state === 'object' ? b.state : null; this.at = now;
     if (!this.state?.cameras) for (const k of this.pictures.keys()) if (k.startsWith('cam/')) this.pictures.delete(k);
     for (const [k, v] of Object.entries(b.pictures || {})) {
@@ -78,15 +109,15 @@ export class Relay {
   async suggest(req, ip, now) {
     if (!/^application\/json\b/.test(req.headers.get('content-type') || '')) return out({ error: 'That could not be read.' }, 415);
     const from = req.headers.get('origin');
-    if (!from || new URL(from).host !== (req.headers.get('x-demo-host') || new URL(req.url).host)) return out({ error: 'Please use the form in the demo.' }, 403);
+    if (!from || hostOf(from) !== (req.headers.get('x-demo-host') || new URL(req.url).host)) return out({ error: 'Please use the form in the demo.' }, 403);
     const hour = Math.floor(now / 3600e3), day = Math.floor(now / 86400e3);
     if (hour !== this.hour) { this.hour = hour; this.senders.clear(); }
     if (day !== this.day) { this.day = day; this.today = 0; }
-    const n = (this.senders.get(ip) || 0) + 1;
-    if (this.senders.size < 5000) this.senders.set(ip, n);
+    const who = sender(ip), n = (this.senders.get(who) || 0) + 1;
+    if (this.senders.size < 5000 || this.senders.has(who)) this.senders.set(who, n);
     if (n > PER_HOUR_EACH) return out({ error: 'That is a lot of suggestions at once. Please try again in an hour.' }, 429);
-    const text = await req.text();
-    let b = null; try { b = text.length < 12000 ? JSON.parse(text) : null; } catch { /* below */ }
+    const text = await read(req, 12_000);
+    let b = null; try { b = JSON.parse(text); } catch { /* below */ }
     const r = checkSuggestion(b);
     if (r.error) return out({ error: r.error }, 400);
     if (r.drop) return out({ ok: true });
