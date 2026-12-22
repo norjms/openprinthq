@@ -123,11 +123,12 @@ export class Feeder {
   }
 }
 
-/** Shrunk and drawn again from its pixels, so nothing but the picture is left. */
+/** Shrunk and drawn again from its pixels, so nothing but the picture is left. 720 wide on purpose: the makers' small
+ *  code stickers inside a printer can no longer be read from it. */
 export async function shrinker() {
   const sharp = (await import('sharp')).default;
   return {
-    frame: (b) => sharp(b).rotate().resize({ width: 960, height: 960, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 68 }).toBuffer(),
+    frame: (b) => sharp(b).rotate().resize({ width: 720, height: 720, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 74 }).toBuffer(),
     picture: (b) => sharp(b).resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer()
   };
 }
