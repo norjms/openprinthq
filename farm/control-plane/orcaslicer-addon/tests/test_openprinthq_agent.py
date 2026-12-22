@@ -636,7 +636,8 @@ class AgentTests(ServerCase):
         self.assertEqual(pushes[0]["bed_target_temper"], 55.0)
         self.assertEqual(pushes[0]["mc_percent"], 32)
         self.assertEqual(a._family, "bambu")
-        self.assertEqual(Eng.calls[0][:2], ("GET", "/printers/"))
+        # The project list is read on its own thread and can get there first.
+        self.assertEqual(next(c[:2] for c in Eng.calls if c[1] != "/projects/"), ("GET", "/printers/"))
 
     def test_connect_falls_back_to_unique_name_match(self):
         a = self.agent("Original Prusa MK3S 0.6")
