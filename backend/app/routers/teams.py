@@ -173,6 +173,8 @@ def set_member(user_id: int, body: MemberIn, db: Session = Depends(get_db), p: P
         dropped = [x for x in old[1] if x not in m.effective_perms]
         event(db, "team", f"{u.label}: permissions" + (f" +{','.join(added)}" if added else "")
               + (f" -{','.join(dropped)}" if dropped else ""), actor=p.actor)
+    if "farm_queue" not in m.effective_perms:
+        _close_shared_desktop(db, u, p.actor)
     _push_printers(db)
     db.commit()
     return _member_view(m, u)
@@ -616,6 +618,26 @@ def orcaslicer_access(db: Session = Depends(get_db), p: Principal = Depends(need
             "desktops": desktops}
 
 
+def _shared_desktop() -> bool:
+    """One OrcaSlicer desktop for everyone: it sends to the farm with one key, whoever is at it."""
+    return (settings().orcaslicer_desktops or "").strip() != "per-person"
+
+
+def _close_shared_desktop(db: Session, u: User, actor: str):
+    """Someone who may no longer send work to the farm leaves the shared OrcaSlicer desktop, which would."""
+    group, ld = _orcaslicer()
+    if not group or not _shared_desktop() or u.platform_admin or not u.email:
+        return
+    try:
+        login = ld.user_by_email(u.email)
+        if login and group in {g.get("displayName") for g in login.get("groups") or []}:
+            ld.remove_from_group(login["id"], group)
+            event(db, "team", f"{u.label}: {ORCA} off (they may not send work to the farm)", actor=actor)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        raise HTTPException(502, _directory_error(e))
+
+
 class OrcaIn(BaseModel):
     allowed: bool
 
@@ -639,6 +661,11 @@ def set_orcaslicer_access(user_id: int, body: OrcaIn, db: Session = Depends(get_
         login = ld.user_by_email(u.email)
         if not login:
             raise HTTPException(400, f"{u.label} has no login in the hub's user directory")
+        if body.allowed and _shared_desktop():
+            m = tsvc.membership(db, p.team_id, u.id)
+            if m and "farm_queue" not in m.effective_perms:
+                raise HTTPException(400, f"Everyone who opens {ORCA} on this hub can send jobs, so {u.label} first needs the "
+                                         "permission to send work to the print farm")
         has = group in {g.get("displayName") for g in login.get("groups") or []}
         if body.allowed and not has:
             ld.add_to_group(login["id"], group)

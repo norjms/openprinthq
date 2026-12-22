@@ -50,7 +50,7 @@ def test_me_and_scopes_by_permission_name():
     c = _client()
     raw = _key(["farm"])
     d = c.get("/api/mobile/v1/me", headers=H(raw)).json()
-    assert d["api"] == 1 and set(d["perms"]) == {"view", "farm"} and d["relay"] == []
+    assert d["api"] == 1 and set(d["perms"]) == {"view", "farm_queue", "farm_control", "farm"} and d["relay"] == []
     # farm only: can't push products live
     assert c.post("/api/mobile/v1/products/1/live", json={"live": True}, headers=H(raw)).status_code == 403
 

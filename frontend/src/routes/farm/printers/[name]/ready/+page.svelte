@@ -75,7 +75,7 @@
         {#if waiting.length}
           <ul class="flex flex-col gap-1">{#each waiting as j (j.id)}<li>{j.name || `Job ${j.id}`}{#if j.material} <span class="muted">· {j.material}</span>{/if}</li>{/each}</ul>
         {:else}<p class="muted">No jobs are queued for {name} right now.</p>{/if}
-        {#if !ready && !printing && online && can('farm')}
+        {#if !ready && !printing && online && can('farm_control')}
           <button class="btn primary mt-4" disabled={busy} onclick={go}>{check ? 'Plate is clear: pass' : 'Plate is clear: set ready'}</button>
           <p class="text-xs muted mt-2">Set it ready only when the plate is empty: the next job starts on it.</p>
         {/if}

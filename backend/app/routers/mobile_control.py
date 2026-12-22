@@ -336,7 +336,7 @@ class HideIn(BaseModel):
 
 
 @router.post("/printers/{name}/hide-error")
-def printer_hide_error(name: str, body: HideIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_hide_error(name: str, body: HideIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """A nuisance code: never an error again, for this printer or (all_printers) every printer."""
     printer_access.require(db, p, name)
     from ..services import printer_status
@@ -357,7 +357,7 @@ def printer_errors_hidden(db: Session = Depends(get_db), p: Principal = Depends(
 
 
 @router.delete("/printer-errors/hidden/{code}")
-def printer_errors_unhide(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_errors_unhide(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..services import printer_status
     gone = printer_status.unhide(db, code)
     db.commit()
@@ -779,7 +779,7 @@ class NozzleIn(BaseModel):
 
 @router.put("/printers/{name}/nozzles/{extruder_index}")
 def printer_nozzle_put(name: str, extruder_index: int, body: NozzleIn, db: Session = Depends(get_db),
-                       p: Principal = Depends(need("farm"))):
+                       p: Principal = Depends(need("farm_control"))):
     printer_access.require(db, p, name)
     f, pid = _pid(name)
     try:
@@ -793,7 +793,7 @@ def printer_nozzle_put(name: str, extruder_index: int, body: NozzleIn, db: Sessi
 
 
 @router.delete("/printers/{name}/nozzles/{extruder_index}")
-def printer_nozzle_delete(name: str, extruder_index: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_nozzle_delete(name: str, extruder_index: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     printer_access.require(db, p, name)
     f, pid = _pid(name)
     try:
@@ -824,7 +824,7 @@ class PathsIn(BaseModel):
 
 
 @router.put("/printers/{name}/filament-paths")
-def printer_paths_put(name: str, body: PathsIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_paths_put(name: str, body: PathsIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """track_switch_mode auto | installed | absent; slots replaces the hand-set paths ([] clears, leave out to keep)."""
     printer_access.require(db, p, name)
     f, pid = _pid(name)
@@ -1168,7 +1168,7 @@ class PlateSetIn(BaseModel):
 
 
 @router.put("/printers/{name}/plate")
-def printer_plate_set(name: str, body: PlateSetIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_plate_set(name: str, body: PlateSetIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Record a plate swap: updates the farm's plate check and the Bambu marker detection, and logs maintenance."""
     printer_access.require(db, p, name)
     from ..jobs import enqueue
@@ -1191,7 +1191,7 @@ class ServiceIn(BaseModel):
 
 
 @router.post("/printers/{name}/service")
-def printer_service(name: str, body: ServiceIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_service(name: str, body: ServiceIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Out of service (no new jobs; a running print carries on) or back in service."""
     printer_access.require(db, p, name)
     try:
@@ -1238,7 +1238,7 @@ class PrintNowIn(BaseModel):
 
 
 @router.post("/products/{product_id}/print")
-def product_print_now(product_id: int, body: PrintNowIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def product_print_now(product_id: int, body: PrintNowIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     from ..models import PrinterProfile
     from ..services import farm
     m = _product_model(db, product_id)
@@ -1341,7 +1341,7 @@ def _alarm_label(a: dict) -> str:
 
 
 @router.post("/alarms/{alarm_id}/ack")
-def alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     _my_alarm(db, p, alarm_id)
     try:
         out = _farm().ack_alarm(alarm_id, _actor(p))
@@ -1353,7 +1353,7 @@ def alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depen
 
 
 @router.post("/printers/{name}/alarms/ack")
-def printer_alarms_ack(name: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_alarms_ack(name: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     printer_access.require(db, p, name)
     try:
         out = _farm().ack_printer_alarms(name, _actor(p))
@@ -1365,7 +1365,7 @@ def printer_alarms_ack(name: str, db: Session = Depends(get_db), p: Principal = 
 
 
 @router.post("/alarms/{alarm_id}/dismiss")
-def alarm_dismiss(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def alarm_dismiss(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Take the alarm off the active list now. If the printer clears it and reports it again, it shows again."""
     a = _my_alarm(db, p, alarm_id)
     try:
@@ -1378,7 +1378,7 @@ def alarm_dismiss(alarm_id: int, db: Session = Depends(get_db), p: Principal = D
 
 
 @router.post("/alarms/{alarm_id}/suppress")
-def alarm_suppress(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def alarm_suppress(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """No more alerts for this alarm's code on its printer (no alarm, no notification); dismisses this one."""
     a = _my_alarm(db, p, alarm_id)
     try:
@@ -1403,7 +1403,7 @@ def alarm_suppressions(printer: str | None = None, db: Session = Depends(get_db)
 
 
 @router.delete("/alarm-suppressions/{suppression_id}")
-def alarm_unsuppress(suppression_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def alarm_unsuppress(suppression_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Alert about that code again."""
     try:
         mine = printer_access.visible_items(db, p, _farm().alarm_suppressions())

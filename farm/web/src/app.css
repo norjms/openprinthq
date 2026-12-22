@@ -296,3 +296,14 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
 }
 [data-tip]:disabled::after,
 [data-tip]:disabled::before { display: none; }
+
+/* ---- what a person may do ($lib/rights.js): <html> carries may-not-* for what their role on this farm leaves out ---- */
+[data-lacks] { display: none !important; }
+html.may-not-queue [data-needs='queue'] { display: none !important; }
+html.may-not-queue [data-lacks='queue'] { display: revert !important; }
+html.may-not-control [data-needs='control'] { display: none !important; }
+html.may-not-control [data-lacks='control'] { display: revert !important; }
+html.may-not-spools [data-needs='spools'] { display: none !important; }
+html.may-not-spools [data-lacks='spools'] { display: revert !important; }
+html.may-not-owner [data-needs='owner'] { display: none !important; }
+html.may-not-owner [data-lacks='owner'] { display: revert !important; }

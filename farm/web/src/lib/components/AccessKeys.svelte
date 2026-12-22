@@ -65,7 +65,7 @@
     </div>
   {/if}
 
-  <div class="mintrow">
+  <div data-needs="queue" class="mintrow">
     <input class="input" bind:value={label} placeholder="What is this key for" maxlength="80" />
     <select class="input sel" bind:value={expiresInDays}>
       <option value={0}>No expiry</option>

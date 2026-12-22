@@ -5,6 +5,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { can } from '$lib/rights.js';
 
   const SCOPES = [
     { key: 'read', label: 'Read', help: 'See printers, the queue, files, spools and history. Changes nothing.' },
@@ -15,7 +16,10 @@
 
   let keys = $state([]);
   let label = $state('OpenPrintHQ hub');
-  let scope = $state('control');
+  // A key can do no more than its person, so only the scopes that would work are offered.
+  const offered = $derived(SCOPES.filter((s) => s.key === 'read' || s.key === 'feed' || $can[s.key === 'submit' ? 'queue' : 'control']));
+  let picked = $state('control');
+  const scope = $derived(offered.some((s) => s.key === picked) ? picked : offered.at(-1).key === 'feed' ? offered.at(-2).key : 'read');
   let expiresInDays = $state(0);
   let busy = $state(false);
   let err = $state(null);
@@ -87,9 +91,9 @@
     </select>
   </div>
   <div class="scopes" role="radiogroup" aria-label="Scope">
-    {#each SCOPES as s}
+    {#each offered as s}
       <label class="scope" class:on={scope === s.key}>
-        <input type="radio" name="ik-scope" value={s.key} bind:group={scope} />
+        <input type="radio" name="ik-scope" value={s.key} checked={scope === s.key} onchange={() => (picked = s.key)} />
         <span><span class="strong">{s.label}</span><span class="muted tiny"> {s.help}</span></span>
       </label>
     {/each}

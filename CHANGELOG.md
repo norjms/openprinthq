@@ -4,6 +4,14 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- People: what someone may do on the print farm is now three steps instead of one permission: Watch (everyone), Queue
+  (send, order and cancel jobs) and Control (the printers, plates, filament slots, maintenance and farm settings), so
+  someone can send jobs without touching a printer (`docs/farm.md`). The farm itself checks them on every action,
+  whether it comes from a page, the queue, OrcaSlicer, the phone app or a personal key; before, a Viewer who opened the
+  farm's own pages could still control printers. Its pages hide or disable what a person can't do. People, invites and
+  keys with the old farm permission keep Queue and Control. The farm engine's accounts, sign-ins, keys, backups and
+  updates are for owners.
+- Farm: a read-only or status-feed key can no longer upload a print through the print host address.
 - Farm: only an owner adds, changes or removes a printer, restores or resets the farm, or sees the read-only token for
   its totals. A team member with every printer could do these before. Their pages no longer show the buttons, and
   working with the printers, slicing and the queue are as they were.

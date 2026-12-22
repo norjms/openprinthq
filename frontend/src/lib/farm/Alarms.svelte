@@ -42,7 +42,7 @@
     <option value="">Every printer</option>
     {#each printers as n}<option>{n}</option>{/each}
   </select>
-  {#if printer && can('farm')}<button class="btn sm" onclick={() => ackPrinter(printer)}>Acknowledge all on {printer}</button>{/if}
+  {#if printer && can('farm_control')}<button class="btn sm" onclick={() => ackPrinter(printer)}>Acknowledge all on {printer}</button>{/if}
   <span class="muted text-xs ml-auto">An alarm clears by itself when the printer stops reporting it. Acknowledging marks it seen.</span>
 </div>
 {#if err}<div class="panel p-4 text-sm text-red-600">{err}</div>
@@ -61,7 +61,7 @@
             <td class="text-xs">{ago(a.first_seen)}{#if !a.active}<div class="muted">cleared {ago(a.cleared_at)}</div>{/if}</td>
             <td class="text-right">
               {#if a.acknowledged_at}<span class="text-xs muted">seen by {a.acknowledged_by || 'someone'}</span>
-              {:else if can('farm')}<button class="btn sm" onclick={() => ack(a)}>Acknowledge</button>{/if}
+              {:else if can('farm_control')}<button class="btn sm" onclick={() => ack(a)}>Acknowledge</button>{/if}
             </td>
           </tr>
         {/each}

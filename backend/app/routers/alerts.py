@@ -126,7 +126,7 @@ def _fixed(aid: int, body: FixedIn, db: Session = Depends(get_db), p: Principal 
     return inbox.view(a, full=True)
 
 
-def _do(aid: int, pid: str, body: DoIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def _do(aid: int, pid: str, body: DoIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Carry out one of the ways a guided fix offers (services/alert_fixes.py)."""
     from ..services import alert_fixes, printer_access
     a = _alert(db, aid)
@@ -166,7 +166,7 @@ def _why(job_id: str, p: Principal = Depends(need("view"))):
         raise HTTPException(404, "no such job") from None
 
 
-def _move(job_id: str, body: MoveIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def _move(job_id: str, body: MoveIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Send a waiting job to another printer (one the person can see)."""
     from ..services import printer_access
     from ..services.farm import _client
@@ -185,7 +185,7 @@ def _move(job_id: str, body: MoveIn, db: Session = Depends(get_db), p: Principal
     return {"ok": True, "printer": name}
 
 
-def _slot(name: str, gid: int, body: SlotIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def _slot(name: str, gid: int, body: SlotIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Correct what the farm thinks is loaded in an AMS slot (Bambu printers): the printer is told the material and
     colour, as if it had been set on its screen."""
     from ..services import printer_access

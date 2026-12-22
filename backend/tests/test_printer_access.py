@@ -1,6 +1,8 @@
 """Printers shared by the team, narrowed per person by the owner (B32): the hub keeps who may use which printer,
 applies it wherever it shows or acts on a printer, and hands it to the farm. The farm is a fake with three
 printers."""
+from types import SimpleNamespace
+
 import pytest
 
 from app.clients.base import ApiError
@@ -15,7 +17,7 @@ class FakeFarm:
     kind = "openprinthq"
 
     def __init__(self):
-        self.commands, self.pushed, self.push_status = [], [], None
+        self.commands, self.pushed, self.push_status, self.takes_rights = [], [], None, True
 
     def printers(self):
         return {"printers": [dict(x) for x in PRINTERS]}
@@ -64,6 +66,7 @@ class FakeFarm:
         if self.push_status:
             raise ApiError("openprinthq", self.push_status, "nope")
         self.pushed.append(body)
+        return SimpleNamespace(json=lambda: {"rights": self.takes_rights})
 
 
 @pytest.fixture

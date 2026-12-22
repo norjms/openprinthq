@@ -50,7 +50,7 @@
               {:else}<span class="muted">{leftText(it)}</span>{/if}
               <span class="muted every">{everyText(it)}</span>
             </span>
-            <button class="btn btn-ghost btn-xs" onclick={() => logDone(it)} disabled={busy === it.id}>Log done</button>
+            <button data-needs="control" class="btn btn-ghost btn-xs" onclick={() => logDone(it)} disabled={busy === it.id}>Log done</button>
           </div>
         {/each}
       </div>

@@ -129,7 +129,7 @@
 <section>
   <h3>Maintenance</h3>
   <div class="row">
-    <button class="act" onclick={rescan} disabled={busy}>Rescan library</button>
+    <button data-needs="queue" class="act" onclick={rescan} disabled={busy}>Rescan library</button>
     <button class="act" onclick={duplicates} disabled={busy}>Find duplicates</button>
   </div>
   <p class="muted small">
@@ -151,7 +151,7 @@
             <div class="drow">
               <span class="dname" title={f.library_path}>{f.original_name || f.filename}</span>
               <span class="muted">{f.model_name || 'no model'}</span>
-              <button class="act" onclick={() => dropCopy(g, f)} disabled={busy}>Delete this copy</button>
+              <button data-needs="control" class="act" onclick={() => dropCopy(g, f)} disabled={busy}>Delete this copy</button>
             </div>
           {/each}
         </li>
@@ -165,7 +165,7 @@
 {:else}
   <section>
     <h3>Categories</h3>
-    <div class="row">
+    <div class="row" data-needs="queue">
       <input placeholder="New category" bind:value={newCategory} />
       <input class="color" type="color" bind:value={newCategoryColor} aria-label="Category color" />
       <button class="act" onclick={addCategory} disabled={busy || !newCategory.trim()}>Add</button>
@@ -176,7 +176,7 @@
           <span class="dot" style={`background:${c.color}`}></span>
           {c.name}
           <span class="muted">{c.model_count}</span>
-          <button class="x" onclick={() => act(() => library.settings.deleteCategory(c.id), 'Category removed.')} disabled={busy} aria-label={`Delete ${c.name}`}>x</button>
+          <button data-needs="control" class="x" onclick={() => act(() => library.settings.deleteCategory(c.id), 'Category removed.')} disabled={busy} aria-label={`Delete ${c.name}`}>x</button>
         </li>
       {/each}
     </ul>
@@ -184,7 +184,7 @@
 
   <section>
     <h3>Tags</h3>
-    <div class="row">
+    <div class="row" data-needs="queue">
       <input placeholder="New tag" bind:value={newTag} />
       <button class="act" onclick={addTag} disabled={busy || !newTag.trim()}>Add</button>
     </div>
@@ -195,7 +195,7 @@
         {#each tags as t (t.id)}
           <li>
             {t.name}
-            <button class="x" onclick={() => act(() => library.settings.deleteTag(t.id), 'Tag removed.')} disabled={busy} aria-label={`Delete ${t.name}`}>x</button>
+            <button data-needs="control" class="x" onclick={() => act(() => library.settings.deleteTag(t.id), 'Tag removed.')} disabled={busy} aria-label={`Delete ${t.name}`}>x</button>
           </li>
         {/each}
       </ul>
@@ -204,7 +204,7 @@
 
   <section>
     <h3>Materials</h3>
-    <div class="row">
+    <div class="row" data-needs="queue">
       <input placeholder="New material" bind:value={newMaterial} />
       <button class="act" onclick={addMaterial} disabled={busy || !newMaterial.trim()}>Add</button>
     </div>
@@ -213,7 +213,7 @@
         <li>
           {m.name}
           {#if !m.is_preset}
-            <button class="x" onclick={() => act(() => library.settings.deleteMaterial(m.id), 'Material removed.')} disabled={busy} aria-label={`Delete ${m.name}`}>x</button>
+            <button data-needs="control" class="x" onclick={() => act(() => library.settings.deleteMaterial(m.id), 'Material removed.')} disabled={busy} aria-label={`Delete ${m.name}`}>x</button>
           {/if}
         </li>
       {/each}

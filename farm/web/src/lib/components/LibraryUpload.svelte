@@ -46,7 +46,7 @@
   export function pick() { input?.click(); }
 </script>
 
-<button class="act" onclick={pick} disabled={!!uploading}>{label}</button>
+<button data-needs="queue" class="act" onclick={pick} disabled={!!uploading}>{label}</button>
 <input
   class="hiddenInput"
   type="file"

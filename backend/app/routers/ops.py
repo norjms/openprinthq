@@ -24,7 +24,7 @@ from ..config import settings
 from ..db import get_db
 from ..jobs import enqueue, event
 from ..models import (Model, Image, Product, PartCache, SpoolCache, FilamentCatalog, Order, Job, ApiKey, Setting,
-                      Category)
+                      Category, perms_out)
 from ..serialize import model_detail
 from ..services import availability, importer, images as imgsvc, themes
 from ..services.shop import image_token, set_setting, setting
@@ -53,7 +53,7 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
     return {"user": {k: p.get(k) for k in ("username", "email", "name", "kind", "user_id", "platform_admin")},
             "prefs": prefs,
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
-            "scopes": p.get("perms") or [], "perms": p.get("perms") or [], "teams": teams,
+            "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
                       "models": settings().models_url or None,
                       "manyfold": public_url("manyfold"), "farm": public_url("openprinthq"),

@@ -278,12 +278,12 @@
         <dt>Creator</dt>
         <dd>
           {meta.creator || '-'}
-          <button class="link" onclick={() => editMeta('creator', 'Creator')}>edit</button>
+          <button data-needs="queue" class="link" onclick={() => editMeta('creator', 'Creator')}>edit</button>
         </dd>
         <dt>License</dt>
         <dd>
           {meta.license || '-'}
-          <button class="link" onclick={() => editMeta('license', 'License')}>edit</button>
+          <button data-needs="queue" class="link" onclick={() => editMeta('license', 'License')}>edit</button>
         </dd>
         <dt>Source</dt>
         <dd>
@@ -292,7 +292,7 @@
               {meta.source_site || 'original listing'}
             </a>
           {:else}-{/if}
-          <button class="link" onclick={editSource}>edit</button>
+          <button data-needs="queue" class="link" onclick={editSource}>edit</button>
         </dd>
       </dl>
       {#if model.print_tips}
@@ -300,8 +300,8 @@
         <p class="desc">{model.print_tips}</p>
       {/if}
       <div class="modelActions">
-        <button class="act" onclick={rename}>Rename</button>
-        <button class="act danger" onclick={removeModel}>Remove from library</button>
+        <button data-needs="queue" class="act" onclick={rename}>Rename</button>
+        <button data-needs="control" class="act danger" onclick={removeModel}>Remove from library</button>
       </div>
     </div>
   </div>
@@ -328,7 +328,7 @@
               <span class="mesh" class:bad={line.bad}>{line.text}</span>
             {/if}
             {#if queueable(f)}
-              <select
+              <select data-needs="queue"
                 class="state"
                 data-state={stateOf(f)}
                 value={stateOf(f)}
@@ -341,12 +341,12 @@
               </select>
             {/if}
             {#if queueable(f)}
-              <button class="act" onclick={() => send(f)} disabled={sending === f.id}>
+              <button data-needs="queue" class="act" onclick={() => send(f)} disabled={sending === f.id}>
                 {sending === f.id ? 'Queueing' : 'Send to queue'}
               </button>
             {/if}
             <a class="act" href={libraryAsset(f.url)} download={f.filename}>Download</a>
-            <button class="act danger" onclick={() => removeFile(f)} disabled={busy === f.id}>
+            <button data-needs="control" class="act danger" onclick={() => removeFile(f)} disabled={busy === f.id}>
               {busy === f.id ? 'Deleting' : 'Delete'}
             </button>
           </li>
@@ -356,7 +356,7 @@
   </section>
 
   {#if collections.length > 0}
-    <section>
+    <section data-needs="queue">
       <h3>Collections</h3>
       <div class="inline">
         <select bind:value={addTo}>
@@ -382,7 +382,7 @@
         <button class="act" onclick={() => (addingPrint = false)}>Cancel</button>
       </div>
     {:else}
-      <button class="act" onclick={() => (addingPrint = true)}>Record a print</button>
+      <button data-needs="queue" class="act" onclick={() => (addingPrint = true)}>Record a print</button>
     {/if}
 
     {#if (model.prints || []).length === 0}
@@ -395,7 +395,7 @@
             <span>{fmtDate(p.printed_at)}</span>
             {#if p.material_name}<span class="muted">{p.material_name}</span>{/if}
             <span class="pnotes muted">{p.notes ?? ''}</span>
-            <button class="act" onclick={() => removePrint(p.id)}>Remove</button>
+            <button data-needs="control" class="act" onclick={() => removePrint(p.id)}>Remove</button>
           </li>
         {/each}
       </ul>

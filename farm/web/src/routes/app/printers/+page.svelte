@@ -308,9 +308,10 @@
             <div class="p-top">
               <a class="cardlink" href="{basePath}/app/printers/{p.id}"><h3>{p.name}</h3></a>
               {#if d.clear}
-                <button class="chip warn clearchip" onclick={(e) => clearPlate(p, e)} disabled={clearing[p.id]}>
+                <button data-needs="control" class="chip warn clearchip" onclick={(e) => clearPlate(p, e)} disabled={clearing[p.id]}>
                   {clearing[p.id] ? 'Clearing' : 'Clear plate'}
                 </button>
+                <span class="chip warn" data-lacks="control">{d.label}</span>
               {:else}
                 <span class="chip {d.tone}">{d.label}</span>
               {/if}
@@ -347,11 +348,11 @@
               </div>
             {:else}
               <div class="cardbtns">
-                <button class="cbtn" data-tip="Start print" aria-label="Start print"
+                <button data-needs="control" class="cbtn" data-tip="Start print" aria-label="Start print"
                         onclick={() => startPrint(p)} disabled={!p.live?.connected || acting[`${p.id}:start`]}><Icon name="play" size={16} /></button>
-                <button class="cbtn" data-tip="Pause printer" aria-label="Pause printer"
+                <button data-needs="control" class="cbtn" data-tip="Pause printer" aria-label="Pause printer"
                         onclick={() => pausePrint(p)} disabled={!p.live?.connected || acting[`${p.id}:pause`]}><Icon name="pause" size={16} /></button>
-                <button class="cbtn danger" data-tip="Stop print (asks first)" aria-label="Stop print"
+                <button data-needs="control" class="cbtn danger" data-tip="Stop print (asks first)" aria-label="Stop print"
                         onclick={() => askStop(p)} disabled={!p.live?.connected}><Icon name="stop" size={16} /></button>
                 <a class="cbtn" href="{basePath}/app/queue?printer={p.id}" data-tip="Open this printer's queue" aria-label="Open print queue"><Icon name="list-queue" size={16} /></a>
                 {#if cameraPresence.has(p.id) !== false}

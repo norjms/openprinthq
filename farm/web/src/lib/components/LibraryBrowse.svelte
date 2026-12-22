@@ -1,4 +1,5 @@
 <script>
+  import { can } from '$lib/rights.js';
   import { base as basePath } from '$app/paths';
   // OpenPrintHQ Farm - folder view of the tenant's library.
   // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -67,7 +68,7 @@
   function onDrop(e) {
     e.preventDefault();
     dragging = false;
-    uploader?.send(e.dataTransfer?.files);
+    if ($can.queue) uploader?.send(e.dataTransfer?.files);
   }
 
   async function relocate(f, move) {
@@ -120,7 +121,7 @@
     <button class="crumb" onclick={() => load(c.path)} disabled={c.path === path}>{c.name}</button>
   {/each}
   <span class="spacer"></span>
-  <button class="act" onclick={newFolder}>New folder</button>
+  <button data-needs="queue" class="act" onclick={newFolder}>New folder</button>
   <LibraryUpload bind:this={uploader} folderPath={path} ondone={afterUpload} />
 </div>
 
@@ -165,9 +166,9 @@
         {/if}
         <span class="fsize muted">{fmtSize(f.size)}</span>
         <a class="act" href={libraryAsset(f.url)} download={f.name}>Download</a>
-        <button class="act" onclick={() => relocate(f, true)} disabled={busy === f.url}>Move</button>
-        <button class="act" onclick={() => relocate(f, false)} disabled={busy === f.url}>Copy</button>
-        <button class="act danger" onclick={() => removeFile(f)} disabled={busy === f.url}>
+        <button data-needs="control" class="act" onclick={() => relocate(f, true)} disabled={busy === f.url}>Move</button>
+        <button data-needs="queue" class="act" onclick={() => relocate(f, false)} disabled={busy === f.url}>Copy</button>
+        <button data-needs="control" class="act danger" onclick={() => removeFile(f)} disabled={busy === f.url}>
           {busy === f.url ? 'Deleting' : 'Delete'}
         </button>
       </div>

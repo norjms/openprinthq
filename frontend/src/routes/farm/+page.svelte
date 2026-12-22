@@ -180,7 +180,7 @@
 <Page title={VIEWS[view]?.[0] || 'Farm overview'} description={VIEWS[view]?.[1] || `${d?.farm_label || 'The farm'}'s queue as the hub sees it, and a plate check after every print. Passing a plate sets the printer Ready in ${farmName}. Click a printer to control it.`}>
 {#snippet actions()}
   {#if d}<span class="ah-muted">{d.synced_at ? `Synced ${fmtWhen(d.synced_at)}` : 'Not synced yet'}</span>{/if}
-  {#if can('farm')}<button class="btn" disabled={busy} onclick={sync}><Icon name="sync" size={16} />Sync now</button>{/if}
+  {#if can('farm_queue')}<button class="btn" disabled={busy} onclick={sync}><Icon name="sync" size={16} />Sync now</button>{/if}
 {/snippet}
 
 {#if d}
@@ -235,7 +235,7 @@
   {/if}
   {#if hiddenCodes.length}
     <details class="mb-4 text-sm"><summary class="muted cursor-pointer">{hiddenCodes.length} printer code{hiddenCodes.length === 1 ? '' : 's'} hidden as nuisances</summary>
-      <ul class="mt-2 space-y-1">{#each hiddenCodes as c (c.code)}<li class="flex items-center gap-2"><span class="font-mono text-xs">{c.code}</span><span class="flex-1">{c.message || 'no description'} <span class="muted">({c.printer || 'every printer'}, by {c.by})</span></span>{#if can('farm')}<button class="btn sm" onclick={() => unhideCode(c)}>Show again</button>{/if}</li>{/each}</ul>
+      <ul class="mt-2 space-y-1">{#each hiddenCodes as c (c.code)}<li class="flex items-center gap-2"><span class="font-mono text-xs">{c.code}</span><span class="flex-1">{c.message || 'no description'} <span class="muted">({c.printer || 'every printer'}, by {c.by})</span></span>{#if can('farm_control')}<button class="btn sm" onclick={() => unhideCode(c)}>Show again</button>{/if}</li>{/each}</ul>
     </details>
   {/if}
   {#each d.printers.filter((x) => x.name === sel) as p (p.name)}
@@ -256,12 +256,12 @@
       {/if}
       {#if p.error}
         <div class="text-sm text-red-600">Printer error: {p.error_message || p.error} <span class="muted font-mono text-xs">({p.error})</span></div>
-        {#if can('farm')}<div class="flex gap-2"><button class="btn sm" onclick={() => hideCode(p, false)}>Hide this code on {p.name}</button><button class="btn sm" onclick={() => hideCode(p, true)}>Hide on every printer</button></div>{/if}
+        {#if can('farm_control')}<div class="flex gap-2"><button class="btn sm" onclick={() => hideCode(p, false)}>Hide this code on {p.name}</button><button class="btn sm" onclick={() => hideCode(p, true)}>Hide on every printer</button></div>{/if}
       {/if}
       {#each p.mx_due || [] as m}<div class="text-sm flex items-center gap-2" style="color:var(--ah-chip-warn-text)"><Glyph name="wrench" size={14} />Maintenance due: {m.message} It is on the Maintenance tab.</div>{/each}
       {#if !p.error && p.last_result}<div class="text-xs muted">Last job {p.last_result}; the alarm has been cleared.</div>{/if}
       {#if p.out_of_service}<div class="text-sm text-amber-600">Out of service{p.out_of_service_reason ? `: ${p.out_of_service_reason}` : ''}. It gets no new jobs.</div>{/if}
-      {#if can('farm') && p.online}
+      {#if can('farm_control') && p.online}
         <div class="flex flex-wrap gap-2">
           {#if !p.busy && !p.ready}<button class="btn primary sm" disabled={busy} onclick={() => cmd(p, 'set_ready', `${p.name}: plate cleared`)}>Clear plate</button>{/if}
           {#if p.busy}
@@ -318,7 +318,7 @@
               <div class="mt-1"><span class="chip {outcomeCls(c.job_outcome)}">{c.job_outcome}</span> <span class="text-xs muted">{ago(c.created_at)}</span></div>
             </div>
           </div>
-          {#if can('farm')}
+          {#if can('farm_control')}
             {#if failing === c.id}
               <div class="flex flex-col gap-2">
                 <select class="input" bind:value={form.reason}>
@@ -359,7 +359,7 @@
                 <td><span class="chip {c.state === 'passed' ? 'ok' : c.state === 'failed' ? 'bad' : ''}">{c.state}</span>
                   {#if c.reason_label}<span class="text-xs">{c.reason_label}</span>{/if}{#if c.note}<div class="text-xs muted">{c.note}</div>{/if}
                   {#if c.reprint_job_id}<div class="text-xs">reprint job {c.reprint_job_id}</div>{/if}</td>
-                <td>{#if c.ready_set}<span class="chip ok">set</span>{:else if c.ready_due}<span class="chip warn" title="Staggered start">at {new Date(c.ready_due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>{:else if c.ready_error}<span class="chip bad" title={c.ready_error}>not set</span> {#if can('farm')}<button class="btn sm" onclick={() => retryReady(c)}>Retry</button>{/if}{:else}<span class="muted text-xs">no</span>{/if}</td>
+                <td>{#if c.ready_set}<span class="chip ok">set</span>{:else if c.ready_due}<span class="chip warn" title="Staggered start">at {new Date(c.ready_due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>{:else if c.ready_error}<span class="chip bad" title={c.ready_error}>not set</span> {#if can('farm_control')}<button class="btn sm" onclick={() => retryReady(c)}>Retry</button>{/if}{:else}<span class="muted text-xs">no</span>{/if}</td>
                 <td class="text-xs muted">{c.checked_by}</td>
               </tr>
             {/each}
@@ -417,7 +417,7 @@
           <h2 class="font-semibold mr-auto">Alerts</h2>
           <span class="text-xs muted">Set up: {st.channels_configured.length ? st.channels_configured.join(', ') : 'nothing yet'}</span>
           {#if can('connections')}<a class="btn sm" href="/connections">Phone alert channels</a>{/if}
-          {#if can('farm')}<button class="btn sm" onclick={testAlerts}>Send a test</button>{/if}
+          {#if can('farm_control')}<button class="btn sm" onclick={testAlerts}>Send a test</button>{/if}
         </div>
         <div class="scroll-x">
           <table class="grid">
@@ -479,7 +479,7 @@
               <td>{j.priority ?? ''}</td>
               <td class="text-sm">{fmtTime(j.est_time_s)}</td>
               <td class="text-sm" title={j.used_source ? `Used ${Math.round(j.used_g)} g (${j.used_source}); slicer estimate ${Math.round(j.filament_g || 0)} g` : ''}>{#if j.used_g != null && (j.used_source === 'printer' || j.used_source === 'weighed')}{Math.round(j.used_g)} g <span class="chip ok" style="font-size: .62rem">{j.used_source === 'printer' ? 'measured' : 'weighed'}</span>{:else}{j.filament_g ? `${Math.round(j.used_g ?? j.filament_g)} g` : ''}{/if} {j.material || ''}</td>
-              <td class="text-sm">{#if view === 'queue'}{#if j.blocked}<span class="text-amber-600">{j.blocked}</span>{:else}<span class="muted text-xs">{ago(j.created_at)}</span>{/if}{#if j.plate_reslice?.msg}<div class="text-xs {j.plate_reslice.state === 'swapped' ? 'muted' : 'text-amber-600'}">Plate: {j.plate_reslice.msg}</div>{/if}{#if can('farm') && !['completed', 'failed', 'cancelled'].includes(j.status)}
+              <td class="text-sm">{#if view === 'queue'}{#if j.blocked}<span class="text-amber-600">{j.blocked}</span>{:else}<span class="muted text-xs">{ago(j.created_at)}</span>{/if}{#if j.plate_reslice?.msg}<div class="text-xs {j.plate_reslice.state === 'swapped' ? 'muted' : 'text-amber-600'}">Plate: {j.plate_reslice.msg}</div>{/if}{#if can(j.status === 'printing' ? 'farm_control' : 'farm_queue') && !['completed', 'failed', 'cancelled'].includes(j.status)}
                   <span class="inline-flex gap-1 ml-1">
                     {#if has('priority') && j.status !== 'printing'}<select class="input" style="width: 6.5rem; padding: 2px 4px" value={String(j.priority ?? 50)} onchange={(e) => setPriority(j, e.currentTarget.value)} title="Priority">
                       {#each [['25', 'Low'], ['50', 'Normal'], ['75', 'High'], ['100', 'Urgent']] as [v, l]}<option value={v}>{l}</option>{/each}

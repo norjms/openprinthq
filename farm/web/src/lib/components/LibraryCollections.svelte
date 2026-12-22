@@ -90,14 +90,14 @@
             </div>
             <span class="name" title={m.name}>{m.name}</span>
           </a>
-          <button class="act" onclick={() => removeModel(m.id)}>Remove</button>
+          <button data-needs="control" class="act" onclick={() => removeModel(m.id)}>Remove</button>
         </div>
       {/each}
     </div>
   {/if}
 {:else}
   <div class="bar">
-    <button class="act" onclick={() => (creating = !creating)}>{creating ? 'Cancel' : 'New collection'}</button>
+    <button data-needs="queue" class="act" onclick={() => (creating = !creating)}>{creating ? 'Cancel' : 'New collection'}</button>
   </div>
 
   {#if creating}
@@ -118,7 +118,7 @@
         <li>
           <button class="link name" onclick={() => view(c.id)}>{c.name}</button>
           <span class="muted">{c.model_count} model{c.model_count === 1 ? '' : 's'}</span>
-          <button class="act" onclick={() => remove(c)}>Delete</button>
+          <button data-needs="control" class="act" onclick={() => remove(c)}>Delete</button>
         </li>
       {/each}
     </ul>

@@ -33,11 +33,11 @@ The same routes under `/api/farm` (web) and `/api/mobile/v1/farm` (phone app):
 | Method | Path | Permission | What |
 |---|---|---|---|
 | GET | `/jobs/{id}/filament?all_printers=false` | view | What the job needs, per printer what is loaded and the best mapping, `can_reslice`, the reslice's progress |
-| POST | `/jobs/{id}/filament` | farm | `{"printer_id", "slots": [{"slot_id", "global_tray_id"}], "remember": true}` → `{"started"}` or `{"reslice": true, "why": [...]}` |
-| PUT | `/jobs/{id}/match-level` | farm | `{"level": "exact" \| "close" \| "family" \| "any" \| null}` |
+| POST | `/jobs/{id}/filament` | farm_queue | `{"printer_id", "slots": [{"slot_id", "global_tray_id"}], "remember": true}` → `{"started"}` or `{"reslice": true, "why": [...]}` |
+| PUT | `/jobs/{id}/match-level` | farm_queue | `{"level": "exact" \| "close" \| "family" \| "any" \| null}` |
 | GET | `/filament-matching/unmatched` | view | Jobs waiting to be mapped |
 | GET, PUT | `/filament-matching/settings` | view, admin | The farm's default level and material groups |
-| GET, DELETE | `/filament-matching/aliases[/{id}]` | view, farm | Saved mappings |
+| GET, DELETE | `/filament-matching/aliases[/{id}]` | view, farm_control | Saved mappings |
 
 Only printers the person may use are offered (printer access). An engine without filament matching answers 400
 ("update the farm").

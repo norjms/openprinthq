@@ -193,7 +193,7 @@
 
 <PageHead title="Projects" description="Group prints into jobs. Track parts, progress and cost per project.">
   {#snippet actions()}
-    <button class="btn btn-primary" onclick={() => (creating = !creating)}>{creating ? 'Close' : 'New project'}</button>
+    <button data-needs="queue" class="btn btn-primary" onclick={() => (creating = !creating)}>{creating ? 'Close' : 'New project'}</button>
   {/snippet}
 </PageHead>
 
@@ -272,10 +272,10 @@
                     <div class="vtop">
                       <span class="vn">{v.name}</span>
                       <span class="vacts">
-                        <button class="btn btn-ghost btn-sm" onclick={() => startReslice(p, v)} disabled={!v.projectFile}
+                        <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => startReslice(p, v)} disabled={!v.projectFile}
                           title={v.projectFile ? 'Slice it again for another printer, keeping each model at its angle to the bed' : 'This version has no project file to slice again'}>Reslice for another printer</button>
                         {#if desktopOpenOk}
-                          <button class="btn btn-ghost btn-sm" onclick={() => openInOrca(v)} disabled={!v.projectFile || opening === v.id}>
+                          <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => openInOrca(v)} disabled={!v.projectFile || opening === v.id}>
                             <Icon name="external" size={13} />{opening === v.id ? 'Opening' : 'Open in OrcaSlicer'}</button>
                         {/if}
                       </span>
@@ -306,19 +306,19 @@
                     <div class="bomrow" class:done={b.complete || b.acquired >= b.needed}>
                       <span class="bn">{b.name}{#if b.url} <a href={b.url} target="_blank" rel="noopener" class="src" aria-label="Open source link"><Icon name="external" size={13} /></a>{/if}</span>
                       <span class="qty">
-                        <button class="stp" onclick={() => setAcquired(b, -1)} disabled={b.acquired <= 0} aria-label="decrease">−</button>
+                        <button data-needs="queue" class="stp" onclick={() => setAcquired(b, -1)} disabled={b.acquired <= 0} aria-label="decrease">−</button>
                         <span class="qn mono">{b.acquired}/{b.needed}</span>
-                        <button class="stp" onclick={() => setAcquired(b, 1)} aria-label="increase">+</button>
+                        <button data-needs="queue" class="stp" onclick={() => setAcquired(b, 1)} aria-label="increase">+</button>
                       </span>
                       {#if b.unitPrice != null}<span class="up muted mono">{money(b.unitPrice)}</span>{:else}<span class="up"></span>{/if}
-                      <button class="del" onclick={() => delBom(b)} aria-label="Remove"><Icon name="x" size={14} /></button>
+                      <button data-needs="queue" class="del" onclick={() => delBom(b)} aria-label="Remove"><Icon name="x" size={14} /></button>
                     </div>
                   {/each}
                 </div>
               {:else}
                 <p class="muted tiny">No parts listed. Add the components this assembly needs.</p>
               {/if}
-              <div class="bomadd">
+              <div data-needs="queue" class="bomadd">
                 <input class="input" placeholder="Part / component name" bind:value={bomForm.name} onkeydown={(e) => e.key === 'Enter' && addBom()} />
                 <input class="input qi" type="number" min="1" bind:value={bomForm.quantity_needed} title="Quantity needed" />
                 <input class="input pi" type="number" min="0" step="0.01" placeholder="unit $" bind:value={bomForm.unit_price} title="Unit price" />

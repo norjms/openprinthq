@@ -11,13 +11,18 @@
 //
 //   { "version": 1,
 //     "people": { "<email>": "all" | [<printer id>, ...] },
-//     "owners": ["<email>", ...] }
+//     "owners": ["<email>", ...],
+//     "rights": { "<email>": ["watch", "queue", "control", "inventory"] } }
+//
+// "rights" is what each person may do (rights.js). A hub from before it sends no
+// rights, and then everyone but an owner only watches.
 //
 // Owners always have every printer. Anyone else gets exactly what the list says,
 // and a person missing from it gets no printers at all (fail closed). This module
 // is pure: it reads and checks, and server.js does the I/O.
 //
 // Read lazily, so tests can set the environment after import.
+import { parseRights } from './rights.js';
 
 export function teamMode() {
   return /^(1|true|yes)$/i.test(String(process.env.OPHQ_TEAM_MODE || '').trim());
@@ -36,7 +41,7 @@ function toId(v) {
 
 /**
  * Check and normalise a pushed list. Returns { map } on success or { error }.
- * The stored form is { version, people: { email: 'all' | [ids] }, owners: [emails] }.
+ * The stored form is { version, people: { email: 'all' | [ids] }, owners: [emails], rights?: { email: [rights] } }.
  */
 export function parseAccessMap(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'a JSON object is required' };
@@ -63,7 +68,9 @@ export function parseAccessMap(body) {
   }
   const owners = Array.isArray(body.owners) ? body.owners.map(normEmail).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e)) : [];
   if (!Array.isArray(body.owners) && body.owners !== undefined) return { error: 'owners must be a list' };
-  return { map: { version: 1, people: out, owners: [...new Set(owners)] } };
+  const { rights, error } = parseRights(body.rights);
+  if (error) return { error };
+  return { map: { version: 1, people: out, owners: [...new Set(owners)], ...(rights ? { rights } : {}) } };
 }
 
 /**

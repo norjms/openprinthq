@@ -61,7 +61,7 @@
         <div class="text-xs muted">{q.size_mm ? `${q.size_mm.join(' x ')} mm, ` : ''}{q.breakdown.grams} g each, {fmtTime(q.time_s)} each, {fmtBytes(q.bytes)}</div>
         <div class="text-sm">Charged <b>{fmtMoney(q.total)}</b> <span class="text-xs muted">(cost {fmtMoney((q.breakdown.material_cost || 0) + (q.breakdown.machine_cost || 0))} each)</span></div>
         <a class="text-xs underline" href={`/api/quotes/${q.id}/model`}>Download the customer's file</a>
-        {#if can('farm')}
+        {#if can('farm_queue')}
           {#if refusing === q.id}
             <textarea class="input" rows="3" placeholder="Why it can't be printed (the customer sees this)" bind:value={reason}></textarea>
             <div class="flex gap-2"><button class="btn danger" onclick={() => refuse(q)}>Refuse</button><button class="btn" onclick={() => (refusing = null)}>Cancel</button></div>

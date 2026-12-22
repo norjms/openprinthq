@@ -81,8 +81,8 @@
   <div class="flex flex-wrap items-center gap-2 mb-3">
     <h2 class="font-semibold mr-auto">Open work orders</h2>
     {#each m.down as d}<span class="chip bad">{d} out of service</span>{/each}
-    {#if can('farm') && m.linked}<button class="btn sm" onclick={syncFarm}>Sync with the farm</button>{/if}
-    {#if can('farm')}<button class="btn sm" onclick={openTask}>Add a task</button>{/if}
+    {#if can('farm_control') && m.linked}<button class="btn sm" onclick={syncFarm}>Sync with the farm</button>{/if}
+    {#if can('farm_control')}<button class="btn sm" onclick={openTask}>Add a task</button>{/if}
   </div>
   {#if newTask}
     <div class="panel p-4 mb-4 flex flex-col gap-2">
@@ -106,7 +106,7 @@
         {#if t.notes}<div class="text-xs muted">{t.notes}</div>{/if}
         <div class="text-xs muted">opened {ago(t.created_at)}</div>
         {#if t.farm_note}<div class="text-xs text-amber-600">{t.farm_note}</div>{/if}
-        {#if can('farm')}<div class="flex flex-wrap gap-2"><button class="btn primary sm" onclick={() => done(t)}>Done</button><button class="btn sm" onclick={() => dismiss(t)}>Dismiss</button>
+        {#if can('farm_control')}<div class="flex flex-wrap gap-2"><button class="btn primary sm" onclick={() => done(t)}>Done</button><button class="btn sm" onclick={() => dismiss(t)}>Dismiss</button>
           {#if m.linked}<button class="btn sm" onclick={() => service(t, !t.out_of_service)}>{t.out_of_service ? 'Back in service' : 'Out of service'}</button>{/if}</div>{/if}
       </div>
     {:else}<div class="panel p-6 muted text-center" style="grid-column: 1 / -1">Nothing waiting.</div>{/each}
@@ -114,7 +114,7 @@
 
   <div class="flex flex-wrap items-center gap-2 mb-2">
     <h2 class="font-semibold mr-auto">Recurring plans</h2>
-    {#if can('farm')}<button class="btn sm" onclick={() => openPlan(null)}>Add a plan</button>{/if}
+    {#if can('farm_control')}<button class="btn sm" onclick={() => openPlan(null)}>Add a plan</button>{/if}
   </div>
   {#if plan}
     <div class="panel p-4 mb-4 flex flex-col gap-2">
@@ -143,7 +143,7 @@
             <td class="text-sm">{[p.every_hours && `${p.every_hours} print h`, p.every_days && `${p.every_days} days`].filter(Boolean).join(' or ')}</td>
             <td class="text-sm">{[p.hours_since != null && `${p.hours_since} h`, p.days_since != null && `${p.days_since} days`].filter(Boolean).join(', ') || 'never done'} {#if p.due}<span class="chip warn">due</span>{/if}</td>
             <td class="text-xs">{p.parts.map((x) => `${x.qty} x ${x.name || x.part_id}`).join(', ')}</td>
-            <td>{#if can('farm')}<button class="btn sm" onclick={() => openPlan(p)}>Edit</button> {#if !p.linked}<button class="btn sm danger" onclick={() => delPlan(p)}>Remove</button>{/if}{/if}</td>
+            <td>{#if can('farm_control')}<button class="btn sm" onclick={() => openPlan(p)}>Edit</button> {#if !p.linked}<button class="btn sm danger" onclick={() => delPlan(p)}>Remove</button>{/if}{/if}</td>
           </tr>
         {:else}<tr><td colspan="6" class="muted text-center py-4">No plans yet. A plan opens a task every so many print hours or days.</td></tr>{/each}
       </tbody>

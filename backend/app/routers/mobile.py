@@ -1,7 +1,8 @@
 """Mobile API (v1): one place for phone apps to run the whole stack through the hub.
 
 Authentication: a team API key (Authorization: Bearer ahk_...), made under /api/mobile/v1/keys with
-- scopes: read / write / admin (a role's permissions), any single permission by name (farm, store, inventory, ...),
+- scopes: read / write / admin (a role's permissions), any single permission by name (farm_queue, farm_control,
+  store, inventory, ...; "farm", from before Dec 2026, is both farm ones),
   relay:<app> or relay:* (raw access to a connected app, admin keys only) and owner (the hub owner's provisioning);
 - an optional expiry (expires_in_days);
 - an optional app instance: instance_id ties the key to one install, bind_instance ties it to the first install
@@ -24,12 +25,12 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..auth import Principal, new_api_key, need
+from ..auth import Principal, need, need_to_stop, new_api_key
 from ..db import get_db
 from ..services import printer_access
 from ..jobs import event
-from ..models import (PERMS, ApiKey, Event, FarmJob, Membership, Order, PartCache, PlateCheck, Product, Quote,
-                      SpoolCache, Team, User)
+from ..models import (LEGACY_PERMS, PERMS, ApiKey, Event, FarmJob, Membership, Order, PartCache, PlateCheck, Product,
+                      Quote, SpoolCache, Team, User, current_perms, perms_out)
 
 router = APIRouter(prefix="/api/mobile/v1", tags=["mobile"])
 API_VERSION = 1
@@ -66,7 +67,7 @@ def me(request: Request, db: Session = Depends(get_db), p: Principal = Depends(n
     key = db.get(ApiKey, p["key_id"]) if p.get("key_id") else None
     return {"api": API_VERSION, "actor": _actor(p), "kind": p.get("kind"), "owner": bool(p.get("platform_admin")),
             "team": {"id": p.team_id, "slug": p.get("team_slug"), "name": p.get("team_name")},
-            "perms": p.get("perms") or [],
+            "perms": perms_out(p.get("perms")),
             "key": {"id": key.id, "name": key.name, "scopes": key.scopes, "expires_at": _iso(key.expires_at),
                     "instance_bound": bool(key.instance_id)} if key else None,
             "connected": {k: is_connected(k, p.team_id) for k in KINDS if k not in ("slicer",)},
@@ -339,7 +340,7 @@ PRINTER_COMMANDS = {"set_ready", "clear_ready", "pause", "resume", "cancel", "st
 
 
 @router.post("/printers/{name}/command")
-def printer_command(name: str, body: CommandIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def printer_command(name: str, body: CommandIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """The farm's printer verbs (set_ready, pause, resume, cancel, ...). The farm decides what each printer supports."""
     printer_access.require(db, p, name)
     if body.command not in PRINTER_COMMANDS:
@@ -369,7 +370,7 @@ class PriorityIn(BaseModel):
 
 
 @router.post("/queue/{job_id}/priority")
-def job_priority(job_id: str, body: PriorityIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def job_priority(job_id: str, body: PriorityIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     if not 1 <= body.priority <= 100:
         raise HTTPException(400, "priority is 1 to 100 (25 low, 50 normal, 75 high, 100 urgent)")
     try:
@@ -389,11 +390,13 @@ class CancelIn(BaseModel):
 
 
 @router.post("/queue/{job_id}/cancel")
-def job_cancel(job_id: str, body: CancelIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def job_cancel(job_id: str, body: CancelIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Cancel a job: one that hasn't started is taken out of the queue; a printing one is stopped."""
     fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
+    printing = bool(fj and fj.status in ("printing", "paused", "resuming"))
+    need_to_stop(p, printing)
     try:
-        if fj and fj.status in ("printing", "paused", "resuming"):
+        if printing:
             _farm().cancel_job(int(job_id))
         else:
             _farm().cancel_queued(job_id, body.reason or f"Canceled from the mobile API by {_actor(p)}")
@@ -435,19 +438,19 @@ def plate_check_photo(cid: int, db: Session = Depends(get_db), p: Principal = De
 
 
 @router.post("/plate-checks/{cid}/pass")
-def plate_check_pass(cid: int, body: PassBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def plate_check_pass(cid: int, body: PassBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from . import farm as fr
     return fr.check_pass(cid, fr.PassIn(**body.model_dump()), db, p)
 
 
 @router.post("/plate-checks/{cid}/fail")
-def plate_check_fail(cid: int, body: FailBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def plate_check_fail(cid: int, body: FailBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from . import farm as fr
     return fr.check_fail(cid, fr.FailIn(**body.model_dump()), db, p)
 
 
 @router.post("/plate-checks/{cid}/skip")
-def plate_check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def plate_check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from . import farm as fr
     return fr.check_skip(cid, db, p)
 
@@ -510,7 +513,7 @@ class OrderPrioIn(BaseModel):
 
 
 @router.post("/orders/{order_id}/prioritise")
-def order_prioritise(order_id: int, body: OrderPrioIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def order_prioritise(order_id: int, body: OrderPrioIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     from . import farm as fr
     return fr.order_prioritise(order_id, fr.PrioIn(priority=body.priority), db, p)
 
@@ -558,7 +561,7 @@ def quotes(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
 
 
 @router.post("/quotes/{qid}/approve")
-def quote_approve(qid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def quote_approve(qid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     from . import quotes as qr
     return qr.approve(qid, db, p)
 
@@ -568,7 +571,7 @@ class RefuseBody(BaseModel):
 
 
 @router.post("/quotes/{qid}/refuse")
-def quote_refuse(qid: int, body: RefuseBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def quote_refuse(qid: int, body: RefuseBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     from . import quotes as qr
     return qr.refuse(qid, qr.ReviewIn(reason=body.reason), db, p)
 
@@ -586,7 +589,7 @@ class DoneBody(BaseModel):
 
 
 @router.post("/maintenance/tasks/{tid}/done")
-def maintenance_done(tid: int, body: DoneBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def maintenance_done(tid: int, body: DoneBody, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from . import farm as fr
     return fr.maint_task_done(tid, fr.DoneIn(notes=body.notes), db, p)
 
@@ -827,7 +830,7 @@ def push_info(db: Session = Depends(get_db), p: Principal = Depends(need("view")
 
 
 @router.post("/push/test")
-def push_test(p: Principal = Depends(need("farm"))):
+def push_test(p: Principal = Depends(need("farm_control"))):
     from ..services import alerts
     ok, msg = alerts.send_test()
     if not ok:
@@ -866,8 +869,8 @@ def check_scopes(scopes: list[str], p: Principal, db: Session) -> list[str]:
         if sc in COARSE:
             if not set(SCOPE_PERMS[sc]) <= have:
                 raise HTTPException(403, f"you can't grant {sc}: it includes permissions you don't have")
-        elif sc in PERMS:
-            if sc not in have:
+        elif sc in PERMS or sc in LEGACY_PERMS:
+            if not current_perms([sc]) <= have:
                 raise HTTPException(403, f"you can't grant {sc}: you don't have it")
         elif sc.startswith("relay:"):
             app = sc.split(":", 1)[1]
@@ -995,7 +998,7 @@ def owner_team_key(team_id: int, body: KeyBody, db: Session = Depends(get_db), p
             raise HTTPException(400, "owner keys are made by the owner for their own team")
         scopes = []
         for sc in dict.fromkeys(body.scopes):
-            if sc in COARSE or sc in PERMS or (sc.startswith("relay:") and (sc[6:] in RELAY_APPS or sc[6:] == "*")):
+            if sc in COARSE or sc in PERMS or sc in LEGACY_PERMS or (sc.startswith("relay:") and (sc[6:] in RELAY_APPS or sc[6:] == "*")):
                 scopes.append(sc)
             else:
                 raise HTTPException(400, f"unknown scope {sc}")

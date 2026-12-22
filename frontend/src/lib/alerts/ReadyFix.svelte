@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api.js';
   import { attempt } from '$lib/toast.svelte.js';
+  import { can } from '$lib/session.svelte.js';
   import CameraTile from '$lib/farm/CameraTile.svelte';
 
   let { alert, ctx, onfixed } = $props();
@@ -14,7 +15,7 @@
     ['clear', 'The plate is clear', check ? 'Pass the plate check: the printer is set ready and the next job starts.' : 'Set the printer ready: the next job starts.'],
     ['dirty', 'Something is wrong with the last print', 'Fail its plate check with a reason, and print it again if you like.'],
     ['move', 'Use another printer', 'Send the waiting jobs to a printer that is ready.'],
-  ];
+  ].filter(([k]) => can(k === 'move' ? 'farm_queue' : 'farm_control'));
   let path = $state(null);
   let printers = $state([]);
   let reasons = $state({});

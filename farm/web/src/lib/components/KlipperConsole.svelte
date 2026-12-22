@@ -103,7 +103,7 @@
     <span class="ch-sub muted">live · Klipper</span>
   </div>
 
-  <div class="macros">
+  <div data-needs="control" class="macros">
     {#each MACROS as m}
       <button class="chip-btn mono" data-tip={`Send ${m}`} aria-label={`Send ${m}`}
               onclick={() => send(m)} disabled={busy || printing || !connected}>{m}</button>
@@ -127,14 +127,14 @@
     {/if}
   </div>
 
-  <div class="entry">
+  <div data-needs="control" class="entry">
     <input class="input mono" placeholder={printing ? 'Console disabled while printing' : (connected ? 'Type a G-code command, ↑ for history, Enter to send' : 'Printer offline')}
            bind:value={input} onkeydown={onKey} disabled={busy || printing || !connected}
            spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="G-code command input" />
     <button class="btn btn-primary btn-sm" data-tip="Send the command" aria-label="Send command"
             onclick={() => send()} disabled={busy || printing || !connected || !input.trim()}>{busy ? 'Sending' : 'Send'}</button>
   </div>
-  <p class="muted note">Commands run directly on the printer. A bad move or temperature can damage hardware, use with care.</p>
+  <p data-needs="control" class="muted note">Commands run directly on the printer. A bad move or temperature can damage hardware, use with care.</p>
 </div>
 
 <style>
