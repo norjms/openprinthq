@@ -17,6 +17,13 @@ if (existsSync(dist)) { console.error(`${relative(repo, dist)} is already there.
 
 mkdirSync(join(dist, 'apps/farm'), { recursive: true }); mkdirSync(join(dist, 'demo/files'), { recursive: true }); mkdirSync(worker, { recursive: true });
 cpSync(hub, dist, { recursive: true }); cpSync(farm, join(dist, 'apps/farm'), { recursive: true }); cpSync(join(here, 'snapshot/blobs'), join(dist, 'demo/files'), { recursive: true });
+// A hub at home shows camera pictures every 2 seconds. Here they come about every 10, and the page says so.
+let said = 0;
+for (const n of readdirSync(join(dist, '_app/immutable/nodes'))) {
+  const f = join(dist, '_app/immutable/nodes', n), t = readFileSync(f, 'utf8'), u = t.replaceAll('refreshed every 2 seconds', 'refreshed about every 10 seconds');
+  if (u !== t) { writeFileSync(f, u); said += 1; }
+}
+if (!said) { console.error('The Cameras page no longer says "refreshed every 2 seconds": see build.mjs.'); process.exit(1); }
 const data = gunzipSync(readFileSync(join(here, 'snapshot/data.json.gz')));
 const src = (f) => readFileSync(join(here, 'src', f), 'utf8');
 const build = createHash('sha256').update(data).update(src('sim.js')).update(src('live.js')).update(src('sw.js')).digest('hex').slice(0, 12);

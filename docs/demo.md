@@ -89,9 +89,18 @@ the snapshot.
 ## Put it online
 
 `demo/wrangler.jsonc` describes it: plain files plus one Durable Object, on Cloudflare's free plan (100,000 requests a
-day to the mailbox; if that runs out the pages keep working with the recorded status). The only secret there is
-`FEED_KEY`, the home program's key to the mailbox. A leak of it lets someone change the status and pictures shown and
-read waiting suggestions. It opens nothing at home. To change it: `wrangler secret put FEED_KEY`, then the same in the
-home program's `secrets/relay_key`.
+day to the mailbox; if that runs out the pages keep working with the recorded status). It needs no proxy host and no
+port at home: visitors reach Cloudflare only.
+
+```
+demo/publish.sh trial      # at its workers.dev address, for a last look
+demo/publish.sh live       # at demo.openprinthq.com
+demo/publish.sh offline    # takes demo.openprinthq.com away in one step; live brings it back
+```
+
+It runs where the keys are: a Cloudflare token that may edit Workers (`CF_KEY`) and the mailbox's own key
+(`FEED_KEY`), each in a file. The mailbox's key is the only secret that goes to Cloudflare. A leak of it lets someone
+change the status and pictures shown and read waiting suggestions. It opens nothing at home. To change it, put a new
+one in the file, publish again, and give the home program the same one (`secrets/relay_key`).
 
 The home program: `demo/feed/compose.yaml`.
