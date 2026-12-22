@@ -70,13 +70,14 @@ const FEED = [
 export const feedMay = (method, url) => method === 'GET' && FEED.some((r) => r.test(pathOnly(url)));
 
 const SECRET = /^(access_code|password|secret|token|api_key|.+_(password|secret|token|api_key|access_code))$/i;
-const LOGIN_IN_URL = /^([a-z][a-z0-9+.-]*:\/\/)[^/@\s]*@/i;
+const LOGIN_IN_URL = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/i;
+const LOGIN_IN_QUERY = /([?&](?:user(?:name)?|usr|login|pass(?:word|wd)?|pwd|psw|token|auth|key|api_?key|secret)=)[^&#\s]*/gi;
 /** An engine answer for a key below control: stored credentials are blank, and addresses lose their sign-in. */
 export function withoutSecrets(v, key = '') {
   if (Array.isArray(v)) return v.map((x) => withoutSecrets(x));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withoutSecrets(x, k)]));
   if (typeof v !== 'string' || !v) return v;
-  return SECRET.test(key) ? '' : v.replace(LOGIN_IN_URL, '$1');
+  return SECRET.test(key) ? '' : v.replace(LOGIN_IN_URL, '$1').replace(LOGIN_IN_QUERY, '$1');
 }
 
 function pathOnly(p) {
@@ -85,10 +86,20 @@ function pathOnly(p) {
   return q >= 0 ? s.slice(0, q) : s;
 }
 
+/**
+ * A path that can mean something else further on. The rules here read the path as it was sent, but the engine decodes
+ * it, and fetch turns a backslash into a slash and drops what follows a #. So a key's path holds only plain characters
+ * and escapes that were needed: no escaped letter, digit, dot, dash, underscore, tilde, slash, backslash or percent
+ * sign, no empty part and no "." or "..".
+ */
+const PLAIN = /^(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})+$/;
+const NEEDLESS = /%(?:2[DEFdef5]|3\d|4[1-9A-Fa-f]|5[0-9ACFacf]|6[1-9A-Fa-f]|7[0-9AEae]|00)/;
+const odd = (p) => !PLAIN.test(p) || NEEDLESS.test(p) || /\/\/|(^|\/)\.{1,2}(\/|$)/.test(p);
+
 /** The scope a request to the engine needs, or 'deny' when no key may make it. */
 export function scopeFor(method, enginePath) {
   const p = pathOnly(enginePath);
-  if (/(^|\/)\.\.(\/|$)/.test(p) || p.includes('%2e') || p.includes('%2E')) return 'deny';
+  if (odd(p)) return 'deny';
   if (NEVER.some((r) => r.test(p))) return 'deny';
   const m = String(method || 'GET').toUpperCase();
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return 'read';
