@@ -105,3 +105,11 @@ test('what I get: turn a kind off', async ({ page }) => {
   await page.getByTestId('alert-choices').getByLabel('Print started').uncheck();
   await expect.poll(() => sent).toEqual([{ on: { print_started: false } }]);
 });
+
+test('someone who only looks sees the alert and no Dismiss', async ({ page }) => {
+  await stub(page, []);
+  await page.route('**/api/me', async (r) => { const me = await (await r.fetch()).json(); return r.fulfill({ json: { ...me, perms: ['view'] } }); });
+  await page.goto('/alerts/13', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('alert-head')).toContainText('Raised');
+  await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+});

@@ -200,3 +200,21 @@ def test_the_shared_desktop_is_for_people_who_may_send_work(orca, real_auth, mon
 def test_the_catalog_names_both(people, real_auth, role):
     t = as_user(people[role]).get("/api/team").json()
     assert {"farm_queue", "farm_control"} <= set(t["perm_catalog"]) and "farm" not in t["perm_catalog"]
+
+
+def test_a_viewer_reads_the_shared_alerts_and_leaves_them_open(farm, people, real_auth):
+    from app.db import session_scope
+    from app.services import alerts
+    with session_scope() as db:
+        alerts.notify(db, "maintenance_due", "Alpha: grease rods", "Due", ref="roles:grease")
+    val, mo = as_user(people["viewer"]), as_user(people["member"])
+    give(people["viewer"])
+    aid = next(a["id"] for a in val.get("/api/alerts").json()["alerts"] if a["title"] == "Alpha: grease rods")
+    for path, body in (("dismiss", None), ("fixed", {"how": "x"}), ("want-filament", {"material": "PLA", "color": "#000000"})):
+        r = val.post(f"/api/alerts/{aid}/{path}", json=body)
+        assert r.status_code == 403, (path, r.text)
+    assert val.delete("/api/alerts/filament-wanted/0").status_code == 403
+    assert val.get(f"/api/alerts/{aid}").json()["state"] == "open"
+    assert val.get("/api/alerts/choices").status_code == 200          # what reaches them is their own to choose
+    give(people["member"], ["view", "farm_queue"])
+    assert mo.post(f"/api/alerts/{aid}/dismiss").json()["state"] == "dismissed"

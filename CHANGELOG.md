@@ -11,6 +11,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   farm's own pages could still control printers. Its pages hide or disable what a person can't do. People, invites and
   keys with the old farm permission keep Queue and Control. The farm engine's accounts, sign-ins, keys, backups and
   updates are for owners.
+- Alerts: someone who may only look can no longer dismiss the team's alerts, mark them fixed or change the filament
+  shopping list. What reaches their own phone and email stays theirs to choose.
 - Farm: a read-only or status-feed key can no longer upload a print through the print host address.
 - Farm: only an owner adds, changes or removes a printer, restores or resets the farm, or sees the read-only token for
   its totals. A team member with every printer could do these before. Their pages no longer show the buttons, and

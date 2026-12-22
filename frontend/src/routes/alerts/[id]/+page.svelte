@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import { api, ago } from '$lib/api.js';
   import { attempt } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { can, session } from '$lib/session.svelte.js';
   import Page from '$lib/Page.svelte';
   import FilamentFix from '$lib/alerts/FilamentFix.svelte';
   import ReadyFix from '$lib/alerts/ReadyFix.svelte';
@@ -17,6 +17,8 @@
   let fixing = $state(false);
   // A guided fix acts on a printer; the other two can also move or cancel a waiting job, which is the queue's.
   const mayFix = $derived(can('farm_control') || (a?.context?.kind !== 'guided' && can('farm_queue')));
+
+  const mayClose = $derived((session.me?.perms || []).some((x) => x !== 'view'));   // the inbox is the whole team's
 
   async function load() {
     try { a = await api.get(`/api/alerts/${id}`); err = ''; } catch (e) { err = e.message || String(e); }
@@ -38,7 +40,7 @@
       {#if a.state === 'open'}
         {#if a.fixable}<button class="btn primary" onclick={() => (fixing = true)} disabled={fixing || !mayFix}>Fix it</button>
         {:else if a.link}<a class="btn primary" href={a.link}>Fix it</a>{/if}
-        <button class="btn" onclick={dismiss}>Dismiss</button>
+        {#if mayClose}<button class="btn" onclick={dismiss}>Dismiss</button>{/if}
       {/if}
       <a class="btn" href="/alerts">All alerts</a>
     </div>

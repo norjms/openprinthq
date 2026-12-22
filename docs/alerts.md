@@ -50,3 +50,5 @@ The same routes under `/api` and `/api/mobile/v1`: `GET /alerts?state=open|close
 `GET/PUT /alerts/choices`, `POST /alerts/{id}/want-filament`, `GET /alerts/filament-wanted`,
 `DELETE /alerts/filament-wanted/{index}`, `GET /farm/jobs/{id}/why`, `POST /farm/jobs/{id}/move`,
 `POST /farm/printers/{name}/slots/{tray}/filament`. Push notifications carry the alert's id (`a`).
+The inbox is one for the whole team, so dismissing, marking fixed and the shopping list take a permission besides
+`view`: a Viewer gets 403. Moving a job takes `farm_queue`, a slot's filament and a guided fix `farm_control`.
