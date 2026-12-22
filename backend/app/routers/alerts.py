@@ -110,7 +110,15 @@ def _get(aid: int, db: Session = Depends(get_db), p: Principal = Depends(need("v
     return {**inbox.view(a, full=True), "context": _context(db, a)}
 
 
+def _more_than_watching(p: Principal):
+    """The inbox is one for the whole team, so closing an alert or adding to the shopping list changes it for
+    everyone: someone who may only look leaves it as it is."""
+    if set(p.get("perms") or []) <= {"view"}:
+        raise HTTPException(403, "your role looks at alerts; closing them takes a permission to change something")
+
+
 def _dismiss(aid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    _more_than_watching(p)
     a = _alert(db, aid)
     inbox.close(db, a, "dismissed", _actor(p))
     event(db, f"alert:{a.id}", f"Alert dismissed: {a.title}", actor=_actor(p))
@@ -119,6 +127,7 @@ def _dismiss(aid: int, db: Session = Depends(get_db), p: Principal = Depends(nee
 
 
 def _fixed(aid: int, body: FixedIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    _more_than_watching(p)
     a = _alert(db, aid)
     inbox.close(db, a, "fixed", _actor(p), body.how)
     event(db, f"alert:{a.id}", f"Alert fixed: {a.title}" + (f" ({body.how})" if body.how else ""), actor=_actor(p))
@@ -205,6 +214,7 @@ def _slot(name: str, gid: int, body: SlotIn, db: Session = Depends(get_db), p: P
 
 def _want(aid: int, body: WantIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """Put filament on the shopping list for a job that needs it; the alert stays open until the job can print."""
+    _more_than_watching(p)
     a = _alert(db, aid)
     wanted = list(setting(db, "filament_wanted") or [])
     item = {"material": body.material.strip().upper(), "color": body.color.strip().upper(), "grams": body.grams,
@@ -223,6 +233,7 @@ def _wanted(db: Session = Depends(get_db), p: Principal = Depends(need("view")))
 
 
 def _unwant(index: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    _more_than_watching(p)
     wanted = list(setting(db, "filament_wanted") or [])
     if not 0 <= index < len(wanted):
         raise HTTPException(404, "no such item")
