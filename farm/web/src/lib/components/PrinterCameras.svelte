@@ -38,7 +38,7 @@
   <div class="chead">
     <span class="ctitle">Cameras</span>
     <span class="sp"></span>
-    <button class="btn btn-sm" type="button" onclick={() => (dialog = { camera: null })} data-testid="camera-add">
+    <button data-needs="control" class="btn btn-sm" type="button" onclick={() => (dialog = { camera: null })} data-testid="camera-add">
       <Icon name="plus" size={15} />Add camera
     </button>
   </div>
@@ -57,13 +57,13 @@
             <span class="src mono">{kindLabel(c.kind)}{where(c) ? ', ' + where(c) : ''}</span>
           </div>
           <span class="chip {tone(c.state)}">{label(c.state)}</span>
-          <button class="btn btn-ghost btn-sm" type="button" disabled={busy === c.stream_name}
+          <button data-needs="control" class="btn btn-ghost btn-sm" type="button" disabled={busy === c.stream_name}
                   onclick={() => (dialog = { camera: c })} aria-label="Edit {c.camera_name}">Edit</button>
-          <button class="btn btn-ghost btn-sm" type="button" disabled={busy === c.stream_name} onclick={() => toggle(c)}>
+          <button data-needs="control" class="btn btn-ghost btn-sm" type="button" disabled={busy === c.stream_name} onclick={() => toggle(c)}>
             {c.enabled ? 'Switch off' : 'Switch on'}
           </button>
           {#if c.kind === 'extra'}
-            <button class="btn btn-ghost btn-sm danger" type="button" disabled={busy === c.stream_name} onclick={() => remove(c)}>Remove</button>
+            <button data-needs="control" class="btn btn-ghost btn-sm danger" type="button" disabled={busy === c.stream_name} onclick={() => remove(c)}>Remove</button>
           {/if}
         </li>
       {/each}

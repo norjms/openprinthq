@@ -144,7 +144,7 @@
       {/if}
       {#if connectError}<p class="muted">{connectError}</p>{/if}
       <div class="flex center gap wrap">
-        <button class="btn btn-sm" onclick={connectDesktop} disabled={connectBusy} data-testid="desktop-connect">
+        <button data-needs="control" class="btn btn-sm" onclick={connectDesktop} disabled={connectBusy} data-testid="desktop-connect">
           <Icon name="link" size={15} />{connectBusy ? 'Connecting' : (info.desktop.connected || info.desktop.pending ? 'Connect again' : 'Connect it')}
         </button>
         {#if info.desktop_url}
@@ -177,7 +177,7 @@
       <div class="flex center gap wrap">
         <a class="btn btn-sm" href="{basePath}/api/slicer/addon" download={info.addon.file} data-testid="addon-download">
           <Icon name="download" size={15} />Download the add-on{info.addon.version ? ' ' + info.addon.version : ''}</a>
-        <button class="btn btn-ghost btn-sm" onclick={makeAddonKey} disabled={addonBusy}>
+        <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={makeAddonKey} disabled={addonBusy}>
           <Icon name="key" size={15} />{addonBusy ? 'Making' : 'Make a key'}</button>
       </div>
     </div>
@@ -199,7 +199,7 @@
       <p><code class="key">{newKey.api_key}</code></p>
     {/if}
     {#if keyError}<p class="muted">{keyError}</p>{/if}
-    <button class="btn btn-sm" onclick={makeKey} disabled={keyBusy || !info.print_host}>
+    <button data-needs="queue" class="btn btn-sm" onclick={makeKey} disabled={keyBusy || !info.print_host}>
       <Icon name="key" size={15} />{keyBusy ? 'Making' : (info.print_host_keys > 0 ? 'Make a new key' : 'Make a key')}
     </button>
   </details>

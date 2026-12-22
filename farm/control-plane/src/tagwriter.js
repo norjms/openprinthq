@@ -58,7 +58,9 @@ export function slimSpool(s) {
 /// The access-key check shared by every desktop-writer route: a user-minted
 /// 'extension' key and nothing else. Slicer bootstrap tokens live in a shared
 /// Kasm image and have no business here.
-export function accessKeyUser(resolveToken) {
+/// `may(req, reply, who)` holds the key to what its person may do on the farm
+/// (rights.js); it answers the request itself when they may not.
+export function accessKeyUser(resolveToken, may = async () => true) {
   return async function (req, reply) {
     const key = req.headers['x-api-key'] ||
       (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '');
@@ -69,14 +71,14 @@ export function accessKeyUser(resolveToken) {
       reply.code(403).send({ error: 'this key cannot manage filament, mint an access key in Settings' });
       return null;
     }
-    return who;
+    return (await may(req, reply, who)) ? who : null;
   };
 }
 
 export function registerTagWriterRoutes(app, deps) {
   const { resolveToken, getInstance, engineBase, publicUrl, secret } = deps;
   const fetchImpl = deps.fetchImpl || fetch;
-  const keyUser = accessKeyUser(resolveToken);
+  const keyUser = accessKeyUser(resolveToken, deps.may);
 
   async function tagUser(req, reply) {
     const who = await keyUser(req, reply);

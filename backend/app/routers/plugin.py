@@ -30,7 +30,7 @@ def plugin_farm(db: Session = Depends(get_db), p: Principal = Depends(need("view
     from ..services import farm, filament_use, maintenance, reports, schedule
     from ..kv import setting
     out = {"api": PLUGIN_API, "team": p.get("team_name"), "errors": {},
-           "can_act": "farm" in (p.get("perms") or [])}
+           "can_act": "farm_control" in (p.get("perms") or [])}
     ov, err = _safe(farm.overview, db, live_printers=False)
     if ov:
         out["plate_checks_on"] = ov["plate_checks_on"]

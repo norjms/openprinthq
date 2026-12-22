@@ -6,6 +6,7 @@
 import { base as basePath } from '$app/paths';
 import { probeSession, isSessionExpired, authExpiredError, sessionExpired } from './session.js';
 import { printCoverPath } from './printPicture.js';
+import { learnRights } from './rights.js';
 
 const base = basePath + '/api';
 
@@ -72,7 +73,7 @@ export function resetInventoryMode() { invCache = null; }
 
 export const api = {
   health: () => req('/health'),
-  me: () => req('/me'),
+  me: async () => { const me = await req('/me'); learnRights(me); return me; },
   // Per-user Look & Feel (theme mode, colour overrides, text scale, a11y, branding).
   appearance: () => req('/appearance'),
   saveAppearance: (config) => req('/appearance', { method: 'PUT', body: JSON.stringify(config) }),

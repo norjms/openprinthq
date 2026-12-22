@@ -622,12 +622,31 @@ PERMS = {
     "invite": "Invite people to the team",
     "people": "Change people's roles and permissions, remove people",
     "team": "Rename the team",
-    "farm": "Run the print farm: plate checks and the job queue",
+    # The print farm. Watching it (printers, cameras, the queue) comes with view.
+    "farm_queue": "Send work to the print farm: add jobs, order the queue, cancel jobs that haven't started",
+    "farm_control": "Control the printers: pause, stop, temperatures, Set ready, plate checks, alarms and maintenance",
 }
+# Until Dec 2026 one permission, "farm", covered both. Rows, keys and apps from before still say it.
+LEGACY_PERMS = {"farm": ("farm_queue", "farm_control")}
+
+
+def current_perms(names) -> set[str]:
+    """Stored or asked-for permission names as they are called now."""
+    return {x for n in names or [] for x in LEGACY_PERMS.get(n, (n,))}
+
+
+def perms_out(perms) -> list[str]:
+    """A list of permissions for an app to read: "farm" is added for someone who has all it used to mean, so the
+    phone app and the OrcaSlicer add-on from before the split keep showing its buttons."""
+    perms = list(perms or [])
+    return perms + [old for old, new in LEGACY_PERMS.items() if old not in perms and set(new) <= set(perms)]
+
+
 ROLE_PERMS = {
     "viewer": ["view"],
-    "member": ["view", "models", "slice", "inventory", "farm"],
-    "admin": ["view", "models", "slice", "inventory", "farm", "store", "delete", "licenses", "settings", "connections", "api_keys"],
+    "member": ["view", "models", "slice", "inventory", "farm_queue", "farm_control"],
+    "admin": ["view", "models", "slice", "inventory", "farm_queue", "farm_control", "store", "delete", "licenses", "settings",
+              "connections", "api_keys"],
     "owner": list(PERMS),
 }
 # API keys and connector sign-ins carry coarse scopes; each maps to a role's permission set.
@@ -655,7 +674,8 @@ class Membership(Base):
         if self.role == "owner":
             return list(PERMS)
         if self.perms is not None:
-            return [p for p in PERMS if p in self.perms or p == "view"]
+            have = current_perms(self.perms) | {"view"}
+            return [p for p in PERMS if p in have]
         return list(ROLE_PERMS.get(self.role, ["view"]))
     user: Mapped[User] = relationship(back_populates="memberships")
 

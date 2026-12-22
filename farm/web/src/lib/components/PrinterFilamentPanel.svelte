@@ -170,10 +170,10 @@
                 {#if ru.temp != null}<span class="hum mono">{ru.temp.toFixed(1)}°</span>{/if}
                 {#if ru.canDry}
                   {#if ru.drying}
-                    <button class="dryb on" onclick={() => stopDry(ru)} disabled={busy === 'dry' + ru.id}
+                    <button data-needs="control" class="dryb on" onclick={() => stopDry(ru)} disabled={busy === 'dry' + ru.id}
                             data-tip="Drying now, stop it" aria-label="Stop drying">Drying</button>
                   {:else}
-                    <button class="dryb" onclick={() => (dryOpen = dryOpen === ru.id ? null : ru.id)}
+                    <button data-needs="control" class="dryb" onclick={() => (dryOpen = dryOpen === ru.id ? null : ru.id)}
                             disabled={!connected} data-tip="Dry the dryer slots" aria-label="Dry the dryer slots">Dry</button>
                   {/if}
                 {/if}
@@ -217,9 +217,9 @@
                     <span class="rext">Ext</span>
                   {:else if sp}
                     <span class="sicons">
-                      <button class="sic" onclick={() => reread(sp)} disabled={!connected || busy === 'rfid' + sp.code}
+                      <button data-needs="control" class="sic" onclick={() => reread(sp)} disabled={!connected || busy === 'rfid' + sp.code}
                               data-tip="Re-read the RFID tag" aria-label={`Re-read the tag on spool ${p.pos}`}><Icon name="refresh" size={12} /></button>
-                      <button class="sic" onclick={() => (editing = { amsId: sp.amsId, trayIdx: sp.trayIdx, label: `${ru?.label || ''} slot ${p.pos}`.trim(), current: { ...sp.raw, tray_type: sp.type } })}
+                      <button data-needs="control" class="sic" onclick={() => (editing = { amsId: sp.amsId, trayIdx: sp.trayIdx, label: `${ru?.label || ''} slot ${p.pos}`.trim(), current: { ...sp.raw, tray_type: sp.type } })}
                               disabled={!connected}
                               data-tip="Set what's in this slot" aria-label={`Edit spool ${p.pos}`}><Icon name="edit" size={12} /></button>
                     </span>
@@ -266,10 +266,10 @@
                   {#if u.temp != null}<span class="hum mono">{u.temp.toFixed(1)}°</span>{/if}
                   {#if u.canDry}
                     {#if u.drying}
-                      <button class="dryb on" onclick={() => stopDry(u)} disabled={busy === 'dry' + u.id}
+                      <button data-needs="control" class="dryb on" onclick={() => stopDry(u)} disabled={busy === 'dry' + u.id}
                               data-tip="Drying now, stop it" aria-label="Stop drying">Drying</button>
                     {:else}
-                      <button class="dryb" onclick={() => (dryOpen = dryOpen === u.id ? null : u.id)}
+                      <button data-needs="control" class="dryb" onclick={() => (dryOpen = dryOpen === u.id ? null : u.id)}
                               disabled={!connected} data-tip="Dry this unit" aria-label="Dry this unit">Dry</button>
                     {/if}
                   {/if}
@@ -299,9 +299,9 @@
                     <div class="sbar">
                       <span class="scode">{s.code}</span>
                       <span class="sicons">
-                        <button class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
+                        <button data-needs="control" class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
                                 data-tip="Re-read the RFID tag" aria-label={`Re-read the tag in ${s.code}`}><Icon name="refresh" size={13} /></button>
-                        <button class="sic" onclick={() => (editing = { amsId: s.amsId, trayIdx: s.trayIdx, label: s.code, current: { ...s.raw, tray_type: s.type } })}
+                        <button data-needs="control" class="sic" onclick={() => (editing = { amsId: s.amsId, trayIdx: s.trayIdx, label: s.code, current: { ...s.raw, tray_type: s.type } })}
                                 disabled={!connected}
                                 data-tip="Set what's in this slot" aria-label={`Edit ${s.code}`}><Icon name="edit" size={13} /></button>
                       </span>
@@ -346,7 +346,7 @@
         </div>
       {/if}
 
-      <div class="foot">
+      <div data-needs="control" class="foot">
         {#if units.length}
           <label class="refill" data-tip="Switch to another spool of the same type when one runs out">
             <input type="checkbox" checked={!!st.ams_filament_backup} disabled={!connected || busy === 'backup'}

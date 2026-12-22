@@ -20,8 +20,8 @@ export async function switchTeam(team) {
 
 export const ROLE_LABEL = { viewer: 'Viewer', member: 'Member', admin: 'Admin', owner: 'Owner' };
 export const ROLE_HELP = {
-  viewer: 'looks at everything, changes nothing',
-  member: 'models, slicing and stock',
+  viewer: 'looks at everything, the print farm included, changes nothing',
+  member: 'models, slicing, stock and the print farm',
   admin: 'also the store, deleting, licenses, settings, connected services and API keys',
   owner: 'everything, including inviting people and setting their permissions'
 };

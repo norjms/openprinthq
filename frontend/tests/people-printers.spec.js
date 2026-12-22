@@ -6,7 +6,10 @@ import { mkdirSync } from 'node:fs';
 
 const OUT = process.env.SHOTS_DIR || 'test-results/screens';
 const PRINTERS = [{ id: '1', name: 'H2D' }, { id: '2', name: 'MK4S' }, { id: '3', name: 'Voron 2.4' }, { id: '4', name: 'X1C' }];
-const ALL = ['view', 'models', 'farm', 'inventory', 'people'];
+const ALL = ['view', 'models', 'farm_queue', 'farm_control', 'inventory', 'people'];
+const CATALOG = { view: 'See everything in the team', models: 'Add and edit models, photos, files, materials and designers', inventory: 'Adjust stock and create purchase orders',
+  people: "Change people's roles and permissions, remove people", farm_queue: "Send work to the print farm: add jobs, order the queue, cancel jobs that haven't started",
+  farm_control: 'Control the printers: pause, stop, temperatures, Set ready, plate checks, alarms and maintenance' };
 
 function fits() {
   const vw = innerWidth, vh = innerHeight, se = document.scrollingElement;
@@ -30,9 +33,16 @@ function fits() {
 async function standIn(page, state) {
   await page.route('**/api/team', (r) => r.fulfill({ json: {
     id: 1, slug: 'artisan-prints', name: 'Artisan Prints', personal: false, role: 'owner', my_perms: ALL,
-    perm_catalog: Object.fromEntries(ALL.map((x) => [x, x])), role_perms: { viewer: ['view'], member: ALL.slice(0, 4), admin: ALL, owner: ALL },
+    perm_catalog: CATALOG, role_perms: { viewer: ['view'], member: ALL.slice(0, 5), admin: ALL, owner: ALL },
     members: state.members, invites: [] } }));
   await page.route('**/api/team/printers', (r) => r.fulfill({ json: { printers: PRINTERS } }));
+  await page.route(/\/api\/team\/members\/\d+$/, async (r) => {
+    const m = state.members.find((x) => x.user_id === Number(new URL(r.request().url()).pathname.split('/').pop()));
+    const body = r.request().postDataJSON();
+    Object.assign(m, { role: body.role, perms: body.perms || ['view'], custom: !!body.perms });
+    state.calls.push(`PATCH ${m.user_id} ${JSON.stringify(body)}`);
+    return r.fulfill({ json: m });
+  });
   await page.route('**/api/team/members/*/printers', async (r) => {
     const id = Number(new URL(r.request().url()).pathname.split('/')[4]);
     const printers = r.request().postDataJSON().printers;
@@ -53,7 +63,7 @@ async function check(page, info, name) {
 }
 
 const person = (user_id, name, role, printers) => ({ user_id, name, email: `${name.split(' ')[0].toLowerCase()}@example.com`,
-  username: null, role, perms: role === 'owner' ? ALL : ALL.slice(0, 4), custom: false, joined_at: '2026-11-01T10:00:00Z',
+  username: null, role, perms: role === 'owner' ? ALL : ALL.slice(0, 5), custom: false, joined_at: '2026-11-01T10:00:00Z',
   last_login_at: '2026-11-12T09:00:00Z', printers });
 
 test('the owner narrows the printers one person may use, and back to all', async ({ page }, info) => {
@@ -90,5 +100,35 @@ test('the owner narrows the printers one person may use, and back to all', async
   await page.getByRole('dialog', { name: 'Printers for Sam Ortiz' }).getByRole('button', { name: 'Save printers' }).click();
   await expect(page.getByRole('row', { name: /Sam Ortiz/ })).toContainText('All');
   expect(state.calls).toEqual(['PUT 2 ["2","3"]', 'PUT 3 "all"']);
+  expect(errors).toEqual([]);
+});
+
+test('what each person may do on the print farm is plain to see and to change', async ({ page }, info) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const state = { calls: [], members: [person(1, 'James Norman', 'owner', 'all'), person(2, 'Riley Chen', 'member', 'all'),
+    { ...person(3, 'Sam Ortiz', 'viewer', 'all'), perms: ['view'] }, { ...person(4, 'Alex Reyes', 'viewer', ['2']), perms: ['view', 'farm_queue'], custom: true }] };
+  await standIn(page, state);
+  await page.goto('/people', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready);
+  const farm = (name) => page.getByRole('row', { name }).getByRole('cell').nth(2);
+  await expect(farm(/James Norman/)).toHaveText('Watch, queue, control');
+  await expect(farm(/Riley Chen/)).toHaveText('Watch, queue, control');
+  await expect(farm(/Sam Ortiz/)).toHaveText('Watch');
+  await expect(farm(/Alex Reyes/)).toHaveText('Watch, queue');
+  await check(page, info, 'people_farm');
+
+  await page.getByRole('row', { name: /Riley Chen/ }).getByRole('button', { name: 'Change role' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Role and permissions' });
+  await dialog.getByLabel("Choose permissions instead of the role's defaults").check();
+  const group = dialog.getByRole('group', { name: 'Print farm' });
+  await expect(group.getByRole('checkbox')).toHaveCount(3);
+  await expect(group.getByLabel(/Watch:/)).toBeDisabled();
+  await expect(group.getByLabel(/Watch:/)).toBeChecked();
+  await group.getByLabel(/Control:/).uncheck();
+  await check(page, info, 'people_farm_person');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(farm(/Riley Chen/)).toHaveText('Watch, queue');
+  expect(state.calls).toEqual(['PATCH 2 {"role":"member","perms":["view","models","inventory","farm_queue"]}']);
   expect(errors).toEqual([]);
 });

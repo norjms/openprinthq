@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api.js';
   import { attempt, toast } from '$lib/toast.svelte.js';
+  import { can } from '$lib/session.svelte.js';
 
   let { alert, ctx, onfixed } = $props();
   const job = ctx.job;
@@ -15,7 +16,7 @@
     ['move', 'Run it on another printer', 'Send it to a printer that has the filament.'],
     ['order', 'Order filament', 'Put it on the shopping list; the job keeps waiting.'],
     ['cancel', 'Cancel the job', 'Take it out of the queue.'],
-  ];
+  ].filter(([k]) => (k === 'wrong' ? can('farm_control') : !['use', 'move', 'cancel'].includes(k) || can('farm_queue')));
   let path = $state(null);
   let o = $state(null);
   let err = $state('');

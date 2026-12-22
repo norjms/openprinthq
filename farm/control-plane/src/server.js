@@ -49,6 +49,7 @@ import { readAddon, addonFor, addonVersion, ADDON_FILE_NAME, desktopPrinters, wr
 import { engineBaseOf, singleTenant, engineUrl } from './tenancy.js';
 import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwner, allows, onlyPrinter, isAll,
   checkEngineRequest, engineReads, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
+import { RIGHTS, rightsFor, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
   setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
@@ -140,11 +141,11 @@ async function requireUser(req, reply) {
   // created (and could self-promote to owner) an account with no invite.
   if (!user) {
     const made = await teamAutoAccount(req, email);
-    if (made) return teamView(made);
+    if (made) return heldToRights(req, reply, await teamView(made));
     reply.code(403).send({ error: 'no-account', needsInvite: (await countUsers()) > 0 && !teamMode(), team: teamMode() });
     return null;
   }
-  return teamView(user);
+  return heldToRights(req, reply, await teamView(user));
 }
 
 // Roles come from Authentik groups, forwarded by the reverse proxy as X-authentik-groups
@@ -224,6 +225,47 @@ async function printerAccessForUserId(userId) {
   const u = await getUserById(userId);
   return u ? accessFor(await teamAccessMap(), u.email, !!u.is_owner) : new Set();
 }
+// ---- what each person may do (rights.js) ------------------------------------
+// Everyone who comes in passes here once they are known: requireUser for a signed-in person, callerFor for an API
+// key, printHostUser and the tag writer for the other keys. So no route has to remember to ask, and a new one that
+// changes something needs control until rights.js says otherwise.
+async function rightsOf(req, user) {
+  if (!teamMode()) return [...RIGHTS];
+  const a = actorOf(user);
+  const owner = req && !req.apiKey ? isOwner(req, user) : !!a?.is_owner;
+  return rightsFor(await teamAccessMap(), a?.email, owner);
+}
+/** What this request needs: rights, or 'owner'. Null when its address cannot be read. */
+function needsOf(req) {
+  const route = req.routeOptions?.url || req.url;
+  if (route !== '/api/engine/*') return farmNeeds(req.method, route, req.body);
+  const path = engineReads(req.url.replace(/^\/api\/engine/, '') || '/');
+  return path === null ? null : engineNeeds(req.method, path);
+}
+async function mayDo(req, reply, user) {
+  if (!teamMode()) return true;
+  const need = needsOf(req);
+  if (need === null) { reply.code(400).send({ error: 'that address cannot be read' }); return false; }
+  if (await ownsFarm(req, user)) return true;
+  if (covers(await rightsOf(req, user), need)) return true;
+  reply.code(403).send({ error: whyNot(need), needs: need });
+  return false;
+}
+async function heldToRights(req, reply, user) {
+  return (await mayDo(req, reply, user)) ? user : null;
+}
+// The same for a key that stands for its person: a print host's, the browser extension's, the tag writer's.
+async function keyMayDo(req, reply, who) {
+  if (!teamMode()) return true;
+  const user = await getUserById(who.userId);
+  if (!user) { reply.code(401).send({ error: 'invalid or expired API key' }); return false; }
+  const need = needsOf(req);
+  const map = await teamAccessMap();
+  if (user.is_owner || listedOwner(map, user.email) || covers(rightsFor(map, user.email, false), need)) return true;
+  reply.code(403).send({ error: whyNot(need), needs: need });
+  return false;
+}
+
 async function denyPrinter(req, reply, user, printerId) {
   const access = await printerAccess(req, user);
   if (allows(access, printerId)) return false;
@@ -268,8 +310,9 @@ app.put('/api/team/printer-access', async (req, reply) => {
   if (parsed.error) return reply.code(400).send({ error: parsed.error });
   await setAppSetting(ACCESS_SETTING, JSON.stringify(parsed.map));
   teamAccessCache = { at: 0, map: null };
-  req.log.info({ people: Object.keys(parsed.map.people).length }, 'team printer access updated');
-  return reply.code(204).send();
+  req.log.info({ people: Object.keys(parsed.map.people).length, rights: !!parsed.map.rights }, 'team printer access updated');
+  // Says whether what people may do came along: the hub keeps sending the list until a farm has taken it.
+  return { rights: !!parsed.map.rights };
 });
 app.get('/api/team/printer-access', async (req, reply) => {
   if (!teamMode()) return reply.code(404).send({ error: 'team mode is off' });
@@ -473,6 +516,8 @@ app.post('/api/slicer/desktop-connect', async (req, reply) => {
   const { settings, dir } = desktopDirFor(req);
   if (!DESKTOP_URL || !settings.inbox) return reply.code(404).send({ error: 'there is no OrcaSlicer desktop here' });
   if (!dir) return reply.code(409).send({ error: 'no OrcaSlicer desktop of yours to connect' });
+  // Everyone who opens the shared desktop sends with the key made here, so whoever connects it can do what it does.
+  if (!settings.perPerson && !(await rightsOf(req, user)).includes('control')) return reply.code(403).send({ error: whyNot(['control']), needs: ['control'] });
   try {
     const out = await connectDesktop(dir, settings.perPerson, actorOf(user), user.id, await printerAccess(req, user));
     dbg('slicer', 'OrcaSlicer desktop connection written', { userId: actorOf(user).id, shared: !settings.perPerson, printers: out.printers.length });
@@ -530,6 +575,11 @@ async function printHostUser(req, reply) {
   if (!key) { reply.code(401).send({ error: 'missing API key' }); return null; }
   const who = await resolvePrintHostToken(String(key).trim());
   if (!who) { reply.code(401).send({ error: 'invalid or expired API key' }); return null; }
+  // An API key keeps to its scope here too: a read or a feed key looks, and only submit and control send work.
+  if (who.kind === 'api' && (who.scope === 'feed' || (req.method !== 'GET' && who.scope === 'read'))) {
+    reply.code(403).send({ error: `this key's scope is ${who.scope}; this needs submit`, needs: 'submit' }); return null;
+  }
+  if (!(await keyMayDo(req, reply, who))) return null;
   who.access = await printerAccessForUserId(who.userId);
   const scoped = req.params?.pid;
   if (scoped !== undefined && !allows(who.access, scoped)) { reply.code(404).send({ error: 'printer not found' }); return null; }
@@ -813,7 +863,8 @@ registerTagWriterRoutes(app, {
   resolveToken: resolvePrintHostToken,
   getInstance: getInstanceForUser,
   engineBase,
-  publicUrl: PUBLIC_URL
+  publicUrl: PUBLIC_URL,
+  may: keyMayDo
 });
 
 // Filament specs for that workflow come from GenFilament, which has no auth of
@@ -839,7 +890,7 @@ registerTagPageRoutes(app, {
 });
 
 registerGenFilamentRoutes(app, {
-  requireUser: accessKeyUser(resolvePrintHostToken),
+  requireUser: accessKeyUser(resolvePrintHostToken, keyMayDo),
   baseUrl: GENFILAMENT_ORIGIN
 });
 
@@ -1262,8 +1313,9 @@ app.get('/api/me', async (req, reply) => {
   if (presentedKey(req)) {
     const got = await keyCaller(req, reply, 'read', { resolveToken: resolvePrintHostToken, getUser: getUserById });
     if (!got) return;
+    req.apiKey = got.key;
     return { id: got.user.id, email: got.user.email, displayName: got.user.display_name, role: 'user', isOwner: false,
-             hasAccount: true, apiKey: got.key };
+             hasAccount: true, apiKey: got.key, rights: await rightsOf(req, got.user) };
   }
   const email = currentEmail(req);
   if (!email) { reply.code(401).send({ error: 'not authenticated' }); return; }
@@ -1273,7 +1325,7 @@ app.get('/api/me', async (req, reply) => {
   const owner = isOwner(req, user);
   const access = await printerAccess(req, user);
   return { id: user.id, email: user.email, displayName: user.display_name, role: owner ? 'owner' : 'user', isOwner: owner, hasAccount: true,
-           team: teamMode(), printerAccess: isAll(access) ? 'all' : [...access] };
+           team: teamMode(), printerAccess: isAll(access) ? 'all' : [...access], rights: await rightsOf(req, user) };
 });
 
 // ---- per-tenant log destination -----------------------------------------
@@ -2122,6 +2174,7 @@ app.post('/api/api-keys', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
   const scope = normalizeScope(req.body?.scope);
   if (!scope) return reply.code(400).send({ error: `scope is one of ${SCOPES.join(', ')}` });
+  if (!mayMakeKey(await rightsOf(req, user), scope)) return reply.code(403).send({ error: `your role on this farm cannot make a key with the scope ${scope}` });
   const label = String(req.body?.label || '').trim().slice(0, 80) || 'API key';
   if (await countPrintHostTokens(actorOf(user).id, 'api') >= MAX_API_KEYS) {
     return reply.code(409).send({ error: 'key limit reached, revoke one first' });
@@ -2154,7 +2207,7 @@ async function callerFor(req, reply, need) {
   const got = await keyCaller(req, reply, need, { resolveToken: resolvePrintHostToken, getUser: getUserById });
   if (!got) return null;
   req.apiKey = got.key;
-  return teamView(got.user);
+  return heldToRights(req, reply, await teamView(got.user));
 }
 
 // ---- appearance (Look & Feel) ------------------------------------------

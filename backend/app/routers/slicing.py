@@ -305,7 +305,7 @@ class PrintNowIn(BaseModel):
 
 
 @router.post("/models/{model_id}/print")
-def print_now(model_id: int, body: PrintNowIn, db: Session = Depends(get_db), who: Principal = Depends(need("farm"))):
+def print_now(model_id: int, body: PrintNowIn, db: Session = Depends(get_db), who: Principal = Depends(need("farm_queue"))):
     """Print a model now on one printer: its approved slice goes to the farm pinned to that printer."""
     from ..services import farm
     from .farm import _actor

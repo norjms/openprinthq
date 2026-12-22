@@ -249,7 +249,7 @@
 <PageHead title="Filament">
   {#snippet actions()}
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
-    <button class="btn btn-primary" onclick={openAdd}><Icon name="plus" size={16} />Add spool</button>
+    <button data-needs="spools" class="btn btn-primary" onclick={openAdd}><Icon name="plus" size={16} />Add spool</button>
   {/snippet}
   Spool inventory, usage and cost.{#if backend?.mode === 'spoolman'} <span class="chip live" title="Inventory is stored in your own Spoolman">Spoolman</span>{/if}
 </PageHead>
@@ -267,7 +267,7 @@
     <div class="ic"><Icon name="spool" size={28} /></div>
     <h3>No spools yet</h3>
     <p class="muted">Track your filament here, remaining weight is deducted automatically as you print, with per-print cost.</p>
-    <button class="btn btn-primary btn-sm" onclick={openAdd}>Add your first spool</button>
+    <button data-needs="spools" class="btn btn-primary btn-sm" onclick={openAdd}>Add your first spool</button>
   </div>
 {:else}
   <div class="sumrow">
@@ -295,19 +295,19 @@
           <div class="muted mono tiny preset" title="Slicer preset {s.presetId}">GenFilament preset</div>
         {/if}
         {#each bindingsFor(s) as a}
-          <div class="bind muted mono tiny">On {printerName(a.printer_id)}, {slotLabel(a.printer_id, a.ams_id, a.tray_id)} <button class="btn btn-ghost btn-xs" onclick={() => removeBinding(a)} title="Unassign from this slot" aria-label="Unassign"><Icon name="x" size={14} /></button></div>
+          <div class="bind muted mono tiny">On {printerName(a.printer_id)}, {slotLabel(a.printer_id, a.ams_id, a.tray_id)} <button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => removeBinding(a)} title="Unassign from this slot" aria-label="Unassign"><Icon name="x" size={14} /></button></div>
         {/each}
         <div class="sfoot">
           <span class="muted mono tiny">{s.brand}{#if s.location} · {s.location}{/if}{#if s.costPerKg != null} · {sym}{s.costPerKg}/kg{/if}</span>
           <div class="acts">
-            {#if printers.length}<button class="btn btn-ghost btn-xs" onclick={() => openAssign(s)} disabled={busyId === s.id} title="Load this spool on a printer, so its prints are charged to it">Assign</button>{/if}
-            {#if gfBase}<button class="btn btn-ghost btn-xs" onclick={() => openLink(s)} disabled={busyId === s.id} title="Link this spool to a GenFilament slicer preset">Preset</button>{/if}
-            <button class="btn btn-ghost btn-xs" onclick={() => openAdjust(s)} disabled={busyId === s.id} title="Adjust remaining weight / log waste">Adjust</button>
+            {#if printers.length}<button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => openAssign(s)} disabled={busyId === s.id} title="Load this spool on a printer, so its prints are charged to it">Assign</button>{/if}
+            {#if gfBase}<button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => openLink(s)} disabled={busyId === s.id} title="Link this spool to a GenFilament slicer preset">Preset</button>{/if}
+            <button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => openAdjust(s)} disabled={busyId === s.id} title="Adjust remaining weight / log waste">Adjust</button>
             <button class="btn btn-ghost btn-xs" onclick={() => printLabel(s)} title="Print a spool label">Label</button>
             {#if confirmArch === s.id}
               <button class="btn btn-danger btn-xs" onclick={() => archive(s)} disabled={busyId === s.id}>Confirm</button><button class="btn btn-ghost btn-xs" onclick={() => (confirmArch = null)} aria-label="Cancel archive"><Icon name="x" size={14} /></button>
             {:else}
-              <button class="btn btn-ghost btn-xs" onclick={() => (confirmArch = s.id)} disabled={busyId === s.id} title="Archive (used up / removed)">Archive</button>
+              <button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => (confirmArch = s.id)} disabled={busyId === s.id} title="Archive (used up / removed)">Archive</button>
             {/if}
           </div>
         </div>

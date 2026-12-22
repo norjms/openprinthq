@@ -84,7 +84,7 @@
       </div>
     </div>
 
-    <div class="jobctl">
+    <div data-needs="control" class="jobctl">
       {#if awaitingClear}
         <button class="btn btn-primary btn-sm" onclick={onclearplate} disabled={!online || !!acting}
                 data-tip="Mark the build plate as cleared" aria-label="Mark the build plate as cleared">

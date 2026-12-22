@@ -116,7 +116,7 @@ class InstalledIn(BaseModel):
 
 @router.put("/printer-profiles/{profile_id}/plate")
 def set_printer_plate(profile_id: int, body: InstalledIn, db: Session = Depends(get_db),
-                      who: Principal = Depends(need("farm"))):
+                      who: Principal = Depends(need("farm_control"))):
     prof = db.get(PrinterProfile, profile_id)
     if not prof:
         raise HTTPException(404, "printer profile not found")

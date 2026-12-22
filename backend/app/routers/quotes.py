@@ -121,7 +121,7 @@ class ReviewIn(BaseModel):
 
 
 @router.post("/api/quotes/{qid}/approve")
-def approve(qid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def approve(qid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     q = db.get(Quote, qid)
     if not q:
         raise HTTPException(404)
@@ -134,7 +134,7 @@ def approve(qid: int, db: Session = Depends(get_db), p: Principal = Depends(need
 
 
 @router.post("/api/quotes/{qid}/refuse")
-def refuse(qid: int, body: ReviewIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def refuse(qid: int, body: ReviewIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     q = db.get(Quote, qid)
     if not q:
         raise HTTPException(404)

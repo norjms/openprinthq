@@ -1,4 +1,5 @@
 <script>
+  import { can } from '$lib/rights.js';
   import Icon from '$lib/components/AppIcon.svelte';
   // Control cluster: temperatures and machine toggles on the left, the XY jog
   // wheel and Z steps in the middle, extruder on the right.
@@ -236,7 +237,7 @@
   let optionsOpen = $state(false);
   let calibOpen = $state(false);
 
-  const disabled = $derived(!connected || printing);
+  const disabled = $derived(!connected || printing || !$can.control);
 </script>
 
 <div class="card ctl">

@@ -198,7 +198,7 @@
           <span class="chip {stateCls(p.state)} ml-auto">{stateLabel(p.state)}</span>
           {#if p.locked}<span class="chip" title="Kept exactly as approved: re-slicing and auto-approve won't replace it">locked</span>{/if}
           {#if p.source === 'file'}<span class="chip" title="A sliced file chosen by hand">chosen file</span>{/if}
-          {#if p.has_approved && can('farm')}
+          {#if p.has_approved && can('farm_queue')}
             <button class="btn primary sm" onclick={() => openPrint(p)} disabled={!sl.can_print_now}
               title={sl.can_print_now ? `Print the approved file on ${p.printer}` : 'Connect a print farm on the Connections page to print from here'}>Print</button>
           {/if}

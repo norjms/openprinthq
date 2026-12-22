@@ -3,6 +3,8 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
   import { canChangePrinters } from '$lib/removePrinter.js';
+  import { can } from '$lib/rights.js';
+  import Locked from '$lib/components/Locked.svelte';
   import NotificationSettings from '$lib/components/NotificationSettings.svelte';
   import ObicoSettings from '$lib/components/ObicoSettings.svelte';
   import BambuAccount from '$lib/components/BambuAccount.svelte';
@@ -179,7 +181,7 @@ scrape_configs:
     <div class="ah-seg" role="tablist" aria-label="Settings sections">
       <button type="button" role="tab" aria-selected={tab === 'general'} onclick={() => (tab = 'general')}>General</button>
       <button type="button" role="tab" aria-selected={tab === 'printers'} onclick={() => (tab = 'printers')}>Printers</button>
-      <button type="button" role="tab" aria-selected={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
+      <button data-needs="owner" type="button" role="tab" aria-selected={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
       {#if isOwner}
         <button type="button" role="tab" aria-selected={tab === 'admin'} onclick={() => (tab = 'admin')}>Global admin</button>
         <button type="button" role="tab" aria-selected={tab === 'names'} onclick={() => (tab = 'names')}>Printer names</button>
@@ -189,7 +191,7 @@ scrape_configs:
 </PageHead>
 
 {#if tab === 'printers'}
-  <Connectors />
+  <Locked needs="control"><Connectors /></Locked>
 {:else if tab === 'names' && isOwner}
   <PrinterNames />
 {:else if tab === 'look'}
@@ -198,7 +200,7 @@ scrape_configs:
   <GlobalAdmin />
 {:else}
 <div class="grid two">
-  <InstanceLogging />
+  <Locked needs="control"><InstanceLogging /></Locked>
   <div class="card card-pad">
     <span class="eyebrow">Account</span>
     <div class="kv mono">
@@ -224,6 +226,9 @@ scrape_configs:
   </div>
 </div>
 
+<p class="muted" data-lacks="control">The farm's settings are changed by people with the permission "Print farm: Control".</p>
+
+<Locked needs="control">
 <div class="card card-pad rate-card">
   <span class="eyebrow">Currency &amp; electricity rate</span>
   <p class="muted">Currency and per-kWh cost used for all cost figures in <a href="{basePath}/app/statistics">Statistics</a> and filament stock value.</p>
@@ -266,12 +271,15 @@ scrape_configs:
   {/if}
 </div>
 
+{#if $can.owner}
 <BambuAccount />
 <OrcaCloudAccount />
+{/if}
 
 <NotificationSettings />
 
 <ObicoSettings />
+</Locked>
 
 {#if me && canChangePrinters(me)}
 <div class="card card-pad int-card">
@@ -310,7 +318,7 @@ scrape_configs:
 
 <IntegrationKeys />
 
-<ApiKeys />
+{#if $can.owner}<ApiKeys />{/if}
 
 
 

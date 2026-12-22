@@ -34,6 +34,8 @@
   import PrinterSettingsModal from '$lib/components/PrinterSettingsModal.svelte';
   import RemovePrinterDialog from '$lib/components/RemovePrinterDialog.svelte';
   import { canRemovePrinters, canChangePrinters } from '$lib/removePrinter.js';
+  import { can } from '$lib/rights.js';
+  import Locked from '$lib/components/Locked.svelte';
   import LocatePrinter from '$lib/components/LocatePrinter.svelte';
   // OpenPrintHQ Link gives printers at other sites an address in 198.18.0.0/15 (benchmarking, never a home network).
   const viaLink = (ip) => /^198\.1[89]\./.test(String(ip ?? ''));
@@ -314,9 +316,10 @@
     // camera is added (a chamber camera, or any camera for a printer without one).
     a.add('camera');
     if (isBambu && showFilamentPanel && (!live || hasFilamentUnit || hasNozzleInfo)) a.add('filament');
-    if (isKlipper) { a.add('klipper-tuning'); if (!live || online) a.add('console'); }
-    if (showBedEjection) a.add('eject');
-    if (!isKlipper && (!live || online)) a.add('gcode');
+    if (isKlipper) { if ($can.control) a.add('klipper-tuning'); if (!live || online) a.add('console'); }
+    // Panels that only send commands are no use to someone who watches.
+    if (showBedEjection && $can.control) a.add('eject');
+    if (!isKlipper && $can.control && (!live || online)) a.add('gcode');
     return a;
   }
   const potentialKeys = $derived(availableKeys(false));
@@ -434,9 +437,11 @@
                           onclearplate={clearPlate}
                           refresh={() => loadStatus(false)} />
   {:else if s.key === 'control'}
-    <PrinterControlPanel printerId={id} status={st} meta={meta} printing={isPrinting || isPaused}
-                         isBambu={isBambu} isKlipper={isKlipper} chamberHeater={chamberHeaterOn}
-                         homedAxes={klipperHomed} online={online} refresh={() => loadStatus(false)} />
+    <Locked needs="control">
+      <PrinterControlPanel printerId={id} status={st} meta={meta} printing={isPrinting || isPaused}
+                           isBambu={isBambu} isKlipper={isKlipper} chamberHeater={chamberHeaterOn}
+                           homedAxes={klipperHomed} online={online} refresh={() => loadStatus(false)} />
+    </Locked>
   {:else if s.key === 'filament'}
     <PrinterFilamentPanel printerId={id} status={st} isBambu={isBambu}
                           refresh={() => loadStatus(false)} />
@@ -498,7 +503,7 @@
             {#if a.desc}{a.desc}{:else}Printer alert. Check the printer's screen for details.{/if}
             <span class="acode">HMS {a.code}</span>
           </span>
-          <button class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>
+          <button data-needs="control" class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>
         </div>
       {/each}
     </div>
@@ -517,8 +522,8 @@
     <div class="offline-locate ah-banner">
       <Icon name="alert" size={18} />
       <div class="ol-body">
-        <div class="ol-head"><b>{printerForLocate.name} is offline</b><span class="muted tiny">Checking the network in case its address changed</span></div>
-        <LocatePrinter printer={printerForLocate} auto={true} onrelinked={afterRelink} />
+        <div class="ol-head"><b>{printerForLocate.name} is offline</b><span class="muted tiny">{$can.control ? 'Checking the network in case its address changed' : 'Someone who controls printers can look for it on the network.'}</span></div>
+        {#if $can.control}<LocatePrinter printer={printerForLocate} auto={true} onrelinked={afterRelink} />{/if}
       </div>
     </div>
   {/if}
@@ -531,14 +536,14 @@
     </div>
     <div class="toolbar ah-glass" role="toolbar" aria-label="Printer actions">
       {#if isBambu || st?.chamber_light != null}
-        <button class="tb" class:on={!!st?.chamber_light} onclick={toggleLight} disabled={!online || !!acting}
+        <button data-needs="control" class="tb" class:on={!!st?.chamber_light} onclick={toggleLight} disabled={!online || !!acting}
                 aria-pressed={!!st?.chamber_light}><Icon name="light" size={16} />Light</button>
       {/if}
       {#if cams.has !== false}
         <button class="tb" onclick={openCamera}><Icon name="external" size={16} />Camera tab</button>
       {/if}
       {#if !editing}
-        <button class="tb" onclick={startEditing}><Icon name="grid" size={16} />Arrange</button>
+        <button data-needs="owner" class="tb" onclick={startEditing}><Icon name="grid" size={16} />Arrange</button>
       {/if}
       {#if canChangePrinters(me)}
         <button class="tb" onclick={() => (settingsOpen = true)}><Icon name="cog" size={16} />Settings</button>
@@ -546,18 +551,20 @@
       {#if canRemovePrinters(me)}
         <button class="tb rm" onclick={() => (removeOpen = true)} data-testid="remove-printer"><Icon name="trash" size={16} />Remove printer</button>
       {/if}
-      <button class="tb" onclick={toggleConnection} disabled={!!acting}>
+      <button data-needs="control" class="tb" onclick={toggleConnection} disabled={!!acting}>
         <Icon name="plug" size={16} />{online ? 'Disconnect' : 'Connect'}
       </button>
       <button class="tb" onclick={() => control('refresh-status', 'refresh')} disabled={!!acting}
               aria-label="Refresh live status"><Icon name="refresh" size={16} />{acting === 'refresh' ? 'Refreshing' : 'Refresh'}</button>
-      <button class="tb estop" type="button" onclick={emergencyStop}
+      <button data-needs="control" class="tb estop" type="button" onclick={emergencyStop}
               disabled={!online || acting === 'estop'}
               data-tip="Stops at once, with no confirmation" data-tip-pos="below">
         <Icon name="stop" size={16} />{acting === 'estop' ? 'Stopping' : 'Emergency stop'}
       </button>
     </div>
   </div>
+
+  <p class="ah-muted" data-lacks="control" data-testid="watch-only">You can watch this printer. Controlling it needs the permission "Print farm: Control"; an owner gives it on the People page.</p>
 
   <div class="switcher">
     <button class="sw-step" onclick={() => stepPrinter(-1)} disabled={fleet.length < 2} aria-label="Previous printer"><Icon name="back" size={18} /></button>

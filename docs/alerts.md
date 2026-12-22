@@ -28,7 +28,7 @@ Filament and ready have their own screens in the web dashboard and the app. The 
 (`services/alert_fixes.py`): `GET /alerts/{id}` answers `context.kind = "guided"` with a summary, photos, the
 printer whose camera to show, and the ways to fix it, each with its button, the values it asks for (a choice, a
 text or a switch), whether it asks first, and why it can't be used right now. `POST /alerts/{id}/do/{way}` with
-`{"values": {...}}` carries one out (farm permission) and answers `{message, closed, alert}`. A way that only opens
+`{"values": {...}}` carries one out (the permission "Print farm: Control", `farm_control`) and answers `{message, closed, alert}`. A way that only opens
 a page has `open` (`web` path, `app` place) instead.
 
 Alerts close by themselves when the problem goes away elsewhere: a plate check done on the farm page, an alarm the

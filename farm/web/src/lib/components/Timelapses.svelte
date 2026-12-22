@@ -77,7 +77,7 @@
   <section class="card gallery fill">
     <div class="ghead">
       <h2 class="ah-widget-title">Recorded prints</h2>
-      <label class="rec">
+      <label class="rec" data-needs="control">
         <Toggle checked={recordDefault} disabled={savingDefault} label="Record on new prints" onchange={toggleDefault} />
         <span>Record on new prints</span>
       </label>

@@ -132,7 +132,7 @@
         <div class="flex flex-wrap items-center gap-3">
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={remember} /> Remember this mapping for the same filaments</label>
           <a class="btn ml-auto" href="/farm">Later</a>
-          {#if can('farm')}
+          {#if can('farm_queue')}
             <button class="btn primary" disabled={!ready || busy || (reslice && !o.can_reslice)} onclick={go}>{reslice ? 'Reslice and start' : 'Start'}</button>
           {/if}
         </div>

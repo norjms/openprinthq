@@ -70,7 +70,7 @@
             <td class="font-semibold">{row.printer}{#if row.farm_printer !== row.printer} <span class="muted text-xs">({row.farm_printer})</span>{/if}</td>
             <td>{row.usual_plate || 'printer default'}</td>
             <td>
-              {#if can('farm')}
+              {#if can('farm_control')}
                 <select class="input" style="min-width: 12rem" bind:value={pick[row.profile_id]}>
                   <option value="">Not recorded</option>
                   {#each makers as mk}<optgroup label={mk}>{#each cat.plates.filter((p) => (p.maker || 'Other') === mk) as p}<option value={String(p.id)}>{p.name} ({p.slicer_type})</option>{/each}</optgroup>{/each}
@@ -78,7 +78,7 @@
               {:else}{row.installed_plate ? row.installed_plate.name : 'Not recorded'}{/if}
               {#if row.installed_plate && row.bambu && !row.installed_plate.bambu_marker}<div class="text-xs muted">Bambu plate detection is off while it is fitted</div>{/if}
             </td>
-            <td>{#if can('farm') && pick[row.profile_id] !== (row.installed_plate ? String(row.installed_plate.id) : '')}
+            <td>{#if can('farm_control') && pick[row.profile_id] !== (row.installed_plate ? String(row.installed_plate.id) : '')}
               <button class="btn primary sm" disabled={busy} onclick={() => swap(row)}>Record swap</button>{/if}</td>
           </tr>
         {/each}

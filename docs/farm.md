@@ -54,3 +54,25 @@ To move:
 7. Remove `HUB_FARM_MOVE` when the hub has started once. Leaving it set does nothing further.
 
 To undo before step 5, restore the backup from step 3 and go back to the previous version.
+
+## What each person may do on the farm
+
+Three steps, on the People page under Print farm:
+
+| Permission | What it allows |
+|---|---|
+| Watch (`view`, everyone on the team) | Printers, cameras, the queue, files, spools, projects and history. Nothing changes. |
+| Queue (`farm_queue`) | Send work: upload files, slice, add jobs, order the queue, release and cancel jobs that haven't started, map a job's filament, projects. |
+| Control (`farm_control`) | The printers: pause, resume, stop, temperatures, moves, G-code, light and power, Set ready and plate checks, filament slots, maintenance, alarms, deleting files, and the farm's own settings. |
+
+A Viewer watches. Members and Admins have all three. Someone can have Queue without Control, to send jobs without
+touching a printer. Spools can also be changed with "Adjust stock" (`inventory`). Adding, changing and removing
+printers, the farm engine's accounts, sign-ins, keys, backups and updates are for owners only.
+
+People, invites and API keys from before December 2026 have one permission, `farm`; it means Queue and Control, and
+they keep what they had.
+
+The hub sends the farm what each person may do together with their printers (`services/printer_access.py`), right after
+a change and again every 15 minutes, and the farm checks it on every request, whatever it came through
+(`farm/docs/single-tenant.md`). Until a farm says it has taken the permissions the hub sends them again every 5 minutes.
+The shared OrcaSlicer desktop sends with one key whoever is at it, so only people with Queue can open it.

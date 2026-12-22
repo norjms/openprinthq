@@ -155,18 +155,18 @@
             <button class="btn btn-danger btn-sm" onclick={() => control('off')} disabled={acting}>Confirm</button>
             <button class="btn btn-ghost btn-sm" onclick={() => (confirmOff = false)}>Keep on</button>
           {:else}
-            <button class="btn btn-ghost btn-sm" onclick={() => (confirmOff = true)} disabled={acting}>Turn off</button>
+            <button data-needs="control" class="btn btn-ghost btn-sm" onclick={() => (confirmOff = true)} disabled={acting}>Turn off</button>
           {/if}
         {:else}
-          <button class="btn btn-primary btn-sm" onclick={() => control('on')} disabled={acting}>Turn on</button>
+          <button data-needs="control" class="btn btn-primary btn-sm" onclick={() => control('on')} disabled={acting}>Turn on</button>
         {/if}
       </div>
     </div>
-    <label class="opt">
+    <label class="opt" data-needs="control">
       <input type="checkbox" checked={plug.auto_off} onchange={toggleAutoOff} disabled={acting} />
       <span>{autoOffLabel}</span>
     </label>
-    <button class="link-btn" onclick={removePlug} disabled={acting}>Remove plug</button>
+    <button data-needs="control" class="link-btn" onclick={removePlug} disabled={acting}>Remove plug</button>
   {:else if adding}
     <div class="form">
       <div class="fld"><label for="pn">Name</label><input id="pn" class="input" bind:value={f.name} placeholder="Printer plug" /></div>
@@ -200,11 +200,11 @@
     </p>
     <div class="flex gap">
       <button class="btn btn-ghost btn-sm" onclick={load} disabled={acting}>Retry</button>
-      <button class="btn btn-danger btn-sm" onclick={forceRemoveByPrinter} disabled={acting}>Remove the assigned plug</button>
+      <button data-needs="control" class="btn btn-danger btn-sm" onclick={forceRemoveByPrinter} disabled={acting}>Remove the assigned plug</button>
     </div>
   {:else}
     <p class="muted">No smart plug linked. Add a Tasmota plug for real power control, live watts, and auto power-off after prints.</p>
-    <button class="btn btn-ghost btn-sm" onclick={() => (adding = true)}>Link smart plug</button>
+    <button data-needs="control" class="btn btn-ghost btn-sm" onclick={() => (adding = true)}>Link smart plug</button>
   {/if}
   {#if msg}<p class={msg.kind === 'ok' ? 'ok-msg' : 'err'}>{msg.text}</p>{/if}
 </div>

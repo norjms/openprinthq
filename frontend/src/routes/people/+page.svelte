@@ -86,6 +86,8 @@
     await attempt(() => api.post('/api/team/leave')); location.href = '/';
   }
   async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Select the text and copy it', 'bad'); } }
+  // What someone may do on the print farm, in the words of the permission picker.
+  const farmText = (m) => { const has = (k) => m.role === 'owner' || m.perms.includes(k); return ['Watch', ...(has('farm_queue') ? ['queue'] : []), ...(has('farm_control') ? ['control'] : [])].join(', '); };
   const permCount = (m) => `${m.perms.length} of ${Object.keys(t.perm_catalog).length}`;
 
   // ---- the whole hub, for its owner (what was /platform)
@@ -306,13 +308,13 @@
       {/if}
       <section class="ah-glass ah-card" style="flex:1 0 auto;min-height:220px">
         <h2 class="ah-card-title">{t.members.length} {t.members.length === 1 ? 'person' : 'people'}</h2>
-        <table class="grid"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Permissions</th>{#if farmPrinters?.length}<th>Printers</th>{/if}<th>Signed in</th><th></th></tr></thead><tbody>
+        <table class="grid"><thead><tr><th>Person</th><th>Role</th><th>Print farm</th>{#if farmPrinters?.length}<th>Printers</th>{/if}<th>Signed in</th><th></th></tr></thead><tbody>
           {#each t.members as m}
             <tr>
-              <td>{m.name}{#if m.user_id === meId} <span class="chip">You</span>{/if}</td>
-              <td class="ah-secondary" style="word-break:break-all">{m.email || ''}</td>
-              <td><span class="chip {m.role === 'owner' ? 'live' : ''}">{ROLE_LABEL[m.role]}</span></td>
-              <td>{m.role === 'owner' ? 'All' : permCount(m)}{#if m.custom} <span class="chip warn">Custom</span>{/if}</td>
+              <td>{m.name}{#if m.user_id === meId} <span class="chip">You</span>{/if}{#if m.email}<div class="ah-muted" style="word-break:break-all">{m.email}</div>{/if}</td>
+              <td><span class="chip {m.role === 'owner' ? 'live' : ''}">{ROLE_LABEL[m.role]}</span>{#if m.custom}{' '}<span class="chip warn">Custom</span>{/if}
+                <div class="ah-muted">{m.role === 'owner' ? 'All' : permCount(m)} permissions</div></td>
+              <td>{farmText(m)}</td>
               {#if farmPrinters?.length}
                 <td style="white-space:nowrap">{#if m.role === 'owner'}All{:else}<button class="btn sm ghost" onclick={() => openPrinters(m)} aria-label="Choose printers for {m.name}">{printersText(m)}</button>{/if}</td>
               {/if}
@@ -326,8 +328,8 @@
             </tr>
           {/each}
           {#each can('invite') ? t.invites || [] : [] as i}
-            <tr><td>{i.name || i.email}</td><td class="ah-secondary">{i.email}</td><td><span class="chip warn">Invited</span></td>
-              <td>{ROLE_LABEL[i.role]}{#if i.perms} <span class="chip warn">Custom</span>{/if}</td>
+            <tr><td>{i.name || i.email}{#if i.name}<div class="ah-muted" style="word-break:break-all">{i.email}</div>{/if}</td><td><span class="chip warn">Invited</span> {ROLE_LABEL[i.role]}{#if i.perms} <span class="chip warn">Custom</span>{/if}</td>
+              <td>{farmText({ role: i.role, perms: i.perms || t.role_perms[i.role] || [] })}</td>
               {#if farmPrinters?.length}<td class="ah-muted">All</td>{/if}
               <td class="ah-muted">{i.expired ? 'Invite expired' : 'Sent ' + ago(i.created_at)}{i.needs_account ? ', no login yet' : ''}</td>
               <td style="text-align:right"><button class="btn sm ghost" onclick={() => revoke(i)}>Cancel invite</button></td></tr>

@@ -7,6 +7,7 @@
   import EngineError from '$lib/components/EngineError.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
+  import { can } from '$lib/rights.js';
   import { loadHubNav } from '$lib/hubnav.js';
   import QueueProjectDialog from '$lib/components/QueueProjectDialog.svelte';
 
@@ -54,7 +55,7 @@
       const pid = new URLSearchParams(location.search).get('printer');
       if (pid) filterPrinter = pid;
       const proj = new URLSearchParams(location.search).get('project');
-      if (proj) queueProject = { projectId: proj };
+      if (proj && $can.queue) queueProject = { projectId: proj };
     } catch { /* */ }
   });
 
@@ -352,14 +353,14 @@
     {/if}
     {#if matchLevel}
       <label class="sr-only" for="q-level">Filament must match</label>
-      <select id="q-level" class="input filt" value={matchLevel} onchange={(e) => saveLevel(e.target.value)} disabled={levelSaving} title="How close the loaded filament must be before a job starts">
+      <select data-needs="control" id="q-level" class="input filt" value={matchLevel} onchange={(e) => saveLevel(e.target.value)} disabled={levelSaving} title="How close the loaded filament must be before a job starts">
         {#each LEVELS as [v, label]}<option value={v}>Match: {label}</option>{/each}
       </select>
     {/if}
-    <button class="btn" onclick={() => (queueProject = { projectId: null })}><Icon name="folder" size={16} />Queue a project</button>
+    <button data-needs="queue" class="btn" onclick={() => (queueProject = { projectId: null })}><Icon name="folder" size={16} />Queue a project</button>
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
     {#if !loading && !error && unassignedCount > 0}
-      <button class="btn btn-primary" onclick={smartRoute} disabled={routing} title="Assign unassigned jobs to the best-matched printer (material, model, load)">
+      <button data-needs="queue" class="btn btn-primary" onclick={smartRoute} disabled={routing} title="Assign unassigned jobs to the best-matched printer (material, model, load)">
         <Icon name="bolt" size={16} />{routing ? 'Routing' : `Auto-assign (${unassignedCount})`}
       </button>
     {/if}
@@ -380,8 +381,8 @@
         <p class="muted tiny">Heat-up staggered per circuit · max {batch.max_preheat} preheating at once. Printers on different circuits run in parallel.</p>
       </div>
       <div class="flex gap center">
-        <button class="btn btn-primary btn-sm" onclick={advanceBatch} disabled={batchActing || batchNextIdx < 0}>Start next now</button>
-        <button class="btn btn-ghost btn-sm danger-text" onclick={cancelBatch} disabled={batchActing}>Cancel batch</button>
+        <button data-needs="queue" class="btn btn-primary btn-sm" onclick={advanceBatch} disabled={batchActing || batchNextIdx < 0}>Start next now</button>
+        <button data-needs="queue" class="btn btn-ghost btn-sm danger-text" onclick={cancelBatch} disabled={batchActing}>Cancel batch</button>
       </div>
     </div>
     <div class="steps">
@@ -410,25 +411,25 @@
   <div class="card held">
     <div class="hhead">
       <span class="eyebrow">Held</span>
-      <span class="muted tiny">Waiting for you to release them. Each starts when its printer is ready.</span>
+      <span class="muted tiny">{$can.queue ? 'Waiting for you to release them.' : 'Waiting for someone to release them.'} Each starts when its printer is ready.</span>
     </div>
     {#each heldGroups as g (g.id)}
       <div class="hgroup">
         <div class="hg">
           <span class="hgn">{g.name}</span>
           <span class="muted tiny">{g.items.length} job{g.items.length === 1 ? '' : 's'}</span>
-          {#if g.items.length > 1}<button class="btn btn-ghost btn-sm" onclick={() => releaseGroup(g)} disabled={busyId != null}>Release all</button>{/if}
+          {#if g.items.length > 1}<button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => releaseGroup(g)} disabled={busyId != null}>Release all</button>{/if}
         </div>
         {#each g.items as q (q.id)}
           <div class="hrow" class:busy={busyId === q.id}>
             <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span></span>
             <span class="acts">
-              <button class="btn btn-primary btn-sm" onclick={() => release(q)} disabled={busyId === q.id}>Release</button>
+              <button data-needs="queue" class="btn btn-primary btn-sm" onclick={() => release(q)} disabled={busyId === q.id}>Release</button>
               {#if confirmDel === q.id}
                 <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>
                 <button class="btn btn-ghost btn-sm" onclick={() => (confirmDel = null)}>Keep</button>
               {:else}
-                <button class="ib" title="Remove" onclick={() => (confirmDel = q.id)} disabled={busyId === q.id} aria-label="Remove"><Icon name="x" size={14} /></button>
+                <button data-needs="queue" class="ib" title="Remove" onclick={() => (confirmDel = q.id)} disabled={busyId === q.id} aria-label="Remove"><Icon name="x" size={14} /></button>
               {/if}
             </span>
           </div>
@@ -483,7 +484,7 @@
           <span class="sub">{[q.qty > 1 ? `${q.qty} copies` : '', q.filament, fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span>
           {#if q.unmatched}
             <span class="fwarn">Filament doesn't match on {q.unmatched}.
-              {#if fromHub}<a href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
+              {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
             </span>
           {/if}
         </span>
@@ -491,27 +492,28 @@
           {#if isActive(q.status)}
             <span>{q.printer || ''}</span>
           {:else}
-            <select class="input sel" value={q.printerId ?? ''} onchange={(e) => assign(q, e)} disabled={busyId === q.id}>
+            <select data-needs="queue" class="input sel" value={q.printerId ?? ''} onchange={(e) => assign(q, e)} disabled={busyId === q.id}>
               <option value="">Unassigned (auto)</option>
               {#each printers as p}<option value={p.id}>{p.name}</option>{/each}
             </select>
+            <span data-lacks="queue">{q.printer || 'Any compatible printer'}</span>
           {/if}
         </span>
         <span><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span></span>
         <span class="acts">
           {#if isPending(q.status)}
-            <button class="ib" title={filtered ? 'Clear filter to reorder' : 'Move up'} onclick={() => move(i, -1)} disabled={busyId === q.id || i === 0 || filtered} aria-label="Move up"><Icon name="up" size={14} /></button>
-            <button class="ib" title={filtered ? 'Clear filter to reorder' : 'Move down'} onclick={() => move(i, 1)} disabled={busyId === q.id || i === shownItems.length - 1 || filtered} aria-label="Move down"><Icon name="down" size={14} /></button>
-            <button class="btn btn-ghost btn-sm" onclick={() => act(q.id, () => api.queueStart(q.id), 'Print started.')} disabled={busyId === q.id}>Start</button>
+            <button data-needs="queue" class="ib" title={filtered ? 'Clear filter to reorder' : 'Move up'} onclick={() => move(i, -1)} disabled={busyId === q.id || i === 0 || filtered} aria-label="Move up"><Icon name="up" size={14} /></button>
+            <button data-needs="queue" class="ib" title={filtered ? 'Clear filter to reorder' : 'Move down'} onclick={() => move(i, 1)} disabled={busyId === q.id || i === shownItems.length - 1 || filtered} aria-label="Move down"><Icon name="down" size={14} /></button>
+            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => act(q.id, () => api.queueStart(q.id), 'Print started.')} disabled={busyId === q.id}>Start</button>
           {/if}
           {#if isActive(q.status)}
-            <button class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
+            <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
           {/if}
           {#if confirmDel === q.id}
             <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>
             <button class="btn btn-ghost btn-sm" onclick={() => (confirmDel = null)}>Keep</button>
           {:else}
-            <button class="ib" title="Remove" onclick={() => (confirmDel = q.id)} disabled={busyId === q.id} aria-label="Remove"><Icon name="x" size={14} /></button>
+            <button data-needs="queue" class="ib" title="Remove" onclick={() => (confirmDel = q.id)} disabled={busyId === q.id} aria-label="Remove"><Icon name="x" size={14} /></button>
           {/if}
         </span>
       </div>

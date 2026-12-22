@@ -101,8 +101,9 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     const secretOf = (r) => Object.values(r).find((v) => typeof v === 'string' && v.startsWith('ophqk_') && v.length > 30);
     controlKey = secretOf(await key(OWNER, 'control'));
     readKey = secretOf(await key(OWNER, 'read'));
-    const put = await ask(controlKey, '/api/team/printer-access', { method: 'PUT', body: JSON.stringify({ version: 1, people: { [ALL]: 'all', [ONE]: [1] }, owners: [OWNER] }) });
-    assert.equal(put.status, 204);
+    const put = await ask(controlKey, '/api/team/printer-access', { method: 'PUT', body: JSON.stringify({ version: 1, people: { [ALL]: 'all', [ONE]: [1] }, owners: [OWNER],
+      rights: { [ALL]: ['watch', 'queue', 'control'], [ONE]: ['watch', 'queue', 'control'] } }) });
+    assert.deepEqual([put.status, await put.json()], [200, { rights: true }]);
     for (const who of [ALL, ONE]) assert.equal((await (await ask(who, '/api/me')).json()).hasAccount, true);
     memberKey = secretOf(await key(ALL, 'control'));
     assert.ok(controlKey && readKey && memberKey);

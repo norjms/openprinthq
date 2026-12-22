@@ -1,4 +1,5 @@
 <script>
+  import { can } from '$lib/rights.js';
   import { base as basePath } from '$app/paths';
   // OpenPrintHQ Farm - the tenant's model library.
   // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -271,7 +272,7 @@
     <span class="count">{totalItems} model{totalItems === 1 ? '' : 's'}</span>
   </div>
 
-  <div class="selbar" class:idle={selected.size === 0}>
+  <div data-needs="queue" class="selbar" class:idle={selected.size === 0}>
     {#if selected.size === 0}
       <button class="act" onclick={selectAllOnPage} disabled={models.length === 0}>Select all on this page</button>
     {:else}
@@ -289,7 +290,7 @@
         </select>
       {/if}
       <button class="act" onclick={bulkMove} disabled={bulkBusy}>Move files</button>
-      <button class="act danger" onclick={bulkDelete} disabled={bulkBusy}>Delete</button>
+      <button data-needs="control" class="act danger" onclick={bulkDelete} disabled={bulkBusy}>Delete</button>
       <button class="act" onclick={clearSelection} disabled={bulkBusy}>Clear</button>
     {/if}
     {#if bulkBusy}<span class="muted">Working</span>{/if}
@@ -304,7 +305,7 @@
   class:over={dragging}
   ondragover={(e) => { e.preventDefault(); dragging = true; }}
   ondragleave={() => (dragging = false)}
-  ondrop={(e) => { e.preventDefault(); dragging = false; uploader?.send(e.dataTransfer?.files); }}
+  ondrop={(e) => { e.preventDefault(); dragging = false; if ($can.queue) uploader?.send(e.dataTransfer?.files); }}
 >
   {#if loading && models.length === 0}
     <p class="muted">Loading</p>
@@ -312,13 +313,14 @@
     <p class="muted">
       {search || category
         ? 'Nothing matches that.'
-        : 'This library is empty. Drop files here, or use Upload above. They appear as models once the library scans them.'}
+        : $can.queue ? 'This library is empty. Drop files here, or use Upload above. They appear as models once the library scans them.'
+          : 'This library is empty.'}
     </p>
   {:else}
     <div class="grid" class:dim={loading}>
       {#each models as m (m.id)}
         <div class="mcard" class:picked={selected.has(m.id)}>
-        <label class="pick">
+        <label data-needs="queue" class="pick">
           <input type="checkbox" checked={selected.has(m.id)} onchange={() => toggle(m.id)} />
         </label>
         <a href={`${basePath}/app/files/${m.id}`}>

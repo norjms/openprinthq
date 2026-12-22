@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from ..auth import need, Principal
+from ..auth import need, need_to_stop, Principal
 from ..db import get_db
 from ..clients.base import ApiError
 from ..services import printer_access
@@ -51,7 +51,7 @@ def hidden_errors(db: Session = Depends(get_db), _: Principal = Depends(need("vi
 
 
 @router.post("/api/farm/hidden-errors")
-def hide_error(body: HideCodeIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def hide_error(body: HideCodeIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..services import printer_status
     try:
         row = printer_status.hide(db, body.code, body.printer, _actor(p))
@@ -62,7 +62,7 @@ def hide_error(body: HideCodeIn, db: Session = Depends(get_db), p: Principal = D
 
 
 @router.delete("/api/farm/hidden-errors/{code}")
-def unhide_error(code: str, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def unhide_error(code: str, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     from ..services import printer_status
     gone = printer_status.unhide(db, code)
     db.commit()
@@ -88,7 +88,7 @@ def jobs(q: str | None = None, status: str | None = None, printer: str | None = 
 
 
 @router.post("/api/farm/sync")
-def sync_now(db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def sync_now(db: Session = Depends(get_db), _: Principal = Depends(need("farm_queue"))):
     try:
         out = farm.sync(db)
     except NotConnected:
@@ -194,7 +194,7 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
 
 
 @router.post("/api/farm/alerts/test")
-def alerts_test(db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def alerts_test(db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     from ..services import alerts
     ok, msg = alerts.send_test()
     return {"ok": ok, "message": msg}
@@ -231,7 +231,7 @@ def _check(db, cid) -> PlateCheck:
 
 
 @router.post("/api/plate-checks/{cid}/pass")
-def check_pass(cid: int, body: PassIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def check_pass(cid: int, body: PassIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     c = _check(db, cid)
     try:
         farm.pass_check(db, c, _actor(p), set_ready=body.set_ready, note=body.note)
@@ -242,7 +242,7 @@ def check_pass(cid: int, body: PassIn, db: Session = Depends(get_db), p: Princip
 
 
 @router.post("/api/plate-checks/{cid}/fail")
-def check_fail(cid: int, body: FailIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def check_fail(cid: int, body: FailIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     c = _check(db, cid)
     try:
         farm.fail_check(db, c, _actor(p), body.reason, note=body.note, reprint=body.reprint, set_ready=body.set_ready)
@@ -253,7 +253,7 @@ def check_fail(cid: int, body: FailIn, db: Session = Depends(get_db), p: Princip
 
 
 @router.post("/api/plate-checks/{cid}/skip")
-def check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     c = _check(db, cid)
     try:
         farm.skip_check(db, c, _actor(p))
@@ -264,7 +264,7 @@ def check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(n
 
 
 @router.post("/api/plate-checks/{cid}/retry-ready")
-def check_retry_ready(cid: int, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def check_retry_ready(cid: int, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     """Setting Ready failed (printer offline, busy): try again."""
     c = _check(db, cid)
     if c.state == "waiting":
@@ -293,7 +293,7 @@ class DueIn(BaseModel):
 
 
 @router.put("/api/orders/{order_id}/due")
-def order_due(order_id: int, body: DueIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def order_due(order_id: int, body: DueIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_queue"))):
     from datetime import datetime, timezone
     from ..models import Order
     from ..services import schedule
@@ -320,7 +320,7 @@ class PrioIn(BaseModel):
 
 
 @router.post("/api/orders/{order_id}/prioritise")
-def order_prioritise(order_id: int, body: PrioIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def order_prioritise(order_id: int, body: PrioIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_queue"))):
     from ..services import schedule
     if body.priority not in (25, 50, 75, 100):
         raise HTTPException(400, "priority is 25, 50, 75 or 100")
@@ -350,7 +350,7 @@ class TaskIn(BaseModel):
 
 
 @router.post("/api/maintenance/tasks")
-def maint_task_new(body: TaskIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def maint_task_new(body: TaskIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from datetime import datetime, timezone
     from ..models import MaintTask
     from ..services import maintenance
@@ -379,7 +379,7 @@ class ServiceIn(BaseModel):
 
 
 @router.post("/api/maintenance/tasks/{tid}/service")
-def maint_task_service(tid: int, body: ServiceIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def maint_task_service(tid: int, body: ServiceIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Take the task's printer out of service in the farm (no new jobs), or bring it back."""
     from ..models import MaintTask
     from ..services import maintenance
@@ -397,7 +397,7 @@ def maint_task_service(tid: int, body: ServiceIn, db: Session = Depends(get_db),
 
 
 @router.post("/api/maintenance/sync")
-def maint_sync(db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def maint_sync(db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     """Pull the farm's maintenance items now and open any tasks that are due."""
     from ..services import maintenance
     out = maintenance.check_plans(db)
@@ -411,7 +411,7 @@ class DoneIn(BaseModel):
 
 
 @router.post("/api/maintenance/tasks/{tid}/done")
-def maint_task_done(tid: int, body: DoneIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def maint_task_done(tid: int, body: DoneIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..models import MaintTask
     from ..services import maintenance
     t = db.get(MaintTask, tid)
@@ -426,7 +426,7 @@ def maint_task_done(tid: int, body: DoneIn, db: Session = Depends(get_db), p: Pr
 
 
 @router.post("/api/maintenance/tasks/{tid}/dismiss")
-def maint_task_dismiss(tid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def maint_task_dismiss(tid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..models import MaintTask
     from ..services import maintenance
     t = db.get(MaintTask, tid)
@@ -473,7 +473,7 @@ def _plan_fields(body: PlanIn) -> dict:
 
 
 @router.post("/api/maintenance/plans")
-def maint_plan_new(body: PlanIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def maint_plan_new(body: PlanIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     from ..models import MaintPlan
     from ..services import maintenance
     p = MaintPlan(**_plan_fields(body))
@@ -485,7 +485,7 @@ def maint_plan_new(body: PlanIn, db: Session = Depends(get_db), _: Principal = D
 
 
 @router.put("/api/maintenance/plans/{pid}")
-def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     from ..models import MaintPlan
     from ..services import maintenance
     p = db.get(MaintPlan, pid)
@@ -506,7 +506,7 @@ def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), _: Pr
 
 
 @router.delete("/api/maintenance/plans/{pid}")
-def maint_plan_delete(pid: int, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def maint_plan_delete(pid: int, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     """Removes the plan only; its past tasks stay in the history."""
     from ..models import MaintPlan
     p = db.get(MaintPlan, pid)
@@ -539,7 +539,7 @@ class MeasureIn(BaseModel):
 
 
 @router.post("/api/farm/filament/measure")
-def filament_measure(body: MeasureIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm"))):
+def filament_measure(body: MeasureIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
     """Measure finished jobs again now (printer history first), for the last `days` days."""
     from ..services import filament_use
     out = filament_use.measure_recent(db, max(1, min(body.days, 120)))
@@ -598,7 +598,7 @@ class FarmCommandIn(BaseModel):
 
 
 @router.post("/api/farm/printers/{name}/command")
-def farm_printer_command(name: str, body: FarmCommandIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def farm_printer_command(name: str, body: FarmCommandIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Clear the plate, pause, resume, cancel, light, home, preheat, cool down: whatever the farm supports."""
     printer_access.require(db, p, name)
     from .mobile import PRINTER_COMMANDS
@@ -620,7 +620,7 @@ class FarmServiceIn(BaseModel):
 
 
 @router.post("/api/farm/printers/{name}/service")
-def farm_printer_service(name: str, body: FarmServiceIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def farm_printer_service(name: str, body: FarmServiceIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Out of service (no new jobs; a running print carries on) or back in service."""
     printer_access.require(db, p, name)
     from ..jobs import event
@@ -638,7 +638,7 @@ class FarmPriorityIn(BaseModel):
 
 
 @router.post("/api/farm/jobs/{job_id}/priority")
-def farm_job_priority(job_id: str, body: FarmPriorityIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def farm_job_priority(job_id: str, body: FarmPriorityIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     from ..jobs import event
     if not 1 <= body.priority <= 100:
         raise HTTPException(400, "priority is 1 to 100 (25 low, 50 normal, 75 high, 100 urgent)")
@@ -655,12 +655,14 @@ def farm_job_priority(job_id: str, body: FarmPriorityIn, db: Session = Depends(g
 
 
 @router.post("/api/farm/jobs/{job_id}/cancel")
-def farm_job_cancel(job_id: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def farm_job_cancel(job_id: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """A job that hasn't started leaves the queue; a printing one is stopped."""
     from ..jobs import event
     fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
+    printing = bool(fj and fj.status in ("printing", "paused", "resuming"))
+    need_to_stop(p, printing)
     try:
-        if fj and fj.status in ("printing", "paused", "resuming"):
+        if printing:
             farm._client().cancel_job(int(job_id))
         else:
             farm._client().cancel_queued(job_id, f"Canceled from the Farm page by {_actor(p)}")
@@ -697,7 +699,7 @@ def farm_alarm_summary(db: Session = Depends(get_db), p: Principal = Depends(nee
 
 
 @router.post("/api/farm/alarms/{alarm_id}/ack")
-def farm_alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def farm_alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..jobs import event
     out = _alarm_call(lambda: farm._client().ack_alarm(alarm_id, _actor(p)))
     event(db, "farm", f"Alarm {alarm_id} acknowledged from the Farm page", actor=_actor(p))
@@ -706,7 +708,7 @@ def farm_alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = 
 
 
 @router.post("/api/farm/printers/{name}/alarms/ack")
-def farm_printer_alarms_ack(name: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def farm_printer_alarms_ack(name: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     printer_access.require(db, p, name)
     from ..jobs import event
     out = _alarm_call(lambda: farm._client().ack_printer_alarms(name, _actor(p)))

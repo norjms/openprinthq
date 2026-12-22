@@ -178,7 +178,7 @@
   {#snippet actions()}
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
     <input type="file" bind:this={fileInput} onchange={onUpload} hidden accept=".3mf,.stl,.gcode,.gco,.obj" />
-    <button class="btn btn-primary" onclick={() => fileInput.click()} disabled={uploading}>
+    <button data-needs="queue" class="btn btn-primary" onclick={() => fileInput.click()} disabled={uploading}>
       <Icon name="upload" size={16} />{uploading ? (upPct > 0 && upPct < 100 ? `Uploading ${upPct}%` : 'Uploading') : 'Upload'}
     </button>
   {/snippet}
@@ -216,13 +216,13 @@
         <div class="foot">
           {#if f.size}<span class="muted mono sz">{human(f.size)}</span>{/if}
           {#if f.sliceable}
-            <button class="btn btn-ghost btn-sm slicebtn" onclick={() => openSlice(f)}><Icon name="layers" size={15} />Slice</button>
+            <button data-needs="queue" class="btn btn-ghost btn-sm slicebtn" onclick={() => openSlice(f)}><Icon name="layers" size={15} />Slice</button>
           {:else if f.queueable}
             <div class="qacts">
-              <button class="btn btn-ghost btn-sm slicebtn" onclick={() => addToQueue(f)} disabled={queuingId === f.id}>
+              <button data-needs="queue" class="btn btn-ghost btn-sm slicebtn" onclick={() => addToQueue(f)} disabled={queuingId === f.id}>
                 {queuingId === f.id ? 'Queuing' : 'Add to queue'}
               </button>
-              <button class="btn btn-ghost btn-sm slicebtn" onclick={() => openBatch(f)} title="Print on multiple printers with staggered heat-up">⧉ Batch</button>
+              <button data-needs="queue" class="btn btn-ghost btn-sm slicebtn" onclick={() => openBatch(f)} title="Print on multiple printers with staggered heat-up">⧉ Batch</button>
             </div>
           {/if}
         </div>
@@ -285,10 +285,10 @@
 
       <div class="flex gap dactions">
         {#if preview.sliceable}
-          <button class="btn btn-primary" onclick={() => { const f = preview; closePreview(); openSlice(f); }}><Icon name="layers" size={15} />Slice</button>
+          <button data-needs="queue" class="btn btn-primary" onclick={() => { const f = preview; closePreview(); openSlice(f); }}><Icon name="layers" size={15} />Slice</button>
         {:else if preview.queueable}
-          <button class="btn btn-primary" onclick={() => { const f = preview; addToQueue(f); }} disabled={queuingId === preview.id}>{queuingId === preview.id ? 'Queuing' : 'Add to queue'}</button>
-          <button class="btn btn-ghost" onclick={() => { const f = preview; closePreview(); openBatch(f); }}>⧉ Batch</button>
+          <button data-needs="queue" class="btn btn-primary" onclick={() => { const f = preview; addToQueue(f); }} disabled={queuingId === preview.id}>{queuingId === preview.id ? 'Queuing' : 'Add to queue'}</button>
+          <button data-needs="queue" class="btn btn-ghost" onclick={() => { const f = preview; closePreview(); openBatch(f); }}>⧉ Batch</button>
         {/if}
         <a class="btn btn-ghost" href={api.fileDownloadUrl(preview.id)} download={preview.filename || preview.name || true}>Download</a>
         <button class="btn btn-ghost" onclick={closePreview}>Close</button>

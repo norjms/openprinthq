@@ -8,7 +8,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..models import Invite, Membership, PERMS, ROLES, ROLE_PERMS, ROLE_SCOPES, SCOPE_PERMS, Team, User
+from ..models import (Invite, Membership, PERMS, ROLES, ROLE_PERMS, ROLE_SCOPES, SCOPE_PERMS, Team, User,
+                      current_perms)
 from ..tenant import unscoped, use_team
 
 INVITE_TTL = timedelta(days=14)
@@ -114,8 +115,7 @@ def perms_for_scopes(scopes: list[str]) -> list[str]:
     out = set()
     for sc in scopes or []:
         out |= set(SCOPE_PERMS.get(sc, []))
-        if sc in PERMS:
-            out.add(sc)
+        out |= current_perms([sc]) & set(PERMS)
     if out or "owner" in (scopes or []):
         out.add("view")
     return [p for p in PERMS if p in out]
@@ -125,7 +125,7 @@ def clean_perms(perms: list[str] | None, role: str, granter: list[str]) -> list[
     """A custom permission set, limited to what the granter holds. None means "the role's defaults"."""
     if perms is None or role == "owner":
         return None
-    want = [p for p in PERMS if p in set(perms) | {"view"}]
+    want = [p for p in PERMS if p in current_perms(perms) | {"view"}]
     over = [p for p in want if p not in granter]
     if over:
         raise PermissionError(f"you can't grant permissions you don't have: {', '.join(over)}")

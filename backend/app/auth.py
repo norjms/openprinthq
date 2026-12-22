@@ -229,6 +229,12 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
                                         role=m.role, platform_admin=user.platform_admin, **_perms(m.effective_perms)))
 
 
+def need_to_stop(p: Principal, printing: bool):
+    """Canceling a job that hasn't started is ordering the queue; stopping one that prints is controlling a printer."""
+    if printing and "farm_control" not in (p.get("perms") or []):
+        raise HTTPException(403, "this job is printing already: stopping it takes the permission to control the printers")
+
+
 def need(scope: str):
     """Route guard. Also makes the caller's team the current team for everything the route does."""
     perm = LEGACY.get(scope, scope)

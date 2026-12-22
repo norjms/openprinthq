@@ -103,7 +103,7 @@
 
 <PageHead title="Overview" description="Your {$branding.siteName} command center.">
   {#snippet actions()}
-    <a href="{basePath}/app/printers/add" class="btn btn-primary"><Icon name="plus" size={16} />Add printer</a>
+    <a data-needs="owner" href="{basePath}/app/printers/add" class="btn btn-primary"><Icon name="plus" size={16} />Add printer</a>
   {/snippet}
 </PageHead>
 
@@ -162,8 +162,8 @@
       {/if}
 
       <div class="quick">
-        <a class="card qa" href="{basePath}/app/printers/add"><span class="qi"><Icon name="plus" size={20} /></span><span><b>Add printer</b><small>Connect a machine</small></span></a>
-        <a class="card qa" href="{basePath}/app/files"><span class="qi"><Icon name="layers" size={20} /></span><span><b>Upload and slice</b><small>STL or 3MF to G-code</small></span></a>
+        <a data-needs="owner" class="card qa" href="{basePath}/app/printers/add"><span class="qi"><Icon name="plus" size={20} /></span><span><b>Add printer</b><small>Connect a machine</small></span></a>
+        <a data-needs="queue" class="card qa" href="{basePath}/app/files"><span class="qi"><Icon name="layers" size={20} /></span><span><b>Upload and slice</b><small>STL or 3MF to G-code</small></span></a>
         <a class="card qa" href="{basePath}/app/queue"><span class="qi"><Icon name="list-queue" size={20} /></span><span><b>Print queue</b><small>Manage the fleet queue</small></span></a>
       </div>
 

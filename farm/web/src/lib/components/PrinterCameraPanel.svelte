@@ -116,7 +116,7 @@
     {/if}
 
     {#if isBambu}
-      <button class="ic" class:on={timelapse === true} type="button" onclick={toggleTimelapse}
+      <button data-needs="control" class="ic" class:on={timelapse === true} type="button" onclick={toggleTimelapse}
               disabled={!connected || busy === 'timelapse'}
               data-tip={timelapse ? 'Timelapse recording is on' : 'Record a timelapse of prints'}
               aria-label="Toggle timelapse recording" aria-pressed={timelapse === true}>
@@ -126,7 +126,7 @@
         </svg>
       </button>
 
-      <button class="ic" class:off={!liveview} type="button" onclick={toggleLiveview}
+      <button data-needs="control" class="ic" class:off={!liveview} type="button" onclick={toggleLiveview}
               disabled={!connected || busy === 'liveview'}
               data-tip={liveview ? 'Disable the feed at the printer (everyone loses it)' : 'Enable the camera feed at the printer'}
               aria-label="Toggle the printer's camera feed" aria-pressed={liveview}>

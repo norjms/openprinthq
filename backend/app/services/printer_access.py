@@ -7,7 +7,9 @@ to no person (the installer's, a service's) always have all of them.
 The hub keeps the list (Membership.printers: None for all, else printer keys) and applies it wherever it shows or
 acts on a printer: a printer outside someone's list is left out of every listing and answers 404 when asked for by
 name. It also hands the list to the farm (push), which applies it in its own pages and its print host, so
-OrcaSlicer only offers a person their own printers.
+OrcaSlicer only offers a person their own printers. What each person may do on the farm (watch it, send work to its
+queue, control its printers, look after spools: their hub permissions) goes with the list, and the farm holds every
+request to it.
 
 A printer's key is the farm's printer id when the farm has one, else its name.
 """
@@ -23,7 +25,8 @@ from sqlalchemy.orm import Session
 from ..models import Membership, User
 
 log = logging.getLogger("hub.printer_access")
-LAST_PUSH = "farm.printer_access_pushed"     # setting: digest of the list the farm last took
+LAST_PUSH = "farm.printer_access_pushed"     # setting: digest of the list the farm last took, and when
+RESEND = 900                                 # sent again after this long, for a farm put back to an earlier copy
 _cache: dict = {"at": 0.0, "printers": []}
 TTL = 30.0
 
@@ -108,11 +111,23 @@ def require(db: Session, p, name: str | None):
 
 # ---------- handing the list to the farm ----------
 
+# What the farm calls each thing a person may do there, and the hub permission that gives it.
+FARM_RIGHTS = {"watch": "view", "queue": "farm_queue", "control": "farm_control", "inventory": "inventory"}
+
+
+def _took_rights(answer) -> bool:
+    """Did the farm take what people may do, or only their printers (a farm from before it)?"""
+    try:
+        return answer.json().get("rights") is True
+    except Exception:  # noqa: BLE001  (an empty answer)
+        return False
+
+
 def payload(db: Session, team_id: int | None = None) -> dict:
     q = select(Membership, User).join(User, User.id == Membership.user_id)
     if team_id:
         q = q.where(Membership.team_id == team_id)
-    people, owners = {}, set()
+    people, owners, rights = {}, set(), {}
     for m, u in db.execute(q).all():
         email = (u.email or "").strip().lower()
         if not email:
@@ -120,15 +135,21 @@ def payload(db: Session, team_id: int | None = None) -> dict:
         if m.role == "owner" or u.platform_admin:
             owners.add(email)
             people[email] = "all"
+            rights[email] = list(FARM_RIGHTS)
         elif email not in owners:
             # the farm's printer ids are its engine's, positive integers; a name-only key has no place there
             people[email] = "all" if m.printers is None else sorted({int(x) for x in m.printers if str(x).isdigit() and int(x) > 0})
-    return {"version": 1, "people": dict(sorted(people.items())), "owners": sorted(owners)}
+            mine = set(m.effective_perms)
+            rights[email] = [r for r, perm in FARM_RIGHTS.items() if perm in mine]
+    # An older farm reads the first three and passes over the rights, so the version stays 1.
+    return {"version": 1, "people": dict(sorted(people.items())), "owners": sorted(owners),
+            "rights": dict(sorted(rights.items()))}
 
 
 def push(db: Session, team_id: int | None = None, force: bool = False) -> dict:
-    """Send the list to the farm when it changed since it last took it. An older farm without the endpoint
-    answers 404: logged and left at that."""
+    """Send the list to the farm when it changed since it last took it, and now and then all the same. An older farm
+    without the endpoint answers 404: logged and left at that. One that took the printers and not what people may do
+    gets the list again each time this runs, so the rights are there minutes after that farm is updated."""
     from ..clients import farm, farm_kind
     from ..clients.base import ApiError
     from ..kv import set_setting, setting
@@ -138,18 +159,20 @@ def push(db: Session, team_id: int | None = None, force: bool = False) -> dict:
         return {"skipped": "no farm chosen"}
     body = payload(db, team_id)
     digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
-    if not force and setting(db, LAST_PUSH) == digest:
+    last, _, at = str(setting(db, LAST_PUSH) or "").partition(" ")
+    if not force and last == digest and at.isdigit() and 0 <= time.time() - int(at) < RESEND:
         return {"unchanged": True}
     try:
-        farm().push_printer_access(body)
+        answer = farm().push_printer_access(body)
     except ApiError as e:
         if getattr(e, "status", None) == 404:
             log.info("The farm has no printer access endpoint yet (an older farm)")
             return {"skipped": "older farm"}
         raise
-    set_setting(db, LAST_PUSH, digest)
+    took = _took_rights(answer)
+    set_setting(db, LAST_PUSH, f"{digest} {int(time.time())}" if took else None)
     db.commit()
-    return {"pushed": len(body["people"])}
+    return {"pushed": len(body["people"]), "rights": took}
 
 
 def push_soon(db: Session):

@@ -131,7 +131,7 @@
 <PageHead title="Printer groups" description="A group is a queue target. Send a job to a group and it runs on whichever member frees up first, so a farm keeps working without anyone assigning machines by hand.">
   {#snippet actions()}
     <a class="btn btn-ghost" href="{basePath}/app/printers"><Icon name="back" size={16} />Back to printers</a>
-    <button class="btn btn-primary" onclick={() => (showCreate = !showCreate)}>
+    <button data-needs="control" class="btn btn-primary" onclick={() => (showCreate = !showCreate)}>
       {#if !showCreate}<Icon name="plus" size={16} />{/if}{showCreate ? 'Cancel' : 'New group'}
     </button>
   {/snippet}
@@ -242,8 +242,8 @@
             <h3>{g.name}</h3>
             <span class="count muted">{g.printer_count} printer{g.printer_count === 1 ? '' : 's'}</span>
             <span class="spacer"></span>
-            <button class="btn btn-ghost btn-xs" onclick={() => startEdit(g)}>Edit</button>
-            <button class="btn btn-danger btn-xs" onclick={() => remove(g)} disabled={busy}>Delete</button>
+            <button data-needs="control" class="btn btn-ghost btn-xs" onclick={() => startEdit(g)}>Edit</button>
+            <button data-needs="control" class="btn btn-danger btn-xs" onclick={() => remove(g)} disabled={busy}>Delete</button>
           </div>
           {#if g.description}<p class="muted desc">{g.description}</p>{/if}
           {#if g.printers?.length}

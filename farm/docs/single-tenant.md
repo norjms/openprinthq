@@ -62,16 +62,28 @@ installation is:
 
   ```
   PUT /api/team/printer-access
-  {"version": 1, "people": {"ana@example.com": "all", "ben@example.com": [2, 3]}, "owners": ["owner@example.com"]}
+  {"version": 1, "people": {"ana@example.com": "all", "ben@example.com": [2, 3]}, "owners": ["owner@example.com"],
+   "rights": {"ana@example.com": ["watch", "queue"], "ben@example.com": ["watch"]}}
   ```
 
-  It answers 204. Owners always have every printer. A person missing from the list has none. `GET` on the same
+  It answers `{"rights": true}`, or `{"rights": false}` when the list came without them; a farm from before
+  December 2026 answers 204 and ignores them. Owners always have every printer. A person missing from the list has none. `GET` on the same
   path returns the list to an owner.
 - Everything about a printer follows the list: the printers page and overview, status, cameras, the queue,
   archives, batches, commands, the print host's printer list and its per-printer addresses, and the engine
   gateway (`/api/engine/...`), which refuses a printer outside the list with 404 and filters it out of every
   answer. A job sent with no printer by someone limited to some printers goes to their one printer, or is
   refused when they have several, so the scheduler never places it elsewhere.
+- What each person may do comes in the same list, as `rights`: `watch` (look, change nothing), `queue` (send work:
+  files, slicing, jobs, projects), `control` (every other change: printers, plates, filament slots, maintenance,
+  settings) and `inventory` (spools). Owners have all of them. Someone in the list without rights, as from an older
+  hub, only watches; someone not in the list does nothing. The rules are in `control-plane/src/rights.js`: a request
+  that changes something and is not named there needs `control`, so a new route starts out closed. They hold for
+  pages, the engine gateway, the queue, the print host, the OrcaSlicer add-on and tag writer, and for a person's keys:
+  a key does what its scope and its person's rights both allow, from the moment the rights change. A refusal is 403
+  with the reason and `needs`. `GET /api/me` answers the person's `rights`, and the pages hide or disable the rest.
+- The engine's accounts, sign-ins, own API keys, cloud and Orca Cloud logins, backups, support files and updates
+  are for owners.
 - Adding a printer, changing or removing one, connectors, cameras' setup, circuits, automation, the integration
   token, logging and the look are for owners. The engine gateway holds to that for everyone else, people with every
   printer included, and so for their keys: 403. Restoring or resetting the engine is for owners too.

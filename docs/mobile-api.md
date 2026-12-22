@@ -31,7 +31,10 @@ Make keys in the hub (Settings, API keys) or with `POST /keys`:
 - **Scopes**:
   - `read`, `write`, `admin`: the usual role sets.
   - Any single permission: `view`, `models`, `slice`, `inventory`, `store`, `delete`, `licenses`, `settings`,
-    `connections`, `api_keys`, `invite`, `people`, `team`, `farm`.
+    `connections`, `api_keys`, `invite`, `people`, `team`, `farm_queue`, `farm_control`.
+  - `farm`, the one farm permission until December 2026, still works and means both `farm_queue` and `farm_control`.
+    `GET /me` lists it too, after the others, for someone who has both, so an app from before keeps working. A new app
+    goes by the two.
   - `relay:<app>` or `relay:*`: raw access to a connected app. Also needs `connections`.
   - `owner`: the hub owner's provisioning endpoints. Only works on a key made by a platform admin.
 - A key can never have more than the person who made it. Keys record their last IP and last use.
@@ -93,7 +96,7 @@ The hub keeps the team's plate catalog and the plate on each printer, and turns 
 | `GET /plates` | view | The catalog (seeded on first use: Darkmoon CFX, Bambu SuperTack, Bambu Textured PEI) and the slicer plate types |
 | `POST /plates`, `PATCH /plates/{id}`, `DELETE /plates/{id}` | slice | Edit it: `name`, `slicer_type`, `bambu_marker`, `materials` (filament families), `notes` |
 | `GET /printer-profiles/plates` | view | Each printer's usual plate (`bed_type`) and installed plate |
-| `PUT /printer-profiles/{id}/plate` `{"plate_id"}` | farm | Swap a plate: writes the engine's `installed_plate`, turns Bambu plate marker detection off for a plate without Bambu's marker (on for one with it), and logs it as maintenance |
+| `PUT /printer-profiles/{id}/plate` `{"plate_id"}` | farm_control | Swap a plate: writes the engine's `installed_plate`, turns Bambu plate marker detection off for a plate without Bambu's marker (on for one with it), and logs it as maintenance |
 | `GET /plate-slices?state=review` | view | Plate reslices waiting for a look |
 | `POST /plate-slices/{id}/approve` | slice | Approve one; the waiting job is swapped on the next scan |
 
@@ -119,10 +122,10 @@ The same features as the web, over the same services, so the app and the web nev
 | Endpoint | Permission | What it does |
 |---|---|---|
 | `GET /printers/{name}/plate` | view | Fitted plate (with `slices_as` for this printer), usual plate, whether it is a Bambu, and the catalog |
-| `PUT /printers/{name}/plate` `{"plate_id"}` | farm | Record a swap (null clears it): engine plate check, Bambu marker detection, maintenance log |
-| `POST /printers/{name}/service` `{"down", "reason"}` | farm | Out of service (no new jobs) or back in service |
+| `PUT /printers/{name}/plate` `{"plate_id"}` | farm_control | Record a swap (null clears it): engine plate check, Bambu marker detection, maintenance log |
+| `POST /printers/{name}/service` `{"down", "reason"}` | farm_control | Out of service (no new jobs) or back in service |
 | `GET /products/{id}/print-options` | view | Printers with an approved slice (time, grams), `can_print_now`, suggested order `price` |
-| `POST /products/{id}/print` `{"profile_id", "quantity"}` | farm | Print now: the approved slice pinned to that printer |
+| `POST /products/{id}/print` `{"profile_id", "quantity"}` | farm_queue | Print now: the approved slice pinned to that printer |
 | `POST /products/{id}/order` | store | Create order (same body as the web's `POST /api/models/{id}/order`): pending WooCommerce order, `payment_url`, invoice when `send_invoice`, the farm now when `print_now` |
 | `POST /orders/{id}/invoice` | store | Email Woo's invoice (with the Pay link) again |
 
@@ -325,7 +328,7 @@ The public page `GET /l/<code>` (no key) shows what kind of thing a code is and 
 (`artisanhub://l/<code>?hub=...`, Android intent with a fallback to `/get-app`) and Get the app. Only someone signed in
 to the hub on the web sees the name. iOS universal links list `/l/*` next to `/pair`.
 
-### Printers [view to read, farm to change]
+### Printers [view to read, farm_control to change]
 
 `GET /printers` items carry `id`, `nozzle_count`, `job_name` and `cover_available` (true while an OpenPrintHQ
 printer is printing; nothing is fetched for it). `has_camera` is `false` only for a printer that has no camera (a
@@ -401,12 +404,12 @@ minutes).
 |---|---|---|
 | `GET /alarms?state=active\|cleared\|all&printer=<name>&unacknowledged=true` | view | `{"alarms": [...]}`, active ones worst first (fatal, serious, warning), then newest |
 | `GET /alarms/summary` | view | `active`, `unacknowledged`, `by_severity`, `printers` (engine ids) and `printer_names` |
-| `POST /alarms/{id}/ack` | farm | Acknowledge one |
-| `POST /printers/{name}/alarms/ack` | farm | Acknowledge every unacknowledged alarm on that printer |
-| `POST /alarms/{id}/dismiss` | farm | Take it off the active list now (and mark it seen) |
-| `POST /alarms/{id}/suppress` | farm | No more alerts for this code on this printer, and dismiss it; `{"ok", "suppression"}` |
+| `POST /alarms/{id}/ack` | farm_control | Acknowledge one |
+| `POST /printers/{name}/alarms/ack` | farm_control | Acknowledge every unacknowledged alarm on that printer |
+| `POST /alarms/{id}/dismiss` | farm_control | Take it off the active list now (and mark it seen) |
+| `POST /alarms/{id}/suppress` | farm_control | No more alerts for this code on this printer, and dismiss it; `{"ok", "suppression"}` |
 | `GET /alarm-suppressions?printer=<name>` | view | `{"suppressions": [...]}`, newest first |
-| `DELETE /alarm-suppressions/{id}` | farm | Alert about that code again |
+| `DELETE /alarm-suppressions/{id}` | farm_control | Alert about that code again |
 
 Each alarm: `id`, `printer_id`, `printer_name`, `source` (bambu, klipper, prusalink, octoprint, ...), `code`,
 `severity`, `message`, `first_seen`, `last_seen`, `cleared_at`, `active`, `acknowledged_at`, `acknowledged_by`,

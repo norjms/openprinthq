@@ -70,7 +70,7 @@ def get_options(job_id: int, all_printers: bool = False, db: Session = Depends(g
     return _mine(db, p, opts)
 
 
-def post_mapping(job_id: int, body: MapIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def post_mapping(job_id: int, body: MapIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Print the job with the chosen mapping: it starts, or the hub reslices it first when the mapping changes the
     material or the printer model."""
     c = farm._client()
@@ -83,7 +83,7 @@ def post_mapping(job_id: int, body: MapIn, db: Session = Depends(get_db), p: Pri
     return out
 
 
-def put_level(job_id: int, body: LevelIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm"))):
+def put_level(job_id: int, body: LevelIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     if body.level is not None and body.level not in LEVELS:
         raise HTTPException(400, "level is exact, close, family or any")
     _call(lambda: farm._client().set_job_match_level(job_id, body.level))
@@ -117,7 +117,7 @@ def aliases(p: Principal = Depends(need("view"))):
     return {"aliases": _call(lambda: farm._client().filament_aliases())}
 
 
-def delete_alias(alias_id: int, p: Principal = Depends(need("farm"))):
+def delete_alias(alias_id: int, p: Principal = Depends(need("farm_control"))):
     return _call(lambda: farm._client().delete_filament_alias(alias_id))
 
 
