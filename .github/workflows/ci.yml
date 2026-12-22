@@ -47,6 +47,35 @@ jobs:
           npm install --no-audit --no-fund
           npm run build
 
+  demo:
+    # The public demo (demo/): its tests, then the whole site built as it is published, which stops if any file in it
+    # holds a private address, a key or an email address.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+      - name: Tests
+        working-directory: demo
+        run: node --test test/*.test.mjs
+      - name: Build both sets of pages
+        run: |
+          (cd frontend && npm install --no-audit --no-fund && npm run build) &
+          hub=$!
+          (cd farm/web && npm ci --no-audit --no-fund && OPHQ_DEMO=1 BASE_PATH=/apps/farm npx vite build) &
+          farm=$!
+          wait $hub && wait $farm
+      - name: Build the demo and look for anything private
+        run: node demo/build.mjs --out /tmp/demo-site
+      - name: Open every page
+        working-directory: demo
+        run: |
+          npm ci --no-audit --no-fund
+          node tools/walk.mjs /tmp/demo-site
+      - name: The home program's image
+        run: docker build -q -f demo/feed/Dockerfile demo
+
   screens:
     # Every route of a throwaway hub (SQLite, development sign-in) at 1920 x 1080 and 1280 x 860: the page never
     # scrolls and nothing is cut off. The screenshots are kept with the run.

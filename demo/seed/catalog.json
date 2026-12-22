@@ -1,0 +1,1303 @@
+{
+ "products": [
+  {
+   "slug": "desk-caddy",
+   "name": "Desk caddy, three pockets",
+   "category": "Home office",
+   "price": 24.0,
+   "material": "PLA",
+   "grams": [
+    142
+   ],
+   "minutes": [
+    395
+   ],
+   "plates": [
+    [
+     [
+      "desk-caddy",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [],
+   "colors": [
+    [
+     "Sky Blue",
+     "#3B82C4"
+    ],
+    [
+     "White",
+     "#EFEFEF"
+    ],
+    [
+     "Charcoal",
+     "#4A525C"
+    ]
+   ],
+   "tags": [
+    "desk",
+    "organizer"
+   ],
+   "summary": "A sturdy three-pocket caddy for pens, clips and a phone."
+  },
+  {
+   "slug": "hex-planter",
+   "name": "Hex planter",
+   "category": "Planters",
+   "price": 18.5,
+   "material": "PETG",
+   "grams": [
+    118
+   ],
+   "minutes": [
+    310
+   ],
+   "plates": [
+    [
+     [
+      "hex-planter",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "FELT-20",
+     6
+    ]
+   ],
+   "colors": [
+    [
+     "Terracotta",
+     "#D9774B"
+    ],
+    [
+     "Sage",
+     "#7FB7A4"
+    ],
+    [
+     "White",
+     "#EFEFEF"
+    ]
+   ],
+   "tags": [
+    "planter",
+    "garden"
+   ],
+   "summary": "A six-sided planter for small succulents, printed watertight in PETG."
+  },
+  {
+   "slug": "twist-vase",
+   "name": "Twist vase",
+   "category": "Home decor",
+   "price": 29.0,
+   "material": "PLA",
+   "grams": [
+    96
+   ],
+   "minutes": [
+    260
+   ],
+   "plates": [
+    [
+     [
+      "twist-vase",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [],
+   "colors": [
+    [
+     "Sage",
+     "#7FB7A4"
+    ],
+    [
+     "Rose",
+     "#EC6FA9"
+    ],
+    [
+     "Sand",
+     "#F0D9A8"
+    ]
+   ],
+   "tags": [
+    "vase",
+    "decor"
+   ],
+   "summary": "A fluted vase with a gentle twist. For dried flowers."
+  },
+  {
+   "slug": "bearing-mount",
+   "name": "Bearing mount, 608",
+   "category": "Workshop",
+   "price": 12.0,
+   "material": "PETG",
+   "grams": [
+    41
+   ],
+   "minutes": [
+    118
+   ],
+   "plates": [
+    [
+     [
+      "bearing-mount",
+      -42,
+      -26,
+      0
+     ],
+     [
+      "bearing-mount",
+      42,
+      -26,
+      0
+     ],
+     [
+      "bearing-mount",
+      -42,
+      26,
+      0
+     ],
+     [
+      "bearing-mount",
+      42,
+      26,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "BRG-608",
+     1
+    ],
+    [
+     "M4X16",
+     4
+    ],
+    [
+     "M4-NUT",
+     4
+    ]
+   ],
+   "colors": [
+    [
+     "Amber",
+     "#E0B23F"
+    ],
+    [
+     "Charcoal",
+     "#4A525C"
+    ]
+   ],
+   "tags": [
+    "workshop",
+    "hardware"
+   ],
+   "summary": "Holds a standard 608 bearing. Sold with the bearing, screws and nuts."
+  },
+  {
+   "slug": "phone-stand",
+   "name": "Phone stand",
+   "category": "Home office",
+   "price": 14.0,
+   "material": "PLA",
+   "grams": [
+    88
+   ],
+   "minutes": [
+    225
+   ],
+   "plates": [
+    [
+     [
+      "phone-stand",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "FELT-20",
+     4
+    ]
+   ],
+   "colors": [
+    [
+     "Slate",
+     "#5B6B7A"
+    ],
+    [
+     "White",
+     "#EFEFEF"
+    ],
+    [
+     "Sky Blue",
+     "#3B82C4"
+    ]
+   ],
+   "tags": [
+    "desk",
+    "phone"
+   ],
+   "summary": "Holds a phone at a comfortable angle, with felt feet."
+  },
+  {
+   "slug": "gear-set",
+   "name": "Fidget gear set",
+   "category": "Toys",
+   "price": 16.0,
+   "material": "PLA",
+   "grams": [
+    74
+   ],
+   "minutes": [
+    190
+   ],
+   "plates": [
+    [
+     [
+      "gear-set",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "MAG-6X3",
+     3
+    ]
+   ],
+   "colors": [
+    [
+     "Signal Red",
+     "#C94F4F"
+    ],
+    [
+     "Leaf Green",
+     "#4AA36A"
+    ]
+   ],
+   "tags": [
+    "toy",
+    "gears"
+   ],
+   "summary": "Three meshing gears that snap to the fridge with hidden magnets."
+  },
+  {
+   "slug": "wall-hook",
+   "name": "Wall hook",
+   "category": "Home",
+   "price": 9.5,
+   "material": "PETG",
+   "grams": [
+    33
+   ],
+   "minutes": [
+    92
+   ],
+   "plates": [
+    [
+     [
+      "wall-hook",
+      -30,
+      -48,
+      0
+     ],
+     [
+      "wall-hook",
+      30,
+      -48,
+      0
+     ],
+     [
+      "wall-hook",
+      -30,
+      48,
+      0
+     ],
+     [
+      "wall-hook",
+      30,
+      48,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "WS-4X30",
+     2
+    ],
+    [
+     "PLUG-6",
+     2
+    ]
+   ],
+   "colors": [
+    [
+     "White",
+     "#EFEFEF"
+    ],
+    [
+     "Charcoal",
+     "#4A525C"
+    ]
+   ],
+   "tags": [
+    "hook",
+    "home"
+   ],
+   "summary": "A strong coat hook with two wood screws and wall plugs."
+  },
+  {
+   "slug": "parts-bin",
+   "name": "Stacking parts bin",
+   "category": "Workshop",
+   "price": 11.0,
+   "material": "PLA",
+   "grams": [
+    79
+   ],
+   "minutes": [
+    215
+   ],
+   "plates": [
+    [
+     [
+      "parts-bin",
+      -54,
+      0,
+      0
+     ],
+     [
+      "parts-bin",
+      54,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "MAG-8X3",
+     4
+    ]
+   ],
+   "colors": [
+    [
+     "Leaf Green",
+     "#4AA36A"
+    ],
+    [
+     "Signal Red",
+     "#C94F4F"
+    ],
+    [
+     "Sky Blue",
+     "#3B82C4"
+    ]
+   ],
+   "tags": [
+    "workshop",
+    "organizer"
+   ],
+   "summary": "A bin with a divider and four magnets, so it holds on to a tool chest."
+  },
+  {
+   "slug": "lamp-shade",
+   "name": "Ribbed lamp shade",
+   "category": "Home decor",
+   "price": 34.0,
+   "material": "PLA",
+   "grams": [
+    121
+   ],
+   "minutes": [
+    410
+   ],
+   "plates": [
+    [
+     [
+      "lamp-shade",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "LED-E14",
+     1
+    ]
+   ],
+   "colors": [
+    [
+     "Sand",
+     "#F0D9A8"
+    ],
+    [
+     "White",
+     "#EFEFEF"
+    ]
+   ],
+   "tags": [
+    "lamp",
+    "decor"
+   ],
+   "summary": "A pleated shade that glows warmly around an LED bulb."
+  },
+  {
+   "slug": "headphone-stand",
+   "name": "Headphone stand",
+   "category": "Home office",
+   "price": 32.0,
+   "material": "PETG",
+   "grams": [
+    214
+   ],
+   "minutes": [
+    560
+   ],
+   "plates": [
+    [
+     [
+      "headphone-stand",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "M5X30",
+     2
+    ],
+    [
+     "INS-M5",
+     2
+    ],
+    [
+     "FELT-20",
+     4
+    ]
+   ],
+   "colors": [
+    [
+     "Charcoal",
+     "#4A525C"
+    ],
+    [
+     "White",
+     "#EFEFEF"
+    ]
+   ],
+   "tags": [
+    "desk",
+    "audio"
+   ],
+   "summary": "A tall stand with a wide, soft-edged rest."
+  },
+  {
+   "slug": "drawer-divider",
+   "name": "Drawer divider set",
+   "category": "Home",
+   "price": 22.0,
+   "material": "PLA",
+   "grams": [
+    96,
+    96
+   ],
+   "minutes": [
+    250,
+    250
+   ],
+   "plates": [
+    [
+     [
+      "drawer-divider",
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      "drawer-divider",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [],
+   "colors": [
+    [
+     "Orchid",
+     "#8A6FC0"
+    ],
+    [
+     "White",
+     "#EFEFEF"
+    ]
+   ],
+   "tags": [
+    "drawer",
+    "organizer"
+   ],
+   "summary": "Two interlocking dividers for a kitchen or craft drawer."
+  },
+  {
+   "slug": "keychain-tag",
+   "name": "Keychain tag, set of six",
+   "category": "Gifts",
+   "price": 8.0,
+   "material": "PLA",
+   "grams": [
+    24
+   ],
+   "minutes": [
+    74
+   ],
+   "plates": [
+    [
+     [
+      "keychain-tag",
+      -62,
+      -15.0,
+      0
+     ],
+     [
+      "keychain-tag",
+      -62,
+      15.0,
+      0
+     ],
+     [
+      "keychain-tag",
+      0,
+      -15.0,
+      0
+     ],
+     [
+      "keychain-tag",
+      0,
+      15.0,
+      0
+     ],
+     [
+      "keychain-tag",
+      62,
+      -15.0,
+      0
+     ],
+     [
+      "keychain-tag",
+      62,
+      15.0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "RING-25",
+     6
+    ]
+   ],
+   "colors": [
+    [
+     "Rose",
+     "#EC6FA9"
+    ],
+    [
+     "Sky Blue",
+     "#3B82C4"
+    ],
+    [
+     "Amber",
+     "#E0B23F"
+    ]
+   ],
+   "tags": [
+    "gift",
+    "keychain"
+   ],
+   "summary": "Six tags with split rings."
+  },
+  {
+   "slug": "benchy",
+   "name": "3DBenchy, two colors",
+   "category": "Gifts",
+   "price": 9.0,
+   "material": "PLA",
+   "grams": [
+    9,
+    7
+   ],
+   "minutes": [
+    52,
+    44
+   ],
+   "plates": [
+    [
+     [
+      "benchy-1",
+      0,
+      0,
+      0,
+      "#3B82C4"
+     ]
+    ],
+    [
+     [
+      "benchy-2",
+      0,
+      0,
+      0,
+      "#EFEFEF"
+     ]
+    ]
+   ],
+   "parts": [],
+   "colors": [
+    [
+     "Sky Blue",
+     "#3B82C4"
+    ],
+    [
+     "Signal Red",
+     "#C94F4F"
+    ]
+   ],
+   "tags": [
+    "benchy",
+    "gift"
+   ],
+   "summary": "The little tugboat everyone prints first, in two colors.",
+   "hero": [
+    [
+     "benchy-1",
+     0,
+     0,
+     0,
+     "#3B82C4"
+    ],
+    [
+     "benchy-2",
+     0,
+     0,
+     0,
+     "#EFEFEF"
+    ]
+   ],
+   "designer": [
+    "Daniel Norée, Creative Tools",
+    "https://3dbenchy.com"
+   ],
+   "license": [
+    "CC0",
+    "Public domain since February 14, 2025"
+   ],
+   "source": "https://github.com/CreativeTools/3DBenchy"
+  },
+  {
+   "slug": "voron-handles",
+   "name": "Enclosure door handles, pair",
+   "category": "Printer parts",
+   "price": 15.0,
+   "material": "ABS",
+   "grams": [
+    13,
+    13
+   ],
+   "minutes": [
+    48,
+    48
+   ],
+   "plates": [
+    [
+     [
+      "voron-handle-a",
+      -20,
+      0,
+      0
+     ],
+     [
+      "voron-handle-a",
+      20,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      "voron-handle-b",
+      -20,
+      0,
+      0
+     ],
+     [
+      "voron-handle-b",
+      20,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "M5X16",
+     4
+    ],
+    [
+     "M5-TNUT",
+     4
+    ],
+    [
+     "MAG-6X3",
+     4
+    ]
+   ],
+   "colors": [
+    [
+     "Signal Red",
+     "#C94F4F"
+    ],
+    [
+     "Charcoal",
+     "#4A525C"
+    ]
+   ],
+   "tags": [
+    "printer parts",
+    "enclosure"
+   ],
+   "summary": "Door handles for a Voron 2.4 style enclosure, with screws, nuts and magnets.",
+   "hero": [
+    [
+     "voron-handle-a",
+     -18,
+     0,
+     0
+    ],
+    [
+     "voron-handle-b",
+     18,
+     0,
+     0
+    ]
+   ],
+   "designer": [
+    "Voron Design",
+    "https://vorondesign.com"
+   ],
+   "license": [
+    "GPL",
+    "GNU GPL 3.0"
+   ],
+   "source": "https://github.com/VoronDesign/Voron-2"
+  },
+  {
+   "slug": "voron-spool-holder",
+   "name": "Rail spool holder",
+   "category": "Printer parts",
+   "price": 13.0,
+   "material": "ABS",
+   "grams": [
+    29
+   ],
+   "minutes": [
+    105
+   ],
+   "plates": [
+    [
+     [
+      "voron-spool",
+      0,
+      -26,
+      0
+     ],
+     [
+      "voron-spool",
+      0,
+      26,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "M5X16",
+     2
+    ],
+    [
+     "M5-TNUT",
+     2
+    ],
+    [
+     "PTFE-4",
+     1
+    ]
+   ],
+   "colors": [
+    [
+     "Charcoal",
+     "#4A525C"
+    ],
+    [
+     "Signal Red",
+     "#C94F4F"
+    ]
+   ],
+   "tags": [
+    "printer parts",
+    "spool"
+   ],
+   "summary": "Hangs a spool on a 2020 aluminum rail.",
+   "hero": [
+    [
+     "voron-spool",
+     0,
+     0,
+     0
+    ]
+   ],
+   "designer": [
+    "Voron Design",
+    "https://vorondesign.com"
+   ],
+   "license": [
+    "GPL",
+    "GNU GPL 3.0"
+   ],
+   "source": "https://github.com/VoronDesign/Voron-2"
+  },
+  {
+   "slug": "einsy-case",
+   "name": "MK3S electronics case",
+   "category": "Printer parts",
+   "price": 26.0,
+   "material": "PETG",
+   "grams": [
+    118,
+    64,
+    9
+   ],
+   "minutes": [
+    402,
+    205,
+    38
+   ],
+   "plates": [
+    [
+     [
+      "prusa-einsy-base",
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      "prusa-einsy-doors",
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      "prusa-einsy-hinges",
+      -12,
+      0,
+      0
+     ],
+     [
+      "prusa-einsy-hinges",
+      12,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "M3X10",
+     9
+    ],
+    [
+     "M3-NUT",
+     5
+    ],
+    [
+     "MAG-6X3",
+     2
+    ]
+   ],
+   "colors": [
+    [
+     "Amber",
+     "#E0B23F"
+    ],
+    [
+     "Charcoal",
+     "#4A525C"
+    ]
+   ],
+   "tags": [
+    "printer parts",
+    "electronics"
+   ],
+   "summary": "A replacement case for the MK3S controller: base, door and hinges, with hardware.",
+   "hero": [
+    [
+     "prusa-einsy-base",
+     -62,
+     0,
+     0
+    ],
+    [
+     "prusa-einsy-doors",
+     62,
+     0,
+     0
+    ],
+    [
+     "prusa-einsy-hinges",
+     0,
+     -70,
+     0
+    ]
+   ],
+   "designer": [
+    "Prusa Research",
+    "https://www.prusa3d.com"
+   ],
+   "license": [
+    "GPL",
+    "GNU GPL 2.0"
+   ],
+   "source": "https://github.com/prusa3d/Original-Prusa-i3"
+  },
+  {
+   "slug": "lcd-cover",
+   "name": "MK3S screen cover with knob",
+   "category": "Printer parts",
+   "price": 17.0,
+   "material": "PETG",
+   "grams": [
+    52,
+    22
+   ],
+   "minutes": [
+    178,
+    86
+   ],
+   "plates": [
+    [
+     [
+      "prusa-lcd-cover",
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      "prusa-lcd-knob",
+      -52,
+      0,
+      0
+     ],
+     [
+      "prusa-lcd-supports",
+      22,
+      0,
+      0
+     ]
+    ]
+   ],
+   "parts": [
+    [
+     "M3X10",
+     4
+    ],
+    [
+     "M3-NUT",
+     2
+    ]
+   ],
+   "colors": [
+    [
+     "Amber",
+     "#E0B23F"
+    ],
+    [
+     "Charcoal",
+     "#4A525C"
+    ]
+   ],
+   "tags": [
+    "printer parts",
+    "screen"
+   ],
+   "summary": "A new cover, brackets and knob for the MK3S screen.",
+   "hero": [
+    [
+     "prusa-lcd-cover",
+     0,
+     26,
+     0
+    ],
+    [
+     "prusa-lcd-supports",
+     -32,
+     -62,
+     0
+    ],
+    [
+     "prusa-lcd-knob",
+     42,
+     -52,
+     0
+    ]
+   ],
+   "designer": [
+    "Prusa Research",
+    "https://www.prusa3d.com"
+   ],
+   "license": [
+    "GPL",
+    "GNU GPL 2.0"
+   ],
+   "source": "https://github.com/prusa3d/Original-Prusa-i3"
+  }
+ ],
+ "parts": [
+  {
+   "ipn": "M3X10",
+   "name": "Socket head screw M3 x 10",
+   "category": "Screws",
+   "stock": 640,
+   "minimum": 200,
+   "units": "pcs",
+   "price": 0.05,
+   "pack": 1000
+  },
+  {
+   "ipn": "M4X16",
+   "name": "Socket head screw M4 x 16",
+   "category": "Screws",
+   "stock": 212,
+   "minimum": 100,
+   "units": "pcs",
+   "price": 0.07,
+   "pack": 200
+  },
+  {
+   "ipn": "M5X16",
+   "name": "Button head screw M5 x 16",
+   "category": "Screws",
+   "stock": 138,
+   "minimum": 100,
+   "units": "pcs",
+   "price": 0.09,
+   "pack": 200
+  },
+  {
+   "ipn": "M5X30",
+   "name": "Socket head screw M5 x 30",
+   "category": "Screws",
+   "stock": 26,
+   "minimum": 40,
+   "units": "pcs",
+   "price": 0.12,
+   "pack": 100
+  },
+  {
+   "ipn": "WS-4X30",
+   "name": "Wood screw 4 x 30",
+   "category": "Screws",
+   "stock": 184,
+   "minimum": 80,
+   "units": "pcs",
+   "price": 0.04,
+   "pack": 200
+  },
+  {
+   "ipn": "M3-NUT",
+   "name": "Hex nut M3",
+   "category": "Nuts and inserts",
+   "stock": 420,
+   "minimum": 200,
+   "units": "pcs",
+   "price": 0.02,
+   "pack": 1000
+  },
+  {
+   "ipn": "M4-NUT",
+   "name": "Hex nut M4",
+   "category": "Nuts and inserts",
+   "stock": 305,
+   "minimum": 100,
+   "units": "pcs",
+   "price": 0.03,
+   "pack": 500
+  },
+  {
+   "ipn": "M5-TNUT",
+   "name": "Drop-in T-nut M5, 2020 rail",
+   "category": "Nuts and inserts",
+   "stock": 74,
+   "minimum": 60,
+   "units": "pcs",
+   "price": 0.18,
+   "pack": 100
+  },
+  {
+   "ipn": "INS-M5",
+   "name": "Heat-set insert M5",
+   "category": "Nuts and inserts",
+   "stock": 58,
+   "minimum": 40,
+   "units": "pcs",
+   "price": 0.16,
+   "pack": 100
+  },
+  {
+   "ipn": "MAG-6X3",
+   "name": "Neodymium magnet 6 x 3 mm",
+   "category": "Magnets",
+   "stock": 96,
+   "minimum": 60,
+   "units": "pcs",
+   "price": 0.11,
+   "pack": 100
+  },
+  {
+   "ipn": "MAG-8X3",
+   "name": "Neodymium magnet 8 x 3 mm",
+   "category": "Magnets",
+   "stock": 18,
+   "minimum": 60,
+   "units": "pcs",
+   "price": 0.15,
+   "pack": 100
+  },
+  {
+   "ipn": "BRG-608",
+   "name": "Ball bearing 608-2RS",
+   "category": "Bearings",
+   "stock": 34,
+   "minimum": 20,
+   "units": "pcs",
+   "price": 0.68,
+   "pack": 20
+  },
+  {
+   "ipn": "PLUG-6",
+   "name": "Wall plug 6 mm",
+   "category": "Fixings",
+   "stock": 160,
+   "minimum": 60,
+   "units": "pcs",
+   "price": 0.03,
+   "pack": 100
+  },
+  {
+   "ipn": "FELT-20",
+   "name": "Felt foot 20 mm, self-adhesive",
+   "category": "Fixings",
+   "stock": 210,
+   "minimum": 60,
+   "units": "pcs",
+   "price": 0.03,
+   "pack": 200
+  },
+  {
+   "ipn": "RING-25",
+   "name": "Split ring 25 mm",
+   "category": "Fixings",
+   "stock": 342,
+   "minimum": 120,
+   "units": "pcs",
+   "price": 0.04,
+   "pack": 500
+  },
+  {
+   "ipn": "LED-E14",
+   "name": "LED bulb E14, 4 W warm white",
+   "category": "Electrical",
+   "stock": 9,
+   "minimum": 8,
+   "units": "pcs",
+   "price": 2.1,
+   "pack": 10
+  },
+  {
+   "ipn": "PTFE-4",
+   "name": "PTFE tube 4 mm, 20 cm",
+   "category": "Printer parts",
+   "stock": 22,
+   "minimum": 10,
+   "units": "pcs",
+   "price": 0.35,
+   "pack": 10
+  },
+  {
+   "ipn": "BOX-S",
+   "name": "Mailer box, small",
+   "category": "Packaging",
+   "stock": 86,
+   "minimum": 40,
+   "units": "pcs",
+   "price": 0.42,
+   "pack": 50
+  },
+  {
+   "ipn": "BOX-M",
+   "name": "Mailer box, medium",
+   "category": "Packaging",
+   "stock": 31,
+   "minimum": 40,
+   "units": "pcs",
+   "price": 0.61,
+   "pack": 50
+  },
+  {
+   "ipn": "BOX-L",
+   "name": "Mailer box, large",
+   "category": "Packaging",
+   "stock": 24,
+   "minimum": 15,
+   "units": "pcs",
+   "price": 0.95,
+   "pack": 25
+  },
+  {
+   "ipn": "WRAP",
+   "name": "Tissue paper sheet",
+   "category": "Packaging",
+   "stock": 480,
+   "minimum": 100,
+   "units": "pcs",
+   "price": 0.03,
+   "pack": 500
+  }
+ ]
+}

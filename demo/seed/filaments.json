@@ -1,0 +1,1845 @@
+{
+"source": "Names, colors and weights: SpoolmanDB (https://github.com/Donkie/SpoolmanDB), MIT License, Copyright (c) 2024 Donkie. Prices and stock are invented.",
+"filaments": [
+{
+"id": 1,
+"vendor": "Bambu Lab",
+"name": "Translucent Cherry Pink",
+"line": "Translucent",
+"color": "Cherry Pink",
+"material": "PLA",
+"hex": "F5B6CD",
+"density": 1.22,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+220,
+220
+],
+"bed": 60,
+"price": 21.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 2,
+"vendor": "Bambu Lab",
+"name": "Lite Cyan",
+"line": "Lite",
+"color": "Cyan",
+"material": "PLA",
+"hex": "4DAFDA",
+"density": 1.4,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+210,
+210
+],
+"bed": 35,
+"price": 27.99,
+"spools": [
+{
+"used": 586,
+"location": "Shelf B"
+},
+{
+"used": 870,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 3,
+"vendor": "Bambu Lab",
+"name": "Black",
+"line": "",
+"color": "Black",
+"material": "PETG-CF",
+"hex": "000000",
+"density": 1.25,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+270,
+270
+],
+"bed": 75,
+"price": 20.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+},
+{
+"used": 796,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 4,
+"vendor": "Bambu Lab",
+"name": "Azure",
+"line": "",
+"color": "Azure",
+"material": "ABS",
+"hex": "489FDF",
+"density": 1.05,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+250,
+250
+],
+"bed": 90,
+"price": 28.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 5,
+"vendor": "Bambu Lab",
+"name": "HF Peanut Brown",
+"line": "HF",
+"color": "Peanut Brown",
+"material": "PETG",
+"hex": "875718",
+"density": 1.28,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+245,
+245
+],
+"bed": 70,
+"price": 23.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+},
+{
+"used": 113,
+"location": "Shelf B"
+},
+{
+"used": 390,
+"location": "Shelf C"
+}
+]
+},
+{
+"id": 6,
+"vendor": "Bambu Lab",
+"name": "Silk Gilded Rose (Pink-Gold)",
+"line": "Silk",
+"color": "Gilded Rose (Pink-Gold)",
+"material": "PLA",
+"hex": "FF9425",
+"density": 1.32,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+220,
+220
+],
+"bed": 40,
+"price": 20.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 7,
+"vendor": "Bambu Lab",
+"name": "Solar Breeze",
+"line": "",
+"color": "Solar Breeze",
+"material": "PLA",
+"hex": "E94B3C",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+220,
+220
+],
+"bed": 40,
+"price": 23.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 8,
+"vendor": "Bambu Lab",
+"name": "HF Yellow",
+"line": "HF",
+"color": "Yellow",
+"material": "PETG",
+"hex": "FFD00B",
+"density": 1.28,
+"weight": 1000,
+"spool_weight": 250,
+"extruder": [
+245,
+245
+],
+"bed": 70,
+"price": 20.99,
+"spools": [
+{
+"used": 363,
+"location": "Shelf B"
+},
+{
+"used": 401,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 9,
+"vendor": "Prusament",
+"name": "Vanilla White",
+"line": "(NFC)",
+"color": "Vanilla White",
+"material": "PLA",
+"hex": "D9D4C4",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 278.0,
+"extruder": [
+205,
+225
+],
+"bed": 50,
+"price": 25.99,
+"spools": [
+{
+"used": 156,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 10,
+"vendor": "Prusament",
+"name": "Simply Green",
+"line": "(NFC)",
+"color": "Simply Green",
+"material": "PLA",
+"hex": "70A640",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 278.0,
+"extruder": [
+205,
+225
+],
+"bed": 50,
+"price": 19.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 11,
+"vendor": "Prusament",
+"name": "Prusa Galaxy Black",
+"line": "(NFC)",
+"color": "Prusa Galaxy Black",
+"material": "PETG",
+"hex": "494546",
+"density": 1.27,
+"weight": 1000.0,
+"spool_weight": 278.0,
+"extruder": [
+240,
+260
+],
+"bed": 90,
+"price": 28.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 12,
+"vendor": "Prusament",
+"name": "Signal White",
+"line": "",
+"color": "Signal White",
+"material": "ASA",
+"hex": "E3DFD7",
+"density": 1.07,
+"weight": 850.0,
+"spool_weight": 193.0,
+"extruder": [
+250,
+270
+],
+"bed": 110,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 13,
+"vendor": "Prusament",
+"name": "Galaxy Red",
+"line": "(NFC)",
+"color": "Galaxy Red",
+"material": "PLA",
+"hex": "DE0D0D",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 278.0,
+"extruder": [
+205,
+225
+],
+"bed": 50,
+"price": 23.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+},
+{
+"used": 201,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 14,
+"vendor": "Prusament",
+"name": "Jet Black",
+"line": "(NFC)",
+"color": "Jet Black",
+"material": "TPU-95A",
+"hex": "232323",
+"density": 1.23,
+"weight": 500.0,
+"spool_weight": 278.0,
+"extruder": [
+220,
+240
+],
+"bed": 65,
+"price": 31.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 15,
+"vendor": "Prusament",
+"name": "Black",
+"line": "(NFC)",
+"color": "Black",
+"material": "PA11-CF",
+"hex": "0D250D",
+"density": 1.11,
+"weight": 800.0,
+"spool_weight": 278.0,
+"extruder": [
+275,
+295
+],
+"bed": 110,
+"price": 57.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+}
+]
+},
+{
+"id": 16,
+"vendor": "Polymaker",
+"name": "Panchroma Luminous Orange",
+"line": "Panchroma Luminous",
+"color": "Orange",
+"material": "PLA",
+"hex": "EC7626",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 140,
+"extruder": [
+190,
+230
+],
+"bed": 25,
+"price": 22.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 17,
+"vendor": "Polymaker",
+"name": "Panchroma Matte Raspberry Blue",
+"line": "Panchroma Matte",
+"color": "Raspberry Blue",
+"material": "PLA",
+"hex": "5472D0",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 140,
+"extruder": [
+210,
+210
+],
+"bed": 50,
+"price": 26.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+}
+]
+},
+{
+"id": 18,
+"vendor": "Polymaker",
+"name": "PolyLite White",
+"line": "PolyLite",
+"color": "White",
+"material": "PETG",
+"hex": "FFFFFF",
+"density": 1.25,
+"weight": 1000.0,
+"spool_weight": 140.0,
+"extruder": [
+230,
+240
+],
+"bed": 70,
+"price": 22.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 821,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 19,
+"vendor": "Polymaker",
+"name": "Fiberon Light Grey",
+"line": "Fiberon",
+"color": "Light Grey",
+"material": "ASA-CF08",
+"hex": "ADC4D6",
+"density": 1.094,
+"weight": 500,
+"spool_weight": 190,
+"extruder": [
+260,
+280
+],
+"bed": 90,
+"price": 28.99,
+"spools": [
+{
+"used": 338,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 20,
+"vendor": "Polymaker",
+"name": "Panchroma Regular Dark Blue",
+"line": "Panchroma Regular",
+"color": "Dark Blue",
+"material": "PLA",
+"hex": "041B3D",
+"density": 1.19,
+"weight": 1000.0,
+"spool_weight": 140.0,
+"extruder": [
+190,
+230
+],
+"bed": 25,
+"price": 25.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+},
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 21,
+"vendor": "Polymaker",
+"name": "PolyFlex Polymaker Teal",
+"line": "PolyFlex",
+"color": "Polymaker Teal",
+"material": "TPU-90A",
+"hex": "2DCCD3",
+"density": 1.12,
+"weight": 750.0,
+"spool_weight": 125.0,
+"extruder": [
+210,
+230
+],
+"bed": 25,
+"price": 34.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 22,
+"vendor": "Polymaker",
+"name": "PolyLite Yellow",
+"line": "PolyLite",
+"color": "Yellow",
+"material": "ABS",
+"hex": "EDA900",
+"density": 1.12,
+"weight": 1000.0,
+"spool_weight": 140.0,
+"extruder": [
+245,
+265
+],
+"bed": 90,
+"price": 27.99,
+"spools": [
+{
+"used": 462,
+"location": "Shelf A"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 23,
+"vendor": "Polymaker",
+"name": "PolyLite Dark Purple",
+"line": "PolyLite",
+"color": "Dark Purple",
+"material": "PETG",
+"hex": "292036",
+"density": 1.25,
+"weight": 1000.0,
+"spool_weight": 140.0,
+"extruder": [
+230,
+240
+],
+"bed": 70,
+"price": 23.99,
+"spools": [
+{
+"used": 521,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 24,
+"vendor": "eSun",
+"name": "Cored Luminous Purple",
+"line": "Cored Luminous",
+"color": "Purple",
+"material": "PLA",
+"hex": "997ABD",
+"density": 1.2,
+"weight": 1000,
+"spool_weight": 170,
+"extruder": [
+220,
+220
+],
+"bed": 60,
+"price": 22.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 25,
+"vendor": "eSun",
+"name": "Basic Purple",
+"line": "Basic",
+"color": "Purple",
+"material": "PLA",
+"hex": "A60056",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 170,
+"extruder": [
+220,
+220
+],
+"bed": 60,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 26,
+"vendor": "eSun",
+"name": "Solid White",
+"line": "",
+"color": "Solid White",
+"material": "PETG",
+"hex": "D4CAD2",
+"density": 1.27,
+"weight": 1000,
+"spool_weight": 240,
+"extruder": [
+240,
+240
+],
+"bed": 80,
+"price": 28.99,
+"spools": [
+{
+"used": 854,
+"location": "Shelf A"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 27,
+"vendor": "eSun",
+"name": "Transparent Red",
+"line": "",
+"color": "Transparent Red",
+"material": "TPU-95A",
+"hex": "982A2B",
+"density": 1.21,
+"weight": 1000,
+"spool_weight": 240,
+"extruder": [
+240,
+240
+],
+"bed": 60,
+"price": 34.99,
+"spools": [
+{
+"used": 58,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 28,
+"vendor": "eSun",
+"name": "Silk Mystic RED GOLD PURPLE",
+"line": "Silk Mystic",
+"color": "RED GOLD PURPLE",
+"material": "PLA",
+"hex": "FD9E0C",
+"density": 1.23,
+"weight": 1000,
+"spool_weight": 154,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 26.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 29,
+"vendor": "eSun",
+"name": "Transparent Blue",
+"line": "",
+"color": "Tansparent Blue",
+"material": "TPU-95A",
+"hex": "108EDB",
+"density": 1.21,
+"weight": 1000,
+"spool_weight": 240,
+"extruder": [
+240,
+240
+],
+"bed": 60,
+"price": 31.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 30,
+"vendor": "Sunlu",
+"name": "High Speed Red",
+"line": "High Speed",
+"color": "Red",
+"material": "PLA",
+"hex": "BC2726",
+"density": 1.28,
+"weight": 1000,
+"spool_weight": 189,
+"extruder": [
+210,
+230
+],
+"bed": 50,
+"price": 20.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+},
+{
+"used": 0,
+"location": "Shelf C"
+},
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 31,
+"vendor": "Sunlu",
+"name": "Meta Sky Blue",
+"line": "Meta",
+"color": "Sky Blue",
+"material": "PLA",
+"hex": "0AB4E5",
+"density": 1.21,
+"weight": 1000.0,
+"spool_weight": 189,
+"extruder": [
+185,
+225
+],
+"bed": 50,
+"price": 25.99,
+"spools": [
+{
+"used": 541,
+"location": "Shelf A"
+},
+{
+"used": 109,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 32,
+"vendor": "Sunlu",
+"name": "Transparent Blue",
+"line": "",
+"color": "Transparent Blue",
+"material": "PETG",
+"hex": "3A87FE",
+"density": 1.27,
+"weight": 1000.0,
+"spool_weight": 189,
+"extruder": [
+255,
+255
+],
+"bed": 70,
+"price": 24.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 33,
+"vendor": "Sunlu",
+"name": "Blue (Klein Blue)",
+"line": "",
+"color": "Blue (Klein Blue)",
+"material": "ASA",
+"hex": "1729AB",
+"density": 1.04,
+"weight": 1000,
+"spool_weight": 189,
+"extruder": [
+250,
+280
+],
+"bed": 80,
+"price": 32.99,
+"spools": [
+{
+"used": 112,
+"location": "Shelf A"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 34,
+"vendor": "Sunlu",
+"name": "Matte Sunny Orange",
+"line": "Matte",
+"color": "Sunny Orange",
+"material": "PLA",
+"hex": "ED7334",
+"density": 1.31,
+"weight": 1000,
+"spool_weight": 189,
+"extruder": [
+205,
+245
+],
+"bed": 50,
+"price": 19.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 35,
+"vendor": "Hatchbox",
+"name": "Sparkle Gray",
+"line": "Sparkle",
+"color": "Gray",
+"material": "PLA",
+"hex": "383C40",
+"density": 1.27,
+"weight": 1000,
+"spool_weight": 251,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 23.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 36,
+"vendor": "Hatchbox",
+"name": "Mint Green",
+"line": "",
+"color": "Mint Green",
+"material": "PLA",
+"hex": "7FFFD4",
+"density": 1.27,
+"weight": 1000,
+"spool_weight": 251,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 21.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 37,
+"vendor": "Hatchbox",
+"name": "Cool Gray",
+"line": "",
+"color": "Cool Gray",
+"material": "PLA",
+"hex": "959494",
+"density": 1.27,
+"weight": 1000,
+"spool_weight": 251,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 22.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 38,
+"vendor": "Hatchbox",
+"name": "Transparent Light Blue",
+"line": "",
+"color": "Transparent Light Blue",
+"material": "ABS",
+"hex": "007992",
+"density": 1.04,
+"weight": 1000,
+"spool_weight": 251,
+"extruder": [
+250,
+250
+],
+"bed": 105,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 39,
+"vendor": "Overture",
+"name": "Matte Black",
+"line": "Matte",
+"color": "Black",
+"material": "PLA",
+"hex": "1D1E1E",
+"density": 1.3,
+"weight": 1000.0,
+"spool_weight": 155,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 26.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 40,
+"vendor": "Overture",
+"name": "Easy Purple",
+"line": "Easy",
+"color": "Purple",
+"material": "PLA",
+"hex": "7B49A2",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 155,
+"extruder": [
+190,
+220
+],
+"bed": 60,
+"price": 20.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 41,
+"vendor": "Overture",
+"name": "Grass Green",
+"line": "",
+"color": "Grass Green",
+"material": "PETG",
+"hex": "C4D802",
+"density": 1.25,
+"weight": 1000.0,
+"spool_weight": 132,
+"extruder": [
+230,
+250
+],
+"bed": 80,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 42,
+"vendor": "Overture",
+"name": "Brown",
+"line": "",
+"color": "Brown",
+"material": "ASA",
+"hex": "785F53",
+"density": 1.14,
+"weight": 1000.0,
+"spool_weight": 132,
+"extruder": [
+240,
+270
+],
+"bed": 70,
+"price": 33.99,
+"spools": [
+{
+"used": 618,
+"location": "Shelf C"
+},
+{
+"used": 764,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 43,
+"vendor": "Overture",
+"name": "Glow in Dark",
+"line": "",
+"color": "Glow in Dark",
+"material": "PLA",
+"hex": "EBF1E0",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 155,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 24.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+}
+]
+},
+{
+"id": 44,
+"vendor": "ELEGOO",
+"name": "Matte Black",
+"line": "Matte",
+"color": "Black",
+"material": "PLA",
+"hex": "090909",
+"density": 1.26,
+"weight": 1000,
+"spool_weight": 154,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 24.99,
+"spools": [
+{
+"used": 598,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 45,
+"vendor": "ELEGOO",
+"name": "Beige",
+"line": "",
+"color": "Beige",
+"material": "PLA",
+"hex": "FEE7BF",
+"density": 1.26,
+"weight": 1000,
+"spool_weight": 154,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 21.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+},
+{
+"used": 0,
+"location": "Shelf C"
+}
+]
+},
+{
+"id": 46,
+"vendor": "ELEGOO",
+"name": "PRO Green",
+"line": "PRO",
+"color": "Green",
+"material": "PETG",
+"hex": "08E327",
+"density": 1.29,
+"weight": 1000,
+"spool_weight": 154,
+"extruder": [
+235,
+235
+],
+"bed": 75,
+"price": 22.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 47,
+"vendor": "ELEGOO",
+"name": "White",
+"line": "",
+"color": "White",
+"material": "ASA",
+"hex": "FFFFFF",
+"density": 1.09,
+"weight": 1000,
+"spool_weight": 154,
+"extruder": [
+265,
+265
+],
+"bed": 95,
+"price": 26.99,
+"spools": [
+{
+"used": 500,
+"location": "Shelf C"
+},
+{
+"used": 0,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 48,
+"vendor": "Creality",
+"name": "Purple Hyper",
+"line": "Hyper",
+"color": "Purple",
+"material": "PLA",
+"hex": "BF00FF",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 120.0,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 710,
+"location": "Dry cabinet"
+},
+{
+"used": 854,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 49,
+"vendor": "Creality",
+"name": "White Hyper",
+"line": "Hyper",
+"color": "White",
+"material": "PLA",
+"hex": "FFFFFF",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 120.0,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 21.99,
+"spools": [
+{
+"used": 770,
+"location": "Shelf A"
+},
+{
+"used": 115,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 50,
+"vendor": "Creality",
+"name": "CR Red",
+"line": "CR",
+"color": "Red",
+"material": "PETG",
+"hex": "DE3530",
+"density": 1.25,
+"weight": 1000,
+"spool_weight": 188,
+"extruder": [
+240,
+240
+],
+"bed": 60,
+"price": 22.99,
+"spools": [
+{
+"used": 430,
+"location": "Shelf A"
+},
+{
+"used": 364,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 51,
+"vendor": "Fillamentum",
+"name": "Extrafill Concrete Grey",
+"line": "Extrafill",
+"color": "Concrete Grey",
+"material": "PLA",
+"hex": "9F9C89",
+"density": 1.24,
+"weight": 750.0,
+"spool_weight": 230.0,
+"extruder": [
+200,
+200
+],
+"bed": 55,
+"price": 22.99,
+"spools": [
+{
+"used": 496,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 52,
+"vendor": "Fillamentum",
+"name": "Extrafill Everybody's Magenta",
+"line": "Extrafill",
+"color": "Everybody's Magenta",
+"material": "PLA",
+"hex": "E1337E",
+"density": 1.24,
+"weight": 750.0,
+"spool_weight": 230.0,
+"extruder": [
+200,
+200
+],
+"bed": 55,
+"price": 20.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 53,
+"vendor": "Fillamentum",
+"name": "Extrafill Natural",
+"line": "Extrafill",
+"color": "Natural",
+"material": "ASA",
+"hex": "DCE4E1",
+"density": 1.07,
+"weight": 750.0,
+"spool_weight": 230.0,
+"extruder": [
+250,
+250
+],
+"bed": 95,
+"price": 29.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 54,
+"vendor": "Protopasta",
+"name": "Green Glow-in-the-Dark White",
+"line": "Green Glow-in-the-Dark",
+"color": "White",
+"material": "PLA",
+"hex": "F8F9F3",
+"density": 1.24,
+"weight": 500,
+"spool_weight": 75,
+"extruder": [
+195,
+225
+],
+"bed": 60,
+"price": 24.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 0,
+"location": "Shelf C"
+}
+]
+},
+{
+"id": 55,
+"vendor": "Protopasta",
+"name": "Citrus Sunrise Orange Multicolor",
+"line": "Multicolor",
+"color": "Citrus Sunrise Orange",
+"material": "PLA",
+"hex": "FBA122",
+"density": 1.24,
+"weight": 500,
+"spool_weight": 75,
+"extruder": [
+195,
+225
+],
+"bed": 60,
+"price": 20.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 56,
+"vendor": "Protopasta",
+"name": "Cloverleaf Green Metallic",
+"line": "Metallic",
+"color": "Cloverleaf Green",
+"material": "PETG",
+"hex": "08523D",
+"density": 1.2,
+"weight": 500,
+"spool_weight": 75,
+"extruder": [
+210,
+210
+],
+"bed": 70,
+"price": 22.99,
+"spools": [
+{
+"used": 407,
+"location": "Shelf C"
+},
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 57,
+"vendor": "Protopasta",
+"name": "Watermelon Crush Red Pearl",
+"line": "Pearl",
+"color": "Watermelon Crush Red",
+"material": "PLA",
+"hex": "FC4D8C",
+"density": 1.24,
+"weight": 500,
+"spool_weight": 75,
+"extruder": [
+195,
+225
+],
+"bed": 60,
+"price": 20.99,
+"spools": [
+{
+"used": 209,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 58,
+"vendor": "Inland",
+"name": "High Speed Violet",
+"line": "High Speed",
+"color": "Violet",
+"material": "PLA",
+"hex": "7F00FF",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 150,
+"extruder": [
+240,
+240
+],
+"bed": 60,
+"price": 27.99,
+"spools": [
+{
+"used": 261,
+"location": "Shelf B"
+},
+{
+"used": 861,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 59,
+"vendor": "Inland",
+"name": "Turquoise",
+"line": "",
+"color": "Turqoise",
+"material": "PLA",
+"hex": "40E0D0",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 150,
+"extruder": [
+215,
+215
+],
+"bed": 60,
+"price": 23.99,
+"spools": [
+{
+"used": 873,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 60,
+"vendor": "Inland",
+"name": "Tough Yellow",
+"line": "Tough",
+"color": "Yellow",
+"material": "PLA",
+"hex": "FFBB3F",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 150,
+"extruder": [
+225,
+225
+],
+"bed": 60,
+"price": 26.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 61,
+"vendor": "Extrudr",
+"name": "Basic - White",
+"line": "Basic",
+"color": "White",
+"material": "PLA",
+"hex": "F4F4F4",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 260.0,
+"extruder": [
+250,
+250
+],
+"bed": 110,
+"price": 19.99,
+"spools": [
+{
+"used": 874,
+"location": "Shelf B"
+},
+{
+"used": 508,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 62,
+"vendor": "Extrudr",
+"name": "NX2-MATT - Vibrant Red",
+"line": "NX2-MATT",
+"color": "Vibrant Red",
+"material": "PLA",
+"hex": "B54867",
+"density": 1.3,
+"weight": 1000.0,
+"spool_weight": 260.0,
+"extruder": [
+230,
+230
+],
+"bed": 60,
+"price": 26.99,
+"spools": [
+{
+"used": 0,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 63,
+"vendor": "Extrudr",
+"name": "Transparent Orange",
+"line": "",
+"color": "Transparent Orange",
+"material": "PETG",
+"hex": "D84B20",
+"density": 1.29,
+"weight": 1100.0,
+"spool_weight": 260.0,
+"extruder": [
+230,
+230
+],
+"bed": 90,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 64,
+"vendor": "Fiberlogy",
+"name": "Orange",
+"line": "",
+"color": "Orange",
+"material": "ASA",
+"hex": "FFB200",
+"density": 1.07,
+"weight": 750,
+"spool_weight": 260,
+"extruder": [
+260,
+260
+],
+"bed": 110,
+"price": 32.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 65,
+"vendor": "Fiberlogy",
+"name": "Red",
+"line": "",
+"color": "Red",
+"material": "ASA",
+"hex": "C41E3A",
+"density": 1.07,
+"weight": 750,
+"spool_weight": 260,
+"extruder": [
+260,
+260
+],
+"bed": 110,
+"price": 25.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 66,
+"vendor": "Eryone",
+"name": "White",
+"line": "",
+"color": "White",
+"material": "PLA",
+"hex": "FFFFFF",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 187,
+"extruder": [
+210,
+210
+],
+"bed": 50,
+"price": 24.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf B"
+}
+]
+},
+{
+"id": 67,
+"vendor": "Eryone",
+"name": "Black",
+"line": "",
+"color": "Black",
+"material": "PLA",
+"hex": "000000",
+"density": 1.24,
+"weight": 1000.0,
+"spool_weight": 187,
+"extruder": [
+210,
+210
+],
+"bed": 50,
+"price": 20.99,
+"spools": [
+{
+"used": 576,
+"location": "Shelf A"
+},
+{
+"used": 0,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 68,
+"vendor": "ANYCUBIC",
+"name": "Basic Green",
+"line": "Basic",
+"color": "Green",
+"material": "PLA",
+"hex": "009639",
+"density": 1.24,
+"weight": 1000,
+"spool_weight": 127,
+"extruder": [
+210,
+210
+],
+"bed": 60,
+"price": 27.99,
+"spools": [
+{
+"used": 0,
+"location": "Shelf C"
+},
+{
+"used": 583,
+"location": "Shelf A"
+}
+]
+},
+{
+"id": 69,
+"vendor": "ANYCUBIC",
+"name": "High Speed Red",
+"line": "High Speed",
+"color": "Red",
+"material": "PLA",
+"hex": "BA0C2F",
+"density": 1.26,
+"weight": 1000,
+"spool_weight": 125,
+"extruder": [
+210,
+210
+],
+"bed": 55,
+"price": 27.99,
+"spools": [
+{
+"used": 772,
+"location": "Dry cabinet"
+}
+]
+},
+{
+"id": 70,
+"vendor": "ANYCUBIC",
+"name": "Purple",
+"line": "",
+"color": "Purple",
+"material": "PETG",
+"hex": "6A6DCD",
+"density": 1.3,
+"weight": 1000.0,
+"spool_weight": 127,
+"extruder": [
+240,
+240
+],
+"bed": 70,
+"price": 22.99,
+"spools": [
+{
+"used": 827,
+"location": "Shelf C"
+}
+]
+}
+]
+}

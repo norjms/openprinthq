@@ -1,0 +1,21 @@
+# The home program, on a computer at home that is always on. It holds two keys and publishes one page to the home
+# network. Copy feed.env.example to feed.env, put the keys in secrets/, then: docker compose up -d --build
+services:
+  demo-feed:
+    image: openprinthq-demo-feed:local
+    build: { context: .., dockerfile: feed/Dockerfile }
+    container_name: ophq-demo-feed
+    restart: unless-stopped
+    env_file: feed.env
+    environment: { FARM_KEY_FILE: /run/secrets/farm_key, RELAY_KEY_FILE: /run/secrets/relay_key }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    secrets: [farm_key, relay_key]
+    ports: ["8790:8790"]
+    volumes: ["data:/data"]
+volumes: { data: {} }
+secrets:
+  farm_key: { file: ./secrets/farm_key }
+  relay_key: { file: ./secrets/relay_key }

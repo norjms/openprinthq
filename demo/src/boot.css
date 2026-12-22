@@ -1,0 +1,25 @@
+/* The demo's own bar, popup and form. SPDX-License-Identifier: AGPL-3.0-or-later */
+.ophq-demo-bar { position: fixed; right: 112px; top: 14px; z-index: 900; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; font: 13px/1.4 Manrope, system-ui, sans-serif; color: #e8f0f6; background: rgb(22 32 40 / .94); border: 1px solid rgb(143 211 255 / .35); box-shadow: 0 6px 22px rgb(0 0 0 / .4); }
+.ophq-demo-bar b { color: #8fd3ff; }
+.ophq-demo-bar a { color: inherit; }
+.ophq-demo-left { color: #a9bac7; white-space: nowrap; }
+.ophq-demo-say, .ophq-demo-main { background: #8fd3ff; color: #10202b; font-weight: 700; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; font: inherit; font-weight: 700; }
+.ophq-demo-bar :focus-visible, .ophq-demo-dialog :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ophq-demo-dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: auto; padding: 22px 24px; border-radius: 18px; border: 1px solid rgb(143 211 255 / .35); background: #1b2731; color: #e8f0f6; font: 15px/1.5 Manrope, system-ui, sans-serif; box-shadow: 0 24px 70px rgb(0 0 0 / .55); }
+.ophq-demo-dialog::backdrop { background: rgb(8 13 17 / .6); }
+.ophq-demo-dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; color: #fff; }
+.ophq-demo-dialog p { margin: 0 0 14px; }
+.ophq-demo-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.ophq-demo-row button:not(.ophq-demo-main) { background: transparent; color: inherit; border: 1px solid rgb(255 255 255 / .25); border-radius: 999px; padding: 7px 16px; cursor: pointer; font: inherit; }
+.ophq-demo-dialog button:disabled { opacity: .55; cursor: default; }
+.ophq-demo-dialog label { display: block; margin: 12px 0 4px; font-weight: 600; }
+.ophq-demo-dialog .ophq-demo-check { font-weight: 400; }
+.ophq-demo-dialog .ophq-demo-check input { width: auto; margin-right: 6px; }
+.ophq-demo-dialog [hidden] { display: none; }
+.ophq-demo-dialog select, .ophq-demo-dialog textarea, .ophq-demo-dialog input[type=email] { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; border: 1px solid rgb(255 255 255 / .22); background: #111a21; color: #fff; font: inherit; }
+.ophq-demo-dialog small { display: block; margin-top: 6px; color: #a9bac7; font-size: 13px; }
+.ophq-demo-note { min-height: 1.4em; margin: 8px 0 0 !important; color: #ffd08a; font-size: 14px; }
+.ophq-demo-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+@media (min-width: 1321px) and (max-width: 1640px) { .ophq-demo-bar a { display: none; } }
+@media (max-width: 1320px) { .ophq-demo-bar { right: 14px; top: auto; bottom: 12px; } }
+@media (max-width: 640px) { .ophq-demo-left, .ophq-demo-bar a { display: none; } }

@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.svelte-kit
+frontend/build
+farm/web/build
+farm/web/build-demo
+demo/dist
+demo/dist-preview
+demo/dist-worker
+**/*.env
+**/.env
