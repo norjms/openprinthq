@@ -42,6 +42,9 @@ blank, and camera addresses come back without their sign-in.
 Never with a key, whatever the scope: sign-in and tokens, users, groups, MFA, the engine's own API keys, cloud
 logins, backup and restore, support bundles. Those answer 403 and need a signed-in person.
 
+A key's request path holds only plain characters and the escapes it needs. An escaped letter, digit, dot or slash, a
+backslash, `//` or `..` answers 403: the rules above read the path as it was sent.
+
 Writes made with a key are logged with the key id.
 
 ### The proxy in front

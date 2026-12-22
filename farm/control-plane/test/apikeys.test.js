@@ -42,6 +42,15 @@ test('account and credential routes never take a key, whatever the method', () =
   assert.equal(scopeFor('GET', '/api/v1/cloud/status'), 'read');
 });
 
+test('a path written another way does not get past the rules', () => {
+  for (const p of ['/api/v1/settings/%62ackup', '/api/v1/%75sers', '/api/v1/%61pi-keys', '/api/v1/%73upport/logs', '/api/v1/settings%2Fbackup', '/api/v1/settings/backup#x', '/api/v1/printers\\..\\users',
+    '/api/v1//users', '/api/v1/./users', '/api/v1/%2575sers', '/api/v1/settings/back%75p?x=1', '/api/v1/users%00', '/api/v1/settings/%5Fx', '/api/v1/a%zz', '/api/v1/us\ters']) {
+    assert.equal(scopeFor('GET', p), 'deny', p);
+  }
+  // A name with a space, an accent or a bracket is still fine.
+  for (const p of ['/api/v1/printers/3/status', '/api/v1/library/files/by-name/Desk%20hook%20%5Bv2%5D.3mf', '/api/v1/tags/caf%C3%A9', '/api/v1/queue/?q=%2e%2e%2f']) assert.equal(scopeFor('GET', p), 'read', p);
+});
+
 test('scopes are inclusive', () => {
   assert.ok(allows('control', 'read') && allows('control', 'submit') && allows('control', 'control'));
   assert.ok(allows('submit', 'read') && allows('submit', 'submit') && !allows('submit', 'control'));
@@ -117,6 +126,6 @@ test('a feed key reaches the status, the loaded spools, the totals and camera st
 });
 
 test('a key below control never sees a stored credential', () => {
-  const got = withoutSecrets([{ id: 1, name: 'H2C', access_code: '12345678', moonraker_api_key: 'k', has_moonraker_api_key: true, external_camera_url: 'rtsp://me:pw@10.0.0.2/a', nested: { ha_token: 't', mqtt_password: '', temps: [1, 2] } }]);
-  assert.deepEqual(got, [{ id: 1, name: 'H2C', access_code: '', moonraker_api_key: '', has_moonraker_api_key: true, external_camera_url: 'rtsp://10.0.0.2/a', nested: { ha_token: '', mqtt_password: '', temps: [1, 2] } }]);
+  const got = withoutSecrets([{ id: 1, name: 'H2C', access_code: '12345678', moonraker_api_key: 'k', has_moonraker_api_key: true, external_camera_url: 'rtsp://me:p@ss@10.0.0.2/a', snap: 'http://cam/snap?user=me&password=pw&size=2', nested: { ha_token: 't', mqtt_password: '', temps: [1, 2] } }]);
+  assert.deepEqual(got, [{ id: 1, name: 'H2C', access_code: '', moonraker_api_key: '', has_moonraker_api_key: true, external_camera_url: 'rtsp://10.0.0.2/a', snap: 'http://cam/snap?user=&password=&size=2', nested: { ha_token: '', mqtt_password: '', temps: [1, 2] } }]);
 });
