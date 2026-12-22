@@ -166,5 +166,15 @@ test('a camera that never answers keeps its message while it is asked again', as
   const first = asked.MK4S;
   for (let i = 0; i < 5; i++) await page.clock.runFor(2_000);
   await expect.poll(() => asked.MK4S).toBeGreaterThan(first);
+  // Nor while it takes its time to fail, as a camera that times out does.
+  await page.unroute('**/api/mobile/v1/printers/*/snapshot*');
+  let release;
+  await page.route('**/api/mobile/v1/printers/MK4S/snapshot*', async (r) => {
+    await new Promise((ok) => (release = ok));
+    return r.fulfill({ status: 503, json: { detail: 'camera busy' } });
+  });
+  await expect.poll(async () => { await page.clock.runFor(2_000); return !!release; }).toBe(true);
+  await page.clock.runFor(5_000);
+  release();
   expect((await page.evaluate(() => window.__seen)).filter((x) => x !== 'No camera frame from MK4S')).toEqual([]);
 });
