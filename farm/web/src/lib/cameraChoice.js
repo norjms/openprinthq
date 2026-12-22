@@ -52,11 +52,20 @@ export function stillsFrom(cam) {
 
 /**
  * Whether the live view plays the engine's own MJPEG stream of this camera when video does not play: a Bambu
- * printer's own camera, which the engine reaches by RTSP, the port 6000 preview or the cloud camera. An added
- * camera has its own stream instead.
+ * printer's own camera, which the engine reaches by RTSP, the port 6000 preview or the cloud camera, and any camera
+ * the server says the engine holds too (`engine`: a Snapmaker U1's webcam, say). An added camera has its own stream
+ * instead.
  */
 export function engineStreamFor(cam) {
-  return stillsFrom(cam) === 'engine';
+  return cam?.engine === true || stillsFrom(cam) === 'engine';
+}
+
+/**
+ * Whether to open with the engine's stream instead of waiting for video to fail first: go2rtc cannot pull the
+ * camera, or it is a webcam over HTTP, which is MJPEG as a rule and no browser plays that as WebRTC or MSE video.
+ */
+export function engineStreamFirst(cam) {
+  return Boolean(cam) && engineStreamFor(cam) && (cam.live === false || /^https?:/i.test(String(cam.source || '')));
 }
 
 /** The engine's MJPEG stream of a printer's own camera, through the farm's engine gateway. */

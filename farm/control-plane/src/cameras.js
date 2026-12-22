@@ -414,6 +414,8 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
         live: Boolean(source) && videoOf(stream) !== false,
         source: source ? redact(source) : (kind === 'extra' ? null : 'engine')
       };
+      // engine: the engine's own camera stream is this very camera, so it can play it where video does not.
+      row.engine = kind === 'engine' || (kind === 'builtin' && (vendor === 'bambu' || sameSource(engineCameraSource(p), source)));
       if (withSource) row._source = source || null;
       return row;
     };
