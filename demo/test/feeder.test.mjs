@@ -135,3 +135,11 @@ test('a suggestion Jira turns down is kept', async () => {
   const w = world(); w.box.keep({ id: crypto.randomUUID(), kind: 'problem', text: 'It is broken', page: '/' });
   await assert.rejects(file(w.box, async () => new Response('{}', { status: 400 }), { project: 'OPHQ' })); assert.equal(w.box.waiting().length, 1);
 });
+
+test("the day's cap stops uploads but never the camera switch", async () => {
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round(); w.now += CAM_MS; await w.feeder.round(); assert.equal(await w.cam(), 200);
+  w.feeder.sent = 20_000; const n = w.sent.length;
+  await assert.rejects(w.feeder.round(), /cap/); assert.equal(w.sent.length, n);
+  w.box.turn({ all: false }); await w.feeder.switched(); assert.equal(await w.cam(), 404);
+  w.now += 86400e3; await w.feeder.round(); assert.ok(w.sent.length > n + 1);
+});

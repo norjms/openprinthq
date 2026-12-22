@@ -89,9 +89,28 @@ the snapshot.
 ## Put it online
 
 `demo/wrangler.jsonc` describes it: plain files plus one Durable Object, on Cloudflare's free plan (100,000 requests a
-day to the mailbox; if that runs out the pages keep working with the recorded status). The only secret there is
-`FEED_KEY`, the home program's key to the mailbox. A leak of it lets someone change the status and pictures shown and
-read waiting suggestions. It opens nothing at home. To change it: `wrangler secret put FEED_KEY`, then the same in the
-home program's `secrets/relay_key`.
+day, which the account's Workers share). It needs no proxy host and no port at home: visitors reach Cloudflare only.
+
+**It cannot cost anything on the free plan.** Past the day's requests Cloudflare turns requests away until midnight UTC;
+it does not bill them. Pages and pictures are files, which are not counted, so the demo stays up and shows the recorded
+status. To keep that far off, a visitor's browser asks for all camera stills in one request, and the home program stops
+at 20,000 uploads a day (the camera switch still gets through). On a paid Workers plan extra requests are billed: look
+at the plan before publishing there. The day's requests are shared, so a very busy demo can use up what the account's
+other Workers need that day.
+
+```
+demo/publish.sh trial      # at its workers.dev address, for a last look
+demo/publish.sh live       # at demo.openprinthq.com
+demo/publish.sh check      # what a stranger can reach; add an address to check the trial copy
+demo/publish.sh offline    # takes demo.openprinthq.com away in one step; live brings it back
+```
+
+`check` fetches every file and compares it with the build, looks for anything private, and tries to upload, to act on a
+printer, to push false status and to read or flood suggestions. It exits 1 when something gives.
+
+It runs where the keys are: a Cloudflare token that may edit Workers (`CF_KEY`) and the mailbox's own key
+(`FEED_KEY`), each in a file. The mailbox's key is the only secret that goes to Cloudflare. A leak of it lets someone
+change the status and pictures shown and read waiting suggestions. It opens nothing at home. To change it, put a new
+one in the file, publish again, and give the home program the same one (`secrets/relay_key`).
 
 The home program: `demo/feed/compose.yaml`.
