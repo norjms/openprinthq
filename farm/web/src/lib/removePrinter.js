@@ -10,6 +10,9 @@ export function canRemovePrinters(me) {
   return !me.team || !!me.isOwner;
 }
 
+/** The same people change a printer's settings and see the farm's totals token. */
+export const canChangePrinters = canRemovePrinters;
+
 /** The question the confirmation asks, naming the printer. */
 export function removeQuestion(name) {
   return `Remove ${printerName(name)} from the farm?`;

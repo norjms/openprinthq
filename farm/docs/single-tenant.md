@@ -73,7 +73,8 @@ installation is:
   answer. A job sent with no printer by someone limited to some printers goes to their one printer, or is
   refused when they have several, so the scheduler never places it elsewhere.
 - Adding a printer, changing or removing one, connectors, cameras' setup, circuits, automation, the integration
-  token, logging and the look are for owners.
+  token, logging and the look are for owners. The engine gateway holds to that for everyone else, people with every
+  printer included, and so for their keys: 403. Restoring or resetting the engine is for owners too.
 - Stored credentials are for owners. Everyone else, whichever printers they have, gets every answer with printer
   access codes, passwords, tokens and API keys blank and camera addresses without their sign-in, and gets 403 for
   the engine's backups and support files, which hold them. Saving a form that shows a blank keeps the stored value.

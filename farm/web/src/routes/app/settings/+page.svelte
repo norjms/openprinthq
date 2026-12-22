@@ -2,6 +2,7 @@
   import { base as basePath } from '$app/paths';
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
+  import { canChangePrinters } from '$lib/removePrinter.js';
   import NotificationSettings from '$lib/components/NotificationSettings.svelte';
   import ObicoSettings from '$lib/components/ObicoSettings.svelte';
   import BambuAccount from '$lib/components/BambuAccount.svelte';
@@ -272,6 +273,7 @@ scrape_configs:
 
 <ObicoSettings />
 
+{#if me && canChangePrinters(me)}
 <div class="card card-pad int-card">
   <span class="eyebrow">Integrations, Home Assistant · Homepage · Prometheus</span>
   <p class="muted">A read-only access token lets external dashboards pull your fleet status without signing in. Keep it private, anyone with it can read your fleet summary.</p>
@@ -302,6 +304,7 @@ scrape_configs:
     <p class="muted tiny">Add to <code>prometheus.yml</code>; the metrics feed Grafana dashboards.</p>
   {/if}
 </div>
+{/if}
 
 <AccessKeys />
 

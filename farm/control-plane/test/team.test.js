@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  teamMode, parseAccessMap, accessFor, inTeam, allows, onlyPrinter, printerIdFromPath,
+  teamMode, parseAccessMap, accessFor, inTeam, allows, onlyPrinter, printerIdFromPath, engineReads,
   checkEngineRequest, filterEngineAnswer, filterPrinters, answerHidden, isAll
 } from '../src/team.js';
 
@@ -56,7 +56,7 @@ test('engine requests: paths, queries, bodies', () => {
   const ben = accessFor(MAP, 'ben@shop.test', false);
   const ok = (r) => assert.equal(r.ok, true, JSON.stringify(r));
   const no = (r, status) => { assert.equal(r.ok, false); assert.equal(r.status, status); };
-  ok(checkEngineRequest('all', { method: 'DELETE', path: '/api/v1/printers/9' }));
+  ok(checkEngineRequest('all', { method: 'DELETE', path: '/api/v1/printers/9', owner: true }));
   ok(checkEngineRequest(ben, { method: 'GET', path: '/api/v1/printers/' }));
   no(checkEngineRequest(ben, { method: 'POST', path: '/api/v1/printers/', body: {} }), 403);
   ok(checkEngineRequest(ben, { method: 'GET', path: '/api/v1/printers/2/status' }));
@@ -75,6 +75,29 @@ test('engine requests: paths, queries, bodies', () => {
   const mp = Buffer.from('--b\r\nContent-Disposition: form-data; name="printer_id"\r\n\r\n7\r\n--b--');
   no(checkEngineRequest(ben, { method: 'POST', path: '/api/v1/library/files', body: mp, isMultipart: true }), 404);
   ok(checkEngineRequest(ben, { method: 'POST', path: '/api/v1/library/files', body: Buffer.from('x'), isMultipart: true }));
+});
+
+test('only an owner adds, changes or removes a printer, even for someone with every printer', () => {
+  const all = (method, path) => checkEngineRequest('all', { method, path: engineReads(path), body: {} });
+  for (const [method, path] of [['POST', '/api/v1/printers/'], ['POST', '/api/v1/printers'], ['PATCH', '/api/v1/printers/1'], ['PUT', '/api/v1/printers/1/'],
+    ['DELETE', '/api/v1/printers/1?delete_archives=false'], ['PATCH', '/api/v1/printers/%31'], ['PATCH', '/api/v1/printers%2F1'], ['PATCH', '/api/v1//printers/1'],
+    ['PATCH', '/api/v1/queue/../printers/1'], ['PATCH', '/api/v1/queue/%2e%2e/printers/1'], ['PATCH', '/api/v1/printers/%2B1'], ['POST', '/api/v1/settings/restore'], ['POST', '/api/v1/settings/reset']]) {
+    assert.equal(all(method, path).status, 403, `${method} ${path}`);
+    assert.equal(checkEngineRequest('all', { method, path: engineReads(path), body: {}, owner: true }).ok, true, `an owner: ${method} ${path}`);
+  }
+  for (const [method, path] of [['GET', '/api/v1/printers/'], ['GET', '/api/v1/printers/1'], ['POST', '/api/v1/printers/1/print/pause'], ['POST', '/api/v1/printers/1/temperature/bed?target=60'],
+    ['POST', '/api/v1/queue/'], ['PATCH', '/api/v1/queue/4'], ['POST', '/api/v1/library/files/7/slice'], ['PATCH', '/api/v1/settings'], ['POST', '/api/v1/projects/']]) {
+    assert.equal(all(method, path).ok, true, `${method} ${path}`);
+  }
+  assert.equal(engineReads('/api/v1/%ff'), null);
+});
+
+test('a printer named in escapes is still that printer', () => {
+  const ben = accessFor(MAP, 'ben@shop.test', false);
+  for (const p of ['/api/v1/printers/%34/status', '/api/v1/printers/2/../4/status', '/api/v1/printers%2F4/status']) {
+    assert.equal(checkEngineRequest(ben, { method: 'GET', path: engineReads(p) }).status, 404, p);
+  }
+  assert.equal(checkEngineRequest(ben, { method: 'GET', path: engineReads('/api/v1/printers/%32/status') }).ok, true);
 });
 
 test('engine answers are filtered', () => {

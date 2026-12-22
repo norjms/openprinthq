@@ -33,7 +33,7 @@
   import EjectPanel from '$lib/components/EjectPanel.svelte';
   import PrinterSettingsModal from '$lib/components/PrinterSettingsModal.svelte';
   import RemovePrinterDialog from '$lib/components/RemovePrinterDialog.svelte';
-  import { canRemovePrinters } from '$lib/removePrinter.js';
+  import { canRemovePrinters, canChangePrinters } from '$lib/removePrinter.js';
   import LocatePrinter from '$lib/components/LocatePrinter.svelte';
   // OpenPrintHQ Link gives printers at other sites an address in 198.18.0.0/15 (benchmarking, never a home network).
   const viaLink = (ip) => /^198\.1[89]\./.test(String(ip ?? ''));
@@ -540,7 +540,9 @@
       {#if !editing}
         <button class="tb" onclick={startEditing}><Icon name="grid" size={16} />Arrange</button>
       {/if}
-      <button class="tb" onclick={() => (settingsOpen = true)}><Icon name="cog" size={16} />Settings</button>
+      {#if canChangePrinters(me)}
+        <button class="tb" onclick={() => (settingsOpen = true)}><Icon name="cog" size={16} />Settings</button>
+      {/if}
       {#if canRemovePrinters(me)}
         <button class="tb rm" onclick={() => (removeOpen = true)} data-testid="remove-printer"><Icon name="trash" size={16} />Remove printer</button>
       {/if}

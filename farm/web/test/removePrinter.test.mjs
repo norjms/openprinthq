@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canRemovePrinters, removeQuestion, printerName, removeErrorText, removePrinter, withoutPrinter, REMOVE_EXPLAINER } from '../src/lib/removePrinter.js';
+import { canRemovePrinters, canChangePrinters, removeQuestion, printerName, removeErrorText, removePrinter, withoutPrinter, REMOVE_EXPLAINER } from '../src/lib/removePrinter.js';
 
 const src = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
 
@@ -23,6 +23,8 @@ test('the owner (or a single-user farm) can remove; a team member cannot', () =>
   assert.equal(canRemovePrinters({}), true);
   assert.equal(canRemovePrinters({ team: true, isOwner: true }), true);
   assert.equal(canRemovePrinters({ team: true, isOwner: false }), false);
+  assert.equal(canChangePrinters({ team: true, isOwner: false }), false);
+  assert.equal(canChangePrinters({ team: true, isOwner: true }), true);
 });
 
 test('removal calls the engine for any brand, by id', async () => {
