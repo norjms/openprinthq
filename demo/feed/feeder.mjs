@@ -18,7 +18,7 @@ import { switchPage } from './switch.mjs';
 
 const E = '/api/engine/api/v1';
 export const LOOK_MS = 5000, REST_MS = 20_000, CAM_MS = 10_000, STATS_MS = 300_000, SPOOLS_MS = 60_000;
-const STALE_FRAME = 40_000;
+const STALE_FRAME = 40_000, DAY_MOST = 20_000; // of the 100,000 requests a day the free plan has for the whole account
 
 /** "H2D=1,MK4S=2" as a Map of the farm's name (any case) to the demo's number. */
 export function readMap(s) {
@@ -40,7 +40,16 @@ async function limited(r, max) {
 export class Feeder {
   /** farm(path) -> Response; relay(path, body) -> Response; box: suggestions and the switch; shrink: {frame(buf), picture(buf)} -> Buffer or null */
   constructor({ farm, relay, box, shrink, printers, jira = null, clock = Date.now, log = console.log }) {
-    Object.assign(this, { farm, relay, box, shrink, map: printers, jira, filing: 0, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), turns: 0, hidden: true, trouble: null });
+    const send = relay;
+    relay = (path, body) => { this.count(body?.hide !== undefined); return send(path, body); };
+    Object.assign(this, { day: 0, sent: 0, farm, relay, box, shrink, map: printers, jira, filing: 0, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), turns: 0, hidden: true, trouble: null });
+  }
+  /** Counts what goes out. At the day's cap only the camera switch still gets through; visitors then see recorded status. */
+  count(always) {
+    const day = Math.floor(this.clock() / 86400e3);
+    if (day !== this.day) { this.day = day; this.sent = 0; }
+    if (this.sent >= DAY_MOST && !always) throw new Error("today's cap on uploads is reached; live status is back after midnight UTC");
+    this.sent += 1;
   }
   async json(path) { const r = await this.farm(path); if (!r.ok) throw new Error(`the farm answered ${r.status} to ${path.split('?')[0]}`); return r.json(); }
 

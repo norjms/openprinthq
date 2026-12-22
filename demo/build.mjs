@@ -38,7 +38,7 @@ cpSync(join(here, 'seed/open-models/ATTRIBUTION.md'), join(dist, 'demo/ATTRIBUTI
 const hashes = new Set();
 for (const f of ['index.html', 'apps/farm/index.html']) {
   let h = readFileSync(join(dist, f), 'utf8');
-  h = h.replace(/<head>/, '<head>\n    <meta name="robots" content="noindex" />\n    <script src="/demo/boot.js"></script>');
+  h = h.replace(/<head>/, '<head>\n    <meta name="robots" content="noindex" />\n    <script src="/demo/boot.js" data-page="' + (f === 'index.html' ? 'hub' : 'farm') + '"></script>');
   for (const m of h.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) hashes.add(`'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   writeFileSync(join(dist, f), h);
 }

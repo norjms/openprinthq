@@ -41,6 +41,7 @@ export function sender(ip) {
   const all = b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r];
   return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':');
 }
+const base64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const hostOf = (v) => { try { return new URL(v).host; } catch { return null; } };
 const isPicture = (b) => (b[0] === 0xff && b[1] === 0xd8) || (String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP');
 /** One line or several of plain text: no control characters, no invisible or direction-changing ones, trimmed. */
@@ -62,7 +63,9 @@ export function checkSuggestion(b) {
 
 export class Relay {
   /** store: {list(), put(id, value), delete(id)}, kept over restarts. key: the home program's. */
-  constructor(store, key, clock = Date.now) { Object.assign(this, { store, key, clock, state: null, at: 0, pictures: new Map(), watchedAt: 0, senders: new Map(), hour: 0, day: 0, today: 0 }); }
+  constructor(store, key, clock = Date.now) { Object.assign(this, { store, key, clock, state: null, at: 0, pictures: new Map(), watchedAt: 0, senders: new Map(), hour: 0, day: 0, today: 0, count: null }); }
+  /** How many suggestions wait. Counted once and then kept in step. */
+  async held() { this.count ??= (await this.store.list()).length; return this.count; }
 
   async handle(req, ip = '') {
     const url = new URL(req.url), path = url.pathname, now = this.clock();
@@ -79,6 +82,12 @@ export class Relay {
       if (!p || (pic[1].startsWith('cam/') ? now - p.at > PICTURE_MS : now - this.at > STALE_MS)) { this.pictures.delete(pic[1]); return out({ error: 'no picture' }, 404); }
       return new Response(p.bytes, { headers: { 'content-type': p.bytes[0] === 0xff ? 'image/jpeg' : 'image/webp', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } });
     }
+    if (req.method === 'GET' && path === '/feed/cams') { // several stills in one answer: visitors' requests are counted by the day
+      this.watchedAt = now;
+      const got = {};
+      for (const n of (url.searchParams.get('n') || '').split(',').slice(0, 12)) { const p = /^\d{1,2}$/.test(n) && this.pictures.get(`cam/${n}`); if (p && now - p.at <= PICTURE_MS) got[n] = base64(p.bytes); }
+      return out(got);
+    }
     if (req.method === 'POST' && path === '/feed/suggest') return this.suggest(req, ip, now);
 
     // From here on: the program at home, with its key.
@@ -88,7 +97,7 @@ export class Relay {
     const text = await read(req, MAX_PUSH);
     if (text === null) return out({ error: 'too big' }, 413);
     let b; try { b = JSON.parse(text); } catch { return out({ error: 'not JSON' }, 400); }
-    if (path === '/feed/picked-up') { for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 50)) await this.store.delete(String(id)); return out({ ok: true }); }
+    if (path === '/feed/picked-up') { for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 50)) await this.store.delete(String(id)); this.count = null; return out({ ok: true }); }
     if (b.hide) {                                          // the camera switch at home: these pictures go now, whatever else is late
       const gone = (Array.isArray(b.hide) ? b.hide : []).map(Number);
       for (const n of gone) this.pictures.delete(`cam/${n}`);
@@ -103,7 +112,7 @@ export class Relay {
       let bytes; try { bytes = Uint8Array.from(atob(String(v)), (c) => c.charCodeAt(0)); } catch { continue; }
       if (bytes.length <= MAX_PICTURE && isPicture(bytes)) this.pictures.set(k, { at: now, bytes });
     }
-    return out({ ok: true, watched: now - this.watchedAt < WATCHED_MS, have: [...this.pictures.keys()].filter((k) => k.startsWith('pic/')), held: (await this.store.list()).length });
+    return out({ ok: true, watched: now - this.watchedAt < WATCHED_MS, have: [...this.pictures.keys()].filter((k) => k.startsWith('pic/')), held: await this.held() });
   }
 
   async suggest(req, ip, now) {
@@ -121,10 +130,10 @@ export class Relay {
     const r = checkSuggestion(b);
     if (r.error) return out({ error: r.error }, 400);
     if (r.drop) return out({ ok: true });
-    if (this.today >= PER_DAY || (await this.store.list()).length >= MAX_HELD) return out({ error: 'The box is full for today. Please try again tomorrow.' }, 503);
+    if (this.today >= PER_DAY || await this.held() >= MAX_HELD) return out({ error: 'The box is full for today. Please try again tomorrow.' }, 503);
     this.today += 1;
     const id = crypto.randomUUID();
-    await this.store.put(id, { id, at: new Date(now).toISOString(), ...r.ok });
+    await this.store.put(id, { id, at: new Date(now).toISOString(), ...r.ok }); this.count = null;
     return out({ ok: true });
   }
 }

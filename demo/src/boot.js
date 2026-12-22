@@ -5,6 +5,11 @@
   const NO = __REFUSALS__, RESET = 4 * 3600e3, SOURCE = 'https://github.com/norjms/openprinthq';
   const root = document.documentElement, el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
+  // A first visit straight to a farm page gets the hub's page: Cloudflare knows only one page for an address it has no
+  // file for. The service worker knows both, so load again once it is there.
+  const wrong = (document.currentScript?.dataset.page === 'farm') !== /^\/apps\/farm(\/|$)/.test(location.pathname) && document.currentScript?.dataset.page;
+  if (wrong) root.style.visibility = 'hidden';
+
   // Camera pictures are never kept, not even in this browser.
   const put = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) { if (typeof v === 'string' && v.includes('data:image')) return; return put.call(this, k, v); };
@@ -20,11 +25,12 @@
         // A forced reload loads the page past the worker; an ordinary one brings it back.
         if (!navigator.serviceWorker.controller) { const k = 'demo-reloaded'; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); location.reload(); await new Promise(() => {}); } throw new Error('no worker'); }
       }
-      sessionStorage.removeItem('demo-reloaded');
-      started = true;
+      if (wrong && !sessionStorage.getItem('demo-other')) { sessionStorage.setItem('demo-other', '1'); location.reload(); await new Promise(() => {}); }
+      sessionStorage.removeItem('demo-other'); sessionStorage.removeItem('demo-reloaded');
+      root.style.visibility = ''; started = true;
     })();
   } else ready = previewOnly ? Promise.resolve() : Promise.reject(new Error('no worker'));
-  ready.catch(() => fail());
+  ready.catch(() => { root.style.visibility = ''; fail(); });
 
   const realFetch = window.fetch.bind(window);
   window.fetch = async (...a) => { if (!started) await ready; const r = await realFetch(...a); noticed(r.headers.get('x-ophq-demo')); return r; };

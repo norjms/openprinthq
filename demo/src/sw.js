@@ -46,12 +46,26 @@ async function live() {
 async function picture(kind, n) {
   const key = `${kind}/${n}`, now = Date.now(), have = pictures.get(key);
   if (have && now - have.at < 9000) return have.blob;
+  if (kind === 'cam') return still(n);
   try {
     const r = await fetch(`/feed/${key}.jpg`, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
     if (r.ok) { const blob = await r.blob(); pictures.set(key, { at: now, blob }); return blob; }
   } catch { /* none */ }
   pictures.delete(key);
   return null;
+}
+/** Camera stills asked for at the same moment, and those looked at just before, come in one request. */
+const wanted = new Map(); let together = null;
+async function still(n) {
+  wanted.set(n, Date.now());
+  together ||= new Promise((ok) => setTimeout(ok, 60)).then(async () => {
+    const now = Date.now(); for (const [k, at] of wanted) if (now - at > 15_000) wanted.delete(k);
+    const ask = [...wanted.keys()].sort((a, b) => a - b); together = null;
+    const r = await fetch(`/feed/cams?n=${ask}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+    for (const k of ask) if (typeof r[k] === 'string') pictures.set(`cam/${k}`, { at: now, blob: new Blob([Uint8Array.from(atob(r[k]), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }) }); else pictures.delete(`cam/${k}`);
+  });
+  await together;
+  return pictures.get(`cam/${n}`)?.blob || null;
 }
 
 const WANTS_FEED = /\/(status|cover|snapshot|frame\.jpeg|cameras|stats|queue\/?|spools|assignments|loaded|farm|jobs|timeline|printers)$|capability|\/mobile\/v1\/printers/;

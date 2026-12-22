@@ -100,3 +100,15 @@ test('the switch at home takes pictures down without new status', async () => {
   assert.equal((await x.get('/feed/cam/1.jpg')).status, 404); assert.equal((await x.get('/feed/cam/3.jpg')).status, 200);
   assert.deepEqual((await (await x.get('/feed/state')).json()).state.cams, [3]);
 });
+
+test('several stills come in one answer, and only fresh ones', async () => {
+  const x = make(); await x.home('/feed/push', { state: { ...state, cams: [1, 3] }, pictures: { 'cam/1': JPEG, 'cam/3': JPEG, 'pic/2': JPEG } });
+  assert.deepEqual(await (await x.get('/feed/cams?n=1,3,2,7,abc,../1')).json(), { 1: JPEG, 3: JPEG });
+  x.pass(46_000); assert.deepEqual(await (await x.get('/feed/cams?n=1,3')).json(), {});
+});
+test('the count of waiting suggestions stays in step without listing them each time', async () => {
+  const x = make(); let lists = 0; const list = x.r.store.list; x.r.store.list = async () => { lists += 1; return list(); };
+  const held = async () => (await (await x.home('/feed/push', { state })).json()).held;
+  assert.equal(await held(), 0); await held(); await held(); assert.equal(lists, 1);
+  await x.say({}); assert.equal(await held(), 1); await x.home('/feed/picked-up', { ids: [...x.held.keys()] }); assert.equal(await held(), 0);
+});

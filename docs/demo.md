@@ -89,8 +89,14 @@ the snapshot.
 ## Put it online
 
 `demo/wrangler.jsonc` describes it: plain files plus one Durable Object, on Cloudflare's free plan (100,000 requests a
-day to the mailbox; if that runs out the pages keep working with the recorded status). It needs no proxy host and no
-port at home: visitors reach Cloudflare only.
+day, which the account's Workers share). It needs no proxy host and no port at home: visitors reach Cloudflare only.
+
+**It cannot cost anything on the free plan.** Past the day's requests Cloudflare turns requests away until midnight UTC;
+it does not bill them. Pages and pictures are files, which are not counted, so the demo stays up and shows the recorded
+status. To keep that far off, a visitor's browser asks for all camera stills in one request, and the home program stops
+at 20,000 uploads a day (the camera switch still gets through). On a paid Workers plan extra requests are billed: look
+at the plan before publishing there. The day's requests are shared, so a very busy demo can use up what the account's
+other Workers need that day.
 
 ```
 demo/publish.sh trial      # at its workers.dev address, for a last look
