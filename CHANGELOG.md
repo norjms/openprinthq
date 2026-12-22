@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printer page: the picture of the running print loads (the page asked the hub for it instead of the farm's engine, so
+  it was always broken). A print with no picture shows a plain cube there and on Timelapses. With an engine that has
+  a Bambu sign-in, prints sent through Bambu's cloud have their picture too.
 - Printers with no camera (such as a Prusa on PrusaLink): every page now says so once and stays still. The Cameras
   page, the plate pages and the farm's printer pages no longer ask them for pictures over and over, which made the
   Cameras tile flip between a message and a loading box every 2 seconds. A camera added later appears on its own, and

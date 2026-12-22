@@ -5,6 +5,7 @@
 
 import { base as basePath } from '$app/paths';
 import { probeSession, isSessionExpired, authExpiredError, sessionExpired } from './session.js';
+import { printCoverPath } from './printPicture.js';
 
 const base = basePath + '/api';
 
@@ -270,6 +271,7 @@ export const api = {
   revokeIntegrationKey: (id) => req('/api-keys/' + encodeURIComponent(id), { method: 'DELETE' }),
   // ---- archives / timelapses ----
   archives: (limit = 60) => req('/engine/api/v1/archives/?limit=' + limit),
+  printCoverUrl: (status) => { const path = printCoverPath(status); return path && base + path; },
   archiveThumbUrl: (id) => base + '/engine/api/v1/archives/' + id + '/thumbnail',
   archiveTimelapseUrl: (id) => base + '/engine/api/v1/archives/' + id + '/timelapse',
   // ---- Obico AI failure detection ----
