@@ -10,6 +10,18 @@
   const wrong = (document.currentScript?.dataset.page === 'farm') !== /^\/apps\/farm(\/|$)/.test(location.pathname) && document.currentScript?.dataset.page;
   if (wrong) root.style.visibility = 'hidden';
 
+  // For some seconds after an update Cloudflare may answer for a script it does not have yet with the page instead, and
+  // nothing would show. Load again then, up to three times.
+  const missing = (m) => /dynamically imported module|importing a module script|not a valid JavaScript MIME/i.test(m || '');
+  let again = false;
+  const retry = () => {
+    const n = +sessionStorage.getItem('demo-again') || 0; if (again || n >= 3) return;
+    again = true; sessionStorage.setItem('demo-again', n + 1); setTimeout(() => location.reload(), 2000 * (n + 1));
+  };
+  setTimeout(() => { if (!again) sessionStorage.removeItem('demo-again'); }, 15000);
+  addEventListener('unhandledrejection', (e) => { if (missing(e.reason?.message)) retry(); });
+  addEventListener('error', (e) => { const u = e.target?.src || (e.target?.rel === 'modulepreload' && e.target.href); if (missing(e.message) || (u && e.target.tagName !== 'IMG' && new URL(u, location.href).origin === location.origin && /\.js$/.test(u))) retry(); }, true);
+
   // Camera pictures are never kept, not even in this browser.
   const put = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) { if (typeof v === 'string' && v.includes('data:image')) return; return put.call(this, k, v); };

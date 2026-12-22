@@ -47,7 +47,8 @@ const headers = {
   'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN', 'x-robots-tag': 'noindex', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), usb=(), serial=(), bluetooth=(), payment=()', 'strict-transport-security': 'max-age=31536000', 'cache-control': 'no-cache'
 };
-writeFileSync(join(dist, '_headers'), '/*\n' + Object.entries(headers).filter(([k]) => k !== 'cache-control').map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n/_app/immutable/*\n  cache-control: public, max-age=31536000, immutable\n/apps/farm/_app/immutable/*\n  cache-control: public, max-age=31536000, immutable\n/demo/files/*\n  cache-control: public, max-age=31536000, immutable\n');
+// No long-lived files: an address without a file gets the page, and a browser would keep that under the file's name.
+writeFileSync(join(dist, '_headers'), '/*\n' + Object.entries(headers).filter(([k]) => k !== 'cache-control').map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n/demo/files/*\n  cache-control: public, max-age=3600\n');
 writeFileSync(join(worker, 'headers.mjs'), `export const HEADERS = ${JSON.stringify(headers, null, 1)};\n`);
 for (const f of ['relay.mjs', 'worker.mjs']) cpSync(join(here, 'relay', f), join(worker, f));
 
