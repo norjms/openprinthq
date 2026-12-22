@@ -80,6 +80,9 @@ export function accessFor(map, email, isOwner) {
   return new Set(Array.isArray(v) ? v : []);
 }
 
+/** Does the pushed list name this email as an owner? */
+export const listedOwner = (map, email) => !!map?.owners?.includes(normEmail(email));
+
 /** Is this email known to the team (listed, or listed as an owner)? */
 export function inTeam(map, email) {
   const e = normEmail(email);

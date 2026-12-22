@@ -69,15 +69,18 @@ const FEED = [
 ];
 export const feedMay = (method, url) => method === 'GET' && FEED.some((r) => r.test(pathOnly(url)));
 
-const SECRET = /^(access_code|password|secret|token|api_key|.+_(password|secret|token|api_key|access_code))$/i;
+const SECRET = /^(access_code|password|secret|token|api_key|.+_(password|secret|token|api_key|access_code|auth_key|private_key))$/i;
 const LOGIN_IN_URL = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/i;
+// The same inside a longer text, such as an error that names the camera address it could not open.
+const LOGIN_IN_TEXT = /:\/\/[^/?#\s"'<>\\]*@/g;
 const LOGIN_IN_QUERY = /([?&](?:user(?:name)?|usr|login|pass(?:word|wd)?|pwd|psw|token|auth|key|api_?key|secret)=)[^&#\s]*/gi;
-/** An engine answer for a key below control: stored credentials are blank, and addresses lose their sign-in. */
+/** An answer for someone who may not see stored credentials (credentials.js): they are blank, and addresses lose
+ *  their sign-in. */
 export function withoutSecrets(v, key = '') {
   if (Array.isArray(v)) return v.map((x) => withoutSecrets(x));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withoutSecrets(x, k)]));
   if (typeof v !== 'string' || !v) return v;
-  return SECRET.test(key) ? '' : v.replace(LOGIN_IN_URL, '$1').replace(LOGIN_IN_QUERY, '$1');
+  return SECRET.test(key) ? '' : v.replace(LOGIN_IN_URL, '$1').replace(LOGIN_IN_TEXT, '://').replace(LOGIN_IN_QUERY, '$1');
 }
 
 function pathOnly(p) {

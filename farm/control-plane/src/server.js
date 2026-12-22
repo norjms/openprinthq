@@ -32,6 +32,7 @@ import { provisionForUser, ensureEngineBucketMount, ensureVault, vaultScan, vaul
 import { ensureSpoolman, touchSpoolman, spoolmanEnabled } from './spoolman.js';
 import { registerTagWriterRoutes, accessKeyUser } from './tagwriter.js';
 import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope, withoutSecrets } from './apikeys.js';
+import { holdsCredentials, keepHidden } from './credentials.js';
 import { registerGenFilamentRoutes } from './genfilament.js';
 import { registerTagPageRoutes, spoolCode } from './tagpage.js';
 import { vaultUserHeaders } from './vault-auth.js';
@@ -46,7 +47,7 @@ import { desktopSettings, inboxFor, inboxName, sendToInbox } from './desktop.js'
 import { readAddon, addonFor, addonVersion, ADDON_FILE_NAME, desktopPrinters, writeConnection, desktopConnection,
   dropPendingConnection, DESKTOP_KEY_LABEL, ADDON_KEY_LABEL } from './orcaslicer.js';
 import { engineBaseOf, singleTenant, engineUrl } from './tenancy.js';
-import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, allows, onlyPrinter, isAll,
+import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwner, allows, onlyPrinter, isAll,
   checkEngineRequest, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
@@ -233,6 +234,14 @@ function ownerOnlyInTeam(req, reply, user) {
   if (!teamMode() || isOwner(req.apiKey ? null : req, user)) return false;
   reply.code(403).send({ error: 'only an owner changes this' });
   return true;
+}
+
+// Are stored credentials (printer access codes and the like) kept from this caller? Yes for a key below control, and
+// in team mode for everyone who is not an owner, their keys included (credentials.js).
+async function credentialsHidden(req, user) {
+  if (req.apiKey && req.apiKey.scope !== 'control') return true;
+  if (!teamMode() || isOwner(req.apiKey ? null : req, user)) return false;
+  return !listedOwner(await teamAccessMap(), actorOf(user)?.email);
 }
 
 // The hub owns who may use which printer and pushes the whole list here
@@ -1267,7 +1276,8 @@ app.get('/api/me', async (req, reply) => {
 // can only ever read or write their own row.
 app.get('/api/settings/logging', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
-  return { log_url: await getUserLogSink(user.id) };
+  const log_url = await getUserLogSink(user.id);
+  return { log_url: await credentialsHidden(req, user) ? withoutSecrets(log_url) : log_url };
 });
 app.put('/api/settings/logging', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
@@ -2226,7 +2236,7 @@ async function relayCameraFrame(userId, pid, reply) {
     ? { kind: 'camera-frame', vendor, name: `p${pid}`, printer_id: pid, ip: directHost, access_code: printer.access_code }
     : { kind: 'camera-frame', vendor, snapshot_url: `http://${directHost}/webcam/?action=snapshot`, printer_id: pid };
   const r = await proxyViaConnector(userId, job, 12000, connectorId);
-  if (!r || r.status !== 200 || !r.body) return reply.code(r?.status || 502).send({ error: r?.error || 'frame relay failed' });
+  if (!r || r.status !== 200 || !r.body) return reply.code(r?.status || 502).send({ error: withoutSecrets(r?.error) || 'frame relay failed' });
   reply.header('content-type', (r.headers && r.headers['content-type']) || 'image/jpeg');
   reply.header('cache-control', 'no-cache, no-store, must-revalidate');
   return reply.send(Buffer.from(r.body, 'base64'));
@@ -2305,7 +2315,8 @@ app.get('/api/camera/mse/:printerId', {
     // A slow browser must not make this server hold a growing backlog of video: past a few seconds of it,
     // drop the connection and let the page connect again at the live edge.
     if (socket.bufferedAmount > 8 * 1024 * 1024) return close();
-    socket.send(typeof e.data === 'string' ? e.data : Buffer.from(e.data));
+    // go2rtc's messages can name the camera's address, which holds its sign-in (a Bambu access code).
+    socket.send(typeof e.data === 'string' ? withoutSecrets(e.data) : Buffer.from(e.data));
   };
   upstream.onerror = close;
   upstream.onclose = close;
@@ -2363,7 +2374,7 @@ app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
       };
       const r = await proxyViaConnector(user.id, job, 20000, connectorId);
       if (!r || !r.ok || !r.answer) {
-        return reply.code(502).send({ error: r?.error || 'connector did not answer the WebRTC offer' });
+        return reply.code(502).send({ error: withoutSecrets(r?.error) || 'connector did not answer the WebRTC offer' });
       }
       // go2rtc already returns a complete {type, sdp} object, so pass it through
       // untouched. Wrapping it again produced an answer whose sdp field was
@@ -2396,7 +2407,7 @@ app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
     };
     const r = await proxyViaConnector(user.id, job, 20000, connectorId);
     if (!r || !r.ok || !r.answer) {
-      return reply.code(502).send({ error: r?.error || 'connector did not answer the WebRTC offer' });
+      return reply.code(502).send({ error: withoutSecrets(r?.error) || 'connector did not answer the WebRTC offer' });
     }
     reply.header('content-type', 'application/json');
     return reply.send(r.answer);
@@ -2415,6 +2426,7 @@ app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
     });
     reply.code(res.status);
     const ct = res.headers.get('content-type'); if (ct) reply.header('content-type', ct);
+    if (!res.ok) return reply.send(withoutSecrets(await res.text()));   // an error can name the camera's address
     return reply.send(Buffer.from(await res.arrayBuffer()));
   } catch (e) {
     return reply.code(502).send({ error: 'signaling relay failed: ' + e.message });
@@ -2674,6 +2686,17 @@ app.all('/api/engine/*', async (req, reply) => {
     if (!chk.ok) return reply.code(chk.status).send({ error: chk.error });
     if (chk.body) req.body = chk.body;
   }
+  // Stored credentials stay with the owner (credentials.js): blank in the answers below, and here the files that
+  // hold them are refused and a form that returns a blank does not save it over the real value.
+  const hidden = await credentialsHidden(req, user);
+  if (hidden) {
+    if (holdsCredentials(enginePath)) return reply.code(403).send({ error: 'only an owner uses backups and support files' });
+    if ((method === 'PATCH' || method === 'PUT') && req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+      const current = await fetch(base + enginePath, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) })
+        .then((r) => (r.ok && /json/i.test(r.headers.get('content-type') || '') ? r.json() : null)).catch(() => null);
+      req.body = keepHidden(req.body, current);
+    }
+  }
   // Trace: engine calls go to the user's CLOUD engine, not their LAN connector.
   // A LAN-discovery scan hitting this route (e.g. /discovery/scan) is therefore
   // scanning the cloud engine's network, not the user's — visible here.
@@ -2714,11 +2737,11 @@ app.all('/api/engine/*', async (req, reply) => {
     // cameras now rather than at the next background pass.
     if (res.ok && method !== 'GET' && /^\/api\/v1\/printers\/?(\d+\/?)?(\?|$)/.test(enginePath)) resyncSoon(req.log);
     const ct = res.headers.get('content-type');
-    const lesserKey = req.apiKey && req.apiKey.scope !== 'control';
-    if ((!isAll(access) || lesserKey) && /json/i.test(String(ct || ''))) {
+    if ((!isAll(access) || hidden) && /json/i.test(String(ct || ''))) {
       const text = await res.text();
       let json; try { json = text ? JSON.parse(text) : null; } catch { json = undefined; }
-      if (json !== undefined && lesserKey) json = withoutSecrets(json);
+      if (hidden && json === undefined) return reply.code(502).send({ error: 'the engine sent an answer that could not be read' });
+      if (hidden) json = withoutSecrets(json);
       if (json !== undefined && isAll(access)) {
         reply.code(res.status);
         reply.header('content-type', 'application/json');
