@@ -32,6 +32,7 @@ set('/api/platform/teams', (d) => ({ ...d, source_root: '/library' }));
 set('/api/connections', (l) => l.map((c) => (c.kind === 'openprinthq' ? { ...c, config: { ...c.config, url: 'http://farm.example:8080' } } : c)));
 set('/api/stores/etsy', (d) => { const { options_error, ...r } = d; return { ...r, options: { shipping_profiles: [], return_policies: [], readiness_states: [] }, redirect_uri: `${site}/oauth/etsy/callback`, webhook_url: `${site}/hooks/etsy` }; });
 answers[`${F}/link/printers`] = { json: { enabled: false, printers: [] } };
+answers['/api/updates/v1'] = { json: JSON.parse(readFileSync(join(here, 'seed/updates.json'))) };
 answers['/api/slicer/machines'] = { json: { items: [], total: 0 } };
 for (const k of ['process', 'filament']) answers[`/api/slicer/presets/${k}`] = { json: { items: [] } };
 

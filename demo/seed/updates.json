@@ -1,0 +1,16 @@
+{
+  "train": "beta", "automatic": false, "can_change": true, "installer": true, "requested": null, "status_at": "2026-12-22T16:40:00Z",
+  "trains": [
+    { "id": "stable", "label": "Stable", "summary": "Betas you choose to call stable. Changes least often." },
+    { "id": "beta", "label": "Beta", "summary": "Each new version, released when you ask for one." },
+    { "id": "nightly", "label": "Nightly", "summary": "The newest work, built overnight. Published only if every build and test passes." }
+  ],
+  "status": {
+    "running": { "number": 12, "version": "2026.12.20-12" }, "train": "beta", "automatic": false,
+    "trains": { "stable": null, "beta": { "number": 12, "version": "2026.12.20-12", "published_at": "2026-12-20T15:00:00Z", "changes": [] }, "nightly": { "number": 14, "version": "2026.12.22-14", "published_at": "2026-12-22T08:00:00Z", "changes": [] } },
+    "available": null, "failed_before": false, "checked_at": "2026-12-22T15:00:00Z", "check_error": null, "next_check": "2026-12-23T09:00:00Z", "waiting": null, "refused": null,
+    "backups": { "set_up": true, "last": "2026-12-22T09:00:00Z" }, "update": null,
+    "last": { "result": "installed", "from": "2026.12.13-10", "to": "2026.12.20-12", "train": "beta", "automatic": false, "at": "2026-12-20T18:00:00Z", "error": null },
+    "history": [{ "result": "installed", "from": "2026.12.13-10", "to": "2026.12.20-12", "train": "beta", "automatic": false, "at": "2026-12-20T18:00:00Z", "error": null }]
+  }
+}
