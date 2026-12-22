@@ -27,6 +27,15 @@
   const put = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) { if (typeof v === 'string' && v.includes('data:image')) return; return put.call(this, k, v); };
 
+  // A camera came on or went off: load its pictures again now, wherever they are on the page.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => {
+    const gone = e.data?.demoCameras; if (!Array.isArray(gone)) return;
+    for (const i of document.images) {
+      const u = new URL(i.currentSrc || i.src || 'about:blank', location.href), n = u.pathname.match(/\/printers\/(\d+)\/camera\/snapshot$/)?.[1] || (/\/cameras\/frame\.jpeg$/.test(u.pathname) && u.searchParams.get('src')?.slice(1));
+      if (n && gone.includes(+n)) { u.searchParams.set('again', Date.now()); const next = new Image(), was = i.src; next.onload = () => { if (i.src === was) i.src = next.src; }; next.src = u.pathname + u.search; } // loaded first, so nothing goes blank
+    }
+  });
+
   // ---- requests wait until the service worker answers them ----
   const canWork = 'serviceWorker' in navigator && window.isSecureContext, previewOnly = __PREVIEW__;
   let started = !canWork, ready;

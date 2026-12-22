@@ -47,6 +47,13 @@ The mailbox (`demo/relay/`) keeps the latest status and stills in memory only. A
 and the status after 90; the demo then shows a recorded status and a plain "camera off" picture. Stills are fetched
 only while someone is watching, made smaller and drawn again from their pixels, so no metadata is left.
 
+So the first visitor after a quiet spell waits a few seconds. The home program looks in every 10 seconds, and when
+someone has come it fetches the stills at once and sends each as soon as it is there. Until then the state names the
+cameras that are on (`starting`), pages show "Camera starting", and the service worker looks every 3 seconds, for up to
+90, and loads the pictures in place. A camera that is switched off, does not answer three times or belongs to a printer
+that is off says "Camera off". The same way, a camera switched off leaves an open page at its next look, within about
+10 seconds; the picture itself is gone from the mailbox at once.
+
 **The camera switch** is the home program's page on the home network, port 8790. It shows exactly what visitors can
 see, turns all cameras off at once, or one at a time. Off takes the pictures out of the mailbox at that moment, even
 when the farm or the disk at home is in trouble. Cameras start off, and are off when the switch cannot be read. The

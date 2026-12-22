@@ -143,3 +143,23 @@ test("the day's cap stops uploads but never the camera switch", async () => {
   w.box.turn({ all: false }); await w.feeder.switched(); assert.equal(await w.cam(), 404);
   w.now += 86400e3; await w.feeder.round(); assert.ok(w.sent.length > n + 1);
 });
+test('someone comes: the next round is at once and has the pictures; until then the state says which cameras are starting', async () => {
+  const w = world(); w.box.turn({ all: true }); await w.feeder.round(); assert.deepEqual(w.sent.at(-1)[1].state.starting, [1]);
+  w.now += 300_000; await w.watch();
+  assert.equal(await w.feeder.round(), 0); assert.equal(await w.feeder.round(), LOOK_MS);
+  assert.equal(await w.cam(), 200); assert.deepEqual([w.sent.at(-1)[1].state.cams, w.sent.at(-1)[1].state.starting], [[1], []]);
+});
+test('a slow camera does not hold up the round, and its picture goes out with the next one', async () => {
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round();
+  const farm = w.feeder.farm; let give; w.feeder.farm = (p) => (p.includes('frame.jpeg') ? new Promise((ok) => { give = () => ok(new Response(JPEG)); }) : farm(p));
+  assert.ok(await w.feeder.round() < LOOK_MS); assert.equal(await w.cam(), 404); assert.deepEqual(w.sent.at(-1)[1].state.starting, [1]);
+  give(); await new Promise((ok) => setTimeout(ok, 20)); w.now += 1500; assert.equal(await w.feeder.round(), LOOK_MS); assert.equal(await w.cam(), 200);
+});
+test('a camera that never answers, is switched off or whose printer is off is not called starting for long', async () => {
+  const w = world(); w.box.turn({ all: true }); await w.watch(); await w.feeder.round();
+  const farm = w.feeder.farm; w.feeder.farm = async (p) => (p.includes('frame.jpeg') ? new Response('', { status: 502 }) : farm(p));
+  const said = async () => { w.now += 1500; await w.feeder.round(); return w.sent.at(-1)[1].state.starting; };
+  assert.deepEqual([await said(), await said(), await said()], [[1], [1], []]);
+  w.feeder.farm = farm; w.box.turn({ camera: 1, on: false }); await w.feeder.switched(); assert.deepEqual(await said(), []);
+  w.box.turn({ camera: 1, on: true }); w.feeder.watched = false; w.feeder.farm = async (p) => (p.endsWith('/7/status') ? Response.json({ connected: false }) : farm(p)); assert.deepEqual(await said(), []);
+});

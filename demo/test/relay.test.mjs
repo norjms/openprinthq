@@ -95,10 +95,11 @@ test('a long body is not read to its end', async () => {
 });
 test('an origin that is no address is turned away', async () => assert.equal((await make().say({}, { origin: 'null' })).status, 403));
 test('the switch at home takes pictures down without new status', async () => {
-  const x = make(); await x.home('/feed/push', { state: { ...state, cams: [1, 3] }, pictures: { 'cam/1': JPEG, 'cam/3': JPEG } });
-  await x.home('/feed/push', { hide: [1], cameras: true });
+  const x = make(); await x.home('/feed/push', { state: { ...state, cams: [1, 3], starting: [5, 6] }, pictures: { 'cam/1': JPEG, 'cam/3': JPEG } });
+  await x.home('/feed/push', { hide: [1, 5], cameras: true });
   assert.equal((await x.get('/feed/cam/1.jpg')).status, 404); assert.equal((await x.get('/feed/cam/3.jpg')).status, 200);
-  assert.deepEqual((await (await x.get('/feed/state')).json()).state.cams, [3]);
+  assert.deepEqual((await (await x.get('/feed/state')).json()).state.cams, [3]); assert.deepEqual((await (await x.get('/feed/state')).json()).state.starting, [6]);
+  await x.home('/feed/push', { hide: [1, 5], cameras: false }); assert.deepEqual((await (await x.get('/feed/state')).json()).state.starting, []);
 });
 
 test('several stills come in one answer, and only fresh ones', async () => {

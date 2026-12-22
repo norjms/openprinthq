@@ -17,8 +17,8 @@ import { file } from './jira.mjs';
 import { switchPage } from './switch.mjs';
 
 const E = '/api/engine/api/v1';
-export const LOOK_MS = 5000, REST_MS = 20_000, CAM_MS = 10_000, STATS_MS = 300_000, SPOOLS_MS = 60_000;
-const STALE_FRAME = 40_000, DAY_MOST = 20_000; // of the 100,000 requests a day the free plan has for the whole account
+export const LOOK_MS = 5000, REST_MS = 10_000, CAM_MS = 10_000, STATS_MS = 300_000, SPOOLS_MS = 60_000;
+const SOON_MS = 1500, PATIENCE_MS = 2000, TRIES = 3, STALE_FRAME = 40_000, DAY_MOST = 20_000; // of the 100,000 requests a day the free plan has for the whole account
 
 /** "H2D=1,MK4S=2" as a Map of the farm's name (any case) to the demo's number. */
 export function readMap(s) {
@@ -42,7 +42,7 @@ export class Feeder {
   constructor({ farm, relay, box, shrink, printers, jira = null, clock = Date.now, log = console.log }) {
     const send = relay;
     relay = (path, body) => { this.count(body?.hide !== undefined); return send(path, body); };
-    Object.assign(this, { day: 0, sent: 0, farm, relay, box, shrink, map: printers, jira, filing: 0, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), turns: 0, hidden: true, trouble: null });
+    Object.assign(this, { day: 0, sent: 0, farm, relay, box, shrink, map: printers, jira, filing: 0, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, asking: new Set(), misses: new Map(), have: new Set(), turns: 0, hidden: true, trouble: null });
   }
   /** Counts what goes out. At the day's cap only the camera switch still gets through; visitors then see recorded status. */
   count(always) {
@@ -55,7 +55,7 @@ export class Feeder {
 
   /** The switch was used: pictures of cameras that are off leave the mailbox now, before and whatever the farm does. */
   async switched() {
-    this.turns += 1; this.hidden = false;
+    this.turns += 1; this.hidden = false; this.misses.clear();
     for (const n of this.frames.keys()) if (!this.box.camera(n)) this.frames.delete(n);
     await this.hide();
   }
@@ -88,22 +88,33 @@ export class Feeder {
     const pictures = {};
     for (const n of this.covers.keys()) if (!busy.has(n)) { this.covers.delete(n); pictures[`pic/${n}`] = null; }
     for (const [n, b] of busy) await this.cover(n, b, pictures);
-    if (this.watched && this.box.cameras() && now - this.framesAt >= CAM_MS) { await this.look(now); this.framesAt = now; }
+    // A new still every CAM_MS, and at once for a camera that has none yet: someone is looking at "Camera starting".
+    const starting = () => this.list.map((p) => p.n).filter((n) => status[n]?.connected && this.box.camera(n) && !this.frames.has(n) && (this.misses.get(n) || 0) < TRIES).sort((a, b) => a - b);
+    if (this.watched && this.box.cameras()) {
+      const due = now - this.framesAt >= CAM_MS, first = starting();
+      if (due) this.framesAt = now;
+      if (due || first.length) await this.look(due ? null : first);
+    }
 
     // From here to the push nothing waits, so what is off now is what is left out.
-    const on = this.box.cameras(), turns = this.turns;
-    for (const [n, f] of this.frames) if (!this.box.camera(n) || now - f.at > STALE_FRAME) this.frames.delete(n);
-    for (const n of this.map.values()) { const f = this.frames.get(n); if (!f) pictures[`cam/${n}`] = null; else if (f.at === now) pictures[`cam/${n}`] = f.bytes.toString('base64'); }
-    const state = { status, spools: this.spools, stats: this.stats, cameras: on, cams: [...this.frames.keys()].sort(), pics: [...this.covers].filter(([, c]) => c.bytes).map(([n]) => n).sort() };
+    const on = this.box.cameras(), turns = this.turns, going = [];
+    for (const [n, f] of this.frames) if (!this.box.camera(n) || this.clock() - f.at > STALE_FRAME) this.frames.delete(n);
+    const late = starting();
+    for (const n of this.map.values()) { const f = this.frames.get(n); if (!f) pictures[`cam/${n}`] = null; else if (!f.sent) { pictures[`cam/${n}`] = f.bytes.toString('base64'); going.push(f); } }
+    const state = { status, spools: this.spools, stats: this.stats, cameras: on, cams: [...this.frames.keys()].sort((a, b) => a - b), starting: late, pics: [...this.covers].filter(([, c]) => c.bytes).map(([n]) => n).sort() };
     const r = await this.relay('/feed/push', { state, pictures });
     if (!r.ok) throw new Error(`the mailbox answered ${r.status}`);
+    for (const f of going) f.sent = true;
     if (this.turns !== turns) await this.hide();           // switched while this was on its way: take it down again
     const a = JSON.parse(await limited(r, 20_000));
+    const already = this.watched;
     this.watched = a.watched === true; this.have = new Set(Array.isArray(a.have) ? a.have.map(String) : []);
     if (a.held > 0) await this.collect();
     if (this.jira && now - this.filing > 60_000) { this.filing = now; await this.jira(this.box).catch((e) => this.note(e)); }
     this.trouble = null;
-    return this.watched ? LOOK_MS : REST_MS;
+    if (!this.watched) return REST_MS;
+    if (!already) { this.misses.clear(); return on ? 0 : LOOK_MS; } // someone just came: their first pictures now
+    return late.length ? SOON_MS : LOOK_MS;
   }
 
   async loaded(numberOf) {
@@ -114,17 +125,26 @@ export class Feeder {
     return rows.map((a) => { const n = numberOf(a.printer_id); return n ? cleanSpool(a, a.spool || spools.get(a.spoolman_spool_id), n) : null; }).filter(Boolean).slice(0, 80);
   }
 
-  /** One still from each printer's own camera. */
-  async look(now) {
-    const { streams = [] } = await this.json('/api/cameras').catch((e) => { this.note(e); return {}; });
-    await Promise.all(this.list.map(async ({ id, n }) => {
+  /** One still from each printer's own camera, or from those named. Some take 5 seconds to answer: after PATIENCE_MS the
+   *  round goes on with the ones that are here, and a late one goes out with the next round. */
+  async look(only) {
+    const { streams } = await this.json('/api/cameras').catch((e) => { this.note(e); return {}; });
+    if (!streams) return;
+    const all = this.list.filter(({ n }) => !only || only.includes(n)).map(async ({ id, n }) => {
       if (!this.box.camera(n)) { this.frames.delete(n); return; }
+      if (this.asking.has(n)) return;
       const c = streams.find((s) => s.printer_id === id && s.enabled && s.kind === 'builtin'); // never a camera added by hand, which may look at the room
-      if (!c) return;
-      const r = await this.farm(`/api/cameras/frame.jpeg?src=${encodeURIComponent(c.stream_name)}`).catch(() => null);
-      const bytes = r?.ok ? bareJpeg(await this.shrink.frame(Buffer.from(await r.arrayBuffer())).catch(() => null) || Buffer.alloc(0)) : null;
-      if (bytes && this.box.camera(n)) this.frames.set(n, { at: now, bytes });
-    }));
+      if (!c) { this.misses.set(n, TRIES); return; }
+      const turns = this.turns;
+      this.asking.add(n);
+      try {
+        const r = await this.farm(`/api/cameras/frame.jpeg?src=${encodeURIComponent(c.stream_name)}`).catch(() => null);
+        const bytes = r?.ok ? bareJpeg(await this.shrink.frame(Buffer.from(await r.arrayBuffer())).catch(() => null) || Buffer.alloc(0)) : null;
+        if (!bytes) this.misses.set(n, (this.misses.get(n) || 0) + 1);
+        else if (this.box.camera(n) && this.turns === turns) { this.frames.set(n, { at: this.clock(), bytes }); this.misses.delete(n); }
+      } catch (e) { this.note(e); this.misses.set(n, (this.misses.get(n) || 0) + 1); } finally { this.asking.delete(n); }
+    });
+    let t; await Promise.race([Promise.all(all), new Promise((ok) => { t = setTimeout(ok, PATIENCE_MS); })]); clearTimeout(t);
   }
 
   /** The current print's picture: fetched once for each print, sent when the mailbox does not have it. */

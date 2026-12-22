@@ -44,3 +44,11 @@ test("the live feed shows the real print's name and picture only while it is pri
   for (const p of [`${E}/archives/`, '/api/models', `${E}/library/files`, '/api/orders']) assert.ok(!(get(p, { feed: st('RUNNING') }).body || '').includes('Real part'), p);
 });
 test('no camera picture when cameras are off', () => { const { get } = fresh(); const r = get('/apps/farm/api/cameras/frame.jpeg?src=p1', { feed: { at: T0, state: { status: {}, cameras: false, cams: [1], pics: [] } } }); assert.match(r.body, /<svg/); assert.ok(!r.feed); });
+test('a camera that is on but has no picture yet says so on every page; one that is off says off', () => {
+  const { get } = fresh(), feed = { at: T0, state: { status: {}, cameras: true, cams: [3], starting: [1], pics: [] } };
+  for (const [n, name] of [[1, 'H2D'], [5, 'H2C']]) for (const p of [`${E}/printers/${n}/camera/snapshot`, `/apps/farm/api/cameras/frame.jpeg?src=p${n}`, `/api/mobile/v1/printers/${name}/snapshot`]) {
+    const r = get(p, { feed }); assert.equal(r.sign, n === 1 ? 'starting' : 'off', p); assert.match(r.body, n === 1 ? />starting</ : />off</);
+  }
+  assert.equal(get(`${E}/printers/3/camera/snapshot`, { feed }).feed, 'cam');
+  assert.equal(get(`${E}/printers/1/camera/snapshot`, { feed: { at: T0, state: { ...feed.state, cameras: false } } }).sign, 'off');
+});
