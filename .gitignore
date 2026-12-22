@@ -10,3 +10,6 @@ frontend/.svelte-kit/
 compose.yml
 compose.override.yml
 test-results/
+
+# The demo build of the farm (demo/README.md)
+farm/web/build-demo/

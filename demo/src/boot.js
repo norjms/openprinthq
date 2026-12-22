@@ -1,0 +1,116 @@
+// Loaded first on every page of the demo: starts the service worker, says plainly that this is a demo, shows a popup
+// when something would have reached a printer, a store or an account, and has the suggestion button.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+(() => {
+  const NO = __REFUSALS__, RESET = 4 * 3600e3, SOURCE = 'https://github.com/norjms/openprinthq';
+  const root = document.documentElement, el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+  // Camera pictures are never kept, not even in this browser.
+  const put = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) { if (typeof v === 'string' && v.includes('data:image')) return; return put.call(this, k, v); };
+
+  // ---- requests wait until the service worker answers them ----
+  const canWork = 'serviceWorker' in navigator && window.isSecureContext, previewOnly = __PREVIEW__;
+  let started = !canWork, ready;
+  if (canWork) {
+    ready = (async () => {
+      await navigator.serviceWorker.register('/sw.js', { type: 'module', updateViaCache: 'none' });
+      if (!navigator.serviceWorker.controller) {
+        await Promise.race([new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })), new Promise((ok) => setTimeout(ok, 6000))]);
+        // A forced reload loads the page past the worker; an ordinary one brings it back.
+        if (!navigator.serviceWorker.controller) { const k = 'demo-reloaded'; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); location.reload(); await new Promise(() => {}); } throw new Error('no worker'); }
+      }
+      sessionStorage.removeItem('demo-reloaded');
+      started = true;
+    })();
+  } else ready = previewOnly ? Promise.resolve() : Promise.reject(new Error('no worker'));
+  ready.catch(() => fail());
+
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (...a) => { if (!started) await ready; const r = await realFetch(...a); noticed(r.headers.get('x-ophq-demo')); return r; };
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (...a) { this.addEventListener('load', () => noticed(this.getResponseHeader('x-ophq-demo'))); return open.apply(this, a); };
+
+  // ---- the popup ----
+  let lastTouch = 0, box = null;
+  for (const t of ['pointerdown', 'keydown', 'drop', 'change']) addEventListener(t, () => { lastTouch = Date.now(); }, true);
+  function noticed(kind) { if (kind && NO[kind] && Date.now() - lastTouch < 8000) popup(...NO[kind]); }
+  function dialog(title, ...body) {
+    box?.close(); const from = document.activeElement;
+    const d = el('dialog', { className: 'ophq-demo-dialog' }), h = el('h2', { textContent: title, id: 'ophq-demo-title' });
+    d.setAttribute('aria-labelledby', 'ophq-demo-title'); d.append(h, ...body); document.body.append(d);
+    d.addEventListener('close', () => { d.remove(); if (box === d) box = null; from?.focus?.(); });
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    box = d; d.showModal(); return d;
+  }
+  function popup(title, text) {
+    if (box?.classList.contains('ophq-demo-form')) return;
+    const ok = el('button', { type: 'button', className: 'ophq-demo-main', textContent: 'OK' });
+    const d = dialog(title, el('p', { textContent: text }), el('div', { className: 'ophq-demo-row' }, ok));
+    ok.onclick = () => d.close(); ok.focus();
+  }
+  window.ophqDemoPopup = (kind) => NO[kind] && popup(...NO[kind]);
+
+  // Links out to the made-up shops and part lists go nowhere, so say so.
+  addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]'); if (!a) return;
+    const u = new URL(a.href, location.href);
+    if (/\.example$/.test(u.hostname) || /(^|\.)(admin\.shopify\.com|etsy\.com)$/.test(u.hostname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.store); }
+    else if (u.origin === location.origin && /^\/apps\/(?!farm(\/|$))|^\/auth\//.test(u.pathname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.account); }
+  }, true);
+  // No files from visitors: a file is refused before the page reads it.
+  const stopFile = (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.type !== 'dragover') popup(...NO.upload); };
+  addEventListener('click', (e) => { const i = e.target.closest?.('input[type=file]') || e.target.closest?.('label')?.querySelector('input[type=file]'); if (i) stopFile(e); }, true);
+  addEventListener('change', (e) => { if (e.target?.type === 'file') { e.target.value = ''; stopFile(e); } }, true);
+  addEventListener('drop', (e) => { if (e.dataTransfer?.types?.includes('Files')) stopFile(e); }, true);
+  addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } }, true);
+  const press = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () { if (this.type === 'file') return popup(...NO.upload); return press.call(this); };
+
+  // ---- the bar and the suggestion button ----
+  function bar() {
+    if (document.querySelector('.ophq-demo-bar')) return;
+    const left = el('span', { className: 'ophq-demo-left' });
+    const tick = () => { const m = Math.ceil((RESET - (Date.now() % RESET)) / 60000); left.textContent = `Resets in ${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`}`; };
+    tick(); setInterval(tick, 20000);
+    const say = el('button', { type: 'button', className: 'ophq-demo-say', textContent: 'Suggest' }); say.setAttribute('aria-label', 'Make a suggestion or ask a question'); say.onclick = suggest;
+    document.body.append(el('aside', { className: 'ophq-demo-bar', ariaLabel: 'About this demo' }, el('b', { textContent: 'Demo' }), left, el('a', { href: SOURCE, target: '_blank', rel: 'noopener', textContent: 'Source' }), say));
+    let was = Math.floor(Date.now() / RESET);
+    setInterval(() => { const is = Math.floor(Date.now() / RESET); if (is !== was) { was = is; if (!box) location.reload(); } }, 15000);
+  }
+  function suggest() {
+    const opened = Date.now(), id = (n) => 'ophq-s-' + n;
+    const kind = el('select', { id: id('kind'), name: 'kind' }, ...[['suggestion', 'A suggestion'], ['question', 'A question'], ['problem', 'Something that did not work']].map(([v, t]) => el('option', { value: v, textContent: t })));
+    const text = el('textarea', { id: id('text'), name: 'text', rows: 5, maxLength: 2000, required: true });
+    const want = el('input', { id: id('want'), type: 'checkbox' });
+    const mail = el('input', { id: id('mail'), name: 'email', type: 'email', maxLength: 200, autocomplete: 'email', placeholder: 'you@example.com' });
+    const trap = el('input', { name: 'website', tabIndex: -1, autocomplete: 'off' });
+    const wantRow = el('label', { className: 'ophq-demo-check' }, want, ' I would like an answer');
+    const mailRow = el('div', { hidden: true }, el('label', { htmlFor: id('mail'), textContent: 'Your email' }), mail, el('small', { textContent: 'Used only to answer you. It is not shown to anyone else or added to a list.' }));
+    const note = el('p', { className: 'ophq-demo-note' }); note.setAttribute('role', 'status');
+    const send = el('button', { type: 'submit', className: 'ophq-demo-main', textContent: 'Send' }), no = el('button', { type: 'button', textContent: 'Cancel' });
+    const show = () => { const q = kind.value === 'question' || want.checked; mailRow.hidden = !q; wantRow.hidden = kind.value === 'question'; mail.required = q; };
+    kind.onchange = want.onchange = show;
+    const form = el('form', { noValidate: false }, el('label', { htmlFor: id('kind'), textContent: 'What is it?' }), kind, el('label', { htmlFor: id('text'), textContent: 'Tell us' }), text, wantRow, mailRow,
+      el('div', { className: 'ophq-demo-trap', ariaHidden: 'true' }, trap), el('small', { textContent: `Sent with the page you are on: ${location.pathname}` }), note, el('div', { className: 'ophq-demo-row' }, no, send));
+    const d = dialog('Suggest something or ask', form); d.classList.add('ophq-demo-form'); show(); text.focus();
+    no.onclick = () => d.close();
+    form.onsubmit = async (e) => {
+      e.preventDefault(); send.disabled = true; note.textContent = 'Sending...';
+      try {
+        const r = await realFetch('/feed/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: kind.value, text: text.value, email: mailRow.hidden ? '' : mail.value, page: location.pathname, took: Date.now() - opened, website: trap.value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'It could not be sent just now. Please try again later.');
+        const ok = el('button', { type: 'button', className: 'ophq-demo-main', textContent: 'Close' }); ok.onclick = () => d.close();
+        form.replaceWith(el('p', { textContent: mailRow.hidden ? 'Thank you. Your suggestion is on its way to the people who make OpenPrintHQ.' : 'Thank you. It is on its way, and any answer comes to the email you gave.' }), el('div', { className: 'ophq-demo-row' }, ok)); ok.focus();
+      } catch (x) { note.textContent = x.message === 'Failed to fetch' ? 'It could not be sent just now. Please try again later.' : x.message; send.disabled = false; }
+    };
+  }
+  function fail() {
+    const go = () => { const d = dialog('The demo could not start', el('p', { textContent: 'It runs inside your browser with a service worker, which private windows and some settings turn off. Open it in an ordinary window of a current browser.' })); d.querySelector('p').after(el('div', { className: 'ophq-demo-row' }, Object.assign(el('button', { type: 'button', className: 'ophq-demo-main', textContent: 'Try again' }), { onclick: () => location.reload() }))); };
+    document.body ? go() : addEventListener('DOMContentLoaded', go);
+  }
+  const css = el('link', { rel: 'stylesheet', href: '/demo/boot.css' }); document.head.append(css); root.dataset.demo = '';
+  const keep = () => { bar(); new MutationObserver(() => { if (!document.querySelector('.ophq-demo-bar')) bar(); }).observe(document.body, { childList: true }); };
+  document.body ? keep() : addEventListener('DOMContentLoaded', keep);
+})();

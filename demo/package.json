@@ -1,0 +1,16 @@
+{
+  "name": "openprinthq-demo",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
+    "playwright-core": "1.65.0"
+  }
+}

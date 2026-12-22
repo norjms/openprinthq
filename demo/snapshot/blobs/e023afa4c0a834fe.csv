@@ -1,0 +1,9 @@
+code,name,jobs,failed,failure_rate,waste_g,waste_cost
+PF-0002,Hex planter,11,1,9.1,51.7,3.38
+PF-0003,Twist vase,4,1,25.0,38.6,2.51
+PF-0001,"Desk caddy, three pockets",12,1,8.3,34.4,2.32
+PF-0008,Stacking parts bin,17,1,5.9,29.7,1.8
+PF-0013,"3DBenchy, two colors",11,2,18.2,13.7,1.27
+PF-0004,"Bearing mount, 608",7,1,14.3,20.1,1.26
+PF-0012,"Keychain tag, set of six",6,1,16.7,9.4,0.52
+PF-0007,Wall hook,7,1,14.3,7.5,0.34

@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "^5.2.12",
+    "@sveltejs/adapter-static": "^3.0.11",
     "@sveltejs/kit": "^2.15.1",
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
     "svelte": "^5.19.0",
@@ -20,8 +21,8 @@
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.1.1",
-    "openprinthq-ui": "file:../../ui",
     "fflate": "^0.8.3",
+    "openprinthq-ui": "file:../../ui",
     "three": "^0.180.0"
   }
 }

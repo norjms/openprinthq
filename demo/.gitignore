@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-preview/
+dist-worker/
+.work/
+.wrangler/

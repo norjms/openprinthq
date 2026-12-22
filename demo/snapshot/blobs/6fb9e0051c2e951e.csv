@@ -1,0 +1,5 @@
+code,name,jobs,failed,failure_rate,waste_g,waste_cost
+PF-0003,Twist vase,1,1,100.0,38.6,2.51
+PF-0008,Stacking parts bin,5,1,20.0,29.7,1.8
+PF-0013,"3DBenchy, two colors",3,1,33.3,5.2,0.55
+PF-0012,"Keychain tag, set of six",4,1,25.0,9.4,0.52

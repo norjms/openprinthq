@@ -1,0 +1,9 @@
+{
+  "name": "openprinthq-demo-feed",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "The program at home that keeps the public demo's printer status, camera stills and suggestions moving, one way.",
+  "scripts": { "start": "node feeder.mjs" },
+  "dependencies": { "sharp": "^0.34.0" }
+}

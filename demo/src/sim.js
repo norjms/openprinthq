@@ -1,0 +1,305 @@
+// The demo's stand-in for the hub and the farm: answers their addresses from recorded example data, the live feed
+// and what this visitor changed. It has no way out: it never opens a connection, and what it does not know it refuses.
+// The service worker (sw.js) runs it in each visitor's browser; serve.mjs runs it for a preview without https.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { printerStates, engineStatus, isBusy } from './live.js';
+
+export const RESET_MS = 4 * 3600 * 1000;
+export const epochOf = (now) => Math.floor(now / RESET_MS);
+const F = '/apps/farm/api', E = F + '/engine/api/v1', M = '/api/mobile/v1';
+
+/** The address an answer was recorded under: no cache-busting, query in order. */
+export function keyOf(url) {
+  const u = new URL(url, 'http://x');
+  for (const k of ['t', '_', 'ka', 'ts', 'v']) u.searchParams.delete(k);
+  u.searchParams.sort();
+  const q = u.searchParams.toString();
+  return u.pathname + (q ? '?' + q : '');
+}
+
+const ISO = /"(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)(\.\d+)?(Z|\+00:00)?"/g, DAY = /"(\d{4}-\d\d-\d\d)"/g;
+/** Moves every date in an answer by `ms`, so that the example's "yesterday" stays yesterday. */
+export function shiftDates(text, ms) {
+  return text.replace(ISO, (all, d, t, frac, z) => {
+    const at = new Date(Date.parse(`${d}T${t}Z`) + ms);
+    return Number.isNaN(at.getTime()) ? all : `"${at.toISOString().slice(0, 19)}${frac || ''}${z || ''}"`;
+  }).replace(DAY, (all, d) => {
+    const at = new Date(Date.parse(`${d}T12:00:00Z`) + ms);
+    return Number.isNaN(at.getTime()) ? all : `"${at.toISOString().slice(0, 10)}"`;
+  });
+}
+
+export const REFUSALS = {
+  printer: ['This is only a demo', 'This is only a demo environment without actual printers connected. In your own OpenPrintHQ this would go to the printer.'],
+  upload: ['Uploads are off in the demo', 'The demo has its own example models, so nothing can be uploaded or imported here. In your own OpenPrintHQ you can add models from your computer or a model site.'],
+  store: ['The shops here are made up', 'The demo is not connected to a real store, so nothing is sold, shipped or refunded.'],
+  account: ['Not in the demo', 'Accounts, sign-ins, keys and connections can be looked at here, but not changed.'],
+  other: ['Not in the demo', 'This is only a demo, so this change is not made.']
+};
+
+// Requests a page makes by itself, which are answered with a quiet no.
+const QUIET = [/\/camera\/(webrtc|mse|ice)/, /\/api\/auth\/me$/, /\/(discover|discovery)\b.*status/, /\/orca-cloud\/device\/poll$/];
+const PRINTER = [/\/printers\/[^/]+\/(?!groups)/, /\/printers\/\d+$/, /\/queue\/[^/]+\/(start|stop|release)$/, /\/queue\/$/, /\/print$/, /\/plate-checks\//, /\/smart-plugs\/\d+\/control/, /\/batch\b/, /\/api\/farm\/(jobs|printers|sync|alarms)/, /\/add-to-queue$/, /\/camera/, /\/hms\//, /\/drying\//, /\/maintenance\/tasks\/\d+\/service$/, /\/quotes\/\d+\/approve$/, /\/spools\/\d+\/(un)?assign$/, /\/assignments\b/];
+const UPLOAD = [/\/storage\//, /\/library\/files$/, /\/files$/, /\/images$/, /\/upload$/, /\/ingest$/, /\/replace$/, /\/import$/, /\/evidence$/, /\/document$/, /\/wordmark$/, /\/api\/models$/, /\/slice(-all)?$/, /\/bulk-slice$/, /\/reslice$/, /\/library\//, /\/clip\//, /\/versions$/, /convert-ini$/];
+const STORE = [/\/ship$/, /\/push$/, /\/live$/, /\/bulk-(push|live)$/, /\/stores\b/, /\/refuse$/, /\/send-invoice$/, /\/order$/, /purchase-orders$/, /\/quotes\/store$/, /\/api\/actions\//];
+const ACCOUNT = [/key/, /\/connections?\b/, /\/connectors?\b/, /\/login$/, /\/logout$/, /cloud/, /\/people$/, /\/users\b/, /\/invites?\b/, /\/team\b/, /\/teams\b/, /\/admin\//, /\/instance\b/, /\/pairings?/, /\/push\//, /\/tv\//, /\/account\//, /token/, /\/ai\//, /\/apps\//, /\/platform\//, /\/oauth/, /\/settings/, /\/notifications/, /\/discovery\//, /\/setup\//, /password/, /signup/];
+
+export function refusal(path) {
+  if (QUIET.some((r) => r.test(path))) return null;
+  // Settings, keys and uploads first: a camera's address or a printer's upload is not a print.
+  if (/\/(add-to-queue|(re)?print)$/.test(path)) return 'printer';
+  for (const [kind, list] of [['upload', UPLOAD], ['printer', PRINTER], ['store', STORE], ['account', ACCOUNT]]) if (list.some((r) => r.test(path))) return kind;
+  return 'other';
+}
+
+const json = (d, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'application/json', ...headers }, body: typeof d === 'string' ? d : JSON.stringify(d) });
+const refuse = (kind) => (kind ? json({ detail: REFUSALS[kind][1], error: REFUSALS[kind][1] }, 403, { 'x-ophq-demo': kind }) : json({ detail: 'not in the demo', error: 'not in the demo' }, 404));
+const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
+const clone = (o) => structuredClone(o);
+const hexOf = (c) => (c ? '#' + String(c).replace('#', '').slice(0, 6).toUpperCase() : null);
+
+/**
+ * data: {at, answers: {key: {json} | {blob, type, size}}, examples, recorded, plates: {slug: [blob]}}
+ * Answers of handle(): {status, headers, body: string} | {status, headers, blob: name} | {status, headers, feed: 'cam'|'pic', n}
+ */
+export function createSim(data) {
+  let epoch = null, A = null, ops = [], shift = 0;
+  const NAMES = Object.fromEntries(data.recorded.printers.map((p) => [p.n, p.name])), NUM = Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n]));
+
+  function reset(now) {
+    epoch = epochOf(now);
+    shift = epoch * RESET_MS - data.at;       // at each reset the example is as it was when it was recorded
+    A = new Map(); ops = [];
+  }
+  const raw = (key) => { // an answer as this visitor has it: a copy, dated for this reset
+    if (A.has(key)) return A.get(key);
+    const r = data.answers[key];
+    if (!r || !('json' in r)) return undefined;
+    const v = JSON.parse(shiftDates(JSON.stringify(r.json), shift));
+    A.set(key, v);
+    return v;
+  };
+
+  // ---- what the printers are doing ----
+  function world(now, feed) {
+    const live = feed && feed.state && now - feed.at < 90_000 ? feed.state : null;
+    const src = live || data.recorded;
+    const st = printerStates({ printers: data.recorded.printers, status: src.status || {} }, data.examples, now);
+    return { live, st, stats: src.stats, spools: src.spools || [], cameras: !!(live && live.cameras), cams: live?.cams || [], pics: live?.pics || [] };
+  }
+  const running = (w, n) => isBusy(w.st[n]?.status);
+  const until = (now, w, n) => new Date(now + (w.st[n].status.remaining_time || 0) * 60000).toISOString();
+
+  function mobilePrinter(p, w, now) {
+    const n = NUM[p.name], s = w.st[n]?.status;
+    if (!s) return p;
+    const state = String(s.state || '').toUpperCase(), busy = isBusy(s);
+    const out = { ...p, state: s.connected ? state.toLowerCase() || null : 'offline', online: !!s.connected, busy, ready: !!s.connected && !busy && !s.awaiting_plate_clear && !['FINISH', 'FAILED'].includes(state), progress: s.progress, eta_minutes: s.remaining_time,
+      file: s.subtask_name, job: s.subtask_name, layer: s.layer_num, total_layers: s.total_layers, temps: s.temperatures, nozzle_temp: s.temperatures?.nozzle, bed_temp: s.temperatures?.bed, error: null };
+    if ('job_name' in p) Object.assign(out, { job_name: s.subtask_name, cover_available: !!(s.has_picture && s.subtask_name), has_camera: n !== 2 });
+    if ('eta' in p) out.eta = busy ? until(now, w, n) : null;
+    if (p.loaded) out.loaded = loaded(p.loaded, w);
+    return out;
+  }
+  const slotLabel = (a, t, two) => (a === 255 ? (two ? (t === 0 ? 'External left' : 'External right') : 'External') : a >= 128 ? `HT ${a - 127}` : `AMS ${String.fromCharCode(65 + a)} slot ${t + 1}`);
+  function loaded(base, w) {
+    const n = base.printer_id, s = w.st[n]?.status || {}, two = base.nozzle_count > 1;
+    const live = (t) => (t.tray_type ? { tray_type: t.tray_type, tray_color: t.tray_color, tray_sub_brands: t.tray_sub_brands, remain: t.remain } : null);
+    const slots = (s.ams || []).flatMap((a) => (a.tray || []).map((t) => ({ ams_id: a.id, tray_id: t.id, label: slotLabel(a.id, t.id, two), ams_type: a.is_ams_ht ? 'AMS HT' : 'AMS', extruders: [s.ams_extruder_map?.[a.id] ?? 0], fixed: true, source: 'printer', extruder_index: s.ams_extruder_map?.[a.id] ?? 0, assignment: null, live: live(t) })));
+    const ext = w.spools.filter((x) => x.printer === n && x.ams_id === 255);
+    for (const e of base.slots) { const x = ext.find((y) => y.tray_id === e.tray_id); slots.push({ ...e, live: x ? { tray_type: x.material, tray_color: x.rgba } : null }); }
+    for (const x of ext) if (!slots.some((y) => y.ams_id === 255 && y.tray_id === x.tray_id)) slots.push({ ams_id: 255, tray_id: x.tray_id, label: n === 4 ? `Tool ${x.tray_id + 1}` : slotLabel(255, x.tray_id, two), ams_type: 'External', extruders: [x.tray_id], fixed: true, source: 'printer', extruder_index: x.tray_id, assignment: null, live: { tray_type: x.material, tray_color: x.rgba } });
+    if (n === 4) for (const y of slots) if (y.ams_id === 255) y.label = `Tool ${y.tray_id + 1}`;
+    return { ...base, active_extruder: s.active_extruder ?? null, slots };
+  }
+
+  // The spools in the printers right now, as rows of the filament library. Numbered apart from the library's own.
+  function loadedSpools(w) {
+    const like = raw(`${E}/inventory/spools`)[0];
+    return w.spools.map((x, i) => ({ a: x, spool: { ...like, id: 9001 + i, material: x.material, subtype: x.subtype, color_name: x.color_name, rgba: x.rgba, brand: x.brand, label_weight: x.label_weight || 1000, weight_used: x.weight_used ?? 0, cost_per_kg: null, storage_location: `In ${NAMES[x.printer]}`, location_id: null } }));
+  }
+
+  /** A queue row that is printing now: the example under way, or the real print's name. null when it is over. */
+  function queueNow(row, w, n, now, set) {
+    const s = w.st[n];
+    if (!running(w, n)) return null;
+    const started = new Date(s.example ? s.example.startedAt : now - 1000 * 60 * Math.max(1, Math.round((s.status.remaining_time || 0) * (s.status.progress || 0) / Math.max(1, 100 - (s.status.progress || 0))))).toISOString();
+    return set({ ...row, started_at: started }, s);
+  }
+  const queueList = (w, now) => raw(`${E}/queue/`).map((q) => (q.status !== 'printing' ? q : queueNow(q, w, q.printer_id, now, (r, s) => (s.example ? r
+    : { ...r, library_file_id: null, library_file_name: s.status.subtask_name || 'Print', library_file_thumbnail: null, print_time_seconds: null, filament_used_grams: null, filament_type: null, filament_color: null, project_id: null, plate_id: null })))).filter(Boolean);
+  const farmQueue = (list, w, now) => list.map((q) => (q.status !== 'printing' ? q : queueNow(q, w, NUM[q.printer], now, (r, s) => ({ ...r, progress: s.status.progress, ...(s.example ? {} : { name: s.status.subtask_name || 'Print', model: null, material: null, filament_g: null, est_time_s: null, orders: [] }) })))).filter(Boolean);
+
+  function timeline(w, now) {
+    const text = JSON.stringify(data.answers['/api/farm/timeline'].json);
+    const d = JSON.parse(shiftDates(text, now - data.at));
+    for (const lane of d.lanes) {
+      const n = NUM[lane.printer], s = w.st[n]?.status, first = lane.bars[0]?.status === 'printing' ? lane.bars.shift() : null;
+      Object.assign(lane, { online: !!s?.connected, state: s?.connected ? String(s.state || '').toLowerCase() : 'offline' });
+      const free = now + (running(w, n) ? (s.remaining_time || 0) * 60000 : 0) + (d.turnaround_minutes || 0) * 60000;
+      if (lane.bars.length) { const by = free - Date.parse(lane.bars[0].start); for (const b of lane.bars) { b.start = new Date(Date.parse(b.start) + by).toISOString(); b.end = new Date(Date.parse(b.end) + by).toISOString(); } }
+      if (running(w, n)) lane.bars.unshift({ ...(first || { orders: [], model_id: null, estimated: true, status: 'printing' }), job: first?.job || `now-${n}`, name: s.subtask_name || 'Print', start: new Date(w.st[n].example?.startedAt || now - 3600_000).toISOString(), end: until(now, w, n) });
+      if (!lane.online) lane.bars = [];
+    }
+    return d;
+  }
+
+  const cameras = (w) => data.recorded.printers.filter((p) => p.n !== 2).map((p) => ({ id: null, printer_id: p.n, printer_name: p.name, kind: 'builtin', vendor: p.connection_type, camera_name: 'Printer camera', stream_name: `p${p.n}`, enabled: true,
+    state: w.cameras && w.cams.includes(p.n) ? 'ONLINE' : 'OFFLINE', checked_at: null, live: false, source: 'engine', engine: false }));
+  const camera = (w, n) => (w.cameras && w.cams.includes(n) ? { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }, feed: 'cam', n } : { status: 200, headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }, body: CAMERA_OFF });
+  const mobileSpool = (s, a) => ({ id: s.id, code: `S${s.id}`, filament_id: null, vendor: s.brand, name: s.color_name || s.material, material: s.material, subtype: s.subtype, color_hex: hexOf(s.rgba), color_name: s.color_name, remaining_g: Math.max(0, s.label_weight - s.weight_used), label_weight_g: s.label_weight, location: s.storage_location, location_id: s.location_id,
+    location_code: null, assigned: a ? { printer: NAMES[a.printer], printer_id: a.printer, ams_id: a.ams_id, tray_id: a.tray_id, slot_label: slotLabel(a.ams_id, a.tray_id, false) } : null, barcode: null, archived: false, note: null, source: 'farm' });
+
+  // ---- reading ----
+  function read(url, now, feed) {
+    const path = url.pathname, q = url.searchParams, key = keyOf(url.href), w = world(now, feed);
+    let m;
+    // live
+    if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/status$`)))) { const b = raw(key); return b ? json(engineStatus(b, Number(m[1]), w.st[m[1]])) : null; }
+    if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/cover$`)))) {
+      const s = w.st[m[1]];
+      if (s?.example) return { status: 200, headers: { 'content-type': 'image/png' }, blob: data.plates[s.example.slug][s.example.plate - 1] };
+      return s?.real && w.pics.includes(Number(m[1])) ? { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }, feed: 'pic', n: Number(m[1]) } : json({ detail: 'no picture' }, 404);
+    }
+    if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/camera/snapshot$`)))) return m[1] === '2' ? json({ detail: 'This printer has no camera.' }, 404) : camera(w, Number(m[1]));
+    if (path === `${F}/cameras/frame.jpeg`) return camera(w, Number((q.get('src') || '').slice(1)));
+    if ((m = path.match(new RegExp(`^${M}/printers/([^/]+)/snapshot$`)))) return camera(w, NUM[decodeURIComponent(m[1])]);
+    if (path === `${F}/cameras`) return json({ streams: cameras(w) });
+    if ((m = path.match(new RegExp(`^${F}/camera/capability/(\\d+)$`)))) return json({ ...raw(key), cameras: m[1] === '2' ? 0 : 1, stream_name: m[1] === '2' ? null : `p${m[1]}` });
+    if (path === '/api/farm/cameras') return json({ cameras: Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n === 2 ? 'none' : 'on'])) });
+    if (path === `${E}/queue/`) return json(queueList(w, now));
+    if (path === '/api/farm') {
+      const d = raw(key), printers = d.printers.map((p) => { const x = mobilePrinter(p, w, now); return Object.fromEntries(Object.keys(p).map((k) => [k, x[k]])); });
+      return json({ ...d, printers, queue: farmQueue(d.queue, w, now), synced_at: new Date(now - 40_000).toISOString() });
+    }
+    if (path === `${M}/queue`) return json({ jobs: farmQueue(raw(key).jobs, w, now) });
+    if (path === '/api/farm/jobs') { const d = raw('/api/farm/jobs?limit=200'), list = Array.isArray(d) ? d : d.jobs || d.items, s = (q.get('q') || '').toLowerCase(), hit = farmQueue(list.filter((x) => JSON.stringify(x).toLowerCase().includes(s)), w, now); return json(Array.isArray(d) ? hit : { ...d, [d.jobs ? 'jobs' : 'items']: hit }); }
+    if (path === '/api/farm/timeline') return json(timeline(w, now));
+    if (path === `${M}/printers`) return json({ printers: raw(key).printers.map((p) => mobilePrinter(p, w, now)) });
+    if ((m = path.match(new RegExp(`^${M}/printers/[^/]+(/loaded)?$`))) && raw(key)) return json(m[1] ? loaded(raw(key), w) : mobilePrinter(raw(key), w, now));
+    if (path === `${F}/instance/stats`) { const st = Object.values(w.st), t = w.stats || {}; return json({ printersTotal: st.length, printersOnline: st.filter((s) => s.status.connected).length, activeJobs: st.filter((s) => isBusy(s.status)).length, queued: queueList(w, now).filter((x) => x.status === 'pending').length, totalPrints: t.total_prints ?? null, successRate: t.total_prints ? Math.round((t.successful_prints / t.total_prints) * 100) : null }); }
+    if (path === `${E}/archives/stats`) return json({ ...raw(key), ...(w.stats || {}), printer_names: NAMES });
+    if (path === `${E}/inventory/spools`) return json([...raw(key), ...loadedSpools(w).map((x) => x.spool)]);
+    if (path === `${E}/inventory/assignments`) return json(loadedSpools(w).map(({ a, spool }, i) => ({ id: i + 1, spool_id: spool.id, printer_id: a.printer, printer_name: NAMES[a.printer], ams_id: a.ams_id, tray_id: a.tray_id, fingerprint_color: a.rgba, fingerprint_type: a.material, extruder_index: null, created_at: spool.created_at, spool, configured: true, pending_config: false, ams_label: null, printer_model: NAMES[a.printer] })));
+    if (path === `${M}/spools`) { const t = (q.get('q') || '').toLowerCase(); return json({ source: 'farm', spools: [...loadedSpools(w).map((x) => mobileSpool(x.spool, x.a)), ...raw(`${E}/inventory/spools`).map((s) => mobileSpool(s, null))].filter((s) => !t || JSON.stringify(s).toLowerCase().includes(t)) }); }
+    if (path === `${F}/health`) return json({ ok: true, service: 'demo', ts: now });
+
+    // lists that take a search
+    if (path === '/api/models') {
+      let items = models();
+      const s = (q.get('q') || '').toLowerCase(), cat = q.get('category');
+      if (s) items = items.filter((x) => `${x.name} ${x.code} ${x.sku} ${x.designer} ${x.category}`.toLowerCase().includes(s));
+      if (cat) items = items.filter((x) => x.category === cat || slug(x.category) === cat || String(categoryId(x.category)) === cat);
+      items = items.filter((x) => (x.status === 'archived') === (q.get('status') === 'archived'));
+      if (q.get('live')) items = items.filter((x) => String(x.live) === q.get('live'));
+      if (q.get('attention') === 'supplies') items = items.filter((x) => x.units === 0);
+      const sort = q.get('sort'), by = { name: (a, b) => a.name.localeCompare(b.name), code: (a, b) => a.code.localeCompare(b.code) }[sort];
+      items = by ? [...items].sort(by) : items;
+      const per = num(q.get('per'), 60), page = num(q.get('page'), 1), d = raw('/api/models?page=1&per=60&sort=recent');
+      return json({ ...d, total: items.length, items: items.slice((page - 1) * per, page * per) });
+    }
+    if (path === '/api/slicing/grid') {
+      const d = raw('/api/slicing/grid?limit=100&offset=0&q=&state='), s = (q.get('q') || '').toLowerCase(), st = q.get('state');
+      const rows = d.rows.filter((r) => `${r.name} ${r.code}`.toLowerCase().includes(s) && (!st || r.cells.some((c) => c.state === st)));
+      return json({ ...d, total: rows.length, rows: rows.slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 100)) });
+    }
+    if (path === '/api/slicing/review') {
+      const d = raw('/api/slicing/review?limit=48&offset=0&problems='), s = (q.get('q') || '').toLowerCase(), pr = q.get('problems'), pid = q.get('profile_id');
+      const items = d.items.filter((i) => `${i.name} ${i.code}`.toLowerCase().includes(s) && (!pid || String(i.profile_id) === pid) && (pr === 'none' ? !i.problems.length : pr === 'some' ? i.problems.length : true));
+      return json({ ...d, total: items.length, items: items.slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 48)) });
+    }
+    if (path === `${E}/archives/`) return json(raw(`${E}/archives/?limit=500`).slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 60)));
+    if (path === `${E}/print-log/`) {
+      const d = raw(`${E}/print-log/?limit=500`), from = q.get('date_from'), to = q.get('date_to');
+      const items = d.items.filter((i) => (!from || i.completed_at >= from.slice(0, 19)) && (!to || i.completed_at < to.slice(0, 19)) && (!q.get('status') || i.status === q.get('status')) && (!q.get('printer_id') || String(i.printer_id) === q.get('printer_id')));
+      return json({ ...d, total: items.length, items: items.slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 50)) });
+    }
+    if (path === '/api/sources/search') { const s = (q.get('q') || '').toLowerCase(), items = data.found.filter((x) => `${x.title} ${x.creator}`.toLowerCase().includes(s)); return json({ total: items.length, offset: 0, next_offset: items.length, items: num(q.get('offset'), 0) ? [] : items }); }
+    if (/^\/api\/sources\/(preview|plan)$/.test(path) || /\/makerworld\/preview$/.test(path)) return refuse('upload');
+    if (/\/lookup$/.test(path)) return json({ detail: 'not found' }, 404);
+    if ((m = path.match(/^\/api\/models\/(\d+)\/order-price$/))) { const d = raw(`${path}?quantity=1`), k = Math.max(1, num(q.get('quantity'), 1)); return d ? json(scaled(d, k)) : null; }
+    if (path === '/api/alerts') { const d = raw(key); if (d) return json(d); }
+
+    const v = raw(key);
+    if (v !== undefined) return json(v);
+    const b = data.answers[key];
+    if (b?.blob) return { status: 200, headers: { 'content-type': b.type, ...(b.name ? { 'content-disposition': `attachment; filename="${b.name}"` } : {}) }, blob: b.blob };
+    // an answer recorded without this query is near enough for reading
+    if (url.search && raw(path) !== undefined) return json(raw(path));
+    return null;
+  }
+  const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const categoryId = (name) => (raw('/api/categories') || []).find((c) => c.name === name)?.id;
+  const models = () => raw('/api/models?page=1&per=60&sort=recent').items;
+  function scaled(d, k) { const o = clone(d); for (const f of ['total', 'subtotal', 'price', 'amount']) if (typeof o[f] === 'number') o[f] = Math.round(o[f] * k * 100) / 100; if ('quantity' in o) o.quantity = k; return o; }
+
+  // ---- this visitor's own changes: a short list of small ones, kept in their browser until the next reset ----
+  const SIMPLE = ['favorite', 'status', 'name', 'summary', 'description', 'notes', 'price', 'sale_price', 'short_description', 'target_buffer', 'stock_cap', 'title', 'priority', 'quantity_acquired', 'quantity_needed', 'due_date', 'color'];
+  const small = (b, allow = SIMPLE) => Object.fromEntries(Object.entries(b && typeof b === 'object' ? b : {}).filter(([k, v]) => allow.includes(k) && (v === null || ['string', 'number', 'boolean'].includes(typeof v)) && String(v).length <= 2000));
+  const WRITES = [
+    ['PATCH', /^\/api\/models\/(\d+)$/, (id, b) => { const c = small(b), d = raw(`/api/models/${id}`), card = models().find((x) => x.id === id); if (!d) return null; Object.assign(d, c); if (card) for (const k of ['favorite', 'status', 'name']) if (k in c) card[k] = c[k]; return d; }],
+    ['PATCH', /^\/api\/products\/(\d+)$/, (id, b) => { for (const x of models()) { const d = raw(`/api/models/${x.id}`); if (d?.product?.id === id) { Object.assign(d.product, small(b)); if ('price' in b) x.price = d.price = d.product.price; return d.product; } } return null; }],
+    ['DELETE', /^\/api\/models\/(\d+)$/, (id) => { const x = models().find((y) => y.id === id), d = raw(`/api/models/${id}`); if (!x) return null; x.status = d.status = 'archived'; return { ok: true, status: 'archived' }; }],
+    ['POST', /^\/api\/models\/(\d+)\/restore$/, (id) => { const x = models().find((y) => y.id === id), d = raw(`/api/models/${id}`); if (!x) return null; x.status = d.status = 'ready'; return d; }],
+    ['POST', /^\/api\/alerts\/(\d+)\/(dismiss|fixed)$/, (id, b, how) => { const o = raw('/api/alerts?state=open'), list = o.alerts || o.items || o, i = list.findIndex((a) => a.id === id); if (i < 0) return { ok: true }; const [a] = list.splice(i, 1); a.state = how === 'fixed' ? 'fixed' : 'dismissed'; a.closed_by = 'Demo visitor'; const c = raw('/api/alerts?state=closed'), cl = c.alerts || c.items || c; cl.unshift(a); if (typeof o.open === 'number') o.open -= 1; const st = raw('/api/stats'); st.alerts_open = list.length; const one = raw(`/api/alerts/${id}`); if (one) one.state = a.state; return { ok: true, ...a }; }],
+    ['POST', /^\/api\/maintenance\/tasks\/(\d+)\/(done|dismiss)$/, (id, b, how, now) => { const d = raw('/api/maintenance'), i = d.open.findIndex((t) => t.id === id); if (i < 0) return { ok: true }; const [t] = d.open.splice(i, 1); Object.assign(t, { state: how === 'done' ? 'done' : 'dismissed', done_at: new Date(now).toISOString(), done_by: 'Demo visitor' }); d.recent.unshift(t); return t; }],
+    ['POST', /^\/api\/slice-results\/(\d+)\/(approve|reject)$/, (id, b, how) => { const r = raw('/api/slicing/review?limit=48&offset=0&problems='), i = r.items.findIndex((x) => x.id === id); if (i >= 0) { r.items.splice(i, 1); r.total -= 1; } const g = raw('/api/slicing/grid?limit=100&offset=0&q=&state='); for (const row of g.rows) for (const c of row.cells) if (c.id === id) { c.state = how === 'approve' ? 'approved' : 'none'; } return { ok: true, id, state: how === 'approve' ? 'approved' : 'none' }; }],
+    ['PUT', /^\/api\/me\/prefs$/, (_, b) => { const me = raw('/api/me'); Object.assign(me.prefs, small(b, ['reduce_transparency'])); return { saved: true, prefs: me.prefs }; }],
+    ['PUT', /^\/apps\/farm\/api\/appearance$/, (_, b) => { const s = JSON.stringify(b || {}); if (s.length < 2000) A.set(`${F}/appearance`, { ...raw(`${F}/appearance`), config: b }); return { ok: true }; }],
+    ['PUT', /^\/api\/orders\/(\d+)\/due$/, (id, b) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o) return null; o.due_at = b?.due_at || null; return { due_at: o.due_at }; }],
+    ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/reorder$/, (_, b) => { const q = raw(`${E}/queue/`), at = new Map((b?.items || []).slice(0, 200).map((x) => [Number(x.id), Number(x.position)])); for (const i of q) if (at.has(i.id)) i.position = at.get(i.id); q.sort((x, y) => (x.status === 'printing' ? 0 : 1) - (y.status === 'printing' ? 0 : 1) || x.position - y.position); return { message: 'ok' }; }],
+    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id, b) => { const i = raw(`${E}/queue/`).find((x) => x.id === id); if (!i || i.status === 'printing') return null; const p = num(b?.printer_id, null); if (NAMES[p]) Object.assign(i, { printer_id: p, printer_name: NAMES[p], target_model: null, target_group_id: null, target_group_name: null }); if (typeof b?.priority === 'number') i.priority = Math.max(0, Math.min(100, b.priority)); return i; }],
+    ['DELETE', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id) => dropJob(id)],
+    ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)\/cancel$/, (id) => dropJob(id)],
+    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/projects\/(\d+)$/, (id, b) => { const c = small(b), d = raw(`${E}/projects/${id}`), l = raw(`${E}/projects/`).find((x) => x.id === id); if (!d) return null; Object.assign(d, c); if (l) Object.assign(l, c); return d; }],
+    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/projects\/(\d+)\/bom\/(\d+)$/, (id, b, item) => { const x = (raw(`${E}/projects/${id}/bom`) || []).find((y) => y.id === Number(item)); if (!x) return null; Object.assign(x, small(b)); if ('quantity_acquired' in x && 'is_complete' in x) x.is_complete = x.quantity_acquired >= x.quantity_needed; return x; }]
+  ];
+  function dropJob(id) {
+    const q = raw(`${E}/queue/`), i = q.findIndex((x) => x.id === id);
+    if (i < 0) return null;
+    if (q[i].status === 'printing') return 'printer';
+    q.splice(i, 1);
+    const f = raw('/api/farm'); f.queue = f.queue.filter((x) => x.external_id !== String(id));
+    return { message: 'ok' };
+  }
+
+  function write(method, path, body, now) {
+    for (const [m, re, fn] of WRITES) {
+      const hit = m === method && path.match(re);
+      if (!hit) continue;
+      const out = fn(Number(hit[1]), body, hit[2], now);
+      if (out === 'printer') return refuse('printer');
+      if (out === null) return json({ detail: 'not found' }, 404);
+      return json(out);
+    }
+    return null;
+  }
+
+  return {
+    get ops() { return ops; },
+    get epoch() { return epoch; },
+    /** Puts back what this visitor changed since the last reset; changes from before it are dropped. */
+    restore(saved, now) {
+      reset(now);
+      if (!saved || saved.epoch !== epoch) return;
+      for (const o of (saved.ops || []).slice(0, 500)) { try { if (write(o.m, o.p, o.b, now)?.status === 200) ops.push(o); } catch { /* an old change that no longer fits */ } }
+    },
+    handle({ method = 'GET', url, body = null }, { now = Date.now(), feed = null } = {}) {
+      if (epoch !== epochOf(now)) reset(now);
+      const u = new URL(url, 'http://demo');
+      const head = method === 'HEAD';
+      if (method === 'GET' || head) {
+        const r = read(u, now, feed);
+        if (r) return r;
+        return json({ detail: 'Not in the demo' }, 404);
+      }
+      let b = null;
+      try { b = typeof body === 'string' && body.length < 20000 ? JSON.parse(body) : null; } catch { b = null; }
+      const done = write(method, u.pathname, b, now);
+      if (done) { if (done.status === 200) { ops.push({ m: method, p: u.pathname, b }); if (ops.length > 500) ops.shift(); } return done; }
+      return refuse(refusal(u.pathname));
+    }
+  };
+}
+
+const CAMERA_OFF = '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" fill="#1c262f"/><g fill="none" stroke="#5f7383" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><rect x="360" y="190" width="170" height="120" rx="16"/><path d="M530 235l70-35v100l-70-35M345 175l270 150"/></g><text x="480" y="385" text-anchor="middle" font-family="sans-serif" font-size="30" fill="#a9bac7">Camera off</text></svg>';

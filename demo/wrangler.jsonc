@@ -1,0 +1,13 @@
+{
+  // demo.openprinthq.com on Cloudflare: static files plus one Durable Object. See docs/demo.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openprinthq-demo",
+  "main": "dist-worker/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "dist", "binding": "ASSETS", "html_handling": "auto-trailing-slash", "not_found_handling": "none", "run_worker_first": ["/feed/*"] },
+  "durable_objects": { "bindings": [{ "name": "MAILBOX", "class_name": "Mailbox" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mailbox"] }],
+  "observability": { "enabled": false }
+}
