@@ -328,10 +328,14 @@ to the hub on the web sees the name. iOS universal links list `/l/*` next to `/p
 ### Printers [view to read, farm to change]
 
 `GET /printers` items carry `id`, `nozzle_count`, `job_name` and `cover_available` (true while an OpenPrintHQ
-printer is printing; nothing is fetched for it). A printer the engine reports as not connected has `state:
+printer is printing; nothing is fetched for it). `has_camera` is `false` only for a printer that has no camera (a
+Prusa on PrusaLink, say): leave its camera frame out and don't ask for `/snapshot`, `/live.m3u8` or `/stream`. It is
+`true` for a printer with a camera, also while that camera is switched off or not answering, so keep the frame and
+keep trying; `null` when the farm cannot say, and missing from hubs before December 2026: treat both as `true`. It
+is at most 30 seconds old, so a camera added later shows up on its own. A printer the engine reports as not connected has `state:
 "offline"`, `online: false`, `busy: false`.
 
-`GET /printers/{name}` also answers `job_name`, `eta` (ISO time), `cover_available`, and with OpenPrintHQ
+`GET /printers/{name}` also answers `job_name`, `eta` (ISO time), `cover_available`, `has_camera`, and with OpenPrintHQ
 `nozzles`, `paths` and `loaded` (the engine's `GET /printers/{id}/nozzles`, `/filament-paths`, `/loaded`).
 
 | Call | What |

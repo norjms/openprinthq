@@ -840,6 +840,33 @@ def test_offline_printers_and_list_fields(farm, key):
     assert not [x for x in fake.calls if x[1].endswith("/cover")]     # the list never fetches images
 
 
+def test_the_app_is_told_which_printers_have_no_camera(farm, key, monkeypatch):
+    fc, _ = farm
+    states = {"MK4S": "none", "H2D": "on"}
+
+    def answer(max_age=0):
+        return [{"id": i, "name": n, "camera": v} for i, (n, v) in enumerate(states.items())]
+    monkeypatch.setattr(fc, "camera_states", answer)
+    c = _client()
+
+    def seen():
+        ps = {x["name"]: x["has_camera"] for x in c.get("/api/mobile/v1/printers", headers=H(key)).json()["printers"]}
+        home = {x["name"]: x["has_camera"] for x in c.get("/api/mobile/v1/overview", headers=H(key)).json()["printers"]}
+        one = {n: c.get(f"/api/mobile/v1/printers/{n}", headers=H(key)).json()["has_camera"] for n in states}
+        assert {n: ps[n] for n in states} == {n: home[n] for n in states} == one
+        return one
+    assert seen() == {"MK4S": False, "H2D": True}
+    states["H2D"] = "off"                       # switched off is not "has none"
+    assert seen()["H2D"] is True
+    states["MK4S"] = None                       # the farm cannot say
+    assert seen()["MK4S"] is None
+
+    def down(max_age=0):
+        raise RuntimeError("no answer")
+    monkeypatch.setattr(fc, "camera_states", down)
+    assert seen() == {"MK4S": None, "H2D": None}
+
+
 def test_offline_printer_slot_still_named_and_assign_conflict_is_clean(farm, key):
     _, fake = farm
     fake.status[3] = {"connected": False, "state": "unknown"}

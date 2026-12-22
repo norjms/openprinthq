@@ -96,7 +96,8 @@ def overview(db: Session = Depends(get_db), p: Principal = Depends(need("view"))
            "printers": None, "errors": {}}
     try:
         from ..services import printer_status
-        out["printers"] = [_printer(x) for x in printer_status.annotate(
+        cams = _cameras()
+        out["printers"] = [_printer(x, cameras=cams) for x in printer_status.annotate(
             db, printer_access.visible(db, p, _farm().printers().get("printers", [])))]
     except Exception as e:  # noqa: BLE001
         out["errors"]["printers"] = str(getattr(e, "message", e))[:200]
@@ -158,7 +159,19 @@ def _profiles(db) -> dict:
     return {(pp.farm_printer or pp.name): pp.machine_preset for pp in db.execute(select(PrinterProfile)).scalars()}
 
 
-def _printer(x: dict, profiles: dict | None = None) -> dict:
+CAMERAS_AGE = 30.0     # seconds: which printers have a camera changes rarely, and the app reads its lists often
+
+
+def _cameras() -> dict:
+    """has_camera by printer name: false only for a printer the farm says has no camera; true for one with a camera,
+    switched off or not answering included; a printer the farm cannot speak for is left out (null in the API)."""
+    try:
+        return {s["name"]: s["camera"] != "none" for s in _farm().camera_states(max_age=CAMERAS_AGE) if s["camera"]}
+    except Exception:  # noqa: BLE001 - never fail a printer list over this
+        return {}
+
+
+def _printer(x: dict, profiles: dict | None = None, cameras: dict | None = None) -> dict:
     keep = ("id", "name", "family", "model", "state", "online", "busy", "ready", "progress", "eta_minutes", "file", "layer",
             "total_layers", "temps", "nozzle_temp", "bed_temp", "error", "nozzle_count", "error_message", "reported_code",
             "error_hidden", "mx_due", "last_result", "commands")
@@ -169,6 +182,7 @@ def _printer(x: dict, profiles: dict | None = None) -> dict:
     # cheap: no image fetch, only "a job is printing on OpenPrintHQ" (the cover route answers 404 otherwise)
     out["cover_available"] = bool(x.get("busy")) and x.get("id") is not None and "nozzle_count" in x
     out.setdefault("nozzle_count", 1)
+    out["has_camera"] = (cameras or {}).get(x.get("name"))
     return out
 
 
@@ -177,7 +191,8 @@ def printers(db: Session = Depends(get_db), p: Principal = Depends(need("view"))
     from ..services import printer_status
     try:
         prof = _profiles(db)
-        return {"printers": [_printer(x, prof) for x in printer_status.annotate(
+        cams = _cameras()
+        return {"printers": [_printer(x, prof, cams) for x in printer_status.annotate(
             db, printer_access.visible(db, p, _farm().printers().get("printers", [])))]}
     except Exception as e:  # noqa: BLE001
         _err(e)
@@ -201,6 +216,7 @@ def printer(name: str, db: Session = Depends(get_db), p: Principal = Depends(nee
     out["model"] = out.get("model") or _m
     out["eta"] = (now() + timedelta(minutes=eta)).isoformat() if isinstance(eta, (int, float)) and out.get("busy") else None
     out["cover_available"] = bool(out.get("busy")) and f.kind == "openprinthq"
+    out["has_camera"] = _cameras().get(out.get("name"))
     if f.kind == "openprinthq" and out.get("id") is not None:
         pid = int(out["id"])
         for key, fn in (("nozzles", f.nozzles), ("paths", f.filament_paths), ("loaded", f.loaded)):

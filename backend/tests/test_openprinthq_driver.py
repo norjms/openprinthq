@@ -424,6 +424,19 @@ def test_the_farm_says_which_printers_have_a_camera(ophq):
     assert set(states().values()) == {None}, "an OpenPrintHQ without the list: nobody knows"
 
 
+def test_which_printers_have_a_camera_is_kept_for_a_while(ophq):
+    c, fake = ophq
+    fake.cameras = [{"printer_id": 1, "stream_name": "p1", "enabled": True}]
+    asked = lambda: sum(1 for call in fake.calls if call[1] == "/api/cameras")  # noqa: E731
+    first = c.camera_states(max_age=30)
+    assert c.camera_states(max_age=30) == first and asked() == 1
+    fake.cameras = []
+    assert [x["camera"] for x in c.camera_states()] == ["none", "none"], "asked for a fresh answer"
+    c._cam_states_at -= 60
+    fake.cameras = None
+    assert [x["camera"] for x in c.camera_states(max_age=30)] == ["none", "none"], "not answering: the last answer holds"
+
+
 def test_an_openprinthq_without_named_cameras_keeps_the_engine_snapshot(ophq):
     c, fake = ophq
     assert fake.cameras is None
