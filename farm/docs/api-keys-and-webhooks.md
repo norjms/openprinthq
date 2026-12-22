@@ -34,6 +34,10 @@ A browser can also play any of them live: `POST /api/camera/webrtc/{printer_id}?
 | `read` | Every `GET`: printers and their status, the queue, files, spools, history |
 | `submit` | `read`, plus getting work in: upload a library file, add to the queue, print or slice a library file, upload or reprint an archive, MakerWorld import, mark a printer's bed clear (`POST .../printers/{id}/clear-plate`, Set ready), start a project version (`POST .../projects/{id}/versions`, for OrcaSlicer's Send) |
 | `control` | `submit`, plus every other change a person can make: printer commands, queue edits, settings |
+| `feed` | Only what a status display needs, all `GET`: the printer list, each printer's status and the current print's picture, loaded spools, the farm's totals, the camera list and one still at a time. Nothing else, not even `/api/me`. The public demo's program at home uses it (`docs/demo.md`) |
+
+A key below `control` never sees a stored credential: printer access codes, passwords, tokens and API keys come back
+blank, and camera addresses come back without their sign-in.
 
 Never with a key, whatever the scope: sign-in and tokens, users, groups, MFA, the engine's own API keys, cloud
 logins, backup and restore, support bundles. Those answer 403 and need a signed-in person.

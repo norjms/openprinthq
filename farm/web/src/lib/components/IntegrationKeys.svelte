@@ -9,7 +9,8 @@
   const SCOPES = [
     { key: 'read', label: 'Read', help: 'See printers, the queue, files, spools and history. Changes nothing.' },
     { key: 'submit', label: 'Submit', help: 'Read, plus upload files and add or reprint jobs.' },
-    { key: 'control', label: 'Control', help: 'Submit, plus printer commands, queue changes and settings. What the hub needs.' }
+    { key: 'control', label: 'Control', help: 'Submit, plus printer commands, queue changes and settings. What the hub needs.' },
+    { key: 'feed', label: 'Status feed', help: 'Only printer status, loaded spools, totals and camera stills. For a status display or the public demo.' }
   ];
 
   let keys = $state([]);
