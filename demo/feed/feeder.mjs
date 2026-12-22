@@ -8,11 +8,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { bareJpeg, cleanSpool, cleanStats, cleanStatus } from './clean.mjs';
+import { BUSY, bareJpeg, cleanSpool, cleanStats, cleanStatus } from './clean.mjs';
 import { Box } from './box.mjs';
 import { switchPage } from './switch.mjs';
 
-const E = '/api/engine/api/v1', BUSY = /RUNNING|PRINT|PAUSE|PREPARE|HEAT|SLICING/i;
+const E = '/api/engine/api/v1';
 export const LOOK_MS = 5000, REST_MS = 20_000, CAM_MS = 10_000, STATS_MS = 300_000, SPOOLS_MS = 60_000;
 const STALE_FRAME = 40_000;
 

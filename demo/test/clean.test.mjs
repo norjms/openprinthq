@@ -19,6 +19,11 @@ test('a status keeps what the page shows and drops everything else', () => {
   for (const no of ['0948AB', '192.168', '12345678', 'plate_1', 'AMS0001', 'AABBCC', 'james', 'token', 'dBm', '3.2', 'secret']) assert.ok(!t.includes(no), no);
   assert.deepEqual(findPrivate(t), []);
 });
+test("a finished print's name and picture stay home", () => {
+  for (const state of ['FINISH', 'IDLE', 'FAILED']) { const s = cleanStatus({ ...RAW, state }); assert.equal(s.subtask_name, null); assert.equal(s.has_picture, false); }
+  assert.equal(cleanStatus({ ...RAW, connected: false }).subtask_name, null);
+  assert.equal(cleanStatus({ ...RAW, state: 'PAUSE' }).subtask_name, 'Desk hook');
+});
 test('a field nobody listed never leaves, whatever it is called', () => {
   const s = cleanStatus({ ...RAW, brand_new_field: 'x', temperatures: { ...RAW.temperatures, new_sensor: 3 } });
   assert.ok(!JSON.stringify(s).includes('new'));

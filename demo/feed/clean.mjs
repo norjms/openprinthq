@@ -37,8 +37,11 @@ const tray = (t) => pick(t, {
   state: (v) => num(v, 0, 4096), exists: bool
 });
 
-/** One printer's live status. */
+export const BUSY = /RUNNING|PRINT|PAUSE|PREPARE|HEAT|SLICING/i;
+
+/** One printer's live status. A print's name and picture are only for the print under way: a finished one's stay home. */
 export function cleanStatus(s) {
+  const busy = !!s?.connected && BUSY.test(s.state || '');
   return {
     ...pick(s, {
       connected: bool, state: (v) => word(v, 24), progress: (v) => num(v, 0, 100), remaining_time: (v) => num(v, 0, 1e6),
@@ -49,8 +52,8 @@ export function cleanStatus(s) {
       ams_exists: bool, tray_now: (v) => num(v, 0, 255), last_hotend_addr: (v) => num(v, 0, 255), awaiting_plate_clear: bool,
       supports_drying: bool, supports_drying_while_printing: bool, drying_screen_only: bool, supports_chamber_heater: bool, ams_filament_backup: bool
     }),
-    subtask_name: safeName(s?.subtask_name || s?.current_print),
-    has_picture: !!s?.cover_url,
+    subtask_name: busy ? safeName(s.subtask_name || s.current_print) : null,
+    has_picture: busy && !!s.cover_url,
     temperatures: temperatures(s?.temperatures),
     ams: list(s?.ams, (a) => ({
       ...pick(a, { id: (v) => num(v, 0, 255), humidity: (v) => num(v, 0, 100), temp: (v) => num(v, -20, 120), is_ams_ht: bool, dry_time: (v) => num(v, 0, 1e5),
