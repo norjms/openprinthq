@@ -532,6 +532,14 @@ def _review_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[s
 
 def _update(db: Session, a: Alert) -> dict:
     sub = a.subject or {}
+    if sub.get("part") == "openprinthq":    # the hub itself: its own page, which also works on a phone
+        return {"summary": [["Version", sub.get("version") or ""]], "photos": [], "camera": None,
+                "paths": [
+                    _path("install", "See the update", "Settings, Updates: what changes, and Update now. Hub admins only.",
+                          "refresh", "Open Updates", closes=False, open={"web": "/settings?tab=updates", "app": None}),
+                    _path("later", "Not now", "Put this away. Settings, Updates still has it, and the next version "
+                          "tells you again.", "clear", "Not now"),
+                ]}
     return {"summary": [["Version", sub.get("version") or ""]], "photos": [], "camera": None,
             "paths": [
                 _path("install", "Install it", "The installer's update page: see what changes and install it there. "
@@ -543,7 +551,8 @@ def _update(db: Session, a: Alert) -> dict:
 
 
 def _update_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[str, str | None]:
-    return "Put away; the installer still has it", "not now"
+    where = "Settings, Updates" if (a.subject or {}).get("part") == "openprinthq" else "the installer"
+    return f"Put away; {where} still has it", "not now"
 
 
 PLAYBOOKS = {

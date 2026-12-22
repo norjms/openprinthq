@@ -566,6 +566,11 @@ class Installation(Base):
     crafts: Mapped[list | None] = mapped_column(JSON)                   # optional crafts that are on (services.crafts)
     apps: Mapped[list | None] = mapped_column(JSON)                     # desktop apps the installer runs (services.apps)
     desktop_files: Mapped[str | None] = mapped_column(String(12))       # files between computers and the desktops (services.apps)
+    release_train: Mapped[str | None] = mapped_column(String(12))       # stable | beta | nightly (services.updates)
+    auto_update: Mapped[bool | None] = mapped_column(Boolean)           # install new versions without being asked
+    update_request: Mapped[dict | None] = mapped_column(JSON)           # {"id", "kind", "at"}: a press the installer has not taken yet
+    update_status: Mapped[dict | None] = mapped_column(JSON)            # how updates stand, as the installer last said
+    update_status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

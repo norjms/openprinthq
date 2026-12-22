@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Settings, Updates (`docs/updates.md`): choose the release train this hub follows (stable, beta or nightly), see the
+  version it runs and what a new one changes, install it with Update now, and turn automatic updates on or off. The
+  OpenPrintHQ installer does the work: it backs up first, waits for printers to finish, checks every part afterward
+  and puts the version before back if anything fails. Off, and on stable, until chosen.
 - Printer page: the picture of the running print loads (the page asked the hub for it instead of the farm's engine, so
   it was always broken). A print with no picture shows a plain cube there and on Timelapses. With an engine that has
   a Bambu sign-in, prints sent through Bambu's cloud have their picture too.

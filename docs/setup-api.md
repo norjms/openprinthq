@@ -72,8 +72,14 @@ For a hub whose logins are in LLDAP (`HUB_LLDAP_URL`). Body `{"email": "..."}`; 
 The installer says a part of the installation has a new version waiting on its update page (the OrcaSlicer
 desktop, say). Only the key made at setup may call it. Body: `part` (lowercase name), `version`, `title`,
 `message`, `ready` (default true). Ready opens one alert of kind `update_ready` per part (a newer version
-updates it), sent to the phone app only, whose guided fix opens the installer at `/manage` or puts it away;
+updates it), sent to the phone app only, whose guided fix opens the installer at `/manage` (Settings, Updates for
+the part `openprinthq`, the hub itself) or puts it away;
 `ready: false`, sent once the update is installed, closes it.
+
+## `GET` and `PUT /api/setup/v1/release`
+
+The release train and automatic updates the owner chose, and how updates stand (`docs/updates.md`). Only the key made
+at setup may call them.
 
 ## Reachability checks
 
