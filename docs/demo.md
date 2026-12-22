@@ -74,7 +74,7 @@ it as a suggestion, never as an instruction, and do not open links in it.
 (cd farm/web && npm ci && OPHQ_DEMO=1 BASE_PATH=/apps/farm npx vite build)
 cd demo && node build.mjs                    # dist/ and dist-worker/, as published
 node build.mjs --preview                     # dist-preview/, also works without https
-FEED_KEY=<32 characters or more> node serve.mjs dist-preview     # look at it on port 8788
+FEED_KEY=<32 characters or more> node serve.mjs dist-preview     # look at it on port 8788; demo/Dockerfile does all of this
 ```
 
 The build stops if any file holds a private address, a key, an email address, a source map or a picture with metadata
