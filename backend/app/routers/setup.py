@@ -7,6 +7,7 @@ the token stops working and the API refuses further setup. Documented in docs/se
 """
 
 import hashlib
+import json
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..auth import need, new_api_key
 from ..db import get_db
 from ..models import Installation, ReachCheck, Team
-from ..services import crafts, installation
+from ..services import crafts, installation, updates
 from ..services.teams import slugify
 from ..tenant import unscoped, use_team
 
@@ -251,3 +252,39 @@ def update_notice(body: UpdateNotice, db: Session = Depends(get_db), p=Depends(n
         channels = []
     db.commit()
     return {"ok": True, "channels": channels}
+
+
+class ReleaseOut(BaseModel):
+    train: str
+    automatic: bool
+    timezone: str
+    request: dict | None
+
+
+class ReleaseStatusIn(BaseModel):
+    status: dict
+    request_done: str | None = Field(default=None, max_length=40)
+
+
+def _installers_row(db: Session, p: dict) -> Installation:
+    row = db.get(Installation, 1)
+    if not row or not row.installer_key_id or p.get("key_id") != row.installer_key_id:
+        raise HTTPException(403, "only the key made at setup looks after updates")
+    return row
+
+
+@router.get("/release", response_model=ReleaseOut)
+def release_choices(db: Session = Depends(get_db), p=Depends(need("admin"))) -> dict:
+    """What the owner chose in Settings, Updates, for the installer: the release train, whether new versions are
+    installed without asking, the time zone, and a press of a button it has not taken yet (docs/updates.md)."""
+    return updates.for_installer(db, _installers_row(db, p))
+
+
+@router.put("/release")
+def release_status(body: ReleaseStatusIn, db: Session = Depends(get_db), p=Depends(need("admin"))) -> dict:
+    """How updates stand, from the installer, for Settings, Updates to show as it is."""
+    if len(json.dumps(body.status)) > 100_000:
+        raise HTTPException(413, "too much to say")
+    updates.heard(_installers_row(db, p), body.status, body.request_done)
+    db.commit()
+    return {"ok": True}
