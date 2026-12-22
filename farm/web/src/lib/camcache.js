@@ -67,6 +67,11 @@ export function frameAge(id) {
   return e && e.t ? Date.now() - e.t : Infinity;
 }
 
+/** Drop a printer's cached frame: it has no camera any more. */
+export function dropFrame(id) {
+  try { localStorage.removeItem(KEY(id)); } catch { /* private mode, disabled storage */ }
+}
+
 function evictOldest() {
   const all = entries()
     .map((k) => ({ k, t: (parse(localStorage.getItem(k)) || { t: 0 }).t }))

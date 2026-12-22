@@ -27,6 +27,7 @@
     mode = 'fill',       // 'fill' (cover its container) | 'contain' (lightbox)
     onclick = null,
     onerror = null,      // called when a live frame fails to load
+    onframe = null,      // called when one loads
     // (t) => URL of a fresh frame of another camera than the printer's own (an added one); null = the engine's.
     frameUrl = null,
     cacheKey = printerId,
@@ -49,7 +50,7 @@
   function loadLive(t) {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { stale = false; src = img.src; writeFrame(cacheKey, img); };
+    img.onload = () => { stale = false; src = img.src; writeFrame(cacheKey, img); if (onframe) onframe(); };
     img.onerror = () => { stale = !!src; if (onerror) onerror(); };
     img.src = liveUrl(t);
   }

@@ -300,10 +300,26 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
     def _cameras(self) -> list:
         """Every printer's named cameras, chamber cameras first (OpenPrintHQ's GET /api/cameras), or [] from an
         OpenPrintHQ without them."""
+        return self._camera_list() or []
+
+    def _camera_list(self) -> list | None:
+        """_cameras(), or None when the list could not be read (an older OpenPrintHQ, or one that is not answering)."""
         try:
             return (self.request("GET", "/api/cameras", retries=1) or {}).get("streams") or []
         except ApiError:
-            return []
+            return None
+
+    def camera_states(self) -> list[dict]:
+        streams = self._camera_list()
+        out = []
+        for p in self._printers_raw():
+            if not p.get("is_active", True):
+                continue
+            mine = [c for c in streams or [] if c.get("printer_id") == p.get("id")]
+            state = (None if streams is None else "none" if not mine
+                     else "on" if any(c.get("enabled", True) for c in mine) else "off")
+            out.append({"id": p.get("id"), "name": p.get("name"), "camera": state})
+        return out
 
     def camera_sources(self, printer: str) -> list[str]:
         """The printer's live camera streams, a chamber camera first: one list the hub's pages and the app

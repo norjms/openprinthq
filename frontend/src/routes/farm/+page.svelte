@@ -16,7 +16,7 @@
   import PhonePush from '$lib/farm/PhonePush.svelte';
   import CameraTile from '$lib/farm/CameraTile.svelte';
 
-  const VIEWS = { printers: ['Printers', 'Every printer in the farm. Click one to control it.'], cameras: ['Cameras', "A picture from each printer's camera, refreshed every 10 seconds."],
+  const VIEWS = { printers: ['Printers', 'Every printer in the farm. Click one to control it.'], cameras: ['Cameras', "A picture from each printer's camera, refreshed every 2 seconds."],
     queue: ['Print queue', 'Jobs waiting and printing, as the hub sees them.'], filament: ['Filament', 'What is loaded in each printer, and the spools the farm knows.'] };
   let view = $state(page.url.searchParams.get('view') || 'checks');
   // The sidebar links here with ?view=; follow it when the same page is opened with another view.

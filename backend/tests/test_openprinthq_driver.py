@@ -412,6 +412,18 @@ def test_cameras_are_read_with_a_chamber_camera_first(ophq):
     assert c.snapshot("X1C") == b"\xff\xd8jpeg", "and the engine's own snapshot when no stream answers"
 
 
+def test_the_farm_says_which_printers_have_a_camera(ophq):
+    c, fake = ophq
+    states = lambda: {x["name"]: x["camera"] for x in c.camera_states()}  # noqa: E731
+    x1c, voron = [p["name"] for p in fake.printers if p["id"] in (1, 2)]
+    fake.cameras = [{"printer_id": 1, "stream_name": "p1", "enabled": True, "state": "OFFLINE"}]
+    assert states() == {x1c: "on", voron: "none"}, "a camera that is not answering is still a camera"
+    fake.cameras[0]["enabled"] = False
+    assert states()[x1c] == "off"
+    fake.cameras = None
+    assert set(states().values()) == {None}, "an OpenPrintHQ without the list: nobody knows"
+
+
 def test_an_openprinthq_without_named_cameras_keeps_the_engine_snapshot(ophq):
     c, fake = ophq
     assert fake.cameras is None

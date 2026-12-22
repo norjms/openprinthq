@@ -4,10 +4,11 @@
   import AppShell from '$lib/components/AppShell.svelte';
   import { api } from '$lib/api';
   import { warm } from '$lib/camcache.js';
+  import { cameraPresence } from '$lib/printerCameras.svelte.js';
   import { sessionExpired, reauth } from '$lib/session.js';
   let { children } = $props();
 
-  // Keep a small, recent still for every printer so any page that shows a camera
+  // Keep a small, recent still for every printer with a camera so any page that shows a camera
   // has something to paint in its first frame instead of a black rectangle. This
   // runs once the app shell mounts (so: after sign-in, on whichever page you
   // land on) and then on a slow timer.
@@ -29,7 +30,11 @@
         const d = await api.printers();
         const arr = Array.isArray(d) ? d : (d?.printers || d?.items || []);
         const ids = arr.map((p) => p.id ?? p.printer_id).filter((v) => v != null);
-        if (ids.length) await warm(ids, { maxAgeMs: REFRESH_MS });
+        // A printer with no camera has no frame to keep.
+        if (ids.length) {
+          const cams = await cameraPresence.load();
+          await warm(ids.filter((id) => cams.has(id) !== false), { maxAgeMs: REFRESH_MS });
+        }
       } catch { /* no instance yet, offline or not signed in: nothing to warm */ }
       if (!stopped) timer = setTimeout(pass, REFRESH_MS);
     }

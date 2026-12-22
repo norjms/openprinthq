@@ -8,6 +8,7 @@
   import Icon from '$lib/components/AppIcon.svelte';
   import { displayState } from '$lib/printerState.js';
   import CameraImg from '$lib/components/CameraImg.svelte';
+  import { cameraPresence } from '$lib/printerCameras.svelte.js';
   import DownloadClient from '$lib/components/DownloadClient.svelte';
   import { prettyModel, printerLabel } from '$lib/models.js';
   import { markSeen, recentlyOnline } from '$lib/online.js';
@@ -83,7 +84,9 @@
     timer = setInterval(() => { load(false); loadConnectors(); }, 5000);
     // Camera snapshots refresh on a slow 60s cadence (independent of the 5s
     // status poll) to keep resource use low. CameraImg keeps the last frame.
-    camTimer = setInterval(() => camTick++, 60000);
+    // Which printers have a camera is read again with them, so one added elsewhere shows up on its own.
+    cameraPresence.load();
+    camTimer = setInterval(() => { camTick++; cameraPresence.load(); }, 60000);
     return () => { clearInterval(timer); clearInterval(camTimer); };
   });
 
@@ -316,7 +319,11 @@
               <div class="meta">{printerLabel(p.vendor, p.model)}</div>
               {#if p.live?.connected || recentlyOnline(p.id)}
                 <div class="cam">
-                  <CameraImg printerId={p.id} tick={camTick} alt={`${p.name || 'Printer'} camera`} mode="fill" />
+                  {#if cameraPresence.has(p.id) === false}
+                    <span class="nocam muted">No camera</span>
+                  {:else if cameraPresence.show(p.id)}
+                    <CameraImg printerId={p.id} tick={camTick} alt={`${p.name || 'Printer'} camera`} mode="fill" />
+                  {/if}
                   {#if /run|print/.test(st) && p.live.progress != null}
                     <span class="cam-prog">{Math.round(p.live.progress)}%</span>
                   {/if}
@@ -347,8 +354,10 @@
                 <button class="cbtn danger" data-tip="Stop print (asks first)" aria-label="Stop print"
                         onclick={() => askStop(p)} disabled={!p.live?.connected}><Icon name="stop" size={16} /></button>
                 <a class="cbtn" href="{basePath}/app/queue?printer={p.id}" data-tip="Open this printer's queue" aria-label="Open print queue"><Icon name="list-queue" size={16} /></a>
-                <button class="cbtn" data-tip="Open the camera full screen in a new tab" aria-label="Open the camera full screen in a new tab"
-                        onclick={() => window.open(`${basePath}/app/printers/${p.id}/camera`, '_blank')}><Icon name="expand" size={16} /></button>
+                {#if cameraPresence.has(p.id) !== false}
+                  <button class="cbtn" data-tip="Open the camera full screen in a new tab" aria-label="Open the camera full screen in a new tab"
+                          onclick={() => window.open(`${basePath}/app/printers/${p.id}/camera`, '_blank')}><Icon name="expand" size={16} /></button>
+                {/if}
                 {#if mayRemove}
                   <button class="cbtn danger" data-tip="Remove from the farm (asks first)" aria-label="Remove {p.name}"
                           data-testid="remove-printer" onclick={() => (removing = p)}><Icon name="trash" size={16} /></button>
@@ -425,6 +434,7 @@
   .cardlink { color: var(--ah-text); text-decoration: none; min-width: 0; }
   .cardlink.body { display: flex; flex-direction: column; gap: 8px; }
   .cam { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--ah-panel); border: 1px solid var(--ah-panel-line); }
+  .nocam { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; }
   .cam-prog { position: absolute; bottom: 8px; right: 8px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(20, 30, 38, 0.6); color: var(--ah-text); }
   .offhint { font-size: 12px; line-height: 1.45; min-height: 60px; }
   .cardbtns { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ah-row-line); }

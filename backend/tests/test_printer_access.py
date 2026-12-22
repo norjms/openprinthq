@@ -23,6 +23,10 @@ class FakeFarm:
     def printer(self, name):
         return dict(next(x for x in PRINTERS if x["name"].lower() == name.lower()))
 
+    def camera_states(self):
+        return [{"id": 1, "name": "Alpha", "camera": "on"}, {"id": 2, "name": "Beta", "camera": "none"},
+                {"id": 3, "name": "Gamma", "camera": None}]
+
     def nozzles(self, pid):
         return []
 
@@ -103,6 +107,9 @@ def test_the_owner_chooses_printers_and_the_rest_disappear(farm, people, real_au
     assert mo.post("/api/mobile/v1/printers/Alpha/command", json={"command": "pause"}).status_code == 404
     assert mo.post("/api/mobile/v1/printers/Beta/command", json={"command": "pause"}).status_code == 200
     assert farm.commands == [("Beta", "pause")]
+    assert boss.get("/api/farm/cameras").json()["cameras"] == {"Alpha": "on", "Beta": "none", "Gamma": None}
+    assert mo.get("/api/farm/cameras").json()["cameras"] == {"Beta": "none"}
+    assert [x["name"] for x in mo.get("/api/farm").json()["printers"]] == ["Beta"]
     assert [a["id"] for a in mo.get("/api/farm/alarms").json()["alarms"]] == [11]
     s = mo.get("/api/farm/alarms/summary").json()
     assert s["printers"] == [2] and s["printer_names"] == ["Beta"]

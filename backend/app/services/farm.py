@@ -694,7 +694,8 @@ def overview(db: Session, live_printers: bool = True) -> dict:
             down = {d.get("printer_name"): d.get("reason") for d in (c.maint_down() or [])}
         except Exception:  # noqa: BLE001
             down = {}
-    keys = ("name", "model", "online", "ready", "busy", "state", "progress", "eta_minutes", "job", "layer",
+    # id: a member limited to some printers is limited by printer id (printer_access.visible).
+    keys = ("id", "name", "model", "online", "ready", "busy", "state", "progress", "eta_minutes", "job", "layer",
             "total_layers", "nozzle_temp", "bed_temp", "error")
     return {"plate_checks_on": gate_on(db), "capabilities": caps, "farm_label": label, "farm_kind": kind, "checks": [check_dict(c, models) for c in waiting],
             "recent_checks": [check_dict(c, models) for c in done], "queue": queue,

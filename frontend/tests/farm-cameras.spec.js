@@ -107,3 +107,64 @@ test('a quick picture refreshes every 2 s without a spinner each time', async ({
   await expect.poll(() => n).toBeGreaterThan(first);
   await expect(tile.getByRole('status')).toHaveCount(0);
 });
+
+// A printer with no camera (the MK4S on PrusaLink): one steady line, and no requests for pictures it cannot give.
+async function twoPrinters(page, states) {
+  const asked = { H2D: 0, MK4S: 0 };
+  await page.route('**/api/farm', (r) => r.fulfill({ json: {
+    printers: [{ name: 'H2D', online: true, busy: true, progress: 64 }, { name: 'MK4S', online: true, busy: false }],
+    checks: [], queue: [], timeline: [], plates: [], history: [], maintenance: [] } }));
+  await page.route('**/api/farm/hidden-errors', (r) => r.fulfill({ json: { hidden: [] } }));
+  await page.route('**/api/farm/cameras', (r) => r.fulfill({ json: { cameras: states } }));
+  await page.route('**/api/mobile/v1/printers/*/snapshot*', (r) => {
+    const name = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[5]);
+    asked[name] += 1;
+    return states[name] === 'on' ? r.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG })
+      : r.fulfill({ status: 404, json: { detail: `no camera frame for ${name}` } });
+  });
+  return asked;
+}
+
+// Every text the tile has shown and whether the loading box came back, from now on.
+const watch = (page, name) => page.evaluate((n) => {
+  const el = document.querySelector(`[data-camera="${n}"]`);
+  window.__seen = [];
+  new MutationObserver(() => window.__seen.push(el.querySelector('.skel') ? 'loading' : el.innerText.trim()))
+    .observe(el, { childList: true, subtree: true, characterData: true });
+}, name);
+
+test('a printer with no camera keeps one steady line and is not asked for pictures', async ({ page }) => {
+  await page.clock.install();
+  const states = { H2D: 'on', MK4S: 'none' };
+  const asked = await twoPrinters(page, states);
+  await page.addInitScript(() => localStorage.setItem('ahub_cam_MK4S', JSON.stringify({ d: 'data:image/png;base64,AAAA', t: 1 })));
+  await page.goto('/farm?view=cameras');
+  const tile = page.locator('[data-camera="MK4S"]');
+  await expect(tile.getByText('MK4S has no camera')).toBeVisible();
+  await expect(page.getByAltText('Camera on H2D')).toBeVisible();
+  await expect(tile.locator('img')).toHaveCount(0);                          // not a picture from an earlier camera
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/farm-cameras-none.png` });
+  await watch(page, 'MK4S');
+  const first = asked.H2D;
+  for (let i = 0; i < 10; i++) await page.clock.runFor(2_000);
+  await expect.poll(() => asked.H2D).toBeGreaterThan(first);
+  expect(asked.MK4S).toBe(0);
+  expect(await page.evaluate(() => window.__seen)).toEqual([]);              // nothing in the tile changed
+  // A camera added on the farm shows up without reloading the page.
+  states.MK4S = 'on';
+  await page.clock.runFor(32_000);
+  await expect.poll(async () => { await page.clock.runFor(2_000); return page.getByAltText('Camera on MK4S').count(); }).toBe(1);
+});
+
+test('a camera that never answers keeps its message while it is asked again', async ({ page }) => {
+  await page.clock.install();
+  const states = { H2D: 'on', MK4S: null };                                   // the farm cannot say: keep asking
+  const asked = await twoPrinters(page, states);
+  await page.goto('/farm?view=cameras');
+  await expect(page.getByText('No camera frame from MK4S')).toBeVisible();
+  await watch(page, 'MK4S');
+  const first = asked.MK4S;
+  for (let i = 0; i < 5; i++) await page.clock.runFor(2_000);
+  await expect.poll(() => asked.MK4S).toBeGreaterThan(first);
+  expect((await page.evaluate(() => window.__seen)).filter((x) => x !== 'No camera frame from MK4S')).toEqual([]);
+});

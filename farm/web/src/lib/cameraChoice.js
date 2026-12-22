@@ -12,6 +12,14 @@ export function camerasOf(list, printerId) {
   return (Array.isArray(list) ? list : []).filter((c) => String(c?.printer_id) === String(printerId));
 }
 
+/**
+ * Whether a printer has a camera to show, by the same list: true, false, or null while the list is not known. A
+ * printer without one gets no live view and is never asked for pictures; one that is not answering still has it.
+ */
+export function hasCamera(list, printerId) {
+  return Array.isArray(list) ? camerasOf(list, printerId).some((c) => c.enabled) : null;
+}
+
 /** The camera the live view shows: the one chosen if it is still there and switched on, else the first switched on. */
 export function currentCamera(cams, chosen) {
   const on = (cams || []).filter((c) => c && c.enabled);
@@ -33,11 +41,12 @@ export function sourceLabel(cam) {
 
 /**
  * Where still pictures of a camera come from. A Bambu printer's own camera: the engine's snapshot, which reaches
- * it however it can (RTSP, the port 6000 preview, the cloud camera), as it always has. Every other camera: the
- * control-plane's frame of that named stream. No camera known yet: the engine, as before.
+ * it however it can (RTSP, the port 6000 preview, the cloud camera), as it always has. So does a camera only the
+ * engine reaches (source "engine": a USB one on its machine). Every other camera: the control-plane's frame of
+ * that named stream. No camera known yet: the engine, as before.
  */
 export function stillsFrom(cam) {
-  if (!cam || (cam.kind === 'builtin' && cam.vendor === 'bambu')) return 'engine';
+  if (!cam || cam.source === 'engine' || (cam.kind === 'builtin' && cam.vendor === 'bambu')) return 'engine';
   return 'stream';
 }
 

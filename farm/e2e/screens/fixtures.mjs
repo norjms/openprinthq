@@ -100,10 +100,11 @@ export const archives = Array.from({ length: 24 }, (_, i) => ({
   thumbnail_path: 'thumb.png', timelapse_path: outcomes[i % outcomes.length] === 'completed' ? 'timelapse.mp4' : null
 }));
 
-// The farm's named cameras: each printer's own, plus a chamber camera on H2D-01.
+// The farm's named cameras: each printer's own, plus a chamber camera on H2D-01. The MK4S has none (PrusaLink
+// has no camera of its own), as on a real farm.
 export const cameras = {
   streams: [
-    ...printers.map((p) => ({ id: null, stream_name: `printer_${p.id}`, kind: 'builtin', printer_id: p.id, printer_name: p.name,
+    ...printers.filter((p) => p.connection_type !== 'prusalink').map((p) => ({ id: null, stream_name: `printer_${p.id}`, kind: 'builtin', printer_id: p.id, printer_name: p.name,
       camera_name: 'Printer camera', enabled: true, state: 'ONLINE', source: '' })),
     { id: 7, stream_name: 'printer_1_chamber', kind: 'extra', printer_id: 1, printer_name: 'H2D-01', camera_name: 'Chamber',
       enabled: true, state: 'ONLINE', source: 'rtsp://192.0.2.31:554/stream1' }

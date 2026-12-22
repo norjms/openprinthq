@@ -14,14 +14,14 @@
   const cams = $derived(printerCameras(id));
   const shown = $derived(cams.current);
   let tick = $state(0);
-  let unavailable = $state(false);
+  let failing = $state(false);   // no picture right now; the stream goes on trying
 
   // WebRTC updates itself live, so this tick only drives the snapshot fallback.
   // At 5s that fallback pulled a full JPEG from the printer through the
   // connector and the control-plane twelve times a minute for what is a still
   // image, which is most of the bandwidth this design set out to avoid.
   $effect(() => {
-    const t = setInterval(() => (tick += 1), 60000);
+    const t = setInterval(() => { tick += 1; if (cams.has !== true) cams.load(); }, 60000);
     return () => clearInterval(t);
   });
 
@@ -35,9 +35,10 @@
 
 <div class="cam-full">
   <button class="cam-x" type="button" onclick={closeTab} aria-label="Close camera tab" title="Close tab"><Icon name="x" size={18} /></button>
-  {#if unavailable}
-    <div class="cam-msg">Camera unavailable. The printer may be offline or the stream is not reachable.</div>
-  {:else}
+  {#if cams.has === false}
+    <div class="cam-msg">{cams.list?.length ? "This printer's camera is switched off. You can switch it on" : 'This printer has no camera. You can add one'} on the printer's page, under Cameras.</div>
+  {:else if cams.show}
+    {#if failing}<div class="cam-msg over" role="status">The camera is not answering. The printer may be offline. Still trying.</div>{/if}
     {#if cams.enabled.length > 1}
       <div class="cam-sw" role="group" aria-label="Camera to show">
         {#each cams.enabled as c (c.stream_name)}
@@ -48,7 +49,7 @@
     {/if}
     {#key shown?.stream_name}
       <CameraStream printerId={id} camera={shown} {tick} mode="contain" alt="printer camera live view"
-                    onerror={() => (unavailable = true)} />
+                    onerror={() => (failing = true)} onframe={() => (failing = false)} />
     {/key}
   {/if}
 </div>
@@ -84,5 +85,7 @@
   .cam-sw button { border: 0; background: transparent; color: var(--ah-text-2); font: inherit; font-size: 13px; font-weight: 600;
                    padding: 4px 12px; border-radius: 999px; cursor: pointer; }
   .cam-sw button.on { background: var(--ah-accent); color: var(--ah-on-accent); }
+  .cam-msg.over { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 101; border-radius: 999px;
+                  background: rgba(20, 30, 38, 0.7); border: 1px solid var(--ah-field-line); }
   .cam-msg { color: var(--ah-text-2); font-size: 15px; padding: 16px 22px; text-align: center; }
 </style>

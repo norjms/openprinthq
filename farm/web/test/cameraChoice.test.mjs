@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, engineStreamFor, engineStreamUrl } from '../src/lib/cameraChoice.js';
+import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, engineStreamFor, engineStreamUrl, hasCamera } from '../src/lib/cameraChoice.js';
 
 const own = { printer_id: 8, kind: 'builtin', vendor: 'bambu', camera_name: 'Chamber cam', stream_name: 'p8', enabled: true, live: false, source: 'rtsps://192.0.2.70:322/streaming/live/1' };
 const nozzle = { printer_id: 8, kind: 'extra', vendor: 'bambu', id: 2, camera_name: 'Nozzle cam', stream_name: 'p8_c2', enabled: true, live: true, source: 'rtsp://192.0.2.70:8554/nozzle' };
@@ -11,6 +11,15 @@ const other = { printer_id: 1, kind: 'builtin', vendor: 'bambu', camera_name: 'P
 test("a printer's cameras are its own rows of the shared list", () => {
   assert.deepEqual(camerasOf([own, other, nozzle], '8').map((c) => c.stream_name), ['p8', 'p8_c2']);
   assert.deepEqual(camerasOf(null, 8), []);
+});
+
+test('a printer has a camera when one in the list is switched on, answering or not; no list, no answer', () => {
+  assert.equal(hasCamera([own, other], 8), true);
+  assert.equal(hasCamera([{ ...own, state: 'OFFLINE', live: false }], 8), true, 'one that is not answering is still a camera');
+  assert.equal(hasCamera([own, other], '3'), false, 'the MK4S: nothing listed');
+  assert.equal(hasCamera([{ ...own, enabled: false }], 8), false);
+  assert.equal(hasCamera(null, 8), null);
+  assert.equal(stillsFrom({ kind: 'engine', vendor: 'prusalink', source: 'engine' }), 'engine', 'a USB camera on the engine');
 });
 
 test('the live view shows the camera picked, else the first switched on', () => {

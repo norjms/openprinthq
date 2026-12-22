@@ -20,7 +20,9 @@
 
   let {
     printerId, tick = 0, alt = 'camera', title = '',
-    mode = 'fill', onclick = null, onerror = null,
+    mode = 'fill', onclick = null,
+    // onerror: a still failed to load; onframe: a picture arrived, still or live.
+    onerror = null, onframe = null,
     // The printer's camera to show, from its camera list (printerCameras.svelte.js); null shows its first one.
     // A parent changing it remounts this ({#key}), so it is read once.
     camera = null,
@@ -56,10 +58,10 @@
     clearInterval(mjpegWatch);
     mjpegWatch = setInterval(() => {
       if (!mjpegOn) { clearInterval(mjpegWatch); return; }
-      if (mjpegEl && mjpegEl.naturalWidth > 0) { mjpegShowing = true; clearInterval(mjpegWatch); }
+      if (mjpegEl && mjpegEl.naturalWidth > 0) { mjpegLoaded(); clearInterval(mjpegWatch); }
     }, 250);
   }
-  function mjpegLoaded() { mjpegShowing = true; }
+  function mjpegLoaded() { mjpegShowing = true; onframe?.(); }
   function mjpegFailed() {
     mjpegShowing = false;
     mjpegOn = false;
@@ -170,6 +172,7 @@
   // picture.
   function onPlaying() {
     live = true;
+    onframe?.();
     stopMjpeg();                          // video plays: no second stream
     if (mse) { try { sessionStorage.setItem(MSE_PREF, '1'); } catch { /* */ } }
     attempts = 0;                         // reset the backoff after success
@@ -338,7 +341,7 @@
     {/key}
   {/if}
   {#if !live && !mjpegShowing}
-    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} {onerror} {frameUrl}
+    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} {onerror} {onframe} {frameUrl}
                cacheKey={camera && frameUrl ? camera.stream_name : printerId} />
   {/if}
   <!-- A still frame and a live stream look identical, so say which this is.
