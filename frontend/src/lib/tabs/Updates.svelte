@@ -126,7 +126,7 @@
   <div class="up-side">
     <section class="ah-glass ah-card" id="train">
       <h2 class="ah-card-title">Release train</h2>
-      <p class="ah-muted" style="margin-top:-6px">Everyone's. Which versions this hub is offered.{#if !u.can_change} Only the hub owner or an admin of the first team can change it.{/if}</p>
+      <p class="ah-muted" style="margin-top:-6px">Everyone's. Which versions this hub is offered.{u.can_change ? '' : ' Only the hub owner or an admin of the first team can change it.'}</p>
       <div class="up-side" style="gap:10px" role="radiogroup" aria-label="Release train">
         {#each u.trains as t (t.id)}
           <label class="panel ah-kv up-pad" style="cursor:pointer"><div><div class="up-b">{t.label}</div><div class="ah-muted">{t.summary}</div></div>
