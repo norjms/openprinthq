@@ -3,6 +3,8 @@
   // Printing progress: plate thumbnail, what's running, how far in, and the
   // three job controls (skip objects / pause-resume / stop).
   // SPDX-License-Identifier: AGPL-3.0-or-later
+  import { api } from '$lib/api';
+  import PrintPicture from '$lib/components/PrintPicture.svelte';
   import SkipObjectsModal from '$lib/components/SkipObjectsModal.svelte';
 
   let {
@@ -51,12 +53,8 @@
   <div class="phead"><span class="ptitle">Printing progress</span></div>
 
   <div class="pbody">
-    <div class="thumb" class:empty={!st.cover_url}>
-      {#if st.cover_url && hasJob}
-        <img src={st.cover_url} alt="Preview of the current print" />
-      {:else}
-        <span class="cube" aria-hidden="true"><Icon name="cube" size={28} /></span>
-      {/if}
+    <div class="thumb">
+      <PrintPicture src={hasJob ? api.printCoverUrl(st) : null} alt="Preview of the current print" />
     </div>
 
     <div class="info">
@@ -149,8 +147,6 @@
     background: var(--ophq-bg-2); border: 1px solid var(--ophq-border);
     display: grid; place-items: center; overflow: hidden;
   }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .cube { font-size: 2.2rem; color: var(--ophq-muted); }
 
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.45rem; }
   .line1 { display: flex; align-items: baseline; gap: 0.9rem; flex-wrap: wrap; }

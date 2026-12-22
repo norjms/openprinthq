@@ -7,6 +7,7 @@
   import { onMount } from 'svelte';
   import { Toggle } from 'openprinthq-ui';
   import { api } from '$lib/api';
+  import PrintPicture from '$lib/components/PrintPicture.svelte';
   import EngineError from '$lib/components/EngineError.svelte';
 
   let { reload = $bindable() } = $props();
@@ -101,7 +102,7 @@
         {#each shown as a (a.id)}
           <article class="tl">
             <button class="poster" onclick={() => (play = a)} aria-label="Play the timelapse of {a.name}">
-              {#if a.thumb}<img src={a.thumb} alt="" loading="lazy" />{:else}<span class="noimg">No preview</span>{/if}
+              <PrintPicture src={a.thumb} loading="lazy" />
               <span class="playic"><Icon name="play" size={18} /></span>
             </button>
             <div class="meta">
@@ -136,8 +137,8 @@
   .tls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); grid-auto-rows: max-content; gap: 14px; padding: 0 18px 18px; overflow: auto; min-height: 0; align-content: start; }
   .tl { border: 1px solid var(--ah-panel-line); border-radius: var(--ah-radius-choice); background: var(--ah-panel); overflow: hidden; }
   .poster { position: relative; width: 100%; aspect-ratio: 16 / 7; background: var(--ah-solid-panel); border: 0; padding: 0; cursor: pointer; display: block; }
-  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .noimg { width: 100%; height: 100%; display: grid; place-items: center; color: var(--ah-text-2); font-size: 13px; }
+  /* the play button sits in the middle: a print with no picture has its cube in the corner */
+  .poster :global(.none) { place-items: start; padding: 12px 14px; }
   .playic { position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; display: grid; place-items: center; background: rgba(12, 20, 26, 0.6); color: var(--ah-text); border-radius: 50%; }
   .meta { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 3px; }
   .tn { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
