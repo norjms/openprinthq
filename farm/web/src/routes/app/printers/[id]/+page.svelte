@@ -81,7 +81,10 @@
   // ---- live camera --------------------------------------------------------
   let camTick = $state(0);
   let camTimer;
-  let camAvailable = $state(true);
+  // The one camera list says whether there is a camera at all; without one there is no feed and nothing is asked
+  // for. A camera that is not answering keeps its feed, which goes on trying and says so.
+  const cams = $derived(printerCameras(id));
+  let camFailing = $state(false);
   function openCamera() {
     window.open(`${basePath}/app/printers/${id}/camera`, '_blank');
   }
@@ -140,7 +143,11 @@
       if (acting || editing) return;
       loadStatus(false);
     }, 3000);
-    camTimer = setInterval(() => { if (camAvailable && !acting) camTick++; }, 60000);
+    camTimer = setInterval(() => {
+      if (acting) return;
+      camTick++;
+      if (cams.has !== true) cams.load();   // a camera added elsewhere shows up on its own
+    }, 60000);
     return () => { clearInterval(timer); clearInterval(camTimer); };
   });
 
@@ -148,7 +155,7 @@
   // onMount alone wouldn't refresh.
   $effect(() => {
     const _id = id;
-    camAvailable = true; camTick = 0;
+    camFailing = false; camTick = 0;
     api.printer(_id).then((m) => (meta = m)).catch(() => {});
     loadStatus(true);
   });
@@ -316,7 +323,7 @@
   const liveKeys = $derived(availableKeys(true));
 
   const pageKeys = $derived(new Set(pageList.map((s) => s.key)));
-  const showFeed = $derived(pageKeys.has('camera') && camAvailable && online);
+  const showFeed = $derived(pageKeys.has('camera') && cams.show && online);
 
   const pageList = $derived.by(() => {
     const base = editing
@@ -416,7 +423,7 @@
       <span class="ah-muted">The live view fills the page behind these panels.</span>
       <PrinterCameraPanel printerId={id} printerName={meta?.name || 'printer'} status={st}
                           connected={online} isBambu={isBambu} tick={camTick} bare
-                          onerror={() => (camAvailable = false)} onopen={openCamera} />
+                          onopen={openCamera} />
     </div>
     <PrinterCameras printerId={id} printerName={meta?.name || ''} />
   {:else if s.key === 'progress'}
@@ -461,9 +468,9 @@
 <div class="feed-bg" aria-hidden="true">
   {#if showFeed}
     <!-- The camera picked in the bar (or the first one): the same list as the Cameras panel. -->
-    {#key printerCameras(id).current?.stream_name}
-      <CameraStream printerId={id} camera={printerCameras(id).current} tick={camTick} mode="fill" alt=""
-                    onerror={() => (camAvailable = false)} />
+    {#key cams.current?.stream_name}
+      <CameraStream printerId={id} camera={cams.current} tick={camTick} mode="fill" alt=""
+                    onerror={() => (camFailing = true)} onframe={() => (camFailing = false)} />
     {/key}
   {/if}
   <div class="feed-shade"></div>
@@ -527,7 +534,9 @@
         <button class="tb" class:on={!!st?.chamber_light} onclick={toggleLight} disabled={!online || !!acting}
                 aria-pressed={!!st?.chamber_light}><Icon name="light" size={16} />Light</button>
       {/if}
-      <button class="tb" onclick={openCamera}><Icon name="external" size={16} />Camera tab</button>
+      {#if cams.has !== false}
+        <button class="tb" onclick={openCamera}><Icon name="external" size={16} />Camera tab</button>
+      {/if}
       {#if !editing}
         <button class="tb" onclick={startEditing}><Icon name="grid" size={16} />Arrange</button>
       {/if}
@@ -576,13 +585,13 @@
       <section class="hero" aria-label="Printer view">
         <div class="hero-top">
           <span class="live-pill">
-            {#if showFeed}<span class="dot"></span>Live view{:else}No camera{/if}
+            {#if cams.has === false}{cams.noneText}{:else if !online}Offline{:else if camFailing}Camera not answering{:else}<span class="dot"></span>Live view{/if}
           </span>
-          {#if pageKeys.has('camera')}
+          {#if pageKeys.has('camera') && (cams.has !== false || isBambu)}
             <div class="hero-cam ah-glass">
               <PrinterCameraPanel printerId={id} printerName={meta?.name || 'printer'} status={st}
                                   connected={online} isBambu={isBambu} tick={camTick} bare
-                                  onerror={() => (camAvailable = false)} onopen={openCamera} />
+                                  onopen={openCamera} />
             </div>
           {/if}
         </div>

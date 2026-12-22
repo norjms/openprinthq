@@ -1,8 +1,10 @@
 <script>
-  // One printer's camera on Farm > Cameras. The last picture stays on screen while the next one loads (a Bambu
+  // One printer's camera, on Farm > Cameras and wherever the hub shows a printer's plate. The last picture stays on screen while the next one loads (a Bambu
   // Lab camera takes a few seconds to answer), with a spinner saying it is refreshing and how old the picture is.
   // The last picture is also kept in this browser, small, so the page opens with it instead of an empty box.
-  import { onMount } from 'svelte';
+  // A printer with no camera gets one steady line and is not asked for pictures (cameras.svelte.js says which).
+  import { onMount, untrack } from 'svelte';
+  import { farmCameras } from '$lib/farm/cameras.svelte.js';
 
   /** @type {{ name: string, tick: number }} */
   let { name, tick } = $props();
@@ -19,6 +21,8 @@
   let now = $state(Date.now());
   let objectUrl = '';
   let lastTick = -1;
+  const camera = $derived(farmCameras.of(name));
+  const none = $derived(camera === 'none' || camera === 'off');
   let cachedAt = 0;
 
   function readCache() {
@@ -41,7 +45,8 @@
   }
 
   async function refresh() {
-    if (loading) return;       // a slow camera: never stack a second request behind the first
+    farmCameras.refresh();     // asks the hub at most every 30 s
+    if (none || loading) return;   // no camera; or a slow one: never stack a second request behind the first
     loading = true;
     const slowTimer = setTimeout(() => (slow = true), 1500);
     try {
@@ -67,10 +72,19 @@
     }
   }
 
-  $effect(() => { if (tick !== lastTick) { lastTick = tick; refresh(); } });
+  // `camera` is read first so the tile also starts as soon as the hub says the printer has one.
+  $effect(() => { if (camera !== undefined && tick !== lastTick) { lastTick = tick; untrack(refresh); } });
+
+  // No camera (any more): drop the picture kept from when it had one.
+  $effect(() => {
+    if (!none) return;
+    src = ''; at = 0; failed = false; lastTick = -1;
+    try { localStorage.removeItem(KEY); } catch { /* storage off */ }
+  });
 
   onMount(() => {
-    readCache();
+    farmCameras.refresh();
+    if (!none) readCache();
     const clock = setInterval(() => (now = Date.now()), 1000);
     return () => { clearInterval(clock); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   });
@@ -85,14 +99,16 @@
 </script>
 
 <div class="cam" data-testid="camera-tile" data-camera={name} aria-busy={loading}>
-  {#if src}
+  {#if none}
+    <span class="ah-muted empty">{camera === 'off' ? `The camera on ${name} is switched off` : `${name} has no camera`}</span>
+  {:else if src}
     <img {src} alt="Camera on {name}" class:stale={failed} />
-  {:else if failed && !loading}
+  {:else if failed}
     <span class="ah-muted empty">No camera frame from {name}</span>
   {:else}
     <div class="skel" aria-label="Loading the camera on {name}"></div>
   {/if}
-  {#if loading && (slow || !src)}
+  {#if loading && (slow || (!src && !failed))}
     <span class="badge refreshing" role="status"><span class="spin" aria-hidden="true"></span>{src ? 'Refreshing' : 'Loading'}</span>
   {/if}
   {#if src && at}

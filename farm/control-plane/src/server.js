@@ -2268,12 +2268,15 @@ async function cameraStreamFor(req, user, pid) {
   if (!inst) return null;
   const wanted = String(req.query?.stream || '');
   let cam = null;
+  let listed = false;
   try {
     const mine = (await cameraList({ base: engineBase(inst), inst, userId: user.id }, { withSource: true }))
       .filter((c) => c.printer_id === Number(pid) && c.enabled);
     cam = wanted ? mine.find((c) => c.stream_name === wanted) : mine[0];
+    listed = true;
   } catch { /* engine down */ }
-  if (!cam) return wanted ? null : ensureStream(inst, user.id, pid);
+  // The list is the one place that says which cameras a printer has: with none in it, there is nothing to try.
+  if (!cam) return wanted || listed ? null : ensureStream(inst, user.id, pid);
   // A camera go2rtc cannot pull, or got nothing from when last checked (a Bambu printer with LAN liveview off), is
   // shown as pictures: answering at once spares the viewer a wait for video that will not come.
   if (!cam._source || !cam.live) return null;

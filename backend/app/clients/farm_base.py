@@ -133,6 +133,12 @@ class FarmBackend:
         """The printer's live camera streams, a chamber camera first. A farm without named cameras has none."""
         return []
 
+    def camera_states(self) -> list[dict]:
+        """Whether each printer has a camera, as {id, name, camera}: camera is "on" (it has one, answering or not),
+        "off" (switched off), "none", or None when the farm cannot say. A page asks for pictures unless it is "off"
+        or "none"."""
+        return []
+
     def frame(self, source: str, timeout: float = 15) -> bytes | None:
         """One JPEG from one of camera_sources()."""
         return None

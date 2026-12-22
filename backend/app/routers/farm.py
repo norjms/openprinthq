@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import need, Principal
 from ..db import get_db
+from ..clients.base import ApiError
 from ..services import printer_access
 from ..kv import set_setting
 from ..models import FarmJob, PlateCheck
@@ -24,6 +25,18 @@ def overview(live: bool = True, db: Session = Depends(get_db), p: Principal = De
     out = farm.overview(db, live_printers=live)
     out["printers"] = printer_access.visible(db, p, out.get("printers"))
     return out
+
+
+@router.get("/api/farm/cameras")
+def cameras(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Whether each printer has a camera ("on", "off", "none", or null when the farm cannot say), so a page never
+    keeps asking a printer without one for pictures."""
+    from ..clients import farm as farm_client
+    try:
+        states = farm_client().camera_states()
+    except (ApiError, NotConnected):
+        states = []
+    return {"cameras": {x["name"]: x["camera"] for x in printer_access.visible(db, p, states)}}
 
 
 class HideCodeIn(BaseModel):

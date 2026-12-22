@@ -19,8 +19,8 @@ const SHOTS = process.env.SHOTS_DIR || '';
 // Every page of the farm. The farm has no landing, sign-in or sign-up page of
 // its own (the hub's sign-in sits in front of it): those addresses lead to the app.
 export const ROUTES = [
-  '/app', '/app/printers', '/app/printers/1', '/app/printers/3', '/app/printers/4', '/app/printers/add',
-  '/app/printers/groups', '/app/printers/1/camera', '/app/timelapses',
+  '/app', '/app/printers', '/app/printers/1', '/app/printers/2', '/app/printers/3', '/app/printers/4', '/app/printers/add',
+  '/app/printers/groups', '/app/printers/1/camera', '/app/printers/2/camera', '/app/timelapses',
   '/app/queue', '/app/files', '/app/files/500', '/app/slicer', '/app/filament', '/app/projects',
   '/app/statistics', '/app/reports', '/app/settings', '/app/genfilament', '/legal', '/t/ABC123'
 ];

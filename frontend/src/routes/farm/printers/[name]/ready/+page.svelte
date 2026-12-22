@@ -7,6 +7,7 @@
   import { attempt } from '$lib/toast.svelte.js';
   import { can } from '$lib/session.svelte.js';
   import Page from '$lib/Page.svelte';
+  import CameraTile from '$lib/farm/CameraTile.svelte';
 
   const name = $derived(page.params.name);
   const enc = $derived(encodeURIComponent(page.params.name));
@@ -67,7 +68,7 @@
       {/if}
       <figure class="panel p-3">
         <figcaption class="text-xs muted mb-2">The plate now</figcaption>
-        <img class="w-full rounded" style="aspect-ratio: 4 / 3; object-fit: cover" src={`/api/mobile/v1/printers/${enc}/snapshot?t=${tick}`} alt={`Camera on ${name}`} />
+        <div class="w-full rounded" style="aspect-ratio: 4 / 3; overflow: hidden"><CameraTile name={name} {tick} /></div>
       </figure>
       <div class="panel p-4 text-sm">
         <h2 class="font-semibold mb-2">Waiting for this printer</h2>

@@ -14,7 +14,7 @@
 
   let {
     printerId, printerName = 'printer', status = null, connected = false,
-    isBambu = true, tick = 0, onerror = () => {}, onopen = () => {},
+    isBambu = true, tick = 0, onopen = () => {},
     // bare: only the bar of camera actions, for a page that shows the feed itself.
     bare = false
   } = $props();
@@ -23,6 +23,7 @@
   // The printer's cameras, the same list as the Cameras panel: the bar switches between them by their labels.
   const cams = $derived(printerCameras(printerId));
   const shown = $derived(cams.current);
+  const none = $derived(cams.has === false);   // nothing to show, save or open
   let timelapse = $state(null);     // null = unknown
   let liveview = $state(true);
   let busy = $state(null);
@@ -99,10 +100,12 @@
         {/each}
       </div>
     {/if}
-    {#if sourceLabel}<span class="src mono">{sourceLabel}</span>{/if}
-    {#if cap?.routed_via_connector}<span class="src mono">via connector</span>{/if}
+    {#if none}<span class="src">{cams.noneText}</span>
+    {:else if sourceLabel}<span class="src mono">{sourceLabel}</span>{/if}
+    {#if !none && cap?.routed_via_connector}<span class="src mono">via connector</span>{/if}
     <span class="sp"></span>
 
+    {#if !none}
     <button class="ic" type="button" onclick={snapshot}
             data-tip="Save a still frame" aria-label="Save a still frame">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -110,6 +113,7 @@
         <path d="M3 8h3l2-2h8l2 2h3v11H3z" /><circle cx="12" cy="13" r="3.5" />
       </svg>
     </button>
+    {/if}
 
     {#if isBambu}
       <button class="ic" class:on={timelapse === true} type="button" onclick={toggleTimelapse}
@@ -134,6 +138,7 @@
       </button>
     {/if}
 
+    {#if !none}
     <button class="ic" type="button" onclick={onopen}
             data-tip="Open the camera in its own tab" aria-label="Open the camera in its own tab">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -141,14 +146,15 @@
         <path d="M14 4h6v6" /><path d="M20 4l-8 8" /><path d="M19 14v5H5V5h5" />
       </svg>
     </button>
+    {/if}
   </div>
 
-  {#if !bare}
+  {#if !bare && cams.show}
     <div class="stage">
       {#key shown?.stream_name}
         <CameraStream printerId={printerId} camera={shown} tick={tick} mode="detail"
                       alt="{printerName} {shown?.camera_name || 'camera'} live view" title="Open the camera in its own tab"
-                      onerror={onerror} onclick={onopen} />
+                      onclick={onopen} />
       {/key}
     </div>
   {/if}

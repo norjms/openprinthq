@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api.js';
   import { attempt, toast } from '$lib/toast.svelte.js';
+  import CameraTile from '$lib/farm/CameraTile.svelte';
 
   let { alert, ctx, onchanged } = $props();
   let path = $state(null);
@@ -52,7 +53,7 @@
         {#each ctx.photos || [] as ph}<figure><figcaption class="text-xs muted mb-1">{ph.label}</figcaption>
           <img class="w-full rounded" style="aspect-ratio: 4 / 3; object-fit: cover" src={ph.url} alt={ph.label} /></figure>{/each}
         {#if ctx.camera}<figure><figcaption class="text-xs muted mb-1">{ctx.camera} now</figcaption>
-          <img class="w-full rounded" style="aspect-ratio: 4 / 3; object-fit: cover" src={`/api/mobile/v1/printers/${encodeURIComponent(ctx.camera)}/snapshot?t=${tick}`} alt={`Camera on ${ctx.camera}`} /></figure>{/if}
+          <div class="w-full rounded" style="aspect-ratio: 4 / 3; overflow: hidden"><CameraTile name={ctx.camera} {tick} /></div></figure>{/if}
       </div>
     {/if}
     {#if !cur}<p class="muted">Pick a way to fix it on the left.</p>

@@ -82,6 +82,7 @@ export function hasBuiltinCamera(p) {
 
 const hostOf = (p) => String(p?.ip_address || '').trim();
 const bracket = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
+const usualWebcam = (host) => `http://${bracket(host)}/webcam/?action=stream`;
 
 /** Absolute URL of a webcam path Moonraker reported, relative to the printer. */
 export function absoluteWebcamUrl(host, url) {
@@ -106,9 +107,9 @@ export function builtinSource(p, webcams = null) {
   if (type === 'klipper' || type === 'moonraker') {
     const cams = Array.isArray(webcams) ? webcams.filter((w) => w && w.enabled !== false) : [];
     const first = cams.find((w) => w.stream_url) || null;
-    return absoluteWebcamUrl(host, first?.stream_url) || `http://${bracket(host)}/webcam/?action=stream`;
+    return absoluteWebcamUrl(host, first?.stream_url) || usualWebcam(host);
   }
-  if (type === 'octoprint') return `http://${bracket(host)}/webcam/?action=stream`;
+  if (type === 'octoprint') return usualWebcam(host);
   return null;
 }
 
@@ -184,8 +185,50 @@ export async function klipperLiveSource(p, webcams) {
   return url;
 }
 
+// ---- a webcam only guessed at --------------------------------------------------
+
+// An OctoPrint printer, or a Klipper printer whose Moonraker lists no webcam, may still serve one at the usual
+// path, so that path is asked before a camera is listed there: listing it unasked gave every printer without a
+// camera one that never showed a picture, and the pages kept asking for it. A webcam seen once stays listed, so
+// one that stops later shows as Offline; a path with none is asked again after a minute, so a webcam set up later
+// appears on its own.
+const usual = new Map(); // URL -> { there, seen, until }
+
+/** What the usual webcam path answers: true (a webcam), false (none there), null (the printer did not answer). */
+async function usualWebcamAnswer(url) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const r = await fetch(url, { signal: ac.signal, redirect: 'manual' });
+    r.body?.cancel().catch(() => {});
+    // One that wants a login is still a webcam.
+    return r.status === 401 || r.status === 403 || (r.status === 200 && isLiveStream(r.headers.get('content-type')));
+  } catch (e) {
+    return e?.cause?.code === 'ECONNREFUSED' ? false : null;
+  } finally { clearTimeout(timer); ac.abort(); }
+}
+
+/** Whether a printer serves a webcam at the usual path. One that cannot be reached keeps its last answer, else yes. */
+export async function usualWebcamThere(p) {
+  const url = usualWebcam(hostOf(p));
+  const known = usual.get(url);
+  if (known && (known.seen || known.until > Date.now())) return known.there;
+  const answer = await usualWebcamAnswer(url);
+  const there = answer ?? known?.there ?? true;
+  usual.set(url, { there, seen: answer === true, until: Date.now() + PROBE_MISS_MS });
+  return there;
+}
+
+/** True when nothing but the usual path says this printer has a webcam. `webcams` as for builtinSource(). */
+export function webcamIsGuess(p, webcams = null) {
+  const type = String(p?.connection_type || '').toLowerCase();
+  if (type === 'octoprint') return true;
+  if (type !== 'klipper' && type !== 'moonraker') return false;
+  return !(Array.isArray(webcams) && webcams.some((w) => w && w.enabled !== false));
+}
+
 /** Forget what was found, so the next list checks every printer again. */
-export function forgetStreamProbes() { probed.clear(); }
+export function forgetStreamProbes() { probed.clear(); usual.clear(); }
 
 /** True when two sources are the same URL. */
 export function sameSource(a, b) {
@@ -198,6 +241,11 @@ export function engineCameraSource(p) {
   if (!p?.external_camera_enabled) return null;
   const url = String(p.external_camera_url || '').trim();
   return /^(rtsps?|https?|rtmp):\/\//i.test(url) ? url : null;
+}
+
+/** True when the engine holds a camera go2rtc cannot pull (a USB camera on the engine's machine): engine pictures. */
+export function engineOnlyCamera(p) {
+  return Boolean(p?.external_camera_enabled && String(p.external_camera_url || '').trim() && !engineCameraSource(p));
 }
 
 /** Accept only URLs go2rtc can pull from, never a go2rtc-internal source (exec:, ffmpeg:, ...). */
@@ -364,14 +412,15 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
         // live: go2rtc pulls it, so it can play as video (and did, the last time it was checked). Otherwise it is
         // shown as pictures, from the engine for a printer's own camera.
         live: Boolean(source) && videoOf(stream) !== false,
-        source: source ? redact(source) : (kind === 'builtin' ? 'engine' : null)
+        source: source ? redact(source) : (kind === 'extra' ? null : 'engine')
       };
       if (withSource) row._source = source || null;
       return row;
     };
     let own = null;
     let ownOn = false;
-    if (hasBuiltinCamera(p)) {
+    // A webcam named or switched off here is one someone saw, so it stays listed whatever its path answers now.
+    if (hasBuiltinCamera(p) && (setting('builtin') || !webcamIsGuess(p, webcams) || await usualWebcamThere(p))) {
       const s = setting('builtin');
       // A Klipper printer's webcam plays as live video when it serves an MJPEG stream, whatever Moonraker lists.
       own = (webcams && await klipperLiveSource(p, webcams)) || builtinSource(p, webcams);
@@ -380,7 +429,7 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
     }
     const e = engineCameraSource(p);
     // The engine's camera is listed once: not again when it pulls the very stream the printer's own camera does.
-    if (e && !(ownOn && sameSource(e, own))) {
+    if ((e && !(ownOn && sameSource(e, own))) || engineOnlyCamera(p)) {
       const s = setting('engine');
       out.push(entry('engine', engineCameraStreamName(userId, pid), s?.name || defaultName('engine'), e, s ? s.enabled : true));
     }
@@ -457,11 +506,11 @@ export async function engineFrame(base, printerId, timeoutMs = ENGINE_FRAME_TIME
 /**
  * One JPEG from a camera in the list (an entry with its _source), or null; records its health either way. A
  * printer's own Bambu Lab camera comes from the engine first, which reaches it however it can (RTSP, the port
- * 6000 preview, the cloud camera), then from go2rtc; every other camera from go2rtc. So the panel's Online and
- * the picture in the live view come from the same place.
+ * 6000 preview, the cloud camera), then from go2rtc; so does the engine's camera when go2rtc cannot pull it. Every
+ * other camera comes from go2rtc. So the panel's Online and the picture in the live view come from the same place.
  */
 export async function cameraFrame(cam, base, timeoutMs = FRAME_TIMEOUT_MS) {
-  const fromEngine = cam.kind === 'builtin' && cam.vendor === 'bambu' && base;
+  const fromEngine = base && ((cam.kind === 'builtin' && cam.vendor === 'bambu') || (cam.kind === 'engine' && !cam._source));
   const tries = [];
   if (fromEngine) tries.push(() => engineFrame(base, cam.printer_id));
   if (cam._source) {

@@ -319,3 +319,59 @@ test("a Klipper printer's own camera plays its stream, and the engine's camera o
     pool.query = realQuery; globalThis.fetch = realFetch; delete process.env.OPHQ_ENGINE_URL; c.forgetStreamProbes();
   }
 });
+
+// What the network of a printer answers at the usual webcam path, for a list of one printer.
+async function camerasOfOne(p, answer, saved = []) {
+  const { pool } = await import('../src/db.js');
+  const realQuery = pool.query;
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  pool.query = async () => ({ rows: saved });
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/api/v1/printers/')) return Response.json([p]);
+    if (u.endsWith(`/api/v1/printers/${p.id}`)) return Response.json(p);
+    if (u.endsWith('/server/webcams/list')) return Response.json({ result: { webcams: [] } });
+    asked.push(u);
+    return answer();
+  };
+  process.env.OPHQ_ENGINE_URL = 'http://openprinthq-engine:8000';
+  try {
+    const list = await c.cameraList({ base: 'http://engine', inst: { subdomain: 'single' }, userId: 0 }, { withSource: true });
+    return { list, asked };
+  } finally { pool.query = realQuery; globalThis.fetch = realFetch; delete process.env.OPHQ_ENGINE_URL; }
+}
+
+test('a printer whose webcam is only guessed at lists a camera when one answers there, and none when nothing does', async () => {
+  const none = () => new Response('bad gateway', { status: 502 });   // Mainsail with no webcam service behind it
+  const cam = () => new Response('x', { status: 200, headers: { 'content-type': MJPEG } });
+  const refused = () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }); };
+  const away = () => { throw new TypeError('fetch failed'); };
+  for (const connection_type of ['klipper', 'octoprint']) {
+    const p = { id: 5, name: 'voron01', connection_type, ip_address: '192.0.2.90' };
+    for (const gone of [none, refused]) {
+      c.forgetStreamProbes();
+      assert.deepEqual((await camerasOfOne(p, gone)).list, [], connection_type);
+      assert.deepEqual((await camerasOfOne(p, gone)).asked, [], 'not asked again straight away');
+    }
+    c.forgetStreamProbes();
+    assert.equal((await camerasOfOne(p, cam)).list[0]?.stream_name, 'p5');
+    assert.equal((await camerasOfOne(p, none)).list.length, 1, 'a webcam seen once stays listed when it stops');
+    c.forgetStreamProbes();
+    assert.equal((await camerasOfOne(p, away)).list.length, 1, 'a printer that cannot be reached: not known, so kept');
+    c.forgetStreamProbes();
+    const named = [{ id: 1, printer_id: 5, kind: 'builtin', name: 'Toolhead', enabled: true }];
+    assert.equal((await camerasOfOne(p, none, named)).list[0]?.camera_name, 'Toolhead', 'one named here is kept');
+  }
+  c.forgetStreamProbes();
+});
+
+test('a printer on PrusaLink has no camera until one is set on it; a USB one plays through the engine', async () => {
+  const mk4s = { id: 3, name: 'MK4S', connection_type: 'prusalink', ip_address: '192.0.2.35' };
+  const nothing = () => new Response('', { status: 404 });
+  assert.deepEqual((await camerasOfOne(mk4s, nothing)).list, []);
+  const usb = { ...mk4s, external_camera_enabled: true, external_camera_type: 'usb', external_camera_url: '/dev/video0' };
+  const { list: [cam] } = await camerasOfOne(usb, nothing);
+  assert.deepEqual([cam.kind, cam.stream_name, cam.source, cam._source, cam.live], ['engine', 'p3_ext', 'engine', null, false]);
+  assert.deepEqual((await camerasOfOne({ ...usb, external_camera_enabled: false }, nothing)).list, []);
+});

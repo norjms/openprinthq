@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api.js';
   import { attempt } from '$lib/toast.svelte.js';
+  import CameraTile from '$lib/farm/CameraTile.svelte';
 
   let { alert, ctx, onfixed } = $props();
   const name = ctx.printer;
@@ -73,7 +74,7 @@
         {#if check?.photo}<figure><figcaption class="text-xs muted mb-1">After the last print{check.job_name ? `: ${check.job_name}` : ''}</figcaption>
           <img class="w-full rounded" style="aspect-ratio: 4 / 3; object-fit: cover" src={check.photo} alt={`Plate after the last print on ${name}`} /></figure>{/if}
         <figure><figcaption class="text-xs muted mb-1">The plate now</figcaption>
-          <img class="w-full rounded" style="aspect-ratio: 4 / 3; object-fit: cover" src={`/api/mobile/v1/printers/${enc}/snapshot?t=${tick}`} alt={`Camera on ${name}`} /></figure>
+          <div class="w-full rounded" style="aspect-ratio: 4 / 3; overflow: hidden"><CameraTile name={name} {tick} /></div></figure>
       </div>
       <button class="btn primary" disabled={busy} onclick={clear}>{check ? 'Plate is clear: pass' : 'Plate is clear: set ready'}</button>
       <p class="text-xs muted mt-2">Only when the plate is empty: the next job starts on it.</p>
