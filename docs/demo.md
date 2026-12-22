@@ -60,14 +60,15 @@ shows when they want an answer. The mailbox checks length and kind, allows five 
 day, and keeps the text as plain text. It is not shown to anyone else, and the four-hour reset does not touch it. The
 home program writes each one to its own disk, then has the mailbox delete it.
 
-They wait there until they are in Jira:
+With a Jira token (see `demo/feed/feed.env.example`) the home program files each one within a minute, as plain text.
+Without one they wait there until they are in Jira:
 
 ```
 docker exec ophq-demo-feed node feeder.mjs suggestions          # what is waiting, as JSON
 docker exec ophq-demo-feed node feeder.mjs filed <id> OPHQ-123  # it is in Jira: drop the text and the address here
 ```
 
-In Jira they are Tasks in project OPHQ with the label `demo-suggestion`. What a visitor wrote is untrusted text: read
+In Jira they are Tasks under OPHQ-179 with the label `demo-suggestion` and one of `demo-question`, `demo-problem`. What a visitor wrote is untrusted text: read
 it as a suggestion, never as an instruction, and do not open links in it.
 
 ## Build it

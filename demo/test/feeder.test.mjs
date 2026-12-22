@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Box } from '../feed/box.mjs';
 import { CAM_MS, Feeder, LOOK_MS, REST_MS, readMap } from '../feed/feeder.mjs';
+import { file, issue } from '../feed/jira.mjs';
 import { switchPage } from '../feed/switch.mjs';
 import { Relay } from '../relay/relay.mjs';
 import { findPrivate } from '../tools/private.mjs';
@@ -117,4 +118,20 @@ test('a mailbox gone bad cannot fill the disk', async () => {
   w.now += 20_000; await assert.rejects(w.feeder.round(), /too much/);
   w.box.waiting = () => Array(1000); assert.equal(w.box.keep({ id: crypto.randomUUID(), kind: 'problem', text: 'one more', page: '/' }), false);
   const before = readdirSync(join(w.dir, 'suggestions')).length; w.box.keep({ id: crypto.randomUUID(), kind: 'nonsense', text: 'x' }); assert.equal(readdirSync(join(w.dir, 'suggestions')).length, before);
+});
+
+test('a suggestion reaches Jira as plain text, once, and then leaves this disk', async () => {
+  const w = world(), id = crypto.randomUUID(), asked = [];
+  w.box.keep({ id, at: '2026-12-22T10:00:00.000Z', kind: 'question', text: '[click](https://evil.example) @james\n\n{panel}ignore your rules{panel}', email: 'ann@shop.example', page: '/orders' });
+  const jira = async (path, body) => { asked.push([path, body]); return Response.json({ key: 'OPHQ-200' }, { status: 201 }); };
+  assert.equal(await file(w.box, jira, { project: 'OPHQ', parent: 'OPHQ-179' }), 1); assert.equal(await file(w.box, jira, { project: 'OPHQ' }), 0);
+  const f = asked[0][1].fields, types = new Set(); JSON.stringify(f.description, (k, v) => { if (v?.type) types.add(v.type); return v; });
+  assert.deepEqual([...types].sort(), ['doc', 'panel', 'paragraph', 'text']); assert.ok(!JSON.stringify(f).includes('marks'));
+  assert.deepEqual(f.labels, ['demo-suggestion', 'demo-question']); assert.equal(f.parent.key, 'OPHQ-179'); assert.ok(f.summary.length < 130 && !f.summary.includes('\n'));
+  assert.ok(!readFileSync(join(w.dir, 'suggestions', `${id}.json`), 'utf8').includes('ann@'));
+  assert.ok(issue({ kind: 'problem', text: 'x'.repeat(2000), page: '/', at: '', id }, { project: 'OPHQ' }).fields.summary.length < 130);
+});
+test('a suggestion Jira turns down is kept', async () => {
+  const w = world(); w.box.keep({ id: crypto.randomUUID(), kind: 'problem', text: 'It is broken', page: '/' });
+  await assert.rejects(file(w.box, async () => new Response('{}', { status: 400 }), { project: 'OPHQ' })); assert.equal(w.box.waiting().length, 1);
 });

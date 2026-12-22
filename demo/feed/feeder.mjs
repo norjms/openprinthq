@@ -6,11 +6,14 @@
 //   PRINTERS        H2D=1,MK4S=2,...  the farm's name for a printer = its number in the demo; no other is ever sent
 //   DATA_DIR        /data             PORT  8790, the camera switch, for the home network only
 //   SWITCH_HOSTS    names the switch page may be opened by, besides an IP address or localhost
+//   JIRA_URL        with JIRA_EMAIL, JIRA_TOKEN_FILE, JIRA_PROJECT and JIRA_PARENT: suggestions are filed there. Without
+//                   these they wait here (node feeder.mjs suggestions)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { BUSY, bareJpeg, cleanSpool, cleanStats, cleanStatus } from './clean.mjs';
 import { Box } from './box.mjs';
+import { file } from './jira.mjs';
 import { switchPage } from './switch.mjs';
 
 const E = '/api/engine/api/v1';
@@ -36,8 +39,8 @@ async function limited(r, max) {
 
 export class Feeder {
   /** farm(path) -> Response; relay(path, body) -> Response; box: suggestions and the switch; shrink: {frame(buf), picture(buf)} -> Buffer or null */
-  constructor({ farm, relay, box, shrink, printers, clock = Date.now, log = console.log }) {
-    Object.assign(this, { farm, relay, box, shrink, map: printers, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), turns: 0, hidden: true, trouble: null });
+  constructor({ farm, relay, box, shrink, printers, jira = null, clock = Date.now, log = console.log }) {
+    Object.assign(this, { farm, relay, box, shrink, map: printers, jira, filing: 0, clock, log, watched: false, spools: [], spoolsAt: 0, stats: null, statsAt: 0, list: [], listAt: 0, covers: new Map(), frames: new Map(), framesAt: 0, have: new Set(), turns: 0, hidden: true, trouble: null });
   }
   async json(path) { const r = await this.farm(path); if (!r.ok) throw new Error(`the farm answered ${r.status} to ${path.split('?')[0]}`); return r.json(); }
 
@@ -89,6 +92,7 @@ export class Feeder {
     const a = JSON.parse(await limited(r, 20_000));
     this.watched = a.watched === true; this.have = new Set(Array.isArray(a.have) ? a.have.map(String) : []);
     if (a.held > 0) await this.collect();
+    if (this.jira && now - this.filing > 60_000) { this.filing = now; await this.jira(this.box).catch((e) => this.note(e)); }
     this.trouble = null;
     return this.watched ? LOOK_MS : REST_MS;
   }
@@ -145,6 +149,12 @@ export class Feeder {
   }
 }
 
+function jiraFrom(env, token) {
+  const base = env.JIRA_URL.replace(/\/$/, ''), authorization = 'Basic ' + Buffer.from(`${env.JIRA_EMAIL}:${token}`).toString('base64');
+  const post = (path, body) => fetch(base + path, { method: 'POST', headers: { authorization, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(15_000) });
+  return (box) => file(box, post, { project: env.JIRA_PROJECT || 'OPHQ', parent: env.JIRA_PARENT });
+}
+
 /** Shrunk and drawn again from its pixels, so nothing but the picture is left. 720 wide on purpose: the makers' small
  *  code stickers inside a printer can no longer be read from it. */
 export async function shrinker() {
@@ -165,7 +175,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const f = new Feeder({
     farm: (path) => fetch(farmUrl + path, { headers: { authorization: `Bearer ${farmKey}` }, redirect: 'error', signal: AbortSignal.timeout(path.includes('/cover') ? 60_000 : 12_000) }),
     relay: (path, body) => fetch(relayUrl + path, { method: 'POST', headers: { authorization: `Bearer ${relayKey}`, 'content-type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20_000) }),
-    box, shrink: await shrinker(), printers: readMap(env.PRINTERS)
+    box, shrink: await shrinker(), printers: readMap(env.PRINTERS),
+    jira: env.JIRA_URL && env.JIRA_TOKEN_FILE ? jiraFrom(env, secret(env.JIRA_TOKEN_FILE)) : null
   });
   f.hidden = false;                                        // first of all, the mailbox gets to know how the switch stands
   switchPage(f, box, (env.SWITCH_HOSTS || '').split(',')).listen(Number(env.PORT || 8790), () => console.log('The camera switch is up.'));
