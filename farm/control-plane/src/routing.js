@@ -308,8 +308,10 @@ export async function reconcileSmartPlugs(userId, connectorId, base) {
   return n;
 }
 
-// Addresses made before the pass carried the gateway secret itself, and no longer work: they are made again.
-export const oldRelayAddress = (url) => /\/api\/internal\/camera-relay\/.*[?&]gw=/.test(url || '');
+// Addresses made before the pass carried the gateway secret itself, and no longer work. Nor does a pass from before the
+// installer gave the farm a new gateway secret. Both are made again.
+export const oldRelayAddress = (url, userId, printerId) => /\/api\/internal\/camera-relay\//.test(url || '')
+  && !String(url).endsWith(`?pass=${framePass(userId, printerId)}`);
 
 onConnectorOnline(async (connectorId, userId) => {
   let rows = [];
@@ -323,7 +325,7 @@ onConnectorOnline(async (connectorId, userId) => {
     if (r.connector_id !== connectorId || !r.direct_host) continue;
     let printer = null;
     try { printer = await eng(base, `/api/v1/printers/${r.printer_id}`); } catch { continue; }
-    if (!printer || (printer.external_camera_enabled && !oldRelayAddress(printer.external_camera_url))) continue;
+    if (!printer || (printer.external_camera_enabled && !oldRelayAddress(printer.external_camera_url, userId, r.printer_id))) continue;
     try {
       await setupCameraRelay(userId, r.printer_id, printer, r.direct_host, connectorId, base);
       // setupCameraRelay returns normally when the connector refuses, so don't

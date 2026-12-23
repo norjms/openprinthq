@@ -2,6 +2,11 @@
 <html lang="en" data-theme="glass-dark">
   <head>
     <meta charset="utf-8" />
+    <!-- One sign-in (the hub's docs/sign-in.md): under the hub's name, the hub's session guard comes first. It
+         empties this page the moment the sign-in is over. A farm on its own address has none. -->
+    <script>
+      if (location.pathname.indexOf('/apps/') === 0) document.write('<script src="/session-guard.js"><\/script>');
+    </script>
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" id="ophq-favicon" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#172028" />

@@ -23,6 +23,8 @@
   // Top-level settings tab (General account/instance settings vs Look & Feel).
   let tab = $state('general');
 
+  // Under the hub's name, signing out is the hub's: one sign-out for everything.
+  const signOut = basePath.startsWith('/apps/') ? '/auth/logout' : basePath + '/logout';
   let me = $state(null);
   const isOwner = $derived(!!me?.isOwner);
   let inst = $state(null);
@@ -208,7 +210,7 @@ scrape_configs:
       <div><span>name</span>{me?.displayName ?? ''}</div>
       <div><span>auth</span>Authentik SSO</div>
     </div>
-    <a href="{basePath}/logout" class="btn btn-ghost btn-sm">Sign out</a>
+    <a href={signOut} class="btn btn-ghost btn-sm" data-sveltekit-reload>Sign out</a>
   </div>
 
   <div class="card card-pad">

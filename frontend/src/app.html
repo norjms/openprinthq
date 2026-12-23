@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" />
+    <!-- One sign-in: this page empties itself the moment the sign-in is over (docs/sign-in.md). -->
+    <script src="/session-guard.js"></script>
     <script>
       // Paint in the person's look before anything renders: glass-dark is the only theme; reduce transparency
       // follows the device unless they chose on or off (lib/theme.svelte.js keeps these in step).

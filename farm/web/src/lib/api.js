@@ -4,7 +4,7 @@
 // and, once provisioned, to the user's own engine instance.
 
 import { base as basePath } from '$app/paths';
-import { probeSession, isSessionExpired, authExpiredError, sessionExpired } from './session.js';
+import { probeSession, isSessionExpired, authExpiredError, signedOut } from './session.js';
 import { printCoverPath } from './printPicture.js';
 import { learnRights } from './rights.js';
 
@@ -36,7 +36,7 @@ async function req(path, opts = {}) {
     if (await probeSession()) throw authExpiredError();
     throw e;
   }
-  if (res.status === 401 && path === '/me') sessionExpired.set(true);
+  if (res.status === 401 && path === '/me') signedOut();
   if (!res.ok) {
     let detail;
     try { detail = await res.json(); } catch { detail = null; }
@@ -50,6 +50,8 @@ async function req(path, opts = {}) {
     else if (Array.isArray(d)) msg = d.map((x) => x?.msg || (typeof x === 'string' ? x : '')).filter(Boolean).join('; ');
     else if (d && typeof d === 'object') msg = d.message || d.detail || d.msg;
     msg = msg || (typeof detail?.error === 'string' ? detail.error : '') || res.statusText || 'request failed';
+    // A step that hands out access needs the password typed in the last minutes: the hub's guard asks for it.
+    if (res.status === 403 && res.headers.get('sign-in-again') === '1') window.ophqSession?.ask(msg);
     throw Object.assign(new Error(msg), { status: res.status, detail });
   }
   const ct = res.headers.get('content-type') || '';

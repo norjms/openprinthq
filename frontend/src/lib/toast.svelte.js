@@ -7,5 +7,5 @@ export function toast(message, kind = 'ok', ms = 3500) {
 }
 export async function attempt(fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
-  catch (e) { toast(e.message || String(e), 'bad', 7000); throw e; }
+  catch (e) { if (!e?.again) toast(e.message || String(e), 'bad', 7000); throw e; }
 }

@@ -30,6 +30,7 @@ from ..auth import Principal, current, new_api_key
 from ..clients.base import ApiError
 from ..config import settings
 from ..db import get_db
+from ..services import signin
 from ..jobs import enqueue, event
 from ..models import ApiKey, Job, Model
 from .. import sources as srcs
@@ -274,7 +275,8 @@ def keys(db: Session = Depends(get_db), p: Principal = Depends(current)):
 
 
 @router.post("/keys")
-def make_key(body: KeyIn, db: Session = Depends(get_db), p: Principal = Depends(current)):
+def make_key(body: KeyIn, db: Session = Depends(get_db), p: Principal = Depends(current),
+             _: None = Depends(signin.recent("connect the browser add-on"))):
     from ..models import now
     _signed_in(p)
     if body.expires_in_days is not None and not 1 <= body.expires_in_days <= 3650:

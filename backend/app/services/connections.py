@@ -6,7 +6,7 @@ import json
 import threading
 import time
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -78,9 +78,52 @@ class NotConnected(RuntimeError):
         self.kind = kind
 
 
-def _fernet() -> Fernet:
-    raw = settings().connection_key or ("hub-connections:" + settings().session_secret)
+def _box(raw: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(raw.encode()).digest()))
+
+
+def _fernet() -> MultiFernet:
+    """Locks with the key in use; opens what the key before it (HUB_CONNECTION_KEY_OLD) locked too."""
+    old = settings().connection_key_old
+    return MultiFernet([_box(_key()), *([_box(old)] if old and old != _key() else [])])
+
+
+def _key() -> str:
+    return settings().connection_key or ("hub-connections:" + settings().session_secret)
+
+
+def renew_keys(c) -> int:
+    """At start, with HUB_CONNECTION_KEY_OLD set: everything locked with the old key is locked with the new one, so
+    the old key opens nothing any more. c is a database connection, inside the schema transaction."""
+    if not settings().connection_key_old:
+        return 0
+    from sqlalchemy import text
+    from .stores import ETSY_TOKENS
+    new, both, done = _box(_key()), _fernet(), 0
+
+    def renewed(tok):
+        try:
+            new.decrypt(tok.encode())
+            return None                                      # it is the new key's already
+        except InvalidToken:
+            pass
+        try:
+            return both.rotate(tok.encode()).decode()
+        except InvalidToken:
+            return None                                      # neither key's: left as it is
+    for rid, tok in c.execute(text("SELECT id, secrets_enc FROM connection WHERE secrets_enc IS NOT NULL")).all():
+        t = renewed(tok)
+        if t:
+            c.execute(text("UPDATE connection SET secrets_enc = :t WHERE id = :id"), {"t": t, "id": rid})
+            done += 1
+    cast = "CAST(:t AS JSON)" if c.dialect.name == "postgresql" else ":t"
+    for rid, val in c.execute(text("SELECT id, value FROM setting WHERE key = :k"), {"k": ETSY_TOKENS}).all():
+        tok = json.loads(val) if isinstance(val, str) and val.startswith('"') else val
+        t = renewed(tok) if isinstance(tok, str) else None
+        if t:
+            c.execute(text(f"UPDATE setting SET value = {cast} WHERE id = :id"), {"t": json.dumps(t), "id": rid})
+            done += 1
+    return done
 
 
 def encrypt(d: dict) -> str:

@@ -130,6 +130,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (26, "ALTER TABLE installation ADD COLUMN IF NOT EXISTS release_train varchar(12), "
          "ADD COLUMN IF NOT EXISTS auto_update boolean, ADD COLUMN IF NOT EXISTS update_request json, "
          "ADD COLUMN IF NOT EXISTS update_status json, ADD COLUMN IF NOT EXISTS update_status_at timestamptz"),
+    (27, "ALTER TABLE hub_user ADD COLUMN IF NOT EXISTS signed_out_at timestamptz"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001
@@ -313,6 +314,8 @@ def init_db():
             c.execute(text("INSERT INTO schema_version (v) VALUES (:v)"), {"v": STORES_MIGRATION})
         if moving:
             move_farm_data(c)
+        from .services.connections import renew_keys
+        renew_keys(c)
         from .services.teams import bootstrap
         bootstrap(c, fresh)
         from .services import error_texts

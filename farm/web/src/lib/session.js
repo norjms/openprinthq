@@ -22,6 +22,13 @@ export const sessionExpired = writable(false);
 
 let probing = null;
 
+/** The sign-in is over. Under the hub's name its session guard empties the page and goes to sign in; a farm on an
+ *  address of its own says so and offers it. */
+export function signedOut() {
+  if (window.ophqSession) window.ophqSession.over();
+  sessionExpired.set(true);
+}
+
 /** True when the gateway is redirecting /api to sign-in. */
 export function probeSession() {
   if (probing) return probing;
@@ -29,7 +36,7 @@ export function probeSession() {
     try {
       const r = await fetch(basePath + '/api/me', { credentials: 'include', redirect: 'manual', cache: 'no-store' });
       const expired = r.type === 'opaqueredirect' || r.status === 401;
-      if (expired) sessionExpired.set(true);
+      if (expired) signedOut();
       return expired;
     } catch {
       return false; // genuinely offline or the gateway is down: not an auth problem

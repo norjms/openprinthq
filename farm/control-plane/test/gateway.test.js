@@ -83,3 +83,12 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.ok(!/[?&](gw|pass)=/.test(logs.get(open)));
   });
 });
+
+test('a camera address from before, or from an earlier gateway secret, is made again; the present one and others stay', async () => {
+  const { oldRelayAddress } = await import('../src/routing.js');
+  const at = (q) => `http://control-plane:3000/api/internal/camera-relay/1/2/frame?${q}`;
+  assert.ok(oldRelayAddress(at('gw=something'), 1, 2));
+  assert.ok(oldRelayAddress(at('pass=' + framePass(1, 2, 'an earlier secret')), 1, 2));
+  assert.ok(!oldRelayAddress(at('pass=' + framePass(1, 2)), 1, 2));
+  assert.ok(!oldRelayAddress('http://camera.lan/snapshot.jpg', 1, 2) && !oldRelayAddress(null, 1, 2));
+});
