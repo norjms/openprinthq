@@ -32,6 +32,11 @@ OrcaSlicer — https://github.com/SoftFever/OrcaSlicer
   official release, or a modified build from James Norman's fork
   (https://github.com/norjms/OrcaSlicer, AGPL-3.0) whose source is that fork at
   the release's tag.
+  These files in this repository are made from OrcaSlicer's source and profiles, and are AGPL-3.0 like it:
+    • farm/db/control-framework/ (ctl_framework.sql, ctl_framework.sqlite.sql, orca_models.csv): its printer
+      models, and the commands each kind of printer takes. The OpenPrintHQ installer carries a copy.
+    • farm/control-plane/src/data/slicer_compat.json: which of its presets fit which printer.
+    • farm/web/static/printers/*.png: its printer cover pictures.
 orca-slicer-api — https://github.com/maziggy/orca-slicer-api
   Copyright (C) AFKFelix, maziggy and contributors. Licensed AGPL-3.0. HTTP
   wrapper used to run OrcaSlicer as a sidecar service, built by slicer/Dockerfile.
@@ -126,3 +131,11 @@ archive:
   • engine/requirements.txt  and  engine/frontend/package.json
 Each dependency's own license text is distributed with that dependency
 (node_modules / site-packages) when the software is built.
+
+
+PRINTER ERROR TEXTS
+-------------------
+Bambu Lab: backend/app/data/printer_errors/bambu.tsv holds the texts Bambu Lab
+  publishes for its printers' error codes, read from its public service by
+  tools/build_printer_errors.py. The texts are Bambu Lab's; no ownership of them
+  is claimed. The other lists in that folder are our own wording.

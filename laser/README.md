@@ -55,7 +55,8 @@ Those files are other people's designs and are not in this repository: point `LC
 
 The templates in `src/templates/` were built from such projects with `tools/extract_templates.py`. They hold the
 vendor software's machine presets and default settings, with no model geometry and nothing about the machine or
-account that saved them.
+account that saved them. Those presets and settings are the vendors' (Bambu Lab, xTool, Creality Falcon); they are
+here so that a converted file opens in the vendor's software, and no ownership of them is claimed.
 
 ## Running it
 

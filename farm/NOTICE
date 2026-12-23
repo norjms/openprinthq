@@ -38,9 +38,10 @@ keeping with AGPL-3.0 section 5 (notices) and section 7 (attribution).
    and upstream's own source remains available from the project above.
    OpenPrintHQ is not affiliated with or endorsed by GyroidVault.
 
-
-3. OrcaSlicer  —  https://github.com/SoftFever/OrcaSlicer  (AGPL-3.0 / GPL-3.0)
-   Used as the built-in slicing engine.
+4. OrcaSlicer  —  https://github.com/SoftFever/OrcaSlicer  (AGPL-3.0 / GPL-3.0)
+   Used as the built-in slicing engine. The printer models, printer commands,
+   preset lists and printer pictures in this directory are made from its source
+   and profiles: ATTRIBUTIONS.txt names the files.
 
 The names "Bambuddy", "SimplyPrint", "Bambu Lab", "Creality", "Prusa",
 "Snapmaker", "Voron" and "OrcaSlicer" are trademarks of their respective owners
