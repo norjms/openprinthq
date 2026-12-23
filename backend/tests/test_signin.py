@@ -250,6 +250,76 @@ def test_going_to_sign_in_comes_back_to_the_same_page(service):
     assert r.headers["location"] == "/auth/login?next=%2Fdevices%3Fadd%3Dphone%26x%3D1"
 
 
+@pytest.fixture()
+def openid(service, monkeypatch):
+    """The sign-in service's OpenID Connect side: it takes a state it was given, and says who signed in."""
+    from authlib.integrations.base_client import OAuthError
+    from fastapi.responses import RedirectResponse
+    from app import auth
+
+    class Client:
+        who, asked = "", {}
+
+        async def authorize_redirect(self, request, redirect_uri, **kw):
+            self.asked = kw
+            request.session["_state"] = kw["state"]          # one at a time, as authlib keeps them
+            return RedirectResponse(f"{HUB}/authelia/?state={kw['state']}")
+
+        async def authorize_access_token(self, request):
+            if request.session.pop("_state", None) != request.query_params["state"]:
+                raise OAuthError("mismatching_state")
+            return {"userinfo": {"sub": f"signin-{self.who}", "email": f"{self.who}@hub.test",
+                                 "preferred_username": self.who, "groups": ["hub-users"]}}
+    c = Client()
+    monkeypatch.setattr(auth, "_client", lambda: c)
+    monkeypatch.setattr(auth, "allowed_groups", lambda: set())
+    return c
+
+
+def test_each_tab_comes_back_to_its_own_page(service, openid):
+    openid.who = f"tabs{time.monotonic_ns()}"
+    person(openid.who)
+    c = client()
+    c.cookies.set("artisanhub_session", "cookie-t")
+    states = []
+    for page in ("/orders?x=1", "/devices#phone"):
+        c.get("/auth/login", params={"next": page})
+        states.append(openid.asked["state"])
+    service.sign_in("cookie-t", openid.who)
+    # The newest one's sign-in is the one the cookie holds; the other tab finds it is signed in already.
+    assert c.get("/auth/callback", params={"state": states[1]}).headers["location"] == "/devices#phone"
+    assert c.get("/api/me").status_code == 200
+    assert c.get("/auth/callback", params={"state": states[0]}).headers["location"] == "/orders?x=1"
+
+
+def test_a_sign_in_that_cannot_finish_is_tried_once_more_and_then_says_so(service, openid):
+    c = client()
+    c.get("/auth/login", params={"next": "/orders"})
+    state = openid.asked["state"]
+    c.get("/auth/login")
+    r = c.get("/auth/callback", params={"state": state})
+    assert r.headers["location"] == "/auth/login?retry=1&next=%2Forders"
+    c.get(r.headers["location"])
+    state = openid.asked["state"]
+    c.cookies.clear()
+    assert c.get("/auth/callback", params={"state": state}).status_code == 400
+
+
+@pytest.mark.parametrize("bad", ["//evil.test", "/\\evil.test", "https://evil.test", "/\t/evil.test", "/auth/logout", ""])
+def test_signing_in_never_leads_off_the_hub(service, openid, bad):
+    from app import auth
+    c = client()
+    c.get("/auth/login", params={"next": bad})
+    assert auth._state_page(openid.asked["state"])[0] == "/"
+
+
+def test_a_sensitive_step_asks_for_the_password(service, openid):
+    client().get("/auth/login", params={"next": "/devices", "again": 1})
+    assert openid.asked["prompt"] == "login"
+    client().get("/auth/login", params={"next": "/devices"})
+    assert "prompt" not in openid.asked
+
+
 def test_every_route_with_anything_in_it_needs_someone(service):
     """The routes anyone may call, one by one. A new one fails here until it is looked at and added."""
     from app.main import app

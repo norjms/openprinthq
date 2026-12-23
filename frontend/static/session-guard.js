@@ -1,0 +1,203 @@
+/* One sign-in, in the browser (docs/sign-in.md). Every page of OpenPrintHQ loads this first: the hub, the farm, the
+   model library, Laser Crafting and the installer. The server decides who is signed in; this makes a page that is
+   already open agree with it.
+
+   - The page asks GET /auth/session how long the sign-in lasts. Asking does not make it last longer.
+   - When someone moves, types or taps, it says so (POST /auth/activity), and only then the idle time starts over.
+   - When the sign-in is over, the page empties itself at once, drops what it kept about printers and people, tells
+     the other tabs, and goes to sign in, which comes back to this page.
+   - A page shown again from the browser's memory (Back) stays hidden until the server says it may be seen.
+
+   window.ophqSession: check() asks now, over() is for a page that was told 401, again(what) goes to type the password
+   again for a sensitive step. */
+(function () {
+  'use strict';
+  if (window.ophqSession) return;
+  var parentHas = false;
+  try { parentHas = window.parent !== window && !!window.parent.ophqSession; } catch (e) { /* another site's */ }
+  if (parentHas) { window.ophqSession = window.parent.ophqSession; return; }   // a frame: the page around it does this
+
+  var EVERY = 30000, RENEW = 60000, WARN = 120;
+  // Pages for people who are not signed in.
+  var OPEN = /^\/(invite\/|setup$|pair|account\/password|get-app|authelia)/.test(location.pathname);
+  var html = document.documentElement;
+  var known = null;            // the last answer: { who, idleAt, endsAt } in this computer's own time
+  var done = false, asking = null, asked = 0, renewed = 0, moved = false, timer = null, bar = null;
+  var waitingOut = false;      // another tab is signing out
+  var nobodyHere = false;      // no hub answers on this address (the public demo, a page on its own): do nothing
+
+  // What pages keep in the browser about printers, pictures and rights. Choices of how things look stay.
+  var KEPT = /^(ahub_cam_|ophq_cam_(?!choice)|ophq_online_|ophq_relocate_at_|ophq-rights)/;
+  function forget() {
+    [window.localStorage, window.sessionStorage].forEach(function (s) {
+      try {
+        for (var i = s.length - 1; i >= 0; i--) if (KEPT.test(s.key(i))) s.removeItem(s.key(i));
+      } catch (e) { /* storage off */ }
+    });
+  }
+
+  var channel = null;
+  try { channel = new BroadcastChannel('ophq-session'); } catch (e) { /* an old browser: each tab asks for itself */ }
+  function tell(m) { try { if (channel) channel.postMessage(m); } catch (e) { /* closed */ } }
+
+  function hide() { if (!OPEN) html.style.setProperty('visibility', 'hidden', 'important'); }
+  function show() { if (!done) html.style.removeProperty('visibility'); }
+  function here() { return location.pathname + location.search + location.hash; }
+
+  // A page with unsaved changes asks before it is left. Not now: there is nobody to ask.
+  window.addEventListener('beforeunload', function (e) { if (done) e.stopImmediatePropagation(); }, true);
+
+  function over() {
+    if (done) return;
+    if (OPEN) { known = null; clearTimeout(timer); show(); return; }
+    done = true;
+    clearTimeout(timer);
+    hide();
+    forget();
+    tell({ over: true });
+    window.onbeforeunload = null;
+    try { window.stop(); } catch (e) { /* */ }
+    // Frames and players let go of their connections with their elements.
+    var media = document.querySelectorAll('iframe,video,img');
+    for (var i = 0; i < media.length; i++) { try { media[i].removeAttribute('src'); media[i].srcObject = null; } catch (e) { /* */ } }
+    if (document.body) document.body.textContent = '';
+    document.title = 'OpenPrintHQ';
+    if (window.opener && /[?&]window=1/.test(location.search)) { try { window.close(); } catch (e) { /* */ } }
+    location.replace('/auth/login?next=' + encodeURIComponent(here()));
+  }
+
+  function take(d, at) {
+    if (!d.signed_in) { over(); return; }
+    if (known && known.who !== d.who) { known = null; tell({ who: d.who }); location.reload(); return; }
+    known = { who: d.who, idleAt: d.idle_in == null ? null : at + d.idle_in * 1000,
+              endsAt: d.ends_in == null ? null : at + d.ends_in * 1000 };
+    if (!waitingOut) show();
+    plan();
+  }
+
+  function call(method, path) {
+    if (done || nobodyHere) return Promise.resolve();
+    if (asking) return asking;
+    var at = Date.now();
+    asked = at;
+    asking = fetch(path, { method: method, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        // Not answering (503, a proxy's error page) is not signed out: ask again soon.
+        if (r.status >= 500) return null;
+        if (!r.ok || (r.headers.get('content-type') || '').indexOf('json') < 0) { nobodyHere = !known; return null; }
+        return r.json().then(function (d) { nobodyHere = typeof d.signed_in !== 'boolean'; return nobodyHere ? null : d; });
+      })
+      .then(function (d) { asking = null; if (d) { tell({ state: d, at: at }); take(d, at); } else plan(); })
+      .catch(function () { asking = null; plan(); });
+    return asking;
+  }
+  function check() { return call('GET', '/auth/session'); }
+  function renew() { moved = false; renewed = Date.now(); return call('POST', '/auth/activity'); }
+
+  function endAt() {
+    if (!known) return null;
+    return Math.min(known.idleAt == null ? Infinity : known.idleAt, known.endsAt == null ? Infinity : known.endsAt);
+  }
+
+  // Asks every so often, and right when the sign-in should end.
+  function plan() {
+    clearTimeout(timer);
+    if (done || nobodyHere || (OPEN && !known)) return;
+    var left = known ? endAt() - Date.now() : EVERY;
+    warn();
+    timer = setTimeout(tick, Math.max(500, Math.min(waitingOut ? 1000 : EVERY, left > 0 ? left + 250 : 2000)));
+  }
+  function tick() {
+    if (known && Date.now() >= endAt()) hide();                // over by this computer's clock: ask, and show nothing
+    if (moved && Date.now() - renewed >= RENEW) return renew();
+    if (Date.now() - asked < EVERY - 5000 && known && Date.now() < endAt() && !waitingOut) return plan();
+    check();
+  }
+
+  function warn() {
+    if (!known) return;
+    var idle = known.idleAt == null ? Infinity : (known.idleAt - Date.now()) / 1000;
+    var ends = known.endsAt == null ? Infinity : (known.endsAt - Date.now()) / 1000;
+    var text = ends <= WARN * 2.5 ? 'Your sign-in ends in a few minutes. Save your work, then '
+      : idle <= WARN && document.visibilityState === 'visible' ? 'Nothing has happened here for a while, so you will be signed out soon. Move the mouse or press a key to stay.' : '';
+    if (!text) { if (bar) { bar.remove(); bar = null; } return; }
+    if (!document.body) return;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;max-width:min(560px,92vw);' +
+        'padding:12px 18px;border-radius:12px;background:#22303a;color:#e8eef2;border:1px solid rgba(255,255,255,.18);' +
+        'box-shadow:0 10px 30px rgba(0,0,0,.45);font:14px/1.45 system-ui,sans-serif';
+      document.body.appendChild(bar);
+    }
+    bar.textContent = text;
+    if (ends <= WARN * 2.5) {
+      var a = document.createElement('a');
+      a.href = '#';
+      a.textContent = 'sign in again.';
+      a.style.cssText = 'color:inherit;text-decoration:underline';
+      a.onclick = function (e) { e.preventDefault(); again(); };
+      bar.appendChild(a);
+    }
+  }
+
+  function again(next) { location.href = '/auth/login?again=1&next=' + encodeURIComponent(next || here()); }
+
+  // Someone is there: the mouse, a key or a finger, on this page or in a frame of ours, such as a desktop app.
+  function someone(e) {
+    if (done || (e && e.isTrusted === false)) return;
+    if (known && Date.now() >= endAt()) { hide(); check(); return; }      // too late: the server decides
+    moved = true;
+    var idle = known && known.idleAt != null ? known.idleAt - Date.now() : Infinity;
+    if (known && Date.now() - renewed >= (idle < WARN * 1000 ? 5000 : RENEW)) renew();
+  }
+  var INPUT = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+  function listen(w) {
+    try {
+      if (w.__ophqHeard) return;
+      w.__ophqHeard = true;
+      INPUT.forEach(function (n) { w.addEventListener(n, someone, { capture: true, passive: true }); });
+      w.document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') frame(e.target); }, true);
+      var inside = w.document.querySelectorAll('iframe');
+      for (var i = 0; i < inside.length; i++) frame(inside[i]);
+    } catch (e) { /* another site's */ }
+  }
+  function frame(f) { try { if (f.contentWindow) listen(f.contentWindow); } catch (e) { /* another site's */ } }
+  listen(window);
+
+  function back() {
+    if (done) return;
+    if (known && Date.now() >= endAt()) hide();
+    check();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') back(); });
+  window.addEventListener('focus', function () { if (Date.now() - asked > 5000) back(); });
+  window.addEventListener('online', back);
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    if (done) { location.reload(); return; }                    // emptied before: get it from the server again
+    if (!OPEN) { hide(); known = null; check(); }
+  });
+
+  // Sign out was pressed here: the other tabs show nothing from now on, and leave once the server agrees.
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (a && a.origin === location.origin && a.pathname === '/auth/logout' && !e.defaultPrevented) { forget(); tell({ leaving: true }); }
+  }, true);
+  if (channel) channel.onmessage = function (e) {
+    var m = e.data || {};
+    if (done) return;
+    if (m.state) { if (m.at > asked) asked = m.at; take(m.state, m.at); }
+    else if (m.over) check();
+    else if (m.who && known && known.who !== m.who) location.reload();
+    else if (m.leaving && known) {
+      hide();
+      waitingOut = true;
+      check();
+      setTimeout(function () { waitingOut = false; if (!done) { show(); check(); } }, 10000);
+    }
+  };
+
+  window.ophqSession = { check: check, over: function () { return check(); }, again: again };
+  check();
+})();

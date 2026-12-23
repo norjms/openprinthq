@@ -5,11 +5,12 @@ hub. Each person belongs to one or more teams with a role (viewer, member, admin
 team: the X-Hub-Team header (id or slug), else the team chosen in the session, else the last one used.
 Machines use team API keys (Authorization: Bearer ahk_...). MCP clients use OAuth access tokens (aht_..., /mcp only).
 """
+import base64
 import hashlib
 import secrets
 import ssl
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -61,7 +62,11 @@ def allowed_groups() -> set[str]:
 
 
 def safe_next(nxt: str | None) -> str:
-    return nxt if nxt and nxt.startswith("/") and not nxt.startswith("//") else "/"
+    """A page of the hub's own name, else the start. Browsers read a backslash as a slash and drop tabs and line
+    ends, so "/\\elsewhere" would leave the hub."""
+    if not nxt or not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt or any(ord(c) < 32 for c in nxt):
+        return "/"
+    return nxt
 
 
 def _bring_back(nxt: str) -> str:
@@ -69,28 +74,48 @@ def _bring_back(nxt: str) -> str:
 
 
 @router.get("/auth/login")
-async def login(request: Request, next: str = "/", again: int = 0):
+async def login(request: Request, next: str = "/", again: int = 0, retry: int = 0):
     """Go to sign in, and come back to next. again=1 asks for the password even when signed in, for a sensitive step."""
-    request.session["next"] = _bring_back(safe_next(next))
     extra = {"prompt": "login"} if again else {}
-    return await _client().authorize_redirect(request, settings().public_url + "/auth/callback", **extra)
+    # Every open tab goes to sign in at once when the session ends, each with its own page to come back to, while the
+    # cookie holds one sign-in under way. So the page travels in the state, not in the cookie.
+    state = _state(_bring_back(safe_next(next)), retry)
+    return await _client().authorize_redirect(request, settings().public_url + "/auth/callback", state=state, **extra)
+
+
+def _state(nxt: str, retry: int = 0) -> str:
+    page = base64.urlsafe_b64encode(nxt.encode()).decode().rstrip("=") if len(nxt) <= 1000 else ""
+    return f"{secrets.token_urlsafe(24)}.{1 if retry else 0}.{page}"
+
+
+def _state_page(state: str | None) -> tuple[str, bool]:
+    """The page to come back to, and whether this was a second try. Only ever a page of the hub's own name."""
+    try:
+        _, retry, page = (state or "").split(".")
+        nxt = base64.urlsafe_b64decode(page + "=" * (-len(page) % 4)).decode() or "/"
+    except ValueError:
+        return "/", False
+    return _bring_back(safe_next(nxt)), retry == "1"
 
 
 @router.get("/auth/callback")
 async def callback(request: Request):
     from authlib.integrations.base_client import OAuthError
     from starlette.concurrency import run_in_threadpool
+    nxt, retried = _state_page(request.query_params.get("state"))
     try:
         token = await _client().authorize_access_token(request)
-    except OAuthError:                     # opened by hand, a sign-in started long ago, or refused: start again
-        return RedirectResponse("/")
+    except OAuthError:                     # another tab signed in first, or this was started long ago
+        if request.session.get("uid") or not retried:
+            return RedirectResponse(nxt if request.session.get("uid") else f"/auth/login?retry=1&next={quote(nxt, safe='')}")
+        raise HTTPException(400, "Signing in did not work. Check that this browser accepts cookies, then open "
+                                 "OpenPrintHQ again.") from None
     info = token.get("userinfo") or await _client().userinfo(token=token)
     groups = info.get("groups") or []
     allowed = allowed_groups()
     if allowed and not (allowed & set(groups)) and not await run_in_threadpool(_has_invite, info.get("email")):
         raise HTTPException(403, "Your account is not allowed to use OpenPrintHQ yet. Ask a team admin to invite you.")
     user_id = await run_in_threadpool(_login_user, dict(info), list(groups))
-    nxt = _bring_back(safe_next(request.session.get("next")))
     request.session.clear()          # new session on sign-in
     request.session["uid"] = user_id
     signin.started(request.session, info.get("preferred_username"))
@@ -126,6 +151,8 @@ async def session_state(request: Request):
         return signin.unavailable(request)
     if live is None:
         request.session.clear()
+        if settings().dev_auth_bypass:           # a hub without sign-in: there is nothing for the pages to watch
+            return Response('{"signed_in": null}', media_type="application/json")
     return Response(signin.as_json(live), media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
@@ -157,7 +184,6 @@ async def logout(request: Request, next: str = "/"):
     if signin.one_sign_in():
         try:
             await signin.end(cookie)
-            from urllib.parse import quote
             back = s.public_url.rstrip("/") + _bring_back(safe_next(next))
             target = f"{s.oidc_issuer.rstrip('/')}/?rd={quote(back, safe='')}"
         except signin.Unavailable:
