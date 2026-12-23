@@ -136,7 +136,7 @@
       bar.setAttribute('role', 'status');
       bar.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;max-width:min(560px,92vw);' +
         'padding:12px 18px;border-radius:12px;background:#22303a;color:#e8eef2;border:1px solid rgba(255,255,255,.18);' +
-        'box-shadow:0 10px 30px rgba(0,0,0,.45);font:14px/1.45 system-ui,sans-serif';
+        'box-shadow:0 10px 30px rgba(0,0,0,.45);font:14px/1.45 var(--ah-font-sans,Manrope,system-ui,sans-serif)';
       document.body.appendChild(bar);
     }
     bar.textContent = text;
@@ -163,18 +163,18 @@
     var back = el('div', 'position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:20px;background:rgba(8,12,16,.6)');
     back.id = 'ophq-again';
     var box = el('div', 'max-width:460px;width:100%;box-sizing:border-box;padding:24px;border-radius:18px;background:#22303a;color:#e8eef2;' +
-      'border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.55);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif');
+      'border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.55);font:15px/1.5 var(--ah-font-sans,Manrope,system-ui,sans-serif)');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'ophq-again-title');
-    var title = el('h2', 'margin:0 0 8px;font-size:19px;line-height:1.3;font-weight:600;color:inherit', (what || 'Sign in again').replace(/\.$/, ''));
+    var title = el('h2', 'margin:0 0 8px;font:500 19px/1.3 var(--ah-font-display,Sora,system-ui,sans-serif);color:inherit', (what || 'Sign in again').replace(/\.$/, ''));
     title.id = 'ophq-again-title';
     var text = el('p', 'margin:0 0 20px;color:#b9c6cf', 'This gives a person or a device access to OpenPrintHQ, so it needs your password first. ' +
       'You come right back here, and it is not asked again for 10 minutes.');
     var row = el('div', 'display:flex;justify-content:flex-end;gap:10px');
     var button = 'font:inherit;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;';
     var no = el('button', button + 'background:transparent;color:inherit;border:1px solid rgba(255,255,255,.28)', 'Not now');
-    var yes = el('button', button + 'background:#9be28f;color:#10212a;border:1px solid transparent', 'Sign in again');
+    var yes = el('button', button + 'background:var(--ah-accent,#8fd3ff);color:var(--ah-on-accent,#1d2a34);border:1px solid transparent', 'Sign in again');
     no.type = yes.type = 'button';
     function close() { back.remove(); try { if (before) before.focus(); } catch (e) { /* gone */ } }
     no.onclick = close;
