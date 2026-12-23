@@ -1,0 +1,101 @@
+# Dependabot: pull requests that raise what this repository depends on.
+# A security fix is offered as soon as it is out. Everything else comes on Mondays, small updates together in one pull
+# request for each kind, a week after its release, so a bad release is found out before it gets here.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/frontend"
+      - "/farm/web"
+      - "/farm/control-plane"
+      - "/farm/e2e"
+      - "/ui"
+      - "/laser"
+      - "/demo"
+      - "/demo/feed"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      updates:
+        applies-to: version-updates
+        patterns: ["*"]
+    ignore:  # a bigger step is taken by hand
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      updates:
+        applies-to: version-updates
+        patterns: ["*"]
+    ignore:  # a bigger step is taken by hand
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directories:
+      - "/"
+      - "/farm/control-plane"
+      - "/farm/web"
+      - "/farm/infra/router"
+      - "/farm/slicer"
+      - "/laser"
+      - "/demo"
+      - "/demo/feed"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      updates:
+        applies-to: version-updates
+        patterns: ["*"]
+    ignore:  # a bigger step is taken by hand
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      updates:
+        applies-to: version-updates
+        patterns: ["*"]
