@@ -1,7 +1,7 @@
 // Opens every page of a built demo and says what it could not answer: a page added to the hub or the farm asks for
 // something the recording does not have yet. node tools/walk.mjs <dist>     exits 1 when a page breaks, prints a
 // warning for a missing answer (a line GitHub shows on the run). SPDX-License-Identifier: AGPL-3.0-or-later
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve } from '../serve.mjs';
 import { launch } from './chrome.mjs';
@@ -42,6 +42,18 @@ await Promise.all(Array.from({ length: 6 }, async () => {
     console.log(`laser: ${names.join(', ')}`);
   } catch (e) { wrong(e.message.slice(0, 300)); }
   if (sent.length) wrong(`a visitor's file made these requests: ${sent.slice(0, 5).join(', ')}`);
+}
+// Someone who was here before a new version: their browser still has the older worker, whose data is gone.
+{
+  const file = join(process.argv[2], 'sw.js'), now = readFileSync(file, 'utf8'), ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const visit = async () => { const p = await ctx.newPage(); await p.goto(url + '/find', { waitUntil: 'domcontentloaded' }); await p.waitForSelector('h1', { timeout: 15000 }).catch(() => {}); const t = (await p.locator('h1').allInnerTexts())[0]; await p.close(); return t; };
+  try {
+    writeFileSync(file, now.replace(/const BUILD = '\w+'/, "const BUILD = 'gone'"));
+    const before = await visit(); writeFileSync(file, now); const after = await visit();
+    console.log(`a returning visitor: ${before}, then ${after}`);
+    if (before === after || after !== 'Find models') { broken += 1; console.log(`::error::a returning visitor sees "${after}" after an update`); }
+  } finally { writeFileSync(file, now); }
+  await ctx.close();
 }
 await browser.close(); server.close();
 for (const [u, p] of missing) console.log(`::warning::${p}: the recording has no answer for ${u}. Record the example shop again (docs/demo.md).`);

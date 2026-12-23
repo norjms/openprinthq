@@ -2,7 +2,7 @@
   import '../app.css';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { AppShell, Sidebar, Icon } from 'openprinthq-ui';
   import { api } from '$lib/api.js';
   import { toasts } from '$lib/toast.svelte.js';
@@ -36,6 +36,16 @@
     }))
   })));
   const here = $derived(where(page.url));
+  // A long menu on a low window: the page someone is on shows in it.
+  $effect(() => {
+    void here; void groups;
+    tick().then(() => {
+      const a = document.querySelector('.ah-sidebar__nav a[aria-current="page"]'), box = a?.closest('.ah-sidebar__nav');
+      if (!box || box.scrollHeight <= box.clientHeight) return;
+      const r = a.getBoundingClientRect(), n = box.getBoundingClientRect();
+      if (r.top < n.top || r.bottom > n.bottom) box.scrollTop += r.top - n.top - n.height / 2;
+    });
+  });
   const name = $derived(nav.installation || me?.team?.name || 'OpenPrintHQ');
   const initials = $derived((me?.user?.name || me?.user?.username || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
   // What needs someone's attention, for the bell: the same counts the sidebar badges carry, with where to go.
