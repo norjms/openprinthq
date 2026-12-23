@@ -150,7 +150,10 @@
     }
   }
 
-  function again(next) { location.href = '/auth/login?again=1&next=' + encodeURIComponent(next || here()); }
+  function again(next) {
+    remember(location.pathname);           // Cancel, where the password is asked, comes back here
+    location.href = '/auth/login?again=1&next=' + encodeURIComponent(next || here());
+  }
 
   // "Sign in again to add a phone": the same question in every part of OpenPrintHQ.
   function el(tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }
