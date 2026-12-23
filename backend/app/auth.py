@@ -66,7 +66,13 @@ def safe_next(nxt: str | None) -> str:
     ends, so "/\\elsewhere" would leave the hub."""
     if not nxt or not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt or any(ord(c) < 32 for c in nxt):
         return "/"
-    return nxt
+    try:
+        parts = urlsplit(nxt)
+    except ValueError:
+        return "/"
+    if not parts.scheme and not parts.netloc:
+        return nxt
+    return "/"
 
 
 def _bring_back(nxt: str) -> str:
