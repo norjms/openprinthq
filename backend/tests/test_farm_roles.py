@@ -19,6 +19,7 @@ QUEUE = {
     "/api/mobile/v1/queue/{job_id}/priority", "/api/mobile/v1/queue/{job_id}/cancel", "/api/mobile/v1/orders/{order_id}/prioritise",
     "/api/mobile/v1/quotes/{qid}/approve", "/api/mobile/v1/quotes/{qid}/refuse", "/api/mobile/v1/products/{product_id}/print",
     "/api/mobile/v1/farm/jobs/{job_id}/move", "/api/mobile/v1/farm/jobs/{job_id}/filament", "/api/mobile/v1/farm/jobs/{job_id}/match-level",
+    "/api/farm/files",
 }
 
 

@@ -5,6 +5,8 @@
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
   import Icon from '$lib/components/AppIcon.svelte';
+  import HubTabs from '$lib/components/HubTabs.svelte';
+  import { firstNav, hubPageOf, loadHubNav } from '$lib/hubnav';
 
   let loading = $state(true);
   let error = $state(null);
@@ -82,16 +84,28 @@
   // The OrcaSlicer desktop itself is the hub's page for it, from the sidebar (the hub's docs/apps.md).
   const DESKTOP_PAGE = '/open/orcaslicer';
 
-  onMount(load);
+  // With a hub, this is the Settings tab of its Slicing page.
+  let slicing = $state(hubPageOf(firstNav(), '/app/slicer'));
+
+  onMount(() => {
+    load();
+    loadHubNav().then((d) => (slicing = hubPageOf(d, '/app/slicer')));
+  });
 </script>
 
-<PageTitle page="Slicer" />
+<PageTitle page={slicing ? 'Slicing settings' : 'Slicer'} />
 
-<PageHead title="Slicer" description="OrcaSlicer{info.version ? ' ' + info.version : ''} on the server: the farm slices with it, no desktop app needed. Here are its settings and how slicers send to the queue.">
+<PageHead title={slicing ? slicing.label : 'Slicer'} description="OrcaSlicer{info.version ? ' ' + info.version : ''} on the server: the farm slices with it, no desktop app needed. Here are its settings and how slicers send to the queue.">
   {#snippet actions()}
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
   {/snippet}
 </PageHead>
+{#if slicing}
+  <HubTabs label="Slicing" tabs={[
+    { label: 'Review', href: slicing.href + '?tab=review' }, { label: 'All models', href: slicing.href + '?tab=grid' },
+    { label: 'Problems', href: slicing.href + '?tab=problems' }, { label: 'Printer profiles', href: slicing.href + '?tab=printers' },
+    { label: 'Settings' }]} />
+{/if}
 
 {#if loading}
   <div class="card card-pad muted">Checking slicer</div>
@@ -187,7 +201,7 @@
     <summary><span class="eyebrow">Other slicers: an OctoPrint print host</span></summary>
     <p class="muted">PrusaSlicer, SuperSlicer and other slicers that upload to OctoPrint can send to the queue too:
       under <b>Physical printer</b> or <b>Connection</b>, choose OctoPrint, enter the address below as the host, and
-      paste the key. Upload and Print adds the plate to the queue; Upload only adds it to Files.</p>
+      paste the key. Upload and Print adds the plate to the queue; Upload only adds it to {slicing ? 'the loose files' : 'Files'}.</p>
     {#if info.desktop_print_host}
       <p class="muted small">From the desktop in the browser:</p>
       <p><code>{info.desktop_print_host}</code></p>
@@ -224,7 +238,7 @@
 
   <div class="card card-pad how">
     <span class="eyebrow">How to slice</span>
-    <p class="muted">Upload a model in <a href="{basePath}/app/files">Files</a>, then use its <b>Slice</b> action. Pick a printer, process and filament (searchable, and filtered to what suits the printer). OrcaSlicer runs it on the server and, with "Slice and queue" on, the result drops straight into your <a href="{basePath}/app/queue">print queue</a>.</p>
+    <p class="muted">Upload a model in <a href="{basePath}/app/files">{slicing ? 'Loose files' : 'Files'}</a>, then use its <b>Slice</b> action. Pick a printer, process and filament (searchable, and filtered to what suits the printer). OrcaSlicer runs it on the server and, with "Slice and queue" on, the result drops straight into your <a href="{basePath}/app/queue">print queue</a>.</p>
   </div>
 {/if}
 

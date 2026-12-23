@@ -51,10 +51,12 @@ test('the Farm group follows Print when the hub links to an installed farm', asy
     return out;
   });
   expect(farm).toEqual([
-    ['Files', FARM + '/app/files'], ['Slicer', FARM + '/app/slicer'], ['Projects', FARM + '/app/projects'],
+    ['Projects', FARM + '/app/projects'],
     ['Statistics', FARM + '/app/statistics'], ['Print reports', FARM + '/app/reports'],
     ['Timelapses', FARM + '/app/timelapses'], ['Farm settings', FARM + '/app/settings']
   ]);
+  // The farm's files and its slicer settings are tabs of Models and Slicing.
+  await expect(page.getByRole('navigation', { name: 'Models and files' }).getByRole('link', { name: /^Loose files/ })).toHaveAttribute('href', FARM + '/app/files');
   await shot(page, info, 'sidebar-with-farm');
   const r = await page.evaluate(fits);
   expect(r.pageScroll, 'the page scrolls').toBe(false);

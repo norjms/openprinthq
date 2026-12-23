@@ -40,6 +40,7 @@ export const api = {
   put: (u, b) => req('PUT', u, b),
   patch: (u, b) => req('PATCH', u, b),
   del: (u) => req('DELETE', u),
+  form: (u, fd) => req('POST', u, fd, true),
   upload: (u, files, extra = {}) => {
     const fd = new FormData();
     for (const f of files) fd.append('files', f);

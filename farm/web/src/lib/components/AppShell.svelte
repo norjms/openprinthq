@@ -14,7 +14,7 @@
   import { crumbDetail } from '$lib/stores/crumb';
   import { withoutPrinters } from '$lib/rights.js';
   import { liveFeed } from '$lib/stores/feed';
-  import { fallbackNav, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '$lib/hubnav';
+  import { firstNav, hubPageOf, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '$lib/hubnav';
 
   let { children } = $props();
 
@@ -24,7 +24,7 @@
     { prefix: '/app/printers/groups', parent: '/app/printers', detail: 'Printer groups' }
   ];
 
-  let nav = $state(fallbackNav());
+  let nav = $state(firstNav());
   let features = $state({});
   let me = $state(null);
   let stats = $state(null);       // the farm's counts
@@ -82,7 +82,7 @@
     const first = group || 'Farm';
     if (!group && item.exact) return [first];
     const detail = sub ? sub.detail : (path !== item.path && $crumbDetail.path === page.url.pathname ? $crumbDetail.label : '');
-    return [first, detail ? { label: item.label, href: item.href } : item.label, detail].filter(Boolean);
+    return [first, detail ? { label: item.label, href: item.farm ? item.href : basePath + item.path } : item.label, detail].filter(Boolean);
   });
 
   function count(key) {
@@ -108,7 +108,7 @@
   const jumpItems = $derived([
     ...groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, icon: i.icon, group: g.label, reload: i.reload }))),
     ...[...FARM_PAGES, ...extraPages].filter((p) => !p.hidden && !groups.some((g) => g.items.some((i) => i.farm && i.path === p.path)))
-      .map((p) => ({ href: basePath + p.path, label: p.label, icon: p.icon, group: 'Farm' }))
+      .map((p) => ({ href: basePath + p.path, label: hubPageOf(nav, p.path) ? p.tab : p.label, icon: p.icon, group: hubPageOf(nav, p.path)?.label || 'Farm' }))
   ]);
 
   const initials = $derived.by(() => {
@@ -150,7 +150,7 @@
                   <Icon name={it.icon} size={17} />{it.label}{#if b}<span class="ah-badge">{b}</span>{/if}
                 </a>
               {:else}
-                <a class="ah-nav" href={it.href} data-sveltekit-reload>
+                <a class="ah-nav" href={it.href} data-sveltekit-reload aria-current={here?.item?.id === it.id ? 'page' : undefined}>
                   <Icon name={it.icon} size={17} />{it.label}{#if b}<span class="ah-badge">{b}</span>{/if}
                 </a>
               {/if}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "product": "OpenPrintHQ",
-  "notes": "The hub's sidebar, one list for the hub and the Farm. href is a path on the hub. Items with farm_path open the installed farm's own page (farm app base + farm_path) when the hub reports one, else the hub's page at href. Items whose app is farm are pages only the farm has: they have no href and are left out unless the installed farm's own pages can be linked. badge names a count in /api/stats; perm is the permission an item needs. A group with craft belongs to an optional craft (docs/crafts.md) and is left out unless the installation has that craft on. Items whose app is laser are the OpenPrintHQ Laser app's pages at /apps/laser, which the installer adds with Laser Crafting.",
+  "notes": "The hub's sidebar, one list for the hub and the Farm. href is a path on the hub. Items with farm_path open the installed farm's own page (farm app base + farm_path) when the hub reports one, else the hub's page at href. Items whose app is farm are pages only the farm has: they have no href and are left out unless the installed farm's own pages can be linked. farm_match names farm pages that are a tab of this hub page (Models: the loose files; Slicing: the slicer settings). badge names a count in /api/stats; perm is the permission an item needs. A group with craft belongs to an optional craft (docs/crafts.md) and is left out unless the installation has that craft on. Items whose app is laser are the OpenPrintHQ Laser app's pages at /apps/laser, which the installer adds with Laser Crafting.",
   "groups": [
     {
       "label": "Print",
@@ -11,14 +11,12 @@
         { "id": "cameras", "label": "Cameras", "href": "/farm?view=cameras", "icon": "camera" },
         { "id": "queue", "label": "Print queue", "href": "/farm?view=queue", "icon": "list-queue", "farm_path": "/app/queue" },
         { "id": "filament", "label": "Filament", "href": "/farm?view=filament", "icon": "spool", "farm_path": "/app/filament" },
-        { "id": "slicing", "label": "Slicing", "href": "/slicing", "icon": "layers" }
+        { "id": "slicing", "label": "Slicing", "href": "/slicing", "icon": "layers", "farm_match": ["/app/slicer"] }
       ]
     },
     {
       "label": "Farm",
       "items": [
-        { "id": "files", "label": "Files", "icon": "cube", "app": "farm", "farm_path": "/app/files" },
-        { "id": "slicer", "label": "Slicer", "icon": "layers", "app": "farm", "farm_path": "/app/slicer" },
         { "id": "projects", "label": "Projects", "icon": "box", "app": "farm", "farm_path": "/app/projects" },
         { "id": "statistics", "label": "Statistics", "icon": "chart", "app": "farm", "farm_path": "/app/statistics" },
         { "id": "print-reports", "label": "Print reports", "icon": "file-text", "app": "farm", "farm_path": "/app/reports" },
@@ -51,7 +49,7 @@
     {
       "label": "Library",
       "items": [
-        { "id": "models", "label": "Models", "href": "/", "icon": "cube", "match": ["/models"] },
+        { "id": "models", "label": "Models", "href": "/", "icon": "cube", "match": ["/models"], "farm_match": ["/app/files"] },
         { "id": "add-model", "label": "Add model", "href": "/new", "icon": "plus" },
         { "id": "find", "label": "Find models", "href": "/find", "icon": "search", "match": ["/makerworld"] },
         { "id": "licenses", "label": "Licenses", "href": "/licenses", "icon": "file-text", "badge": "licenses_attention" }

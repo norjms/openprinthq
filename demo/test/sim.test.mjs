@@ -25,6 +25,13 @@ test('uploads are refused, whatever the address', () => {
   const { send } = fresh();
   for (const p of [`${E}/library/files`, `${E}/archives/upload`, '/api/models/import', '/api/uploads']) { const r = send('POST', p, null); assert.equal(r.status, 403, p); assert.ok(kind(r), p); }
 });
+test('four loose files; the others belong to a model, and making one is explained', () => {
+  const { get, send } = fresh(), d = JSON.parse(get('/api/farm/files').body), files = JSON.parse(get(`${E}/library/files`).body);
+  assert.equal(d.loose, 4); assert.equal(Object.keys(d.in_models).length, files.length - 4);
+  for (const x of Object.values(d.in_models)) assert.equal(get(`/api/models/${x.model_id}`).status, 200);
+  assert.deepEqual(files.filter((f) => !d.in_models[f.id]).map((f) => f.filename), ['desk-caddy-wide-test.stl', 'hex-planter-tall-test.stl', 'parts-bin-no-lip.stl', 'wall-hook-v2.stl']);
+  assert.equal(kind(send('POST', '/api/farm/files/make-model', { file_ids: [2] })), 'make'); assert.equal(kind(send('POST', '/api/farm/files', null)), 'upload');
+});
 test('a write nobody thought of is refused', () => {
   const { send } = fresh();
   for (const m of ['POST', 'PUT', 'PATCH', 'DELETE']) for (const p of ['/api/brand/new/thing', `${E}/something/else`, '/apps/farm/api/api-keys', '/api/keys', '/api/settings/users']) { const r = send(m, p, {}); assert.equal(r.status, 403, `${m} ${p}`); assert.ok(kind(r)); }

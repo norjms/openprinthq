@@ -23,11 +23,14 @@ const hubNav = JSON.parse(fs.readFileSync(new URL('../../web/src/lib/hub-nav.jso
 function hubAnswer(p) {
   if (p === '/api/nav/v1') {
     const farm = { kind: 'openprinthq', label: 'Farm', app: 'http://127.0.0.1:' + port + BASE };
-    const groups = hubNav.groups.map((g) => ({ ...g, items: g.items.map((i) => (i.farm_path
+    // The hub's list has the files under Models and the slicer under Slicing (farm_match), not as items of their own.
+    const tabs = { models: ['/app/files'], slicing: ['/app/slicer'] };
+    const groups = hubNav.groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.alone).map((i) => ({ ...i, farm_match: tabs[i.id] })).map((i) => (i.farm_path
       ? { ...i, href: farm.app + i.farm_path, app: 'farm' } : { ...i, app: 'hub' })) }));
     return { version: 1, product: 'OpenPrintHQ', installation: 'Artisan Prints', farm, groups };
   }
   if (p === '/api/stats') return F.hubStats;
+  if (p === '/api/farm/files') return { loose: F.files.length - 1, in_models: { [F.files[0].id]: { model_id: 7, code: 'PF-0007', name: F.files[0].name } }, may: { make_model: true, upload: true } };
   if (p === '/api/farm/alarms') return { alarms: F.hubAlarms };
   return undefined;
 }

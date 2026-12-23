@@ -19,6 +19,8 @@
   import LibraryCollections from '$lib/components/LibraryCollections.svelte';
   import LibrarySettings from '$lib/components/LibrarySettings.svelte';
   import LibraryUpload from '$lib/components/LibraryUpload.svelte';
+  import HubTabs from '$lib/components/HubTabs.svelte';
+  import { firstNav, hubPageOf, loadHubNav } from '$lib/hubnav';
   import { library, libraryAsset, objectKeyFor,
            addTagsTo, inBatches, copyLibraryObject, deleteLibraryObject,
            libraryIntegrity, integrityForModel, describeFindings } from '$lib/library.js';
@@ -203,11 +205,27 @@
     }
   }
 
+  const title = $derived(modelsPage ? modelsPage.label : 'Files');
+  const description = $derived(modelsPage ? 'Loose files: 3MF, STL, OBJ and G-code that aren\'t part of a model yet. Slice and print them, or turn them into a model.' : 'Your private 3MF, STL and G-code library.');
+
   function setSort(v) { sort = v; page_ = 1; load(); }
   function setCategory(v) { category = v; page_ = 1; load(); }
   function go(p) { page_ = Math.min(Math.max(1, p), totalPages); load(); }
 
+  // With a hub, this page is the Loose files tab of its Models page: which of the files belong to a model comes from
+  // the hub (GET /api/farm/files), and so does turning one into a model.
+  let modelsPage = $state(hubPageOf(firstNav(), '/app/files'));
+  let hub = $state(null);
+  async function askHub() {
+    try {
+      const get = (u) => fetch(u, { credentials: 'include', headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null));
+      const [f, s] = await Promise.all([get('/api/farm/files'), get('/api/stats')]);
+      hub = f?.in_models ? { ...f, models: s?.models ?? null } : null;
+    } catch { hub = null; }
+  }
+
   onMount(async () => {
+    loadHubNav().then((d) => { modelsPage = hubPageOf(d, '/app/files'); if (modelsPage) askHub(); });
     const s = await library.status();
     if (!s.available) { state_ = 'fallback'; return; }
     state_ = 'library';
@@ -220,15 +238,23 @@
   });
 </script>
 
-<PageTitle page="Files" />
+<PageTitle page={modelsPage ? 'Loose files' : 'Files'} />
+
+{#snippet tabs(n)}
+  {#if modelsPage}
+    <HubTabs label="Models and files" tabs={[{ label: `${modelsPage.label}${hub?.models != null ? ` (${hub.models})` : ''}`, href: modelsPage.href },
+                                             { label: `Loose files${n != null ? ` (${n})` : ''}` }]} />
+  {/if}
+{/snippet}
 
 {#if state_ === 'checking'}
-  <PageHead title="Files" description="Your private 3MF, STL and G-code library." />
+  <PageHead {title} {description} />
+  {@render tabs(hub?.loose)}
   <p class="muted">Opening your library</p>
 {:else if state_ === 'fallback'}
-  <EngineFiles />
+  <EngineFiles {title} {description} {tabs} {hub} onchange={askHub} />
 {:else}
-  <PageHead title="Files" description="Your private 3MF, STL and G-code library.">
+  <PageHead {title} {description}>
     {#snippet actions()}
       <div class="ah-seg" role="tablist" aria-label="Library views">
         <button type="button" role="tab" aria-selected={view === 'models'} onclick={() => (view = 'models')}>Models</button>
@@ -238,6 +264,7 @@
       </div>
     {/snippet}
   </PageHead>
+  {@render tabs(null)}
 
 {#if view === 'folders'}
   <LibraryBrowse />
