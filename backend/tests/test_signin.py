@@ -378,10 +378,12 @@ def test_new_passwords_keep_what_the_hub_locked(env, monkeypatch):
     assert c.decrypt(locked) == {}, "the new key alone does not open it"
     monkeypatch.setattr(settings(), "connection_key_old", old)
     assert c.decrypt(locked) == {"token": "kept"}
-    with engine().begin() as con:
-        assert c.renew_keys(con) == 1 and c.renew_keys(con) == 0
+    with engine().connect() as con:
+        assert c.renew_keys(con) >= 1 and c.renew_keys(con) == 0, "other tests may have left a service connected too"
         now = con.execute(text("SELECT secrets_enc FROM connection WHERE kind = 'inventree'")).scalar()
-        con.execute(text("DELETE FROM connection WHERE kind = 'inventree'"))
+        con.rollback()                                       # what the other tests left stays as it was
+    with session_scope() as db:
+        db.query(Connection).filter_by(team_id=1, kind="inventree").delete()
     monkeypatch.setattr(settings(), "connection_key_old", "")
     assert c.decrypt(now) == {"token": "kept"}, "and the old key is needed no more"
 
