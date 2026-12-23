@@ -13,6 +13,8 @@
     const r = await attempt(() => api.post('/api/planner/purchase-orders'));
     toast(r.purchase_orders.length ? `Created purchase orders: ${r.purchase_orders.join(', ')}` : 'Nothing to order from suppliers with InvenTree links');
   }
+  // Brand and name, and what it is made of where the name doesn't say.
+  const product = (c) => [c.vendor, c.name, c.material && !`${c.name || ''}`.toUpperCase().includes(c.material.toUpperCase()) ? `(${c.material})` : ''].filter(Boolean).join(' ');
   const fil = $derived(plan ? plan.filament.filter((x) => showAll || x.short_g > 0) : []);
   const parts = $derived(plan ? plan.parts.filter((x) => showAll || x.short > 0) : []);
 </script>
@@ -28,20 +30,21 @@
   <button class="btn primary" onclick={pos}>Create purchase orders</button>
 {/snippet}
 {#if plan}
-  <div class="grid gap-[14px]" style="grid-template-columns:repeat(2,minmax(0,1fr));flex:1;min-height:0">
+  <div class="grid gap-[14px] xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" style="flex:1;min-height:0">
     <section class="ah-glass ah-card ah-scroll">
       <h2 class="ah-card-title">Filament</h2>
       <table class="grid">
-        <thead><tr><th>Filament</th><th class="text-right">Need</th><th class="text-right">Have</th><th class="text-right">Buy</th><th>Where</th></tr></thead>
+        <thead><tr><th>Filament</th><th class="text-right">Need</th><th class="text-right">Have</th><th class="text-right">Buy</th><th>What to buy</th><th>Where to buy</th></tr></thead>
         <tbody>
           {#each fil as f}
             <tr>
               <td><span class="inline-flex items-center gap-2"><span class="swatch" style="background:{f.color_hex || 'transparent'}"></span>{f.label}</span><div class="text-xs muted">{f.used_by.join(', ')}</div></td>
-              <td class="text-right">{f.required_g} g</td><td class="text-right">{f.on_hand_g} g</td>
-              <td class="text-right">{#if f.buy_spools}<span class="chip bad">{f.buy_spools} spool{f.buy_spools > 1 ? 's' : ''}</span>{:else}<span class="chip ok">Covered</span>{/if}</td>
-              <td class="text-xs">{#if f.catalog}{f.catalog.vendor} {f.catalog.name}{#if f.catalog.url} <a class="underline" target="_blank" href={f.catalog.url}>buy</a>{/if}{:else}<span class="muted">Not in the Spoolman catalog</span>{/if}</td>
+              <td class="text-right whitespace-nowrap">{f.required_g} g</td><td class="text-right whitespace-nowrap">{f.on_hand_g} g</td>
+              <td class="text-right whitespace-nowrap">{#if f.buy_spools}<span class="chip bad">{f.buy_spools} spool{f.buy_spools > 1 ? 's' : ''}</span>{:else}<span class="chip ok">Covered</span>{/if}</td>
+              <td class="text-xs">{#if f.catalog}<span class="inline-flex items-center gap-2"><span class="swatch" style="background:{f.catalog.color_hex || 'transparent'}"></span>{product(f.catalog)}</span>{:else}<span class="muted">{f.any_color ? `Any color of ${f.material}` : 'No good match in your filament library'}</span>{/if}</td>
+              <td class="text-xs">{#if f.shop}<a class="underline" target="_blank" rel="noopener" href={f.shop.link}>{f.shop.name}</a>{:else if f.catalog}<span class="muted">No shop on file</span>{/if}</td>
             </tr>
-          {:else}<tr><td colspan="5" class="muted text-center py-6">Nothing to buy.</td></tr>{/each}
+          {:else}<tr><td colspan="6" class="muted text-center py-6">Nothing to buy.</td></tr>{/each}
         </tbody>
       </table>
     </section>

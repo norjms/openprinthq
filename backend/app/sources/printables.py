@@ -15,7 +15,7 @@ HEAD = {"Content-Type": "application/json", "Origin": WEB, "Referer": WEB + "/",
 # Printables license ids (from its `licenses` query)
 LICENSE_IDS = {"CC0": "7", "BY": "1", "BY-SA": "2", "BY-ND": "8", "BY-NC": "3", "BY-NC-SA": "4", "BY-NC-ND": "6",
                "GPL": "9,12", "LGPL": "10", "BSD": "11", "PR-SDFL": "13", "PR-COMMERCIAL-ND": "14", "PR-COMMERCIAL": "15",
-               "CERN-OHL": "18", "APACHE": "24"}
+               "CERN-OHL": "18", "APACHE": "24", "OCL": "16,17,19,20,21,22,23"}
 SELLABLE_IDS = ["7", "1", "2", "8", "9", "12", "10", "11", "14", "15", "18", "24"]
 ORDER = {"downloads": "download_count", "likes": "likes_count", "newest": "latest", "relevance": "best_match",
          "prints": "makes_count"}
@@ -157,7 +157,9 @@ def search(q: str, licenses: list[str] | None, sort: str, offset: int, limit: in
       searchPrints2(query: $q, limit: $l, offset: $o, licenses: $lic, ordering: $ord) {
         totalCount items { id name slug likesCount downloadCount makesCount license { abbreviation }
         user { publicUsername handle } image { filePath } premium } } }"""
-    ids = SELLABLE_IDS if not licenses else [x for c in licenses for x in LICENSE_IDS.get(c, "").split(",") if x]
+    ids = SELLABLE_IDS if licenses is None else [x for c in licenses for x in LICENSE_IDS.get(c, "").split(",") if x]
+    if licenses and not ids:
+        return {"total": 0, "items": []}          # none of these is used here, and no ids at all would mean every license
     v = {"q": q or "", "l": limit, "o": offset, "lic": ids}
     if ORDER.get(sort):
         v["ord"] = ORDER[sort]

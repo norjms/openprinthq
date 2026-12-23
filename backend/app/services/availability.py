@@ -93,6 +93,64 @@ def spool_matches(need: FilamentNeed, s: SpoolCache) -> bool:
     return True   # material only: any color of that material
 
 
+# Words in a material or a filament's name that make it another kind of filament than the plain one: they print or
+# look different, so one is never offered in place of the other. Each group is one kind.
+KINDS = (("SILK",), ("MATTE", "MATT"), ("AERO", "LW", "FOAMING"), ("GLOW", "GLOW-IN-THE-DARK", "LUMINOUS"), ("WOOD",), ("MARBLE",),
+         ("METAL", "METALLIC"), ("SPARKLE", "GLITTER", "GALAXY"), ("TRANSLUCENT", "TRANSPARENT", "CLEAR"),
+         ("GRADIENT", "RAINBOW", "MULTICOLOR", "DUAL", "TRICOLOR", "CORED"), ("CF", "GF"), ("SUPPORT",))
+
+
+def _words(*texts: str | None) -> set[str]:
+    return set(re.findall(r"[A-Z0-9]+", " ".join(t for t in texts if t).upper()))
+
+
+def filament_kinds(*texts: str | None) -> set[str]:
+    w = _words(*texts)
+    return {k[0] for k in KINDS if w & set(k)}
+
+
+def best_filament(need: FilamentNeed, catalog: list[FilamentCatalog]) -> FilamentCatalog | None:
+    """What to buy for a need: the filament linked to it, or else the same material line, then the closest color.
+    None when nothing in the library is close: a wrong filament is worse than none."""
+    if need.filament_id:
+        linked = next((f for f in catalog if f.filament_id == need.filament_id), None)
+        if linked:
+            return linked
+    want, name = norm_hex(need.color_hex), (need.color_name or "").strip().lower()
+    if not want and not name:
+        return None                       # any color would do, so there is no one filament to name
+    kinds = filament_kinds(need.material, need.color_name)
+    line = _words(need.material)
+    best = None
+    for f in catalog:
+        if not same_material(need.material, f.material) or filament_kinds(f.material, f.name) != kinds:
+            continue
+        have = norm_hex(f.color_hex)
+        if want and have:
+            off = hex_dist(want, have)
+            if off > HEX_TOLERANCE:
+                continue
+        elif name and _words(name) <= _words(f.name):
+            off = HEX_TOLERANCE           # the name says it, though no color is on record to compare
+        else:
+            continue
+        rank = (0 if line <= _words(f.material, f.name) else 1, round(off, 1), f.filament_id)
+        if best is None or rank < best[0]:
+            best = (rank, f)
+    return best[1] if best else None
+
+
+def shop_of(url: str | None) -> dict | None:
+    """Where a filament's link leads: the shop's name (its address without www) and the link."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit((url or "").strip())
+    except ValueError:
+        return None
+    host = (u.hostname or "").removeprefix("www.")
+    return {"name": host, "link": url.strip()} if u.scheme in ("http", "https") and host else None
+
+
 @dataclass
 class Snapshot:
     parts: dict[int, PartCache]
@@ -280,17 +338,14 @@ def planner(db: Session, include: str = "live") -> dict:
             continue
         on_hand = snap.filament_on_hand(need)
         short = max(0.0, req - on_hand)
-        match = None
-        for f in cat:
-            fake = SpoolCache(spool_id=0, filament_id=f.filament_id, material=f.material, color_hex=f.color_hex,
-                              name=f.name, remaining_g=0, archived=False)
-            if spool_matches(need, fake):
-                match = f
-                break
+        match = best_filament(need, cat)
         spool_g = (match.weight_g if match and match.weight_g else 1000)
         fil_out.append({"key": key, "label": need.label, "material": need.material, "color_name": need.color_name,
                         "color_hex": norm_hex(need.color_hex), "required_g": round(req), "on_hand_g": round(on_hand),
                         "short_g": round(short), "buy_spools": math.ceil(short / spool_g) if short else 0,
-                        "catalog": {"vendor": match.vendor, "name": match.name, "url": match.url, "price": match.price}
-                        if match else None, "used_by": sorted(users.get(f"fil:{key}", []))})
+                        "catalog": {"filament_id": match.filament_id, "vendor": match.vendor, "name": match.name,
+                                    "material": match.material, "color_hex": norm_hex(match.color_hex), "url": match.url,
+                                    "price": match.price} if match else None,
+                        "shop": shop_of(match.url) if match else None, "any_color": not (need.color_hex or need.color_name),
+                        "used_by": sorted(users.get(f"fil:{key}", []))})
     return {"parts": parts_out, "filament": fil_out}

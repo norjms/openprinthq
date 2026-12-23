@@ -10,3 +10,6 @@ export function licenseChip(code) {
   const c = code || 'UNKNOWN';
   return { label: SHORT[c] || c, cls: SELL.includes(c) ? 'ok' : c === 'UNKNOWN' ? 'warn' : 'bad', sell: SELL.includes(c) };
 }
+
+// Which licenses a search is for, besides one license on its own.
+export const LICENSE_CHOICES = [['sellable', 'All that allow selling'], ['any', 'Any license'], ['personal', 'Personal use only']];

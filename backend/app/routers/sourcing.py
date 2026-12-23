@@ -103,7 +103,8 @@ def _hit(h: dict, imported: dict) -> dict:
 @router.get("/makerworld/search")
 def mw_search(q: str = "", licenses: str = "sellable", sort: str = "relevance", offset: int = 0, limit: int = 40,
               db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
-    lics = licensing.SELLABLE_MAKERWORLD if licenses == "sellable" else [x for x in licenses.split(",") if x]
+    lics = licensing.wanted(licenses)
+    lics = licensing.SELLABLE_MAKERWORLD if lics is None else [mwsvc.LICENSE_NAMES.get(c, c) for c in lics]
     order = {"downloads": "downloadCount", "likes": "likeCount", "newest": "createTime", "prints": "printCount"}.get(sort)
     try:
         r = mwsvc.client(db).search(q, lics, offset, min(limit, 60), order)
@@ -113,9 +114,14 @@ def mw_search(q: str = "", licenses: str = "sellable", sort: str = "relevance", 
     ids = [h["id"] for h in hits]
     imported = dict(db.execute(select(Model.makerworld_id, Model.id).where(Model.makerworld_id.in_(ids))).all()) if ids else {}
     items = [_hit(h, imported) for h in hits]
-    if licenses == "sellable":
-        items = [i for i in items if i["sellable"]]
-    return {"total": r.get("total"), "offset": offset, "items": items}
+    return {"total": r.get("total"), "offset": offset, "items": _allowed(items, licenses)}
+
+
+def _allowed(items: list[dict], licenses: str) -> list[dict]:
+    """A last look at what a site answered: nothing that can't be sold among those that can, and the other way round."""
+    if licenses not in ("sellable", "personal"):
+        return items
+    return [i for i in items if bool(i["sellable"]) == (licenses == "sellable")]
 
 
 @router.get("/makerworld/preview")
@@ -386,13 +392,14 @@ def _norm_hit(platform: str, h: dict, imported: dict) -> dict:
 @router.get("/sources/search")
 def sources_search(platform: str = "makerworld", q: str = "", licenses: str = "sellable", sort: str = "downloads",
                    offset: int = 0, limit: int = 40, db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
+    """licenses: "sellable" (the default), "any", "personal" (those that don't allow selling) or codes, comma apart."""
     if platform == "makerworld":
         r = mw_search(q, licenses, sort, offset, limit, db, p)
         r["next_offset"] = offset + limit
         r["items"] = [_norm_hit("makerworld", {**i, "id": str(i["id"])}, {str(k): v for k, v in
                       ((i["id"], i["imported_model_id"]) for i in r["items"]) if v}) for i in r["items"]]
         return r
-    lics = None if licenses == "sellable" else [x for x in licenses.split(",") if x]
+    lics = licensing.wanted(licenses)
     try:
         r = srcs.search(db, platform, q, lics, sort, offset, min(limit, 40))
     except ApiError as e:
@@ -402,8 +409,7 @@ def sources_search(platform: str = "makerworld", q: str = "", licenses: str = "s
     ids = [str(h["id"]) for h in r["items"]]
     imported = dict(db.execute(select(Model.source_ext_id, Model.id).where(Model.source_platform == platform,
                                                                             Model.source_ext_id.in_(ids))).all()) if ids else {}
-    items = [_norm_hit(platform, h, imported) for h in r["items"]]
-    items = [i for i in items if i["sellable"] or licenses != "sellable"]
+    items = _allowed([_norm_hit(platform, h, imported) for h in r["items"]], licenses)
     return {"total": r.get("total"), "offset": offset, "next_offset": r.get("next_offset", offset + limit), "items": items}
 
 
