@@ -12,7 +12,8 @@ ARG ORCA_SLICER_API_COMMIT
 # bambuddy/profile-resolver): it lists OrcaSlicer's own presets (GET /profiles/bundled), flattens a preset's
 # `inherits:` chain before slicing (POST /profiles/resolve), and takes one filament per plate filament. The farm's
 # own changes ride on top as patches (patches/): other vendors beside Bambu Lab (BUNDLED_PROFILES_VENDORS), so a
-# Prusa MK4S or a Snapmaker U1 in the farm lists and slices with its own presets.
+# Prusa MK4S or a Snapmaker U1 in the farm lists and slices with its own presets. Libraries its lock file holds at a
+# version with a known weakness move up within the range it asks for.
 FROM node:22-bookworm AS api
 ARG ORCA_SLICER_API_COMMIT
 WORKDIR /src
@@ -24,6 +25,7 @@ RUN test -n "$ORCA_SLICER_API_COMMIT" \
  && git checkout -q FETCH_HEAD \
  && for p in /patches/*.patch; do git apply --whitespace=nowarn "$p"; done \
  && npm ci --no-audit --no-fund \
+ && npm update --no-audit --no-fund cross-spawn glob minimatch brace-expansion \
  && npm run build \
  && npm prune --omit=dev
 
