@@ -59,7 +59,9 @@ ARG ORCASLICER_VERSION
 ARG ORCASLICER_REPO=OrcaSlicer/OrcaSlicer
 ARG ORCASLICER_TAG
 ARG ORCA_SLICER_API_COMMIT
-RUN apt-get update \
+# The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
+ARG OS_UPDATES=2026-12-23
+RUN apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl \
       libgl1 libgl1-mesa-dri libegl1 libopengl0 libgtk-3-0t64 libsm6 libice6 \
