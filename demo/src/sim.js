@@ -228,12 +228,12 @@ export function createSim(data) {
       const items = d.items.filter((i) => (!from || i.completed_at >= from.slice(0, 19)) && (!to || i.completed_at < to.slice(0, 19)) && (!q.get('status') || i.status === q.get('status')) && (!q.get('printer_id') || String(i.printer_id) === q.get('printer_id')));
       return json({ ...d, total: items.length, items: items.slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 50)) });
     }
-    if (path === '/api/sources/status') return json({ ...raw(path), thingiverse: { ...raw(path)?.thingiverse, connected: true } });
+    if (path === '/api/sources/status') return json({ ...raw(path), start: 'thingiverse', thingiverse: { ...raw(path)?.thingiverse, connected: true } });
     if (path === '/api/sources/search') {
       const s = (q.get('q') || '').toLowerCase(), lic = q.get('licenses') || 'sellable', site = SITES[q.get('platform')] || 'this site';
       const items = data.found.filter((x) => (lic === 'any' ? true : lic === 'personal' ? !x.sellable : lic === 'sellable' ? x.sellable : x.license === lic) && `${x.title} ${x.creator}`.toLowerCase().includes(s));
       return json({ total: items.length, offset: 0, next_offset: items.length, items: num(q.get('offset'), 0) ? [] : items, note: q.get('platform') === 'thingiverse' ? 'Thingiverse is not answering the demo right now, so these are example models.'
-        : `These are example models. The demo doesn't search ${site}. Your own OpenPrintHQ does.` });
+        : `Only example models here: the demo doesn't search ${site}. The Thingiverse tab searches for real, and your own OpenPrintHQ searches all four sites.` });
     }
     if (/^\/api\/sources\/(preview|plan)$/.test(path) || /\/makerworld\/preview$/.test(path)) return refuse('upload');
     if (/\/lookup$/.test(path)) return json({ detail: 'not found' }, 404);
