@@ -382,6 +382,7 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
     report["warnings"] += [w for w in n.get("_warnings") or []]
     if n.get("files_in_browser") and not model.files:
         report["files_in_browser"] = True
+        model.extra = {**(model.extra or {}), platform: {**((model.extra or {}).get(platform) or {}), "files_in_browser": True}}
         report["download_page"] = n.get("download_page") or n["url"]
         report["warnings"].append(f"{PLATFORM_LABEL[platform]} files need your signed-in browser: open the model page and "
                                   "use the OpenPrintHQ add-on's Send files, or drop the files on the model's Files tab")

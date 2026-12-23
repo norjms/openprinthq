@@ -43,7 +43,7 @@ MAX_UPLOAD_TOTAL = 2 * 1024 * 1024 * 1024
 MAX_UPLOAD_FILES = 50
 SITES = [
     {"platform": "printables", "label": "Printables", "hosts": ["printables.com"], "files": "hub",
-     "needs": None, "notes": "Public GraphQL API; free models download on the hub. Paid or club models: Send files."},
+     "needs": None, "notes": "Public GraphQL API. When Printables asks for a person's browser, and for paid or club models: Send files."},
     {"platform": "thingiverse", "label": "Thingiverse", "hosts": ["thingiverse.com"], "files": "hub",
      "needs": "Thingiverse App Token in Settings", "notes": "Official REST API."},
     {"platform": "makerworld", "label": "MakerWorld", "hosts": ["makerworld.com"], "files": "hub",

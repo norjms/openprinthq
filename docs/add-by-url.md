@@ -27,7 +27,7 @@ web app, the phone and the add-on.
 | Site | Code | How the hub reads it | Files | Needs |
 |---|---|---|---|---|
 | MakerWorld | MW- | MakerWorld API (existing importer: profiles, filament, hardware) | Hub downloads | MakerWorld account in Settings for files |
-| Printables | PR- | Public GraphQL `api.printables.com/graphql/` | Hub downloads free models (model-files pack) | Nothing |
+| Printables | PR- | Public GraphQL `api.printables.com/graphql/` | Hub downloads free models (model-files pack) when Printables lets it. Since December 2026 it asks for a person's browser: then Browser | Nothing |
 | Thingiverse | TV- | Official REST API | Hub downloads | Thingiverse App Token in Settings (connected) |
 | Creality Cloud | CR- | Page data (Nuxt) | Hub downloads 3MF | Creality account in Settings for files |
 | Thangs | TH- | `thangs.com/api/models/<id>` (the JSON its pages read) | Browser: download is behind Cloudflare and a Thangs sign-in | Nothing for details |
