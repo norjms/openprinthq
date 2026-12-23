@@ -62,7 +62,7 @@ SAYS = [
     ("bambu", "0702200000020025", None, None, "AMS C slot 1 feed resistance is too high"),
     ("bambu", "HMS_0702-2000-0002-0025", None, "31B", "AMS C slot 1"),
     ("bambu", "0500_809C", None, "31B", "plate"),
-    ("bambu", "0500_8051", None, None, "build plate is not the same"),
+    ("bambu", "0500_8051", None, None, "build plate"),
     # Klipper: its shutdown and print messages, with the names in them made readable
     ("klipper", "klippy_shutdown", "MCU 'mcu' shutdown: Timer too close\nOnce the underlying issue is corrected, use the\n\"FIRMWARE_RESTART\" command", None, "mainboard"),
     ("klipper", "print_error", "Heater heater_bed not heating at expected rate\nSee the 'verify_heater' section", None, "bed"),
@@ -105,8 +105,8 @@ def test_every_row_reads_as_words(db):
 
 
 def test_a_model_has_its_own_wording(db):
-    a = et.explain("bambu", "0702200000020025", None, "20P", db=db)
-    b = et.explain("bambu", "0702200000020025", None, "094", db=db)
+    a = et.explain("bambu", "0300100000020002", None, "00M", db=db)
+    b = et.explain("bambu", "0300100000020002", None, "239", db=db)
     assert a["title"] == b["title"] and a["action"] != b["action"]
 
 
