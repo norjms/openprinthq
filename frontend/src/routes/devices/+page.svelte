@@ -3,7 +3,7 @@
   // were the Browser add-on and Connect a TV pages and the phone part of Settings (old addresses redirect here).
   import { onMount } from 'svelte';
   import { Icon } from 'openprinthq-ui';
-  import { api, ago } from '$lib/api.js';
+  import { api, ago, comeBackTo } from '$lib/api.js';
   import { attempt, toast } from '$lib/toast.svelte.js';
   import { can } from '$lib/session.svelte.js';
   import Page from '$lib/Page.svelte';
@@ -51,6 +51,7 @@
   function stopTimer() { if (pairTimer) clearInterval(pairTimer); pairTimer = null; }
   async function startPair() {
     stopTimer();
+    comeBackTo(`/devices?add=phone&access=${pairAccess}&days=${pairDays}#phone`);     // if the password is asked first
     try {
       pair = await attempt(() => api.post('/api/mobile/v1/pairings', { access: pairAccess, days: pairDays === 'never' ? null : Number(pairDays) }));
     } catch { return; }
@@ -73,14 +74,23 @@
   }
   async function copyPairLink() { try { await navigator.clipboard.writeText(pair.url); toast('Link copied; open it on the phone'); } catch { toast('Could not copy the link'); } }
   async function mkPhone() {
+    comeBackTo(null);
     const r = await attempt(() => api.post('/api/mobile/v1/keys', { name: 'Phone', scopes: ['read', 'write'], expires_in_days: 90, bind_instance: true, note: 'OpenPrintHQ phone app' }));
     created = r.key; load();
   }
   $effect(() => () => stopTimer());
 
   onMount(() => {
-    const c = new URLSearchParams(location.search).get('code');   // a TV's QR code opens /tv?code=..., which lands here
+    const q = new URLSearchParams(location.search);
+    const c = q.get('code');   // a TV's QR code opens /tv?code=..., which lands here
     if (c) tvCode = tidy(c);
+    if (q.get('add') === 'phone' && can('api_keys')) {    // back from typing the password: carry on where they were
+      if (['view', 'act', 'all'].includes(q.get('access'))) pairAccess = q.get('access');
+      if (['30', '90', '365', 'never'].includes(q.get('days'))) pairDays = q.get('days');
+      history.replaceState(history.state, '', '/devices#phone');
+      document.getElementById('phone')?.scrollIntoView();
+      startPair();
+    }
     load();
   });
 

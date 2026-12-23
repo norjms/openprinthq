@@ -31,6 +31,7 @@ import { registerConnectorRoutes, connectorOnline, isConnectorOnline, proxyViaCo
 import { provisionForUser, ensureEngineBucketMount, ensureVault, vaultScan, vaultBase, vaultEnabled, joinVaultNetwork } from './provisioner.js';
 import { ensureSpoolman, touchSpoolman, spoolmanEnabled } from './spoolman.js';
 import { registerTagWriterRoutes, accessKeyUser } from './tagwriter.js';
+import { handsOut, typedLately } from './signin.js';
 import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope, withoutSecrets } from './apikeys.js';
 import { holdsCredentials, keepHidden } from './credentials.js';
 import { registerGenFilamentRoutes } from './genfilament.js';
@@ -257,7 +258,14 @@ async function mayDo(req, reply, user) {
   return false;
 }
 async function heldToRights(req, reply, user) {
-  return (await mayDo(req, reply, user)) ? user : null;
+  if (!(await mayDo(req, reply, user))) return null;
+  const route = req.routeOptions?.url || req.url;
+  const step = handsOut(req.method, route, route === '/api/engine/*' ? engineReads(req.url.replace(/^\/api\/engine/, '') || '/') : null);
+  if (step && !typedLately(req.headers)) {
+    reply.code(403).header('sign-in-again', '1').send({ error: `Sign in again to ${step}.` });
+    return null;
+  }
+  return user;
 }
 // The same for a key that stands for its person: a print host's, the browser extension's, the tag writer's.
 async function keyMayDo(req, reply, who) {

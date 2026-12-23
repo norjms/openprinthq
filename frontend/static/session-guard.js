@@ -8,8 +8,9 @@
      the other tabs, and goes to sign in, which comes back to this page.
    - A page shown again from the browser's memory (Back) stays hidden until the server says it may be seen.
 
-   window.ophqSession: check() asks now, over() is for a page that was told 401, again(what) goes to type the password
-   again for a sensitive step. */
+   window.ophqSession: check() asks now; over() is for a page that was told 401; ask(what, next) is for one that was
+   told 403 with Sign-In-Again: 1, a step that needs the password typed in the last minutes. It says so, and goes to
+   type it and back to next, or to this page. */
 (function () {
   'use strict';
   if (window.ophqSession) return;
@@ -27,7 +28,7 @@
   var nobodyHere = false;      // no hub answers on this address (the public demo, a page on its own): do nothing
 
   // What pages keep in the browser about printers, pictures and rights. Choices of how things look stay.
-  var KEPT = /^(ahub_cam_|ophq_cam_(?!choice)|ophq_online_|ophq_relocate_at_|ophq-rights)/;
+  var KEPT = /^(ahub_cam_|ophq_cam_(?!choice)|ophq_online_|ophq_relocate_at_|ophq-rights|pv_csrf_token$|pv_user$)/;
   function forget() {
     [window.localStorage, window.sessionStorage].forEach(function (s) {
       try {
@@ -143,6 +144,40 @@
 
   function again(next) { location.href = '/auth/login?again=1&next=' + encodeURIComponent(next || here()); }
 
+  // "Sign in again to add a phone": the same question in every part of OpenPrintHQ.
+  function el(tag, css, text) { var e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; }
+  function ask(what, next) {
+    if (done || document.getElementById('ophq-again')) return;
+    var before = document.activeElement;
+    var back = el('div', 'position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:20px;background:rgba(8,12,16,.6)');
+    back.id = 'ophq-again';
+    var box = el('div', 'max-width:460px;width:100%;box-sizing:border-box;padding:24px;border-radius:18px;background:#22303a;color:#e8eef2;' +
+      'border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.55);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'ophq-again-title');
+    var title = el('h2', 'margin:0 0 8px;font-size:19px;line-height:1.3;font-weight:600;color:inherit', (what || 'Sign in again').replace(/\.$/, ''));
+    title.id = 'ophq-again-title';
+    var text = el('p', 'margin:0 0 20px;color:#b9c6cf', 'This gives a person or a device access to OpenPrintHQ, so it needs your password first. ' +
+      'You come right back here, and it is not asked again for 10 minutes.');
+    var row = el('div', 'display:flex;justify-content:flex-end;gap:10px');
+    var button = 'font:inherit;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;';
+    var no = el('button', button + 'background:transparent;color:inherit;border:1px solid rgba(255,255,255,.28)', 'Not now');
+    var yes = el('button', button + 'background:#9be28f;color:#10212a;border:1px solid transparent', 'Sign in again');
+    no.type = yes.type = 'button';
+    function close() { back.remove(); try { if (before) before.focus(); } catch (e) { /* gone */ } }
+    no.onclick = close;
+    yes.onclick = function () { yes.disabled = true; again(next); };
+    back.onclick = function (e) { if (e.target === back) close(); };
+    back.onkeydown = function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }
+    };
+    row.append(no, yes); box.append(title, text, row); back.append(box);
+    document.body.appendChild(back);
+    yes.focus();
+  }
+
   // Someone is there: the mouse, a key or a finger, on this page or in a frame of ours, such as a desktop app.
   function someone(e) {
     if (done || (e && e.isTrusted === false)) return;
@@ -198,6 +233,6 @@
     }
   };
 
-  window.ophqSession = { check: check, over: function () { return check(); }, again: again };
+  window.ophqSession = { check: check, over: check, ask: ask };
   check();
 })();

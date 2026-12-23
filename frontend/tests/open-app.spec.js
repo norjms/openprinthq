@@ -25,7 +25,7 @@ test('a desktop app opens inside the hub, with pop out, a new tab and full scree
   const ws = page.getByTestId('app-workspace');
   await expect(ws.getByText('Bambu Studio', { exact: true })).toBeVisible();
   await expect(page.frameLocator('[data-testid="app-frame"] iframe').getByText('the desktop')).toBeVisible();
-  await expect(page.getByTestId('new-tab')).toHaveAttribute('href', '/apps/bambustudio/');
+  await expect(page.getByTestId('new-tab')).toHaveAttribute('href', '/open/bambustudio?window=1');
   await expect(page.getByTestId('new-tab')).toHaveAttribute('target', '_blank');
   // The desktop fills the page below the header, and the page itself never scrolls (as every hub screen).
   const fits = await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1);
@@ -41,6 +41,8 @@ test('a desktop app opens inside the hub, with pop out, a new tab and full scree
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('pop-out').click()]);
   await expect(page.getByText('Bambu Studio is open in its own window')).toBeVisible();
   await expect(page.getByTestId('app-frame')).toHaveCount(0);
+  // Its window is a page of the hub, so it ends with the sign-in like the rest (docs/sign-in.md).
+  await expect(popup).toHaveURL(/\/open\/bambustudio\?window=1$/);
   await popup.close();
   await expect(page.getByTestId('app-frame')).toBeVisible({ timeout: 5000 });
 });
@@ -71,4 +73,10 @@ test('a tab in the background lets go of the desktop, and connects again when it
   await expect(page.getByTestId('app-frame')).toHaveCount(0);
   await hide('visible');
   await expect(page.frameLocator('[data-testid="app-frame"] iframe').getByText('the desktop')).toBeVisible();
+});
+
+test('in a window of its own the app is all there is', async ({ page }) => {
+  await page.goto('/open/bambustudio?window=1', { waitUntil: 'networkidle' });
+  await expect(page.frameLocator('[data-testid="app-alone"]').getByText('the desktop')).toBeVisible();
+  await expect(page.locator('.ah-sidebar__nav')).toHaveCount(0);
 });

@@ -13,6 +13,10 @@
   const item = $derived(nav.groups.flatMap((g) => g.items).find((i) => i.id === `app-${id}` && i.frame));
   // The sidebar starts as the hub's built-in copy and becomes the server's answer, which names the apps.
   let loaded = $state(false);
+  // This page is that app's own window: the app fills it. The window is a page of the hub, not the desktop's bare
+  // address, so it too shows nothing once the sign-in is over.
+  const alone = $derived(page.url.searchParams.get('window') === '1');
+  const own = $derived(`/open/${id}?window=1`);
   const sent = $derived(page.url.searchParams.get('sent') || '');
 
   let full = $state(false);
@@ -26,6 +30,7 @@
   let releasing = null;
   function onVisibility() {
     clearTimeout(releasing);
+    if (alone) return;
     if (document.visibilityState === 'hidden') releasing = setTimeout(() => (away = true), RELEASE_MS);
     else away = false;
   }
@@ -38,7 +43,7 @@
   function popOut() {
     const w = Math.min(1600, window.screen?.availWidth || 1600);
     const h = Math.min(1000, window.screen?.availHeight || 1000);
-    popup = window.open(item.frame, `openprinthq-${id}`, `popup=yes,width=${w},height=${h}`);
+    popup = window.open(own, `openprinthq-${id}`, `popup=yes,width=${w},height=${h}`);
     if (!popup) return; // a pop-up blocker: the page keeps it
     popped = true; full = false;
     clearInterval(watch);
@@ -72,6 +77,10 @@
   $effect(() => { if (item) loaded = true; });
 </script>
 
+<svelte:head>{#if alone && item}<title>{item.label} · OpenPrintHQ</title>{/if}</svelte:head>
+{#if alone && item}
+<iframe class="alone" title={item.label} src={item.frame} allow="clipboard-read; clipboard-write; fullscreen" data-testid="app-alone"></iframe>
+{:else}
 <Page title={item ? item.label : 'App'} description={item ? 'A desktop in your browser, run by this hub.' : ''}>
   {#if item}
     <section class="ah-glass ah-card workspace" class:full data-testid="app-workspace">
@@ -86,7 +95,7 @@
             <button class="btn sm" onclick={bringBack}><Glyph name="arrow-left" size={15} />Bring it back here</button>
           {:else}
             <button class="btn sm" onclick={popOut} data-testid="pop-out"><Glyph name="external" size={15} />Pop out</button>
-            <a class="btn sm" href={item.frame} target="_blank" rel="noopener" data-testid="new-tab"><Glyph name="external" size={15} />Open in a new tab</a>
+            <a class="btn sm" href={own} target="_blank" rel="noopener" data-testid="new-tab"><Glyph name="external" size={15} />Open in a new tab</a>
             <button class="btn sm" onclick={() => (full = !full)} data-testid="full-screen"><Glyph name={full ? 'collapse' : 'expand'} size={15} />{full ? 'Exit full screen' : 'Full screen'}</button>
           {/if}
         </div>
@@ -112,8 +121,10 @@
     </section>
   {/if}
 </Page>
+{/if}
 
 <style>
+  iframe.alone { position: fixed; inset: 0; }
   .workspace { padding: 0; overflow: hidden; }
   .wsbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
            padding: 10px 16px; border-bottom: 1px solid var(--ah-row-line); }
