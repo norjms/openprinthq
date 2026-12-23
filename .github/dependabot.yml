@@ -63,6 +63,7 @@ updates:
       - "/laser"
       - "/demo"
       - "/demo/feed"
+      - "/caddy"
     schedule:
       interval: weekly
       day: monday
@@ -81,6 +82,27 @@ updates:
     ignore:  # a bigger step is taken by hand
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: gomod
+    directory: /caddy
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      updates:
+        applies-to: version-updates
+        patterns: ["*"]
+    ignore:  # a bigger step is taken by hand
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
