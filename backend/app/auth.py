@@ -5,12 +5,12 @@ hub. Each person belongs to one or more teams with a role (viewer, member, admin
 team: the X-Hub-Team header (id or slug), else the team chosen in the session, else the last one used.
 Machines use team API keys (Authorization: Bearer ahk_...). MCP clients use OAuth access tokens (aht_..., /mcp only).
 """
-import base64
 import hashlib
+import re
 import secrets
 import ssl
 from datetime import datetime, timezone
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -78,31 +78,29 @@ async def login(request: Request, next: str = "/", again: int = 0, retry: int = 
     """Go to sign in, and come back to next. again=1 asks for the password even when signed in, for a sensitive step."""
     extra = {"prompt": "login"} if again else {}
     # Every open tab goes to sign in at once when the session ends, each with its own page to come back to, while the
-    # cookie holds one sign-in under way. So the page travels in the state, not in the cookie.
-    state = _state(_bring_back(safe_next(next)), retry)
-    return await _client().authorize_redirect(request, settings().public_url + "/auth/callback", state=state, **extra)
+    # hub's cookie holds one sign-in under way. So each gets a cookie of its own that only the callback is sent.
+    state = secrets.token_urlsafe(24)
+    r = await _client().authorize_redirect(request, settings().public_url + "/auth/callback", state=state, **extra)
+    r.set_cookie(_back_cookie(state), f"{1 if retry else 0}{quote(_bring_back(safe_next(next)), safe='')}", max_age=3600,
+                 path="/auth/callback", httponly=True, samesite="lax", secure=settings().public_url.startswith("https"))
+    return r
 
 
-def _state(nxt: str, retry: int = 0) -> str:
-    page = base64.urlsafe_b64encode(nxt.encode()).decode().rstrip("=") if len(nxt) <= 1000 else ""
-    return f"{secrets.token_urlsafe(24)}.{1 if retry else 0}.{page}"
+def _back_cookie(state: str) -> str:
+    return "ahub_back_" + re.sub(r"[^A-Za-z0-9]", "", state)[:16]
 
 
-def _state_page(state: str | None) -> tuple[str, bool]:
-    """The page to come back to, and whether this was a second try. Only ever a page of the hub's own name."""
-    try:
-        _, retry, page = (state or "").split(".")
-        nxt = base64.urlsafe_b64decode(page + "=" * (-len(page) % 4)).decode() or "/"
-    except ValueError:
-        return "/", False
-    return _bring_back(safe_next(nxt)), retry == "1"
+def _back_to(request: Request) -> tuple[str, bool]:
+    """The page this sign-in goes back to, and whether it was a second try. Only ever a page of the hub's own name."""
+    v = request.cookies.get(_back_cookie(request.query_params.get("state") or "")) or "0/"
+    return _bring_back(safe_next(unquote(v[1:]))), v[0] == "1"
 
 
 @router.get("/auth/callback")
 async def callback(request: Request):
     from authlib.integrations.base_client import OAuthError
     from starlette.concurrency import run_in_threadpool
-    nxt, retried = _state_page(request.query_params.get("state"))
+    nxt, retried = _back_to(request)
     try:
         token = await _client().authorize_access_token(request)
     except OAuthError:                     # another tab signed in first, or this was started long ago
@@ -120,7 +118,9 @@ async def callback(request: Request):
     request.session["uid"] = user_id
     signin.started(request.session, info.get("preferred_username"))
     signin.forget(request.cookies.get(settings().signin_cookie))
-    return RedirectResponse(nxt)
+    r = RedirectResponse(nxt)
+    r.delete_cookie(_back_cookie(request.query_params.get("state") or ""), path="/auth/callback")
+    return r
 
 
 def _has_invite(email: str | None) -> bool:

@@ -297,6 +297,8 @@ def test_each_tab_comes_back_to_its_own_page(service, openid):
     assert c.get("/auth/callback", params={"state": states[1]}).headers["location"] == "/devices#phone"
     assert c.get("/api/me").status_code == 200
     assert c.get("/auth/callback", params={"state": states[0]}).headers["location"] == "/orders?x=1"
+    # The sign-in service reads 4 KB of headers in all, so the page is not in what it is sent.
+    assert all(len(s) < 40 for s in states)
 
 
 def test_a_sign_in_that_cannot_finish_is_tried_once_more_and_then_says_so(service, openid):
@@ -308,16 +310,17 @@ def test_a_sign_in_that_cannot_finish_is_tried_once_more_and_then_says_so(servic
     assert r.headers["location"] == "/auth/login?retry=1&next=%2Forders"
     c.get(r.headers["location"])
     state = openid.asked["state"]
-    c.cookies.clear()
+    c.cookies.delete("ahub")
     assert c.get("/auth/callback", params={"state": state}).status_code == 400
 
 
 @pytest.mark.parametrize("bad", ["//evil.test", "/\\evil.test", "https://evil.test", "/\t/evil.test", "/auth/logout", ""])
 def test_signing_in_never_leads_off_the_hub(service, openid, bad):
-    from app import auth
+    openid.who = f"off{time.monotonic_ns()}"
+    person(openid.who)
     c = client()
     c.get("/auth/login", params={"next": bad})
-    assert auth._state_page(openid.asked["state"])[0] == "/"
+    assert c.get("/auth/callback", params={"state": openid.asked["state"]}).headers["location"] == "/"
 
 
 def test_a_sensitive_step_asks_for_the_password(service, openid):
