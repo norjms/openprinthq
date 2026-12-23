@@ -43,3 +43,8 @@ a shared reference DB later (design note; not yet decided).
   so the framework is usable, but flagged as not-Orca-sourced.
 - Mechanism per model is INFERRED from gcode_flavor/vendor (Klipper→Moonraker, RRF→Duet,
   Marlin→OctoPrint/serial, BBL→MQTT, Prusa→PrusaLink) and is overridable per printer.
+
+## License
+
+Made from OrcaSlicer's source and profiles (AGPL-3.0, (C) SoftFever and the OrcaSlicer contributors), so these files
+stay under the AGPL-3.0 wherever they are copied, the installer's copy included.

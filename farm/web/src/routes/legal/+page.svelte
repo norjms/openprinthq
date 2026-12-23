@@ -21,8 +21,8 @@
   const engineCommit = (typeof __OPHQ_ENGINE_COMMIT__ === 'string') ? __OPHQ_ENGINE_COMMIT__ : '';
   const APP_SRC = appCommit ? `${APP_REPO}/tree/${appCommit}/farm` : `${APP_REPO}/tree/main/farm`;
   const ENGINE_SRC = engineCommit ? `${ENGINE_REPO}/tree/${engineCommit}` : ENGINE_REPO;
-  const LICENSE_TXT = APP_REPO + '/src/branch/main/LICENSE';
-  const NOTICE_TXT = ENGINE_REPO + '/src/branch/main/NOTICE';
+  const LICENSE_TXT = APP_REPO + '/blob/main/farm/LICENSE';
+  const NOTICE_TXT = APP_REPO + '/blob/main/farm/ATTRIBUTIONS.txt';
 </script>
 
 <svelte:head>
@@ -61,8 +61,10 @@
       <li><a href="https://github.com/maziggy/bambuddy" rel="noopener">Bambuddy</a>
         (© maziggy and contributors, AGPL-3.0), our print engine is a derivative fork of it.</li>
       <li><a href="https://github.com/SoftFever/OrcaSlicer" rel="noopener">OrcaSlicer</a>
-        (© SoftFever and contributors, AGPL-3.0): our one slicer, used unmodified from its
-        official releases.</li>
+        (© SoftFever and contributors, AGPL-3.0): our one slicer, an official release or a build from
+        <a href="https://github.com/norjms/OrcaSlicer" rel="noopener">James Norman's fork</a>. The list of
+        printers, their pictures, the commands each kind of printer takes and which presets fit which printer
+        come from it too.</li>
       <li><a href="https://github.com/maziggy/orca-slicer-api" rel="noopener">Orca Slicer API</a>
         (© AFKFelix, maziggy and contributors, AGPL-3.0): the HTTP service around OrcaSlicer's
         command line that the farm slices with.</li>
@@ -98,8 +100,9 @@
   <section id="slicers" class="card card-pad">
     <h2>OrcaSlicer</h2>
     <p>OpenPrintHQ Farm slices with one slicer: <a href="https://github.com/OrcaSlicer/OrcaSlicer"
-      rel="noopener">OrcaSlicer</a> (© SoftFever and contributors), <strong>AGPL-3.0</strong>, the
-      official release, unmodified. Its command line runs on the server; the OpenPrintHQ installer can
+      rel="noopener">OrcaSlicer</a> (© SoftFever and contributors), <strong>AGPL-3.0</strong>, an
+      official release or a build from <a href="https://github.com/norjms/OrcaSlicer" rel="noopener">James
+      Norman's fork</a>, whose source is there at the release's tag. Its command line runs on the server; the OpenPrintHQ installer can
       also run the same version as a desktop in your browser, using
       <a href="https://github.com/linuxserver/docker-orcaslicer" rel="noopener">linuxserver.io's
       image</a> (<strong>GPL-3.0</strong>). Its name and logo are used only to identify the project,
