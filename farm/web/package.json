@@ -24,5 +24,8 @@
     "fflate": "^0.8.3",
     "openprinthq-ui": "file:../../ui",
     "three": "^0.180.0"
+  },
+  "overrides": {
+    "cookie": "^0.7.2"
   }
 }
