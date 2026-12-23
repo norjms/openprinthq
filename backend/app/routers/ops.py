@@ -5,13 +5,14 @@ import hashlib
 import hmac
 import io
 import json
+import os
 import shutil
 import tempfile
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
@@ -26,7 +27,7 @@ from ..jobs import enqueue, event
 from ..models import (Model, Image, Product, PartCache, SpoolCache, FilamentCatalog, Order, Job, ApiKey, Setting,
                       Category, perms_out)
 from ..serialize import model_detail
-from ..services import availability, importer, images as imgsvc, themes
+from ..services import availability, importer, images as imgsvc, safe_fetch, themes
 from ..services.shop import image_token, set_setting, setting
 
 router = APIRouter()
@@ -491,12 +492,18 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
                 shutil.copyfileobj(f.file, out)
         for item in meta.pop("images_b64", []) or []:
             (work / Path(item["filename"]).name).write_bytes(base64.b64decode(item["data"]))
-        with httpx.Client(timeout=120, follow_redirects=True) as hc:
-            for url in (meta.pop("image_urls", []) or []) + (meta.pop("file_urls", []) or []):
-                r = hc.get(url)
-                r.raise_for_status()
-                name = Path(httpx.URL(url).path).name or f"{uuid.uuid4().hex}.jpg"
-                (work / name).write_bytes(r.content)
+        # Only public sites, checked at every hop (services/safe_fetch.py): these addresses come from whoever calls.
+        for kind, urls in (("image", meta.pop("image_urls", []) or []), ("file", meta.pop("file_urls", []) or [])):
+            for url in urls:
+                try:
+                    got = safe_fetch.fetch(url, kind)
+                except safe_fetch.FetchError as e:
+                    raise HTTPException(e.status, f"{str(url)[:200]}: {e.message}") from None
+                name = Path(unquote(urlsplit(url).path)).name or got.filename or f"{uuid.uuid4().hex}.jpg"
+                to = os.path.normpath(os.path.join(work, name))
+                if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
+                    raise HTTPException(400, f"{str(url)[:200]}: the address names no file")
+                Path(to).write_bytes(got.content or b"")
         m = importer.import_generic_folder(db, work, meta)
         prod = m.product
         if meta.get("sku"):

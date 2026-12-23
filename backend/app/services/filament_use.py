@@ -16,12 +16,12 @@ import logging
 import math
 from datetime import datetime, timedelta, timezone
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..kv import setting, set_setting
 from ..models import FarmJob, SpoolWeighIn
+from . import safe_fetch
 
 log = logging.getLogger("hub.filament_use")
 DONE = ("completed", "failed", "cancelled")
@@ -109,8 +109,8 @@ def klipper_hosts(db: Session, refresh: bool = False) -> dict:
 
 
 def moonraker_history(url: str, since: datetime, limit: int = 200) -> list[dict]:
-    r = httpx.get(f"{url}/server/history/list", params={"limit": limit, "order": "desc",
-                                                        "since": int(since.timestamp())}, timeout=15)
+    r = safe_fetch.send("GET", f"{url}/server/history/list", inside=True, timeout=15,
+                        params={"limit": limit, "order": "desc", "since": int(since.timestamp())})
     r.raise_for_status()
     return (r.json().get("result") or {}).get("jobs") or []
 

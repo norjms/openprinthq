@@ -31,6 +31,7 @@ import { registerConnectorRoutes, connectorOnline, isConnectorOnline, proxyViaCo
 import { provisionForUser, ensureEngineBucketMount, ensureVault, vaultScan, vaultBase, vaultEnabled, joinVaultNetwork } from './provisioner.js';
 import { ensureSpoolman, touchSpoolman, spoolmanEnabled } from './spoolman.js';
 import { registerTagWriterRoutes, accessKeyUser } from './tagwriter.js';
+import { fromGateway, vouched, framePassFits, gatewayConfigured } from './gateway.js';
 import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope, withoutSecrets } from './apikeys.js';
 import { holdsCredentials, keepHidden } from './credentials.js';
 import { registerGenFilamentRoutes } from './genfilament.js';
@@ -60,10 +61,6 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-insecure-secret-change
 const COOKIE = 'ophq_sess';
 // Host on which per-tenant engine containers publish their ports (CT201 LAN IP).
 const ENGINE_HOST = process.env.OPHQ_ENGINE_HOST || '127.0.0.1';
-// Shared secret injected by the reverse proxy on authenticated requests. When set, the
-// Authentik identity headers are only trusted if this secret is present — so a
-// LAN host reaching the app directly can't forge X-authentik-* identity.
-const GATEWAY_SECRET = process.env.OPHQ_GATEWAY_SECRET || '';
 // Dev sign-in is disabled unless explicitly enabled (production = SSO only).
 // Every non-empty string is truthy in JS, so a plain !! here treats
 // OPHQ_ALLOW_DEV_LOGIN=0 (and "false", and "off") as ENABLED. That is the one
@@ -89,8 +86,12 @@ function engineBase(inst) {
   return engineBaseOf(inst);
 }
 
-const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 1024 * 1024 * 1024 });
-await app.register(cookie, { secret: SESSION_SECRET });
+// A query can carry a pass or a token: the log keeps the path.
+const app = Fastify({ logger: { serializers: { req: (req) => ({ method: req.method, url: String(req.url).split('?')[0],
+  host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort }) } }, trustProxy: true, bodyLimit: 1024 * 1024 * 1024 });
+// Without a SESSION_SECRET the cookies are signed with one made up for this run: a known default would let anyone sign
+// in as anyone.
+await app.register(cookie, { secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex') });
 // Needed for the connector's multiplexed tunnel (/api/connector/ws). Registered
 // before routes so the upgrade handler is in place when they're declared.
 await app.register(websocket, { options: { maxPayload: 4 * 1024 * 1024 } });
@@ -110,11 +111,11 @@ function setSession(reply, email) {
 function currentEmail(req) {
   // The app is only reachable through the trusted reverse proxy, which runs
   // Authentik forward-auth and injects the authenticated identity as headers
-  // (and strips any client-supplied copies). Trust X-authentik-email when set;
-  // otherwise fall back to the signed dev-login session cookie.
-  const ak = req.headers['x-authentik-email'];
-  const gatewayOk = !GATEWAY_SECRET || req.headers['x-ophq-gateway'] === GATEWAY_SECRET;
-  if (gatewayOk && ak && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ak)) return String(ak).toLowerCase();
+  // (and strips any client-supplied copies). Trust X-authentik-email when the
+  // gateway's secret comes with it (gateway.js); otherwise fall back to the
+  // signed dev-login session cookie.
+  const ak = vouched(req, 'x-authentik-email');
+  if (ak && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ak)) return String(ak).toLowerCase();
   const raw = req.cookies?.[COOKIE];
   if (!raw) return null;
   const un = app.unsignCookie(raw);
@@ -142,9 +143,7 @@ async function requireUser(req, reply) {
 // (a "|"- or ","-separated list). Owner = member of OPHQ_OWNER_GROUP; the header
 // is trusted only when the gateway secret is present (same guard as identity).
 function groupsOf(req) {
-  const gatewayOk = !GATEWAY_SECRET || req.headers['x-ophq-gateway'] === GATEWAY_SECRET;
-  if (!gatewayOk) return [];
-  const raw = req.headers['x-authentik-groups'];
+  const raw = vouched(req, 'x-authentik-groups');
   return raw ? String(raw).split(/[|,]/).map((s) => s.trim()).filter(Boolean) : [];
 }
 // Owner = the bootstrapped first account (users.is_owner) OR a current member of
@@ -199,7 +198,7 @@ async function teamAutoAccount(req, email) {
   if (!(await getOwnerUserId())) return null; // the owner's account comes first, as before
   const listed = inTeam(await teamAccessMap(), email) || groupsOf(req).includes(OWNER_GROUP);
   if (!listed) return null;
-  const name = req.headers['x-authentik-name'] || null;
+  const name = vouched(req, 'x-authentik-name');
   return upsertUser(email, name);
 }
 // The printers this caller may use: 'all' or a Set of printer ids. A key caller
@@ -371,8 +370,7 @@ app.post('/api/slicer/desktop-open', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
   const settings = desktopSettings();
   if (!DESKTOP_URL || !settings.inbox) return reply.code(404).send({ error: 'there is no OrcaSlicer desktop here' });
-  const gatewayOk = !GATEWAY_SECRET || req.headers['x-ophq-gateway'] === GATEWAY_SECRET;
-  const login = gatewayOk ? req.headers['x-authentik-username'] : null;
+  const login = vouched(req, 'x-authentik-username');
   const dir = inboxFor(settings, login);
   if (!dir) return reply.code(409).send({ error: 'no OrcaSlicer desktop of yours to open it in' });
   const id = Number(req.body?.file_id);
@@ -405,8 +403,7 @@ async function addonInfo() {
 function desktopDirFor(req) {
   const settings = desktopSettings();
   if (!DESKTOP_URL || !DESKTOP_PRINTHOST || !settings.inbox) return { settings, dir: null };
-  const gatewayOk = !GATEWAY_SECRET || req.headers['x-ophq-gateway'] === GATEWAY_SECRET;
-  const login = gatewayOk ? req.headers['x-authentik-username'] : null;
+  const login = vouched(req, 'x-authentik-username');
   return { settings, dir: inboxFor(settings, login) };
 }
 async function desktopConnectionView(req) {
@@ -1448,7 +1445,7 @@ app.post('/api/instance/claim', async (req, reply) => {
     if (!invite) return reply.code(400).send({ error: 'invalid or expired invite code' });
     if (invite.email && invite.email.toLowerCase() !== email) return reply.code(400).send({ error: 'this invite is for a different email' });
   }
-  const user = await upsertUser(email, req.headers['x-authentik-name'] || null);
+  const user = await upsertUser(email, vouched(req, 'x-authentik-name'));
   if (invite) await consumeInvite(code, user.id).catch(() => {});
   try { await provisionForUser(user); } catch (e) { req.log.error({ err: e.message }, 'provision after claim failed'); }
   return { ok: true, email, owner: bootstrap };
@@ -2293,15 +2290,11 @@ async function relayCameraFrame(userId, pid, reply) {
 }
 // Internal (engine-facing): the printer's external_camera_url points here.
 app.get('/api/internal/camera-relay/:userId/:printerId/frame', async (req, reply) => {
-  // The engine fetches this URL itself and has no way to attach a header to an
-  // external camera URL, so the secret is also accepted as a query parameter.
-  // The URL never leaves the docker network -- it is stored in the tenant DB and
-  // fetched container-to-container -- so it does not reach a proxy access log.
-  const presented = req.headers['x-ophq-gateway'] || req.query?.gw;
-  const gatewayOk = !GATEWAY_SECRET || presented === GATEWAY_SECRET;
-  if (!gatewayOk) return reply.code(403).send({ error: 'forbidden' });
   const userId = Number(String(req.params.userId).replace(/[^0-9]/g, ''));
   const pid = Number(String(req.params.printerId).replace(/[^0-9]/g, ''));
+  // The engine fetches this address itself and has no way to attach a header, so
+  // it carries a pass for this one printer's frames (gateway.js).
+  if (!framePassFits(req, userId, pid)) return reply.code(403).send({ error: 'forbidden' });
   if (!userId || !pid) return reply.code(400).send({ error: 'bad id' });
   return relayCameraFrame(userId, pid, reply);
 });
@@ -3045,6 +3038,7 @@ try {
       setSink(`tenant:${row.user_id}`, row.url, { job: 'openprinthq-instance', scope: 'tenant', instance: String(row.user_id) });
     }
   } catch (e) { console.error('[logship] restore failed', e.message); }
+  if (!gatewayConfigured()) console.warn('OPHQ_GATEWAY_SECRET is not set: nobody can sign in through the proxy. Set it here and in the proxy (docs/single-tenant.md).');
   reconcileRoutes().catch((e) => console.error('reconcileRoutes', e.message));
   // Bring every tenant's Spoolman up after a deploy, one at a time, so engines
   // recreated by a promotion are reattached before anyone opens the app.
