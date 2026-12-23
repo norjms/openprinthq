@@ -1,10 +1,24 @@
 /* The demo's own bar, popup and form. SPDX-License-Identifier: AGPL-3.0-or-later */
-.ophq-demo-bar { position: fixed; right: 112px; top: 14px; z-index: 900; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; font: 13px/1.4 Manrope, system-ui, sans-serif; color: #e8f0f6; background: rgb(22 32 40 / .94); border: 1px solid rgb(143 211 255 / .35); box-shadow: 0 6px 22px rgb(0 0 0 / .4); }
-.ophq-demo-bar b { color: #8fd3ff; }
-.ophq-demo-bar a { color: inherit; }
-.ophq-demo-left { color: #a9bac7; white-space: nowrap; }
-.ophq-demo-say, .ophq-demo-main { background: #8fd3ff; color: #10202b; font-weight: 700; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; font: inherit; font-weight: 700; }
-.ophq-demo-bar :focus-visible, .ophq-demo-dialog :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ophq-demo-foot { position: fixed; right: 20px; bottom: 18px; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; max-width: calc(100vw - 40px); font: 14px/1.4 Manrope, system-ui, sans-serif; box-sizing: border-box; }
+.ophq-demo-foot * { box-sizing: border-box; }
+.ophq-demo-bar { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 22px; border-radius: 999px; background: #ffc53d; color: #1d1600; box-shadow: 0 0 0 4px rgb(255 197 61 / .28), 0 14px 40px rgb(0 0 0 / .55); }
+.ophq-demo-bar strong { display: block; font-size: 16px; font-weight: 800; }
+.ophq-demo-foot .ophq-demo-bar a { color: #1d1600; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ophq-demo-left { display: block; font-size: 13px; white-space: nowrap; }
+.ophq-demo-short { display: none; }
+.ophq-demo-main { background: #8fd3ff; color: #10202b; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; font: inherit; font-weight: 700; }
+.ophq-demo-say { background: #1d1600; color: #ffd978; border: 0; border-radius: 999px; padding: 14px 22px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.ophq-demo-say:hover { background: #3a2d05; }
+.ophq-demo-bar :focus-visible { outline: 3px solid #1d1600; outline-offset: 2px; }
+.ophq-demo-unknown { margin: 0; max-width: 560px; padding: 10px 16px; border-radius: 14px; background: #1b2731; color: #fff; border: 1px solid #ffc53d; box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+/* Away while the page shows a dialog or plays a timelapse: the bar would lie over its buttons. */
+:root:has(.lightbox, .overlay, .modal, .jt-backdrop, .ah-dialog-back, [aria-modal="true"]) .ophq-demo-foot { visibility: hidden; }
+/* Room for the bar under every page, and under the short messages the pages show in the same corner. */
+:root[data-demo] .ah-shell { padding-bottom: calc(var(--ophq-demo-foot, 64px) + 34px); }
+:root[data-demo] .ah-toasts { bottom: calc(var(--ophq-demo-foot, 64px) + 34px); }
+.ophq-demo-try { padding: 2px 2px 6px; font-size: 14px; }
+.ophq-demo-try p { margin: 0 0 8px; } .ophq-demo-try div { display: flex; flex-wrap: wrap; gap: 8px; } .ophq-demo-try small { display: block; margin-top: 8px; font-size: 12.5px; opacity: .8; }
+.ophq-demo-dialog :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .ophq-demo-dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; margin: auto; padding: 22px 24px; border-radius: 18px; border: 1px solid rgb(143 211 255 / .35); background: #1b2731; color: #e8f0f6; font: 15px/1.5 Manrope, system-ui, sans-serif; box-shadow: 0 24px 70px rgb(0 0 0 / .55); }
 .ophq-demo-dialog::backdrop { background: rgb(8 13 17 / .6); }
 .ophq-demo-dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; color: #fff; }
@@ -20,6 +34,9 @@
 .ophq-demo-dialog small { display: block; margin-top: 6px; color: #a9bac7; font-size: 13px; }
 .ophq-demo-note { min-height: 1.4em; margin: 8px 0 0 !important; color: #ffd08a; font-size: 14px; }
 .ophq-demo-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-@media (min-width: 1321px) and (max-width: 1640px) { .ophq-demo-bar a { display: none; } }
-@media (max-width: 1320px) { .ophq-demo-bar { right: 14px; top: auto; bottom: 12px; } }
-@media (max-width: 640px) { .ophq-demo-left, .ophq-demo-bar a { display: none; } }
+@media (max-width: 640px) {
+  .ophq-demo-foot { left: 10px; right: 10px; bottom: 10px; max-width: none; align-items: stretch; }
+  .ophq-demo-bar { border-radius: 18px; padding: 10px 10px 10px 14px; gap: 10px; justify-content: space-between; }
+  .ophq-demo-bar strong { font-size: 14px; } .ophq-demo-left { font-size: 12px; } .ophq-demo-bar a, .ophq-demo-wide { display: none; } .ophq-demo-short { display: inline; }
+  .ophq-demo-say { padding: 12px; font-size: 13px; border-radius: 12px; }
+}

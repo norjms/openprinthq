@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 (() => {
   const NO = __REFUSALS__, RESET = 4 * 3600e3, SOURCE = 'https://github.com/norjms/openprinthq';
-  const root = document.documentElement, el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const PAGE = document.currentScript?.dataset.page, root = document.documentElement, el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
   // A first visit straight to a farm page gets the hub's page: Cloudflare knows only one page for an address it has no
   // file for. The service worker knows both, so load again once it is there.
-  const wrong = (document.currentScript?.dataset.page === 'farm') !== /^\/apps\/farm(\/|$)/.test(location.pathname) && document.currentScript?.dataset.page;
+  const wrong = (PAGE === 'farm') !== /^\/apps\/farm(\/|$)/.test(location.pathname) && PAGE;
   if (wrong) root.style.visibility = 'hidden';
 
   // For some seconds after an update Cloudflare may answer for a script it does not have yet with the page instead, and
@@ -55,9 +55,9 @@
   ready.catch(() => { root.style.visibility = ''; fail(); });
 
   const realFetch = window.fetch.bind(window);
-  window.fetch = async (...a) => { if (!started) await ready; const r = await realFetch(...a); noticed(r.headers.get('x-ophq-demo')); return r; };
+  window.fetch = async (...a) => { if (!started) await ready; const r = await realFetch(...a); noticed(r.headers.get('x-ophq-demo')); known(r.headers.get('x-ophq-live')); return r; };
   const open = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (...a) { this.addEventListener('load', () => noticed(this.getResponseHeader('x-ophq-demo'))); return open.apply(this, a); };
+  XMLHttpRequest.prototype.open = function (...a) { this.addEventListener('load', () => { noticed(this.getResponseHeader('x-ophq-demo')); known(this.getResponseHeader('x-ophq-live')); }); return open.apply(this, a); };
 
   // ---- the popup ----
   let lastTouch = 0, box = null;
@@ -84,27 +84,57 @@
     const a = e.target.closest?.('a[href]'); if (!a) return;
     const u = new URL(a.href, location.href);
     if (/\.example$/.test(u.hostname) || /(^|\.)(admin\.shopify\.com|etsy\.com)$/.test(u.hostname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.store); }
-    else if (u.origin === location.origin && /^\/apps\/(?!farm(\/|$))|^\/auth\//.test(u.pathname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.account); }
+    else if (u.origin === location.origin && /^\/apps\/(?!(farm|laser)(\/|$))|^\/auth\//.test(u.pathname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.account); }
   }, true);
-  // No files from visitors: a file is refused before the page reads it.
-  const stopFile = (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.type !== 'dragover') popup(...NO.upload); };
-  addEventListener('click', (e) => { const i = e.target.closest?.('input[type=file]') || e.target.closest?.('label')?.querySelector('input[type=file]'); if (i) stopFile(e); }, true);
-  addEventListener('change', (e) => { if (e.target?.type === 'file') { e.target.value = ''; stopFile(e); } }, true);
-  addEventListener('drop', (e) => { if (e.dataTransfer?.types?.includes('Files')) stopFile(e); }, true);
-  addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } }, true);
-  const press = HTMLInputElement.prototype.click;
-  HTMLInputElement.prototype.click = function () { if (this.type === 'file') return popup(...NO.upload); return press.call(this); };
+  // No files from visitors: a file is refused before the page reads it. Laser Crafting is the one exception: it opens
+  // the file in this tab and sends it nowhere (tools/walk.mjs checks that).
+  if (PAGE !== 'laser') {
+    const stopFile = (e) => { e.preventDefault(); e.stopImmediatePropagation(); if (e.type !== 'dragover') popup(...NO.upload); };
+    addEventListener('click', (e) => { const i = e.target.closest?.('input[type=file]') || e.target.closest?.('label')?.querySelector('input[type=file]'); if (i) stopFile(e); }, true);
+    addEventListener('change', (e) => { if (e.target?.type === 'file') { e.target.value = ''; stopFile(e); } }, true);
+    addEventListener('drop', (e) => { if (e.dataTransfer?.types?.includes('Files')) stopFile(e); }, true);
+    addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } }, true);
+    const press = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () { if (this.type === 'file') return popup(...NO.upload); return press.call(this); };
+  }
 
-  // ---- the bar and the suggestion button ----
+  // ---- the bar at the bottom right: what this is, when it goes back, and feedback ----
+  let foot = null, unknown = null;
   function bar() {
-    if (document.querySelector('.ophq-demo-bar')) return;
-    const left = el('span', { className: 'ophq-demo-left' });
-    const tick = () => { const m = Math.ceil((RESET - (Date.now() % RESET)) / 60000); left.textContent = `Resets in ${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`}`; };
+    if (foot?.isConnected) return;
+    const left = el('span', { className: 'ophq-demo-left' }), time = () => { const m = Math.ceil((RESET - (Date.now() % RESET)) / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+    const tick = () => { left.replaceChildren(el('span', { className: 'ophq-demo-wide', textContent: 'Your changes are cleared in ' }), el('span', { className: 'ophq-demo-short', textContent: 'Changes cleared in ' }), el('b', { textContent: time() })); };
     tick(); setInterval(tick, 20000);
-    const say = el('button', { type: 'button', className: 'ophq-demo-say', textContent: 'Suggest' }); say.setAttribute('aria-label', 'Make a suggestion or ask a question'); say.onclick = suggest;
-    document.body.append(el('aside', { className: 'ophq-demo-bar', ariaLabel: 'About this demo' }, el('b', { textContent: 'Demo' }), left, el('a', { href: SOURCE, target: '_blank', rel: 'noopener', textContent: 'Source' }), say));
+    const say = el('button', { type: 'button', className: 'ophq-demo-say', textContent: 'Send feedback or ask' }); say.onclick = suggest;
+    const what = el('div', { className: 'ophq-demo-what' }, el('strong', {}, el('span', { className: 'ophq-demo-wide', textContent: 'This is a demo with example data' }), el('span', { className: 'ophq-demo-short', textContent: 'Demo with example data' })), left);
+    foot = el('div', { className: 'ophq-demo-foot' }, el('aside', { className: 'ophq-demo-bar', ariaLabel: 'About this demo' }, what, el('a', { href: SOURCE, target: '_blank', rel: 'noopener', textContent: 'Source code' }), say));
+    if (unknown) foot.prepend(unknown);
+    document.body.append(foot);
+    // The page leaves room for it (boot.css), so it never lies over a row, a button or a popup.
+    new ResizeObserver(() => root.style.setProperty('--ophq-demo-foot', `${foot.offsetHeight}px`)).observe(foot);
+    if (bar.watching) return;
+    bar.watching = true;
     let was = Math.floor(Date.now() / RESET);
     setInterval(() => { const is = Math.floor(Date.now() / RESET); if (is !== was) { was = is; if (!box) location.reload(); } }, 15000);
+  }
+  // Answers about the printers say whether the live feed is there. When it isn't, no printer can be shown, so say why.
+  function known(v) {
+    if (v === '1') { unknown?.remove(); unknown = null; return; }
+    if (v !== '0' || unknown) return;
+    unknown = el('p', { className: 'ophq-demo-unknown', textContent: "Live printer status isn't available right now, so every printer shows as offline. It comes back by itself." });
+    unknown.setAttribute('role', 'status'); foot?.prepend(unknown);
+  }
+  // Laser Crafting: files made for the demo, for a visitor who has none.
+  const LASER = [['Phone stand (.svg)', 'demo-phone-stand.svg'], ['Coaster set (.lac)', 'demo-coasters.lac']];
+  function laser() {
+    const drop = document.querySelector('#drop'), input = document.querySelector('#file'); if (!drop || !input) return;
+    const open = async (name) => {
+      const r = await realFetch(`/demo/laser/${name}`); if (!r.ok) return;
+      const d = new DataTransfer(); d.items.add(new File([await r.blob()], name)); input.files = d.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    drop.after(el('div', { className: 'ophq-demo-try' }, el('p', { textContent: 'No laser file at hand? Try one made for this demo:' }),
+      el('div', {}, ...LASER.map(([label, name]) => Object.assign(el('button', { type: 'button', className: 'ah-btn ah-btn--sm', textContent: label }), { onclick: () => open(name) }))),
+      el('small', { textContent: 'You can open your own file too. It is read in this browser tab and is not sent anywhere.' })));
   }
   function suggest() {
     const opened = Date.now(), id = (n) => 'ophq-s-' + n;
@@ -121,7 +151,7 @@
     kind.onchange = want.onchange = show;
     const form = el('form', { noValidate: false }, el('label', { htmlFor: id('kind'), textContent: 'What is it?' }), kind, el('label', { htmlFor: id('text'), textContent: 'Tell us' }), text, wantRow, mailRow,
       el('div', { className: 'ophq-demo-trap', ariaHidden: 'true' }, trap), el('small', { textContent: `Sent with the page you are on: ${location.pathname}` }), note, el('div', { className: 'ophq-demo-row' }, no, send));
-    const d = dialog('Suggest something or ask', form); d.classList.add('ophq-demo-form'); show(); text.focus();
+    const d = dialog('Send feedback or ask', form); d.classList.add('ophq-demo-form'); show(); text.focus();
     no.onclick = () => d.close();
     form.onsubmit = async (e) => {
       e.preventDefault(); send.disabled = true; note.textContent = 'Sending...';
@@ -139,6 +169,6 @@
     document.body ? go() : addEventListener('DOMContentLoaded', go);
   }
   const css = el('link', { rel: 'stylesheet', href: '/demo/boot.css' }); document.head.append(css); root.dataset.demo = '';
-  const keep = () => { bar(); new MutationObserver(() => { if (!document.querySelector('.ophq-demo-bar')) bar(); }).observe(document.body, { childList: true }); };
+  const keep = () => { bar(); if (PAGE === 'laser') laser(); new MutationObserver(() => { if (!document.querySelector('.ophq-demo-bar')) bar(); }).observe(document.body, { childList: true }); };
   document.body ? keep() : addEventListener('DOMContentLoaded', keep);
 })();

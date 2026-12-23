@@ -91,5 +91,7 @@ body { min-height: 100vh; }
   .lc-col { overflow: visible; }
 }
 @media (max-width: 720px) {
+  .ah-titlerow { flex-wrap: wrap; }
+  .lc-titletext { flex: 1 1 100%; }
   .lc-grid { grid-template-columns: 1fr; }
 }

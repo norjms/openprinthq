@@ -4,6 +4,7 @@
 frontend/build
 farm/web/build
 farm/web/build-demo
+laser/dist
 demo/dist
 demo/dist-preview
 demo/dist-worker

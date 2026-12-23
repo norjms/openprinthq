@@ -67,7 +67,7 @@ def main():
         team = db.get(M.Team, 1)
         team.name, team.slug, team.personal = SHOP, "pebblefork-prints", False
         inst = db.get(M.Installation, 1) or M.Installation(id=1)
-        inst.farm, inst.farm_source, inst.setup_completed_at, inst.setup_token_hash, inst.crafts, inst.apps, inst.created_at = "openprinthq", "setup", ago(days=210), None, [], [], ago(days=210)
+        inst.farm, inst.farm_source, inst.setup_completed_at, inst.setup_token_hash, inst.crafts, inst.apps, inst.created_at = "openprinthq", "setup", ago(days=210), None, ["laser"], [], ago(days=210)
         db.add(inst)
         for i, (uname, name, role) in enumerate(PEOPLE):
             u = M.User(sub=f"demo-{uname}", email=f"{uname}@pebblefork.example", username=uname, name=name, platform_admin=role == "owner", last_team_id=1, created_at=ago(days=210 - 30 * i), last_login_at=ago(hours=3 + 11 * i), prefs={})
@@ -91,7 +91,7 @@ def main():
         sid = 0
         fil_by = {}
         for f in FIL:
-            db.add(M.FilamentCatalog(filament_id=f["id"], vendor=f["vendor"], name=f["name"], material=f["material"], color_hex="#" + f["hex"], weight_g=f["weight"], price=f["price"]))
+            db.add(M.FilamentCatalog(filament_id=f["id"], vendor=f["vendor"], name=f["name"], material=f["material"], color_hex="#" + f["hex"], weight_g=f["weight"], price=f["price"], url=f.get("url")))
             fil_by.setdefault(f["material"], []).append(f)
             for s in f["spools"]:
                 sid += 1
@@ -175,7 +175,10 @@ def main():
             db.flush()
             vs = []
             for k, (cn, hx) in enumerate(p["colors"]):
-                near = min((f for f in fil_by[p["material"]] if f["spools"]), key=lambda f: sum((int(f["hex"][q:q + 2], 16) - int(hx[1 + q:3 + q], 16)) ** 2 for q in (0, 2, 4)))
+                off = lambda f: sum((int(f["hex"][q:q + 2], 16) - int(hx[1 + q:3 + q], 16)) ** 2 for q in (0, 2, 4)) ** 0.5  # noqa: E731, B023
+                near = min((f for f in fil_by[p["material"]] if f["spools"]), key=off)
+                if off(near) > 12 or near["color"] != cn:
+                    raise SystemExit(f"No {p['material']} filament in seed/filaments.json is {cn} {hx}: the nearest is {near['name']} #{near['hex']}. Add one, or the shopping list sends people to the wrong color.")
                 v = M.Variant(product_id=prod.id, sku=f"{prod.sku}-{''.join(w[0] for w in cn.split()).upper()}{k + 1}", color_name=cn, color_hex=hx, material=p["material"], spoolman_filament_id=near["id"], price=p["price"], sort=k, image_id=img[0].id if k == 0 else None, woo_variation_id=5000 + 10 * i + k)
                 db.add(v)
                 vs.append(v)
@@ -232,6 +235,12 @@ def main():
         db.flush()
         db.add(M.LicenseGrant(designer_id=ex.id, name="Commercial membership (example)", kind="membership", starts_on=date.today() - timedelta(days=350), expires_on=date.today() + timedelta(days=12), auto_renews=False, terms="Prints may be sold while the membership is active."))
 
+        # A commercial license bought once: it covers everything the designer sells and has no end date.
+        dp = M.Designer(name="Deltaprints", slug="deltaprints", platform="other", url=None)
+        db.add(dp)
+        db.flush()
+        db.add(M.LicenseGrant(designer_id=dp.id, name="Deltaprints commercial license", kind="purchase", covers_all=True, starts_on=date.today() - timedelta(days=40), expires_on=None, auto_renews=False, terms="A one-time purchase. Prints of Deltaprints designs may be sold. The files themselves may not be shared or resold."))
+
         # The farm's queue, as the hub mirrors it, then the finished prints behind the reports.
         from app.services import farm
         db.commit()
@@ -269,7 +278,7 @@ def main():
         last = M.FarmJob(external_id="8001", name=sliced.filename, status="completed", printer_name="P3C", priority=50, quantity=1, source="openprinthq", file_ref=sliced.farm_file_ref, model_id=m.id, material="PLA", filament_g=24, fil_plan=[{"type": "PLA", "color": "#EC6FA9", "g": 24}], used_g=24.4, used_source="printer", est_time_s=4440, progress=100, created_ext=ago(hours=4), started_at=ago(hours=2), completed_at=ago(minutes=46), last_event="print.completed")
         db.add(last)
         db.flush()
-        db.add(M.PlateCheck(printer_name="P3C", farm_job_id=last.id, external_job_id="8001", job_name=sliced.filename, model_id=m.id, job_outcome="completed", state="waiting", created_at=ago(minutes=46)))
+        db.add(M.PlateCheck(printer_name="P3C", farm_job_id=last.id, external_job_id="8001", job_name=sliced.filename, model_id=m.id, job_outcome="completed", state="passed", ready_set=True, checked_by="Casey Example", checked_at=ago(minutes=31), created_at=ago(minutes=46)))
 
         # Orders: two months across three stores, the newest still being made.
         nums = {"woo": 2041, "shopify": 1188, "etsy": 3390120400}
@@ -375,7 +384,7 @@ def main():
         for s, rem, tr, me in ((4, 612, 210, 221), (11, 340, 455, 447), (27, 780, 95, 99)):
             db.add(M.SpoolWeighIn(spoolman_id=s, remaining_g=rem, tracked_g=tr, measured_g=me, factor=round(me / tr, 3), jobs=[], created_at=ago(days=s / 3)))
         db.flush()
-        al = [("print_done", "P3C finished Keychain tag, set of six", "The plate is waiting to be cleared.", "/farm", {"printer": "P3C"}, False, 0.77), ("quote_ordered", "Custom print ordered: camera-mount-v3.stl", "Two pieces in ASA, paid. Look it over before it prints.", "/quotes", None, False, 8), ("maintenance_due", "Maintenance due on H2D", "Replace the hotend sock", "/farm", {"printer": "H2D"}, False, 140),
+        al = [("print_done", "P3C finished Keychain tag, set of six", "Six tags, checked and off the plate.", "/farm", {"printer": "P3C"}, False, 0.77), ("quote_ordered", "Custom print ordered: camera-mount-v3.stl", "Two pieces in ASA, paid. Look it over before it prints.", "/quotes", None, False, 8), ("maintenance_due", "Maintenance due on H2D", "Replace the hotend sock", "/farm", {"printer": "H2D"}, False, 140),
               ("order_new", "New order 2098 from Jasper Kettlewyn", "Enclosure door handles, pair", "/orders", None, False, 3), ("order_late", f"Order {o1.number} may miss its ship date", "The lamp shade is still waiting for a printer.", "/orders", None, False, 5)]
         for kind, title, msg, lk, subj, urg, h in al:
             db.add(M.Alert(kind=kind, ref=f"demo:{kind}", title=title.replace("2098", o7.number), message=msg, link=lk, subject=subj, urgent=urg, created_at=ago(hours=h), updated_at=ago(hours=h)))
@@ -393,7 +402,7 @@ def main():
 
     # A signed-in session for the demo visitor, as the hub's own cookie, for capture.mjs.
     import itsdangerous
-    c = itsdangerous.TimestampSigner(settings().session_secret).sign(base64.b64encode(json.dumps({"uid": 1, "team_id": 1}).encode())).decode()
+    c = itsdangerous.TimestampSigner(settings().session_secret).sign(base64.b64encode(json.dumps({"uid": 1, "team_id": 1, "login": "visitor", "since": int(NOW.timestamp()), "seen": int(NOW.timestamp())}).encode())).decode()
     (WORK / "hubcookie.txt").write_text(c)
 
 

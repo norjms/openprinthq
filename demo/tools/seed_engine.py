@@ -25,7 +25,6 @@ ENGINE = sys.argv[1].rstrip("/") + "/api/v1"
 CATALOG = json.loads((SEED / "catalog.json").read_text())
 FIL = json.loads((SEED / "filaments.json").read_text())["filaments"]
 REC = json.loads((SEED / "recorded.json").read_text())
-EXAMPLES = json.loads((SEED / "examples.json").read_text())
 R = random.Random(20261222)
 NOW = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 MODEL_ID = {"H2D": "O1D", "MK4S": "MK4S", "H3C": "N10", "U1": "Snapmaker U1", "H2C": "O1C", "P3C": "N11"}
@@ -198,7 +197,7 @@ async def main():
             call("POST", f"/library/files?folder_id={folder}", files={"file": (files[s]["name"], data)})
     call("PATCH", f"/projects/{pid[4]}", {"status": "completed"})
 
-    # Filament library: SpoolmanDB's names and colors, plus the spools loaded in the recorded printers.
+    # Filament library: SpoolmanDB's names and colors, plus a made-up brand in the products' own colors.
     spools = 0
     for f in FIL:
         for s in f["spools"]:
@@ -247,10 +246,10 @@ async def main():
             f = files[s]
             db.add(PrintQueueItem(library_file_id=f["id"], position=i + 1, status="pending", plate_id=plate, project_id=pid[pr] if pr is not None else None, required_filament_types=json.dumps([f["p"]["material"]]), print_time_seconds=f["p"]["minutes"][plate - 1] * 60,
                                   manual_start=True if i in (6, 7, 12, 13) else False, **target))
-        # The prints under way (src/live.js runs them on the clock; the page shows the ones that are running).
-        for ex in EXAMPLES["prints"]:
-            f = files[ex["slug"]]
-            db.add(PrintQueueItem(library_file_id=f["id"], position=0, status="printing", plate_id=ex["plate"], printer_id=ex["n"], required_filament_types=json.dumps([f["p"]["material"]]), print_time_seconds=f["p"]["minutes"][ex["plate"] - 1] * 60, started_at=NOW - timedelta(minutes=40)))
+        # One row under way for every printer: the page shows it, with the real print's name, while that printer prints.
+        f = files["gear-set"]
+        for p in REC["printers"]:
+            db.add(PrintQueueItem(library_file_id=f["id"], position=0, status="printing", plate_id=1, printer_id=p["n"], required_filament_types=json.dumps([f["p"]["material"]]), print_time_seconds=f["p"]["minutes"][0] * 60, started_at=NOW - timedelta(minutes=40)))
         await db.commit()
     for p in REC["printers"]:
         call("GET", f"/maintenance/printers/{p['n']}")

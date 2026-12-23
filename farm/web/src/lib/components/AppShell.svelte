@@ -263,7 +263,8 @@
   .content > :global(.fill) { flex: 1 1 auto; flex-shrink: 1; min-height: 0; }
 
   @media (max-width: 1099px) {
-    .ophq-shell { grid-template-columns: 1fr; padding: 10px; }
+    /* clip: a hidden tooltip near the edge must not make the page wider than the screen */
+    .ophq-shell { grid-template-columns: minmax(0, 1fr); padding: 10px; overflow-x: clip; }
     .content { overflow: visible; }
   }
   /* Phones: the sidebar becomes a bar with a menu button. */
