@@ -325,9 +325,9 @@ def test_signing_in_never_leads_off_the_hub(service, openid, bad):
 
 def test_a_sensitive_step_asks_for_the_password(service, openid):
     client().get("/auth/login", params={"next": "/devices", "again": 1})
-    assert openid.asked["prompt"] == "login"
+    assert openid.asked["max_age"] == 1 and "prompt" not in openid.asked, "the password, and no page asking to allow it"
     client().get("/auth/login", params={"next": "/devices"})
-    assert "prompt" not in openid.asked
+    assert "max_age" not in openid.asked
 
 
 def test_every_route_with_anything_in_it_needs_someone(service):

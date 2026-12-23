@@ -47,7 +47,7 @@ def _client():
     if not _registered:
         oauth.register("authentik", client_id=s.oidc_client_id, client_secret=s.oidc_client_secret,
                        server_metadata_url=s.oidc_issuer.rstrip("/") + "/.well-known/openid-configuration",
-                       client_kwargs={"scope": "openid email profile groups offline_access",
+                       client_kwargs={"scope": "openid email profile groups",
                                       "code_challenge_method": "S256", "verify": oidc_verify()})
         _registered = True
     return oauth.authentik
@@ -76,7 +76,8 @@ def _bring_back(nxt: str) -> str:
 @router.get("/auth/login")
 async def login(request: Request, next: str = "/", again: int = 0, retry: int = 0):
     """Go to sign in, and come back to next. again=1 asks for the password even when signed in, for a sensitive step."""
-    extra = {"prompt": "login"} if again else {}
+    # Not prompt=login: Authelia follows that with a page asking to allow OpenPrintHQ to know who you are.
+    extra = {"max_age": 1} if again else {}
     # Every open tab goes to sign in at once when the session ends, each with its own page to come back to, while the
     # hub's cookie holds one sign-in under way. So each gets a cookie of its own that only the callback is sent.
     state = secrets.token_urlsafe(24)
