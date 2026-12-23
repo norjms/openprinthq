@@ -16,7 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN apt-get update && apt-get install -y --no-install-recommends libxml2 libxslt1.1 curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# pip itself is not needed after this, and its own weaknesses need not ship.
+RUN pip install --no-cache-dir -r requirements.txt && pip uninstall -y -q --root-user-action=ignore pip
 COPY backend/app ./app
 COPY --from=ui /src/frontend/build ./static
 RUN groupadd -g 1000 hub && useradd -u 1000 -g 1000 -G 0 -M -d /app hub \
