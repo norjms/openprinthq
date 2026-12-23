@@ -33,7 +33,7 @@ export class Finder {
   constructor(token, { days = null, ask = (...a) => fetch(...a), clock = Date.now } = {}) { Object.assign(this, { token, days, ask, clock, kept: new Map(), licenses: new Map(), visitors: new Map(), hour: 0, recent: [], today: null, restUntil: 0 }); }
 
   async api(path) {
-    const r = await this.ask(API + path, { headers: { authorization: `Bearer ${this.token}`, accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(9000) });
+    const r = await this.ask(API + path, { headers: { authorization: `Bearer ${this.token}`, accept: 'application/json', 'user-agent': 'OpenPrintHQ-demo (+https://demo.openprinthq.com)' }, redirect: 'manual', signal: AbortSignal.timeout(9000) });
     if (!r.ok) { if (r.status === 429 || r.status === 403) this.restUntil = this.clock() + 300_000; throw new Error(String(r.status)); }
     return r.json();
   }
@@ -57,7 +57,7 @@ export class Finder {
     let have = this.kept.get(key);
     if (!have) {
       const wait = await this.busy(now); if (wait) return out({ note: wait }, 429);
-      try { have = { at: now, ...await this.look(words, sort, page, now) }; } catch { return out({ note: 'Thingiverse is not answering right now.' }, 502); }
+      try { have = { at: now, ...await this.look(words, sort, page, now) }; } catch (e) { return out({ note: 'Thingiverse is not answering right now.', why: String(e?.message || e).slice(0, 80) }, 502); }
       if (this.kept.size > 300) this.kept.delete(this.kept.keys().next().value);
       this.kept.set(key, have);
     }

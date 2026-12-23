@@ -17,7 +17,7 @@ function make({ fail = 0, things = {}, n = 3 } = {}) {
 }
 test('a search asks one site, and gives known fields only', async () => {
   const x = make(), r = await x.get('?q=vase%2F..%2F..%2Fusers%3Fa%3Db&sort=downloads&licenses=any&url=https://evil.example/');
-  assert.equal(r.s, 200); assert.equal(x.asked.length, 4); for (const a of x.asked) { assert.ok(a.url.startsWith('https://api.thingiverse.com/')); assert.equal(a.o.redirect, 'error'); assert.ok(!a.url.includes(TOKEN)); }
+  assert.equal(r.s, 200); assert.equal(x.asked.length, 4); for (const a of x.asked) { assert.ok(a.url.startsWith('https://api.thingiverse.com/')); assert.equal(a.o.redirect, 'manual'); assert.ok(!a.url.includes(TOKEN)); }
   assert.equal(x.asked[0].url, 'https://api.thingiverse.com/search/vase%20users%20a%20b?type=things&per_page=20&page=1&sort=popular');
   assert.deepEqual(Object.keys(r.d.items[0]).sort(), ['cover', 'creator', 'downloads', 'id', 'imported_model_id', 'ip_flags', 'license', 'license_label', 'likes', 'needs_parts', 'platform', 'prints', 'sellable', 'title', 'url']);
   assert.equal(r.d.items[0].cover, null); assert.equal(r.d.items[1].cover, 'https://cdn.thingiverse.com/a.jpg'); assert.equal(r.d.items[0].url, 'https://www.thingiverse.com/thing:1'); assert.match(r.d.note, /come from Thingiverse/);
