@@ -1,0 +1,263 @@
+match	code	severity	title	detail	action
+code	04101	serious	The filament didn't reach the MMU's sensor		Check that the filament slides freely and that the sensor on the MMU works.
+code	04102	serious	Filament is stuck at the MMU's sensor	The sensor still sees filament after unloading.	Pull the filament back by hand and check that the sensor works.
+code	04103	serious	The filament didn't reach the extruder's sensor		Check the tube between the MMU and the extruder, and the sensor's calibration.
+code	04104	serious	Filament is stuck in the extruder	The extruder's sensor still sees filament after unloading.	Pull it out by hand and check the sensor.
+code	04105	serious	The MMU's pulley can't turn		Look for something blocking it and check its wiring.
+code	04106	serious	The extruder's sensor saw filament too soon		Look for a piece of filament stuck in the tube or the extruder.
+code	04107	serious	The MMU's filament sensor needs a look	It sees filament where there shouldn't be any.	Remove any filament left in the selector and check that the sensor's ball moves freely.
+code	04108	serious	The filament didn't go into the extruder's gears		Check the filament's tip and the extruder's gear tension.
+code	04115	serious	The MMU's selector can't find its start position		Look for something blocking it.
+code	04116	serious	The MMU's selector can't move		Look for something blocking it and check its wiring.
+code	04125	serious	The MMU's idler can't find its start position		Look for something blocking it.
+code	04126	serious	The MMU's idler can't move		Look for something blocking it and check its wiring.
+code	04201	warning	The MMU's pulley motor driver is getting hot		Give the MMU more air before you go on.
+code	04202	fatal	The MMU's pulley motor driver is too hot		Let the MMU cool down, then reset it.
+code	04211	warning	The MMU's selector motor driver is getting hot		Give the MMU more air before you go on.
+code	04212	fatal	The MMU's selector motor driver is too hot		Let the MMU cool down, then reset it.
+code	04221	warning	The MMU's idler motor driver is getting hot		Give the MMU more air before you go on.
+code	04222	fatal	The MMU's idler motor driver is too hot		Let the MMU cool down, then reset it.
+code	04301	fatal	The MMU's pulley motor driver has a fault		Reset the MMU. If it comes back, its board may need service.
+code	04302	fatal	The MMU's pulley motor driver restarted by itself	This usually comes from the power supply.	Check the MMU's power cable.
+code	04303	fatal	The MMU's pulley motor driver gets too little power		Check the MMU's power cable and connectors.
+code	04304	fatal	The MMU's pulley motor has a short circuit		Turn the printer off and check the motor's cable.
+code	04305	fatal	The MMU's pulley motor failed its self-test		Check the motor's cable, then reset the MMU.
+code	04306	fatal	The MMU's board reports a fault		Reset the MMU. If it comes back, its board may need service.
+code	04307	fatal	The MMU's board gets too little power		Check the MMU's power cable and connectors.
+code	04311	fatal	The MMU's selector motor driver has a fault		Reset the MMU. If it comes back, its board may need service.
+code	04312	fatal	The MMU's selector motor driver restarted by itself	This usually comes from the power supply.	Check the MMU's power cable.
+code	04313	fatal	The MMU's selector motor driver gets too little power		Check the MMU's power cable and connectors.
+code	04314	fatal	The MMU's selector motor has a short circuit		Turn the printer off and check the motor's cable.
+code	04315	fatal	The MMU's selector motor failed its self-test		Check the motor's cable, then reset the MMU.
+code	04321	fatal	The MMU's idler motor driver has a fault		Reset the MMU. If it comes back, its board may need service.
+code	04322	fatal	The MMU's idler motor driver restarted by itself	This usually comes from the power supply.	Check the MMU's power cable.
+code	04323	fatal	The MMU's idler motor driver gets too little power		Check the MMU's power cable and connectors.
+code	04324	fatal	The MMU's idler motor has a short circuit		Turn the printer off and check the motor's cable.
+code	04325	fatal	The MMU's idler motor failed its self-test		Check the motor's cable, then reset the MMU.
+code	04401	serious	The MMU doesn't answer		Check the cable between the MMU and the printer.
+code	04402	serious	The printer and the MMU can't talk to each other reliably		Check the cable between them.
+code	04501	warning	Filament is already loaded		Unload it before you load another.
+code	04502	serious	The print asks for a filament slot the MMU doesn't have		Slice the model again for this printer.
+code	04503	serious	The MMU has too many commands waiting		Reset the MMU.
+code	04504	serious	The MMU's firmware doesn't fit the printer's		Update the MMU's firmware.
+code	04505	fatal	The MMU's firmware ran into a fault		Reset the MMU, and update its firmware if it comes back.
+code	04506	serious	The filament has to be unloaded by hand		Pull it out of the extruder, then continue.
+code	04507	warning	The MMU pushed the filament out		Take it away and put in the next one.
+code	04900	serious	The MMU ran into a fault it can't explain		Reset the MMU.
+code	XX101	serious	The filament is stuck	It isn't moving through the extruder.	Check for a tangled spool or a clogged nozzle.
+code	XX102	warning	Exact homing didn't work		Check that the X and Y axes move freely and the belts are tight, then calibrate homing.
+code	XX103	serious	A tool dock is outside the range it should be in		Check that the dock is fitted right, then calibrate it again.
+code	XX104	serious	A tool's offset is outside the range it should be in		Clean the nozzle and check that it is tight, then calibrate again.
+code	XX105	serious	Measuring the tool's position gave uneven results		Clean the nozzle and the calibration pin, then try again.
+code	XX106	serious	The tool's measured position can't be right		Check the calibration pin, then try again.
+code	XX107	serious	The nozzle didn't touch the calibration pin		Check that the pin is screwed in, then try again.
+code	XX108	serious	The filament is stuck	It isn't moving through the extruder.	Check for a tangled spool or a clogged nozzle.
+code	XX109	serious	No steel sheet on the bed		Put the sheet on the bed.
+code	XX110	warning	The door is open		Close it to go on.
+code	XX111	warning	The bed isn't level enough		Check for dirt under the sheet and level the bed.
+code	XX112	warning	The print may be too tall for the space above it		Check that nothing is in the way above the printer.
+code	XX113	warning	The filament sensor doesn't see what it should		Check that the filament is in and calibrate the sensor.
+code	XX114	warning	The filament sensor doesn't see what it should		Check that the filament is in and calibrate the sensor.
+code	XX115	warning	The filament sensors are off	The printer won't notice when filament runs out.	Turn them on in the printer's settings.
+code	XX116	warning	Something went wrong while loading filament or during upkeep		The printer's screen says which step.
+code	XX117	warning	The printer is due for upkeep		The printer's screen says what to do.
+code	XX118	warning	Homing needs calibration		Run the homing calibration from the printer's menu.
+code	XX119	serious	Something blocks the filament while loading		Check the filament's path to the nozzle.
+code	XX120	warning	Homing needs calibration		Run the homing calibration from the printer's menu.
+code	XX121	serious	The printer doesn't recognize this tool		Check the tool's cable and dock.
+code	XX123	serious	The dock is already taken		Take the tool out of the dock.
+code	XX129	warning	The printer asks whether to stop the print		Answer on the printer's screen.
+code	XX130	serious	Measuring the tool offsets didn't work		Clean the nozzles and try again.
+code	XX131	serious	A tool's height offset isn't safe		Check that its nozzle is all the way in, then calibrate the tools again.
+code	XX132	serious	Something is in the way at the tool docks		Clear the area in front of the docks.
+code	XX133	serious	A tool's sideways offset isn't safe		Check that its nozzle is straight, then calibrate the tools again.
+code	XX134	serious	The sensor is in a place that isn't safe		Check how it is fitted, then calibrate again.
+code	XX135	serious	The tool changer has a fault		Check that every tool sits in its dock.
+code	XX136	warning	A tool dock needs calibration		Run the dock calibration from the printer's menu.
+code	XX137	serious	The printer lost its tool		Put the tool back in its dock.
+code	XX138	serious	The printer couldn't pick up the tool		Check that it sits right in its dock.
+code	XX139	serious	The printer couldn't put the tool away		Check that the dock is free and calibrated.
+code	XX140	warning	The hotend is hot enough to burn you		Let it cool before you touch it.
+code	XX141	warning	The printer is now set up as an XL+		
+code	XX142	warning	The printer is now set up as an XL		
+code	XX143	serious	Check the cable of the XL's tool network		Turn the printer off and check the cable's plugs.
+code	XX144	serious	A sensor is missing		Check its cable.
+code	XX145	serious	A sensor has failed		Check its cable. If it comes back, replace the sensor.
+code	XX146	serious	The printer couldn't pick up the tool		Check that it sits right in its dock.
+code	XX147	warning	The filament sensor isn't ready		Calibrate it from the printer's menu.
+code	XX148	serious	The printer is set up as another model than it is		Pick the right model in the printer's settings.
+code	XX149	serious	The printer is set up as another model than it is		Pick the right model in the printer's settings.
+code	XX150	serious	Changing tools didn't work		Check that the tools sit right in their docks.
+code	XX201	fatal	The bed doesn't heat up as it should		Turn the printer off and check the bed's cables.
+code	XX202	fatal	The nozzle doesn't heat up as it should		Turn the printer off and check the heater's and the sensor's cables.
+code	XX203	fatal	The bed can't hold its temperature	The printer stopped heating to be safe.	Turn it off and check the bed's cables.
+code	XX204	fatal	The nozzle can't hold its temperature	The printer stopped heating to be safe.	Turn it off and check the heater's and the sensor's cables.
+code	XX205	fatal	The bed is too hot	The printer stopped heating to be safe.	Turn it off and check the bed's temperature sensor.
+code	XX206	fatal	The nozzle is too hot	The printer stopped heating to be safe.	Turn it off and check the nozzle's temperature sensor.
+code	XX207	fatal	The bed reads too cold	Its temperature sensor may be unplugged, or the room is too cold.	Check the sensor's cable.
+code	XX208	fatal	The nozzle reads too cold	Its temperature sensor may be unplugged, or the room is too cold.	Check the sensor's cable.
+code	XX211	fatal	The heatbreak reads too cold	Its temperature sensor may be unplugged.	Check the sensor's cable.
+code	XX212	fatal	The heatbreak is too hot		Check that the hotend's fan turns.
+code	XX213	fatal	The mainboard's chip is too hot		Let the printer cool down in a cooler place.
+code	XX214	fatal	The chamber is too hot		Open the door and let it cool down.
+code	XX215	serious	The chamber reads too cold	Its temperature sensor may be unplugged.	Check the sensor's cable.
+code	XX216	serious	The heatbreak cools down too slowly		Check that the hotend's fan turns.
+code	XX250	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX251	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX252	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX253	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX254	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX255	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX256	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX257	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX258	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX259	warning	The chamber is warming up		
+code	XX260	warning	The chamber is getting too hot		Open the door or lower the temperature.
+code	XX261	fatal	The chamber is dangerously hot	The printer stopped heating.	Open the door and let it cool down.
+code	XX270	fatal	One of the printer's boards is too hot		Turn the printer off and let it cool down.
+code	XX271	fatal	One of the printer's boards is too hot		Turn the printer off and let it cool down.
+code	XX272	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX273	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX274	serious	One of the printer's boards is too cold		Let the printer warm up to room temperature.
+code	XX275	fatal	One of the printer's boards is too hot		Turn the printer off and let it cool down.
+code	XX276	serious	It is too cold around the printer		Move it to a warmer place.
+code	XX277	serious	It is too hot around the printer		Move it to a cooler place, or open the enclosure.
+code	XX301	serious	The Z axis can't find its start position		Check that nothing blocks it and that the nozzle is clean.
+code	XX302	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX303	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX304	serious	The X axis can't find its start position		Check that nothing blocks it.
+code	XX305	serious	The Y axis can't find its start position		Check that nothing blocks it.
+code	XX306	serious	The USB port draws too much power		Take out what is plugged in and try another drive.
+code	XX307	serious	The USB port draws too much power		Take out what is plugged in and try another drive.
+code	XX308	fatal	The nozzle's heater draws too much power		Turn the printer off and check the heater for a short circuit.
+code	XX309	fatal	The printer draws too much power		Turn it off and check for a short circuit.
+code	XX310	fatal	The MMU draws too much power		Turn the printer off and check the MMU's cable.
+code	XX311	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX312	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX313	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX314	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX315	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX316	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX317	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX318	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX319	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX320	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX321	fatal	The power failed	The printer saved the print.	Check the printer's screen to go on from there.
+code	XX322	fatal	The nozzle's heater draws too much power		Turn the printer off and check the heater for a short circuit.
+code	XX323	serious	The vibration sensor doesn't answer		Check its cable.
+code	XX324	warning	The printer's display had a problem		Check the display's cable if it comes back.
+code	XX330	serious	The printer lost contact with one of its parts		Check the part's cable, then turn the printer off and on.
+code	XX331	serious	The printer lost contact with one of its parts		Check the part's cable, then turn the printer off and on.
+code	XX332	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX333	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX334	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX335	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX336	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX337	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX338	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX339	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX340	fatal	A heater has a fault		Turn the printer off and check the heater's cable.
+code	XX401	warning	The printer couldn't sign up with Prusa Connect		Check its internet connection and try again.
+code	XX403	warning	The print file wants to change where the printer sends its measurements		Allow it only if you know the file.
+code	XX405	warning	The printer can't keep track of this spool's tag		Check that the spool's tag sits at the reader.
+code	XX406	warning	The printer couldn't write to the spool's tag		Hold the tag closer to the reader and try again.
+code	XX407	warning	The printer couldn't read the spool's tag		Hold the tag closer to the reader and try again.
+code	XX408	warning	The spool's filament doesn't suit this printer or print		Load another filament.
+code	XX501	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX502	fatal	A tool's board has a fault		Turn the printer off and on. If it comes back, check the tool's cable.
+code	XX510	fatal	The printer was stopped in an emergency		Check the printer, then turn it off and on.
+code	XX511	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX512	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX513	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX514	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX515	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX516	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX517	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX518	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX519	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX520	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX521	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX522	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX526	fatal	The nozzle's force sensor doesn't answer		Turn the printer off and on. If it comes back, check the sensor's cable.
+code	XX528	fatal	The nozzle's force sensor doesn't answer		Turn the printer off and on. If it comes back, check the sensor's cable.
+code	XX529	serious	The printer ran out of memory for its lights		Turn the printer off and on.
+code	XX530	fatal	The printer's motion software didn't answer in time		Turn the printer off and on.
+code	XX531	fatal	The printer couldn't prepare its firmware file		Turn the printer off and on, then update its firmware.
+code	XX532	fatal	The printer couldn't prepare its firmware file		Turn the printer off and on, then update its firmware.
+code	XX534	serious	The print file is damaged		Send it again.
+code	XX535	serious	The print file is cut off		Send it again.
+code	XX536	serious	The extruder has a fault		Check that it turns freely.
+code	XX537	warning	The printer hasn't passed its self-test		Run the self-test from the printer's menu.
+code	XX539	fatal	The chamber's heater doesn't answer		Check its cable.
+code	XX602	warning	No USB drive in the printer		Put one in.
+code	XX603	serious	The firmware file on the USB drive has the wrong size		Download it again.
+code	XX604	warning	No firmware on the USB drive		Copy the firmware file onto it.
+code	XX605	fatal	The printer's firmware is missing or damaged		Install the firmware again from a USB drive.
+code	XX606	fatal	The firmware file isn't one that Prusa signed, or it is damaged		Download it again from Prusa's website.
+code	XX607	fatal	The firmware file isn't one that Prusa signed, or it is damaged		Download it again from Prusa's website.
+code	XX608	fatal	The printer's firmware is missing or damaged		Install the firmware again from a USB drive.
+code	XX609	serious	This firmware is for another printer		Download the one for your model.
+code	XX610	serious	This firmware is for another printer		Download the one for your model.
+code	XX611	serious	This firmware is for another printer		Download the one for your model.
+code	XX612	fatal	The printer's firmware is missing or damaged		Install the firmware again from a USB drive.
+code	XX613	serious	The USB drive can't be read		Try another drive.
+code	XX614	serious	This firmware is for another printer		Download the one for your model.
+code	XX615	fatal	The printer doesn't see its extruder		Turn it off and check the extruder's cable.
+code	XX701	warning	The printer needs a firmware update		Update it before you print.
+code	XX702	warning	The printer is ready for a cold pull	It cleans the nozzle.	Follow the steps on the printer's screen.
+code	XX703	serious	The USB drive has a format the printer can't read		Format it as FAT32.
+code	XX801	warning	The printer wants its calibration and tests finished first		Run them from the printer's menu.
+code	XX802	warning	New firmware is ready for the printer		Update when it isn't printing.
+code	XX803	warning	The print file doesn't fully suit this printer		Slice the model again for this printer.
+code	XX804	warning	No filament in the printer		Load filament.
+code	XX805	warning	The loaded filament isn't the one the print file asks for		Load the right filament, or go on if you are sure.
+code	XX806	warning	The printer sees filament		Choose on its screen what to do with it.
+code	XX807	serious	The printer can't read the print file		Send it again.
+code	XX808	warning	The bed cooled down while the power was off	The print may have come loose.	Check that it still sticks before you go on.
+code	XX809	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX810	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX811	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX812	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX813	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX814	warning	Filaments can only be swapped around on the printer's own screen		Do it there.
+code	XX815	warning	The printer waits for an answer		Answer on its screen.
+code	XX816	serious	The print fan isn't turning		Check it for bits of filament and check its cable.
+code	XX817	warning	The printer turned its heaters off because nobody was there		Heat it up again to go on.
+code	XX818	fatal	A temperature isn't what it should be		Check the heater's and the sensor's cables.
+code	XX819	warning	The printer turned its heaters off because nobody was there		Heat it up again to go on.
+code	XX820	warning	The printer turned its motors off because nothing was happening		
+code	XX821	serious	The USB drive or the print file can't be read	The print is paused.	Put the drive back in, then go on.
+code	XX822	fatal	The heatbreak's temperature sensor is unplugged		Turn the printer off and check the sensor's cable.
+code	XX823	warning	The nozzle doesn't look round		Clean it, or replace it if it is worn.
+code	XX824	warning	The print is faster than its download	The printer waits for the rest of the file.	Check its network connection.
+code	XX825	serious	The mainboard's chip is too hot	It is probably too warm around the printer.	Open the enclosure or cool the room.
+code	XX826	serious	A tool's board is too hot	It is probably too warm around the printer.	Open the enclosure or cool the room.
+code	XX827	serious	The bed's board is too hot	It is probably too warm around the printer.	Open the enclosure or cool the room.
+code	XX828	serious	The hotend's fan isn't turning		Check it for bits of filament and check its cable.
+code	XX829	warning	The printer needs new filament		Load the next spool.
+code	XX830	serious	The enclosure's fan isn't turning		Check its cable.
+code	XX831	warning	The air filter is almost used up		Get a new one ready.
+code	XX832	warning	The air filter is used up		Replace it.
+code	XX833	serious	Leveling the bed didn't work		Clean the nozzle and the sheet, then try again.
+code	XX834	serious	Cleaning the nozzle didn't work		Clean it by hand, then try again.
+code	XX835	warning	The print is paused with the nozzle still over it		Go on or stop on the printer's screen.
+code	XX836	serious	Loading filament took too long		Check the filament's path and try again.
+code	XX837	warning	Open the chamber's vent	This filament prints better with it open.	
+code	XX838	warning	Close the chamber's vent	This filament prints better with it closed.	
+code	XX839	serious	The chamber's cooling fan isn't turning right		Check it for dirt and check its cable.
+code	XX840	serious	The chamber's filter fan isn't turning right		Check it for dirt and check its cable.
+code	XX841	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX842	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX843	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX844	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX845	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX846	serious	Cleaning the nozzle didn't work		Clean it by hand, then try again.
+code	XX847	warning	The printer asks whether to stop the print		Answer on the printer's screen.
+code	XX848	serious	The printer can't be sure who it is talking to		Check the printer's network and try again.
+code	XX849	serious	A tool dock's fan isn't turning		Check its cable.
+code	XX850	warning	The nozzle cleaner is full		Empty it.
+code	XX851	warning	The nozzle cleaner is almost full		Empty it before a long print.
+code	XX852	warning	The nozzle cleaner is almost full		Empty it before a long print.
+code	XX854	warning	The filament doesn't suit this printer or its nozzle		Load another filament.
+code	XX855	fatal	The chamber's heater has a fault		Turn the printer off and check its cable.
+code	XX856	fatal	The chamber heater's temperature sensor has a fault		Check the sensor's cable.

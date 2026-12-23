@@ -4,8 +4,8 @@
 sidebar, draws the same one. The list itself is `frontend/static/nav.json`, the file the hub's own sidebar is built
 from; the built hub also serves that file at `/nav.json`.
 
-Anyone may call it. Signed in (session cookie or API key), the answer also carries the installation's name and the
-installed farm's own links.
+Signed in (session cookie or API key), the answer carries the sidebar, the installation's name and the installed
+farm's own links. Anyone else gets the same shape with no groups and no name.
 
 ```json
 {
@@ -47,7 +47,7 @@ farm OpenPrintHQ with a public address (an installed farm). Otherwise the group,
 empty, is left out.
 
 Groups of an optional craft (Laser Crafting, Sublimation, Graphic Art) come after Farm and are in the answer only
-while the installation has that craft on, for everybody, signed in or not. Laser Crafting's Convert files item has
+while the installation has that craft on. Laser Crafting's Convert files item has
 `"app": "laser"` and `href` `/apps/laser/`, the OpenPrintHQ Laser app the installer adds with Laser Crafting.
 Each desktop app the installer runs (`docs/apps.md`) is an item in its craft's group, after the group's own items,
 with `href` `/open/<id>` (the hub's page showing it, `"app": "hub"`), `frame` `/apps/<id>/`, the icon `tv`, and

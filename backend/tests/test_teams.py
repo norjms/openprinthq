@@ -91,7 +91,10 @@ def client():
 
 def as_user(user_id, team_id=None):
     c = client()
-    c.cookies.set("ahub", session_cookie({"uid": user_id, **({"team_id": team_id} if team_id else {})}))
+    import time
+    now = int(time.time())
+    c.cookies.set("ahub", session_cookie({"uid": user_id, "since": now, "seen": now,
+                                          **({"team_id": team_id} if team_id else {})}))
     return c
 
 

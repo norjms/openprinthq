@@ -14,6 +14,8 @@
   let { children } = $props();
   const me = $derived(session.me);
   const bare = $derived(page.url.pathname.startsWith('/invite/') || page.url.pathname === '/setup');
+  // A desktop app in a window of its own (/open/<app>?window=1): the app and nothing around it.
+  const alone = $derived(page.url.pathname.startsWith('/open/') && page.url.searchParams.get('window') === '1');
   let stats = $state(null);
   let userMenu = $state(false);
   let bell = $state(false);
@@ -49,7 +51,7 @@
     .filter((i) => !jq || i.label.toLowerCase().includes(jq.toLowerCase())));
 
   async function refresh() {
-    if (bare) return;
+    if (bare || alone) return;
     try { stats = await api.get('/api/stats'); } catch {}
   }
   function openJump() { jump = true; jq = ''; setTimeout(() => jumpInput?.focus(), 0); }
@@ -83,6 +85,9 @@
 
 {#if bare}
   <div class="ah-root ah-page ah-bare">{@render children()}</div>
+{:else if !session.loaded}
+  <!-- Nothing of the hub shows until the hub has said who this is. -->
+  <div class="ah-root ah-page" aria-busy="true"></div>
 {:else if session.noTeam}
   <div class="ah-root ah-page ah-bare">
     <section class="ah-glass ah-card" style="max-width:460px;width:100%">
@@ -91,6 +96,16 @@
       <a class="btn" style="align-self:flex-start" href="/auth/logout">Sign out</a>
     </section>
   </div>
+{:else if !me}
+  <div class="ah-root ah-page ah-bare">
+    <section class="ah-glass ah-card" style="max-width:460px;width:100%">
+      <h1 class="ah-title">The hub is not answering</h1>
+      <p class="ah-secondary">It may be starting up. Try again in a moment.</p>
+      <button class="btn primary" style="align-self:flex-start" onclick={() => location.reload()}>Try again</button>
+    </section>
+  </div>
+{:else if alone}
+  <div class="ah-root">{@render children()}</div>
 {:else}
   <AppShell title={shell.title} description={shell.description} filters={shell.actions ?? undefined} widgets={shell.widgets ?? undefined}>
     {#snippet sidebar()}

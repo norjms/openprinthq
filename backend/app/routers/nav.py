@@ -1,6 +1,6 @@
 """The hub's sidebar as data, so the farm (and any other app that shares the sidebar) draws the same one.
 
-GET /api/nav/v1 answers anyone: the groups and items are the same for everybody. Signed in, it also carries the
+GET /api/nav/v1 answers people who are signed in; anyone else gets an empty list. It also carries the
 installation's name and, when the installation's farm is OpenPrintHQ with a public address (an installed
 The farm at /apps/farm), each farm item's link to the farm's own page. Groups of an optional craft
 (docs/crafts.md) are there only when the installation has that craft on. The list itself is
@@ -104,9 +104,12 @@ def nav(request: Request, db: Session = Depends(get_db)):
         p = None
     if p:
         tenant.set_team(p["team_id"])
-    farm = farm_info() if p else {"kind": None, "label": "The farm", "app": None}
+    else:       # what this installation has is for the people who use it
+        return {"version": load()["version"], "product": "OpenPrintHQ", "installation": None, "groups": [],
+                "farm": {"kind": None, "label": "The farm", "app": None}}
+    farm = farm_info()
     from ..services import apps, crafts
     doc = resolve(load(), farm, crafts.chosen(), apps.registered())
-    doc["installation"] = (p.get("team_name") if p else None)
+    doc["installation"] = p.get("team_name")
     doc["farm"] = farm
     return doc

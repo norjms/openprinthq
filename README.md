@@ -14,9 +14,10 @@ Licence: [GNU AGPL-3.0](LICENSE).
 | `backend/`, `frontend/`, `woocommerce/` | The hub: FastAPI backend, SvelteKit frontend and the WooCommerce connector |
 | `farm/` | The print farm, served under the hub's name at `/apps/farm` (web app, control plane, router, slicing service) |
 | `laser/` | OpenPrintHQ Laser, the Laser Crafting tools at `/apps/laser` |
+| `caddy/` | The web server in front of an installation: Caddy with two modules, built with current libraries |
 | `ui/` | The shared look of every OpenPrintHQ app (MIT, `ui/LICENSE`); released as `ui-vX.Y.Z` tags |
 
-Each of `farm/`, `laser/` and `ui/` has its own README.
+Each of `farm/`, `laser/`, `caddy/` and `ui/` has its own README.
 
 The farm, Laser and the shared look had repositories of their own until November 2026 (`norjms/openprinthq-farm`,
 `norjms/openprinthq-laser`, `norjms/openprinthq-ui`, now archived); their histories are kept here. The print engine

@@ -1,9 +1,3 @@
-<script module>
-  import { base as basePath } from '$app/paths';
-  // Cached once per page load, shared across every printer-detail instance.
-  let hmsCache = null;
-</script>
-
 <script>
   // OpenPrintHQ Farm, per-printer detail & control.
   // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -15,10 +9,12 @@
   //
   // Every section is arrangeable (see $lib/printerSections).
   import { onMount } from 'svelte';
+  import { base as basePath } from '$app/paths';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { api } from '$lib/api';
+  import { printerAlarms } from '$lib/printerErrors.js';
 
   import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
   import PrinterCameras from '$lib/components/PrinterCameras.svelte';
@@ -204,41 +200,16 @@
     finally { acting = null; }
   }
 
-  // ---- printer alerts (Bambu HMS) -----------------------------------------
-  // The lookup key is "MMMM_EEEE": module from attr bits 16-31, error from the
-  // LOW 16 bits of code. The mask matters, some entries carry high bits whose
-  // real error nibble is the low half.
-  function hmsErrNum(e) {
-    return (parseInt(String(e?.code ?? '').replace(/^0x/i, ''), 16) || 0) & 0xffff;
-  }
-  function hmsShortCode(e) {
-    const attr = Number(e?.attr) || 0;
-    const moduleHex = ((attr >>> 16) & 0xffff).toString(16).toUpperCase().padStart(4, '0');
-    const errHex = hmsErrNum(e).toString(16).toUpperCase().padStart(4, '0');
-    return `${moduleHex}_${errHex}`;
-  }
-
-  let hmsMap = $state(hmsCache);
-  async function ensureHms() {
-    if (hmsMap) return;
-    try { hmsMap = hmsCache = await api.hmsDescriptions(); }
-    catch { hmsMap = hmsCache = {}; }
-  }
-  $effect(() => {
-    if ((st?.hms_errors || []).length && !hmsMap) ensureHms();
+  // ---- what the printer reports as wrong, in words ------------------------
+  // Every kind of printer, from the farm's alarm feed ($lib/printerErrors.js).
+  let alarms = $state({});
+  async function loadAlarms() { alarms = await printerAlarms(basePath); }
+  onMount(() => {
+    loadAlarms();
+    const t = setInterval(loadAlarms, 15000);
+    return () => clearInterval(t);
   });
-
-  const alerts = $derived.by(() =>
-    (st?.hms_errors || [])
-      // Bambu reserves error nibbles >= 0x4000 for real faults; lower values are
-      // status codes a healthy printer emits during normal operation.
-      .filter((e) => hmsErrNum(e) >= 0x4000)
-      .map((e) => {
-        const code = hmsShortCode(e);
-        const sev = Number(e.severity) || 0;
-        return { code, desc: hmsMap ? hmsMap[code] : undefined, severe: sev === 1 || sev === 2 };
-      })
-  );
+  const alerts = $derived(alarms[id] || []);
 
   let clearingHms = $state(false);
   async function clearHms() {
@@ -247,6 +218,7 @@
       await api.hmsClear(id);
       await api.printerAction(id, 'refresh-status').catch(() => {});
       await loadStatus(false);
+      await loadAlarms();
     } catch (e) {
       error = e.message || 'could not clear alerts';
     } finally { clearingHms = false; }
@@ -496,14 +468,15 @@
 {:else}
   {#if alerts.length && !editing}
     <div class="alerts" role="alert">
-      {#each alerts as a}
-        <div class="ah-banner {a.severe ? 'ah-banner--bad' : ''}">
+      {#each alerts as a (a.id)}
+        <div class="ah-banner {a.severity === 'warning' ? '' : 'ah-banner--bad'}" data-testid="printer-error">
           <Icon name="alert" size={18} />
           <span class="atext">
-            {#if a.desc}{a.desc}{:else}Printer alert. Check the printer's screen for details.{/if}
-            <span class="acode">HMS {a.code}</span>
+            <b>{a.title}</b>
+            {#if a.more}<span class="amore">{a.more}</span>{/if}
+            {#if a.code}<span class="acode">Code {a.code}</span>{/if}
           </span>
-          <button data-needs="control" class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>
+          {#if a.source === 'bambu'}<button data-needs="control" class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>{/if}
         </div>
       {/each}
     </div>
@@ -653,8 +626,9 @@
                 linear-gradient(180deg, rgba(14, 20, 26, 0.45) 0%, rgba(14, 20, 26, 0) 22%, rgba(14, 20, 26, 0) 60%, rgba(14, 20, 26, 0.6) 100%); }
 
   .alerts { display: flex; flex-direction: column; gap: 8px; }
-  .atext { flex: 1; }
-  .acode { opacity: 0.8; font-size: 12px; margin-left: 6px; white-space: nowrap; }
+  .atext { flex: 1; display: grid; gap: 2px; }
+  .amore { font-weight: 400; }
+  .acode { opacity: 0.75; font-size: 12px; }
   .offline-locate { align-items: flex-start; }
   .ol-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; color: var(--ah-text); }
   .ol-head { display: flex; flex-direction: column; color: var(--ah-chip-warn-text); }

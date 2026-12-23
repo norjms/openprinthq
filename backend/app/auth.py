@@ -6,13 +6,15 @@ team: the X-Hub-Team header (id or slug), else the team chosen in the session, e
 Machines use team API keys (Authorization: Bearer ahk_...). MCP clients use OAuth access tokens (aht_..., /mcp only).
 """
 import hashlib
+import re
 import secrets
 import ssl
 from datetime import datetime, timezone
+from urllib.parse import quote, unquote, urlsplit
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,7 @@ from .config import settings
 from .db import get_db
 from .models import ApiKey, Membership, Team, User
 from . import tenant
+from .services import signin
 
 router = APIRouter()
 oauth = OAuth()
@@ -44,7 +47,7 @@ def _client():
     if not _registered:
         oauth.register("authentik", client_id=s.oidc_client_id, client_secret=s.oidc_client_secret,
                        server_metadata_url=s.oidc_issuer.rstrip("/") + "/.well-known/openid-configuration",
-                       client_kwargs={"scope": "openid email profile groups offline_access",
+                       client_kwargs={"scope": "openid email profile groups",
                                       "code_challenge_method": "S256", "verify": oidc_verify()})
         _registered = True
     return oauth.authentik
@@ -59,29 +62,74 @@ def allowed_groups() -> set[str]:
 
 
 def safe_next(nxt: str | None) -> str:
-    return nxt if nxt and nxt.startswith("/") and not nxt.startswith("//") else "/"
+    """A page of the hub's own name, else the start. Browsers read a backslash as a slash and drop tabs and line
+    ends, so "/\\elsewhere" would leave the hub."""
+    if not nxt or not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt or any(ord(c) < 32 for c in nxt):
+        return "/"
+    try:
+        parts = urlsplit(nxt)
+    except ValueError:
+        return "/"
+    if not parts.scheme and not parts.netloc:
+        return nxt
+    return "/"
+
+
+def _bring_back(nxt: str) -> str:
+    return nxt if nxt.split("?")[0] not in ("/auth/login", "/auth/logout", "/auth/callback") else "/"
 
 
 @router.get("/auth/login")
-async def login(request: Request, next: str = "/"):
-    request.session["next"] = safe_next(next)
-    return await _client().authorize_redirect(request, settings().public_url + "/auth/callback")
+async def login(request: Request, next: str = "/", again: int = 0, retry: int = 0):
+    """Go to sign in, and come back to next. again=1 asks for the password even when signed in, for a sensitive step."""
+    # Not prompt=login: Authelia follows that with a page asking to allow OpenPrintHQ to know who you are.
+    extra = {"max_age": 1} if again else {}
+    # Every open tab goes to sign in at once when the session ends, each with its own page to come back to, while the
+    # hub's cookie holds one sign-in under way. So each gets a cookie of its own that only the callback is sent.
+    state = secrets.token_urlsafe(24)
+    r = await _client().authorize_redirect(request, settings().public_url + "/auth/callback", state=state, **extra)
+    r.set_cookie(_back_cookie(state), f"{1 if retry else 0}{quote(_bring_back(safe_next(next)), safe='')}", max_age=3600,
+                 path="/auth/callback", httponly=True, samesite="lax", secure=settings().public_url.startswith("https"))
+    return r
+
+
+def _back_cookie(state: str) -> str:
+    return "ahub_back_" + re.sub(r"[^A-Za-z0-9]", "", state)[:16]
+
+
+def _back_to(request: Request) -> tuple[str, bool]:
+    """The page this sign-in goes back to, and whether it was a second try. Only ever a page of the hub's own name."""
+    v = request.cookies.get(_back_cookie(request.query_params.get("state") or "")) or "0/"
+    return _bring_back(safe_next(unquote(v[1:]))), v[0] == "1"
 
 
 @router.get("/auth/callback")
 async def callback(request: Request):
+    from authlib.integrations.base_client import OAuthError
     from starlette.concurrency import run_in_threadpool
-    token = await _client().authorize_access_token(request)
+    nxt, retried = _back_to(request)
+    try:
+        token = await _client().authorize_access_token(request)
+    except OAuthError as e:                # another tab signed in first, or this was started long ago
+        if e.error == "access_denied" and request.session.get("uid"):       # Cancel, where the password is asked again
+            return RedirectResponse(nxt.split("?")[0].split("#")[0])
+        if request.session.get("uid") or not retried:
+            return RedirectResponse(nxt if request.session.get("uid") else f"/auth/login?retry=1&next={quote(nxt, safe='')}")
+        raise HTTPException(400, "Signing in did not work. Check that this browser accepts cookies, then open "
+                                 "OpenPrintHQ again.") from None
     info = token.get("userinfo") or await _client().userinfo(token=token)
     groups = info.get("groups") or []
     allowed = allowed_groups()
     if allowed and not (allowed & set(groups)) and not await run_in_threadpool(_has_invite, info.get("email")):
         raise HTTPException(403, "Your account is not allowed to use OpenPrintHQ yet. Ask a team admin to invite you.")
     user_id = await run_in_threadpool(_login_user, dict(info), list(groups))
-    nxt = safe_next(request.session.get("next"))
     request.session.clear()          # new session on sign-in
     request.session["uid"] = user_id
-    return RedirectResponse(nxt)
+    signin.started(request.session, info.get("preferred_username"))
+    signin.forget(request.cookies.get(settings().signin_cookie))
+    r = RedirectResponse(nxt)
+    r.delete_cookie(_back_cookie(request.query_params.get("state") or ""), path="/auth/callback")
+    return r
 
 
 def _has_invite(email: str | None) -> bool:
@@ -103,12 +151,59 @@ def _login_user(info: dict, groups: list[str]) -> int:
         return upsert_user(db, info, groups).id
 
 
+@router.get("/auth/session")
+async def session_state(request: Request):
+    """How long this browser session still lasts, for the pages (static/session-guard.js). Asking does not renew it."""
+    try:
+        live = await signin.check(request, fresh=True)
+    except signin.Unavailable:
+        return signin.unavailable(request)
+    if live is None:
+        request.session.clear()
+        if settings().dev_auth_bypass:           # a hub without sign-in: there is nothing for the pages to watch
+            return Response('{"signed_in": null}', media_type="application/json")
+    return Response(signin.as_json(live), media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/auth/activity")
+async def activity(request: Request):
+    """Someone is at this page: the idle limit starts over."""
+    if (request.headers.get("sec-fetch-site") or "same-origin") != "same-origin":
+        raise HTTPException(403, "only OpenPrintHQ's own pages may say so")
+    try:
+        live = await signin.check(request, activity=True)
+    except signin.Unavailable:
+        return signin.unavailable(request)
+    if live is None:
+        request.session.clear()
+    return Response(signin.as_json(live), media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+# Cookies of the apps that keep one of their own, by name and path: signing out ends those too.
+APP_COOKIES = (("pv_token", "/"), ("oidc_state", "/"), ("oidc_nonce", "/"))
+
+
 @router.get("/auth/logout")
-async def logout(request: Request):
+async def logout(request: Request, next: str = "/"):
+    """Sign out of all of OpenPrintHQ: the sign-in service's session, the hub's, and what the browser kept."""
+    s = settings()
+    cookie = request.cookies.get(s.signin_cookie)
     request.session.clear()
-    if settings().oidc_logout_url:
-        return RedirectResponse(settings().oidc_logout_url)
-    return RedirectResponse(settings().oidc_issuer.rstrip("/") + "/end-session/")
+    target = s.oidc_logout_url or s.oidc_issuer.rstrip("/") + "/end-session/"
+    if signin.one_sign_in():
+        try:
+            await signin.end(cookie)
+            back = s.public_url.rstrip("/") + _bring_back(safe_next(next))
+            target = f"{s.oidc_issuer.rstrip('/')}/?rd={quote(back, safe='')}"
+        except signin.Unavailable:
+            pass                           # its own sign-out page then does it
+    r = RedirectResponse(target)
+    r.headers["Cache-Control"] = "no-store"
+    if signin.one_sign_in():
+        r.delete_cookie(s.signin_cookie, path="/", domain=urlsplit(s.public_url).hostname, secure=True, httponly=True)
+        for name, path in APP_COOKIES:
+            r.delete_cookie(name, path=path, secure=True, httponly=True)
+    return r
 
 
 def hash_key(raw: str) -> str:

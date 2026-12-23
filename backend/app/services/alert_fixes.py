@@ -222,7 +222,7 @@ def _alarm_row(name: str, code: str | None) -> dict | None:
     except Exception:  # noqa: BLE001
         return None
     for r in rows if isinstance(rows, list) else rows.get("alarms") or []:
-        if not code or norm(r.get("code")) == norm(code):
+        if not code or norm(code) in (norm(r.get("code")), norm(r.get("full_code"))):
             return r
     return None
 
@@ -233,10 +233,12 @@ def _alarm(db: Session, a: Alert) -> dict:
     p = _live(name)
     st = _state(p)
     fj = _running(db, name)
-    row = _alarm_row(name, code)
+    row = _alarm_row(name, s.get("alarm_code") or code)
     gone = None if row else "The printer no longer reports it."
-    return {"summary": [["Printer", name or ""], ["Code", code or ""], ["What it means", s.get("message") or a.message or ""],
-                        ["Now", st], ["Print", (fj.name if fj else "") or ""]],
+    from .error_texts import explain
+    e = explain((row or {}).get("source"), code, s.get("message") or a.message, (row or {}).get("fault_model"), db=db, printer=name)
+    return {"summary": [["Printer", name or ""], ["What it means", e["message"]], ["Now", st],
+                        ["Print", (fj.name if fj else "") or ""], ["Code", e["code"] or ""]],
             "photos": [], "camera": name,
             "paths": [
                 _path("resume", "I fixed it: resume the print", "Clear the alarm and carry on printing.", "play",
@@ -244,9 +246,9 @@ def _alarm(db: Session, a: Alert) -> dict:
                 _path("clear", "Clear the alarm",
                       "Take it off the alarm list. If the printer reports it again, it comes back.", "clear",
                       "Clear it"),
-                _path("mute", f"Stop alerts for this code on {name}",
-                      f"No alarm or notification for {code or 'this code'} on {name} again. Undo it under Farm > Alarms.",
-                      "mute", "Stop these alerts", confirm=f"Stop alerts for {code} on {name}?", off=gone),
+                _path("mute", f"Stop alerts for this error on {name}",
+                      f"No alarm or notification for this on {name} again. Undo it under Farm > Alarms.",
+                      "mute", "Stop these alerts", confirm=f"Stop alerts for this on {name}: {e['title']}?", off=gone),
                 _path("stop", "Stop the print", "Cancel it. Its plate check then asks whether to print it again.",
                       "stop", "Stop the print", confirm=f"Stop {fj.name if fj else 'the print'} on {name}? It can't be resumed.",
                       off=None if fj else "Nothing is printing on it."),
@@ -258,7 +260,7 @@ def _alarm(db: Session, a: Alert) -> dict:
 def _alarm_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[str, str | None]:
     s = a.subject or {}
     name, code = s.get("printer"), s.get("code")
-    row = _alarm_row(name, code)
+    row = _alarm_row(name, s.get("alarm_code") or code)
     c = _client()
 
     def clear():
@@ -286,8 +288,10 @@ def _alarm_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[st
             c.suppress_alarm(int(row["id"]), actor)
         except Exception as e:  # noqa: BLE001
             raise FixError(f"The farm didn't turn it off: {getattr(e, 'message', None) or e}"[:300]) from None
-        event(db, "farm", f"Alerts for {code} on {name} turned off from its alert", actor=actor)
-        return "Turned off", f"alerts for {code} on {name} turned off"
+        from .error_texts import explain
+        what = explain(row.get("source"), row.get("full_code") or code, row.get("message"), row.get("fault_model"), db=db)["title"]
+        event(db, "farm", f"Alerts for \"{what}\" on {name} turned off from its alert", actor=actor)
+        return "Turned off", f"alerts for \"{what}\" on {name} turned off"
     return "Stopped", _stop(db, name, actor)
 
 

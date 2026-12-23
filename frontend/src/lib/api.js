@@ -1,5 +1,17 @@
 export class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  // again: the hub wants the password typed again first, and the question is on the screen already.
+  constructor(status, message, again = false) { super(message); this.status = status; this.again = again; }
+}
+
+// Adding a phone, making a key or changing someone's role needs the password typed in the last minutes, and the guard
+// asks for it. This is where to come back to, when that is more than this page: Devices brings its choices along.
+let comeBack = null;
+export function comeBackTo(url) { comeBack = url; }
+
+// The sign-in is over: the guard empties the page and goes to sign in (static/session-guard.js).
+function signedOut() {
+  if (globalThis.ophqSession) globalThis.ophqSession.over();
+  else location.href = `/auth/login?next=${encodeURIComponent(location.pathname + location.search)}`;
 }
 
 async function req(method, url, body, isForm = false) {
@@ -9,13 +21,15 @@ async function req(method, url, body, isForm = false) {
     else { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
   }
   const r = await fetch(url, opts);
-  if (r.status === 401) { location.href = `/auth/login?next=${encodeURIComponent(location.pathname + location.search)}`; throw new ApiError(401, 'sign in'); }
+  if (r.status === 401) { signedOut(); throw new ApiError(401, 'sign in'); }
   const text = await r.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!r.ok) {
     const msg = (data && data.detail) ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : `${r.status} ${r.statusText}`;
-    throw new ApiError(r.status, msg);
+    const again = r.status === 403 && r.headers.get('Sign-In-Again') === '1';
+    if (again) globalThis.ophqSession?.ask(msg, comeBack);
+    throw new ApiError(r.status, msg, again);
   }
   return data;
 }

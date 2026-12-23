@@ -25,5 +25,8 @@
     "@fontsource/inter": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
     "openprinthq-ui": "file:../ui"
+  },
+  "overrides": {
+    "cookie": "^0.7.2"
   }
 }

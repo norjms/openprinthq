@@ -1,7 +1,9 @@
 import logging
 from pathlib import Path
+from urllib.parse import quote
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
@@ -9,15 +11,22 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import settings
 from .db import init_db
 from . import auth
+from .services import installation, signin
 from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, apps, brand, shares, filament_mapping, updates
 from .routers import push as push_router
 from .routers import alerts as alerts_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-app = FastAPI(title="OpenPrintHQ", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+# The list of API calls is for people who are signed in (api_docs below), like everything else.
+app = FastAPI(title="OpenPrintHQ", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None)
+# Read from the bottom up: the session cookie is opened first, then OneSignIn forgets it unless it is valid now.
+app.add_middleware(signin.OneSignIn)
+app.add_middleware(signin.NoStore)
+# How long someone stays signed in is not this cookie's to say (services/signin.py). It lasts as long as the longest
+# sign-in can, "Keep me signed in".
 app.add_middleware(SessionMiddleware, secret_key=settings().session_secret, session_cookie="ahub",
-                   max_age=60 * 60 * 24 * 14, same_site="lax", https_only=settings().public_url.startswith("https"))
+                   max_age=60 * 60 * 24 * 30, same_site="lax", https_only=settings().public_url.startswith("https"))
 app.include_router(auth.router)
 app.include_router(account.router)       # /account/password/<token>, a one-time page
 app.include_router(setup.router)         # first-run setup, /api/setup/v1 (docs/setup-api.md)
@@ -75,6 +84,18 @@ def moved(path: str, query: str) -> str | None:
     return target
 
 
+@app.get("/api/openapi.json", include_in_schema=False)
+def api_schema(_=Depends(auth.current)):
+    return JSONResponse(app.openapi(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/docs", include_in_schema=False)
+def api_docs(request: Request):
+    if not request.session.get("uid") and not settings().dev_auth_bypass:
+        return RedirectResponse("/auth/login?next=/api/docs")
+    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="OpenPrintHQ API")
+
+
 @app.get("/{path:path}", include_in_schema=False)
 def spa(path: str, request: Request):
     if path.startswith(("api/", "media/", "hooks/", "public/", "auth/")):
@@ -85,18 +106,23 @@ def spa(path: str, request: Request):
     # Only files inside STATIC. The path is whatever the browser sent: it can hold "..", and a second slash at the start
     # ("//etc/passwd") makes it absolute, which would take the place of STATIC.
     f = (STATIC / path).resolve()
-    if path and f.is_relative_to(STATIC.resolve()) and f.is_file():
+    index = STATIC / "index.html"
+    # The page itself is for people who are signed in, however its address is written.
+    if path and f.is_relative_to(STATIC.resolve()) and f.is_file() and f != index.resolve():
         if path.startswith("theme/"):    # shared look for the supporting apps; fonts are also used by the sign-in pages
             return FileResponse(f, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300"})
         return FileResponse(f)
     if path != "setup" and not settings().dev_auth_bypass:
-        from .services import installation
         if not installation.state()["setup_complete"]:
             return RedirectResponse("/setup")      # a new hub opens on its first-run page
+    setting_up = path == "setup" and not installation.state()["setup_complete"]
     if (not request.session.get("uid") and not settings().dev_auth_bypass
-            and not path.startswith(("invite/", "setup"))):
-        return RedirectResponse(f"/auth/login?next=/{path}")
-    index = STATIC / "index.html"
+            and not path.startswith("invite/") and not setting_up):
+        # Back to the page they asked for, with what it was asked to show.
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"/auth/login?next={quote(f'/{path}{query}', safe='')}",
+                                headers={"Cache-Control": "no-store"})
     if index.exists():
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        # Not kept by the browser, so the Back button after signing out asks the hub, which asks to sign in.
+        return FileResponse(index, headers={"Cache-Control": "no-store"})
     return JSONResponse({"detail": "frontend not built"}, status_code=503)

@@ -11,6 +11,7 @@
     "artisan-hub-invite",
     "svc-artisan-hub",
     "dc=artisanhub",
+    "artisanhub_session",
     "artisan-hub(-[0-9.]+|-\\d)?\\.apk",
     "\\(\\?:openprinthq\\|artisan-hub\\)",
     "artisan-hub-<version>\\.apk",

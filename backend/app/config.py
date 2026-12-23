@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     admin_group: str = "hub-admins"           # platform admins (manage all teams, server folders)
     user_groups: str = "hub-users"               # comma list of OIDC groups allowed to sign in (plus admin_group)
     connection_key: str = ""                     # key for connected-service secrets; derived from session_secret if empty
+    connection_key_old: str = ""                 # the one before it: what it locked is locked again with connection_key at start
     first_team_name: str = "My workshop"         # name of the first team on a new installation
     authentik_url: str = ""                      # Authentik API for invites (a service account token)
     authentik_token: str = ""
@@ -64,6 +65,13 @@ class Settings(BaseSettings):
     # files, which the owner removes once their person has gone. Empty = one desktop everyone shares.
     orcaslicer_desktops: str = ""
     oidc_logout_url: str = ""                   # where sign-out sends people; empty = the provider's end-session
+    # One sign-in (services/signin.py): the sign-in service's own address, for example http://authelia:9091/authelia.
+    # It then judges every browser session, here as in the farm and the other apps. Empty: the hub keeps the two
+    # limits below itself.
+    signin_url: str = ""
+    signin_cookie: str = "artisanhub_session"
+    session_idle_minutes: int = 120
+    session_hours: int = 12
 
     # WooCommerce
     woo_url: str = ""

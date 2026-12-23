@@ -12,7 +12,7 @@
 set -euo pipefail
 BASE_URL="${BASE_URL:-https://internal.example.com}"
 NPM_IP="${NPM_IP:-192.0.2.9}"
-IMAGE="${PW_IMAGE:-mcr.microsoft.com/playwright:v1.55.0-noble}"
+IMAGE="${PW_IMAGE:-mcr.microsoft.com/playwright:v1.65.0-noble}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 echo "== e2e: $BASE_URL  (proxy $NPM_IP, image $IMAGE) =="
 exec sudo docker run --rm \

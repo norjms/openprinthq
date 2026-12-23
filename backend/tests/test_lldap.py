@@ -70,7 +70,7 @@ def test_an_invite_to_someone_without_a_login_makes_one_and_a_password_link(peop
     assert differ.status_code == 400
     done = anyone.post("/" + path, data={"password": "a-long-password", "again": "a-long-password"},
                        follow_redirects=False)
-    assert done.status_code == 303 and done.headers["location"] == "/auth/login"
+    assert done.status_code == 303 and done.headers["location"] == "/auth/logout"
     assert lldap.passwords == {"newbie": "a-long-password"}
     # It works once.
     assert anyone.get("/" + path).status_code == 410

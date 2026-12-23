@@ -1,0 +1,31 @@
+match	code	severity	title	detail	action
+text	thermal runaway*heater_id: bed	fatal	The heated bed can't hold its temperature	The printer shut down to be safe.	Turn it off and check the bed's heater and sensor cables.
+text	thermal runaway	fatal	The nozzle can't hold its temperature	The printer shut down to be safe.	Turn it off and check the heater and sensor cables.
+text	heating failed*heater_id: bed	fatal	The heated bed isn't heating as it should	The printer shut down to be safe.	Turn it off and check the bed's heater and sensor cables.
+text	heating failed	fatal	The nozzle isn't heating as it should	The printer shut down to be safe.	Turn it off and check the heater and sensor cables.
+text	maxtemp triggered*heater_id: bed	fatal	The heated bed got too hot	The printer shut down to be safe.	Turn it off and check the bed's temperature sensor.
+text	maxtemp triggered	fatal	The nozzle got too hot	The printer shut down to be safe.	Turn it off and check the temperature sensor.
+text	mintemp triggered*heater_id: bed	fatal	The bed's temperature sensor reads wrong	It is probably loose or broken.	Turn the printer off and check the sensor's cable.
+text	mintemp triggered	fatal	The nozzle's temperature sensor reads wrong	It is probably loose or broken.	Turn the printer off and check the sensor's cable.
+text	mintemp	fatal	A temperature sensor reads wrong	It is probably loose or broken.	Turn the printer off and check the sensor's cable.
+text	maxtemp	fatal	A heater got too hot	The printer shut down to be safe.	Turn it off and check the temperature sensor.
+text	printer halted. kill() called	fatal	The printer stopped itself	It takes no commands until it restarts.	Look for the first error on its screen, then restart it.
+text	printer stopped due to errors	fatal	The printer stopped after an error		Fix the error on its screen, then restart it.
+text	kill caused by	fatal	The printer was stopped	Its stop button was pressed, or it waited too long.	Restart it.
+text	homing failed	serious	The printer didn't home		Check that nothing blocks the axes, then home again.
+text	probing failed	serious	The bed probe didn't work		Clean the nozzle and the probe, then try again.
+text	cold extrusion prevented	serious	The nozzle is too cold to push filament		Heat the nozzle, then try again.
+text	too long extrusion prevented	serious	The print asked for too long a filament move		Slice the model again with this printer's own profile.
+text	sd read error	serious	The printer can't read its card		Take the card out and put it back, or try another.
+text	volume.init failed	serious	The printer can't read its card		Take the card out and put it back, or try another.
+text	sd card gone	serious	The card was pulled out during the print		Put it back and start the print again.
+text	eeprom corrupt	serious	The printer's saved settings are damaged		Reset them on the printer's screen, then calibrate again.
+text	failed to enable bed leveling	serious	Bed leveling couldn't be used		Level the bed again.
+text	checksum mismatch	warning	Some commands were garbled on the way to the printer		Check the USB cable.
+text	line number is not last line number	warning	Some commands were lost on the way to the printer		Check the USB cable.
+text	too many consecutive timeouts	fatal	The printer stopped answering		Check the USB cable, then connect again.
+text	serialexception	fatal	The connection to the printer broke		Check the USB cable and that the printer is on, then connect again.
+text	failed to autodetect serial port	serious	The printer can't be found		Check the USB cable and that the printer is on, then connect again.
+text	device reports readiness to read but returned no data	fatal	The connection to the printer broke		Check the USB cable and that the printer is on, then connect again.
+text	offline after error	fatal	The printer disconnected after an error		Look at the printer's screen, then connect again.
+text	filament runout	serious	The printer is out of filament		Load filament, then resume the print.

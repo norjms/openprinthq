@@ -26,6 +26,7 @@ from ..clients import lldap_api
 from ..clients.base import ApiError
 from ..config import settings
 from ..db import get_db
+from ..services import signin
 from ..services.teams import find_password_link, new_password_link
 from ..tenant import unscoped
 
@@ -142,8 +143,9 @@ def _signed_in_login(request: Request, db: Session):
 def _change_form(uid: str, error: str = "", done: bool = False, status: int | None = None) -> HTMLResponse:
     if done:
         return _page("<h1>Password changed</h1><p>Your new password works everywhere you sign in as "
-                     f"<strong>{html.escape(uid)}</strong> with OpenPrintHQ.</p>"
-                     "<p class=\"back\"><a href=\"/\">Back to the hub</a></p>")
+                     f"<strong>{html.escape(uid)}</strong> with OpenPrintHQ. You are signed out on every computer; sign"
+                     " in with the new password. Phones you connected stay connected.</p>"
+                     "<p class=\"back\"><a href=\"/auth/logout\">Sign in</a></p>")
     err = f'<p class="error" role="alert">{html.escape(error)}</p>' if error else ""
     return _page(
         "<h1>Change your password</h1>"
@@ -203,6 +205,10 @@ def change_set(request: Request, current: str = Form(""), password: str = Form("
     except ApiError:
         return _change_form(uid, "The password could not be changed. Try again in a moment.", status=503)
     log.info("password changed for %s", uid)
+    with unscoped():
+        signin.sign_out_everywhere(db, uid)
+        db.commit()
+    request.session.clear()
     return _change_form(uid, done=True)
 
 
@@ -232,8 +238,9 @@ def password_set(token: str = Path(pattern=TOKEN), password: str = Form(""), aga
         except ApiError:
             return _form(link.uid, "The password could not be saved. Try again in a moment.")
         link.used_at = datetime.now(timezone.utc)
+        signin.sign_out_everywhere(db, link.uid)
         db.commit()
-    return RedirectResponse("/auth/login", status_code=303)
+    return RedirectResponse("/auth/logout", status_code=303)
 
 
 # ---- Forgot your password: a link by email -------------------------------------------------------------------------
@@ -361,7 +368,8 @@ def reset_request(request: Request, background: BackgroundTasks, login: str = Fo
 # ---- The hub's owner makes a link for someone (People) --------------------------------------------------------------
 
 @router.post("/api/account/password-link/{user_id}")
-def owner_password_link(user_id: int, db: Session = Depends(get_db), p=Depends(need("platform"))):
+def owner_password_link(user_id: int, db: Session = Depends(get_db), p=Depends(need("platform")),
+                        _: None = Depends(signin.recent("make a password link for someone"))):
     """A one-time link for this person to choose a new password, for the hub's owner to pass on. Needs LLDAP."""
     from ..models import User
     u = db.get(User, user_id)

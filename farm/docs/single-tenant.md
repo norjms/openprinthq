@@ -37,7 +37,7 @@ the owner.
 | `OPHQ_SPOOLMAN_URL` | The Spoolman that engine uses for filament, for example `http://spoolman:8000`. The control-plane switches the engine onto it, copying any spools it already had. Leave it out to keep the engine's built-in inventory. One Spoolman can serve other programs too, so filament on hand has one record. |
 | `OPHQ_GO2RTC_URL` | go2rtc's API, for example `http://go2rtc:1984`. |
 | `OPHQ_SLICER_URL` | The slicing service, for example `http://orca-slicer-api:3000`. |
-| `OPHQ_GATEWAY_SECRET` | The proxy adds it as `X-ophq-gateway` on every request; identity headers are believed only alongside it. |
+| `OPHQ_GATEWAY_SECRET` | The proxy adds it as `X-ophq-gateway` on every request; identity headers are believed only alongside it. Required: without it nobody can sign in. |
 | `OPHQ_TEAM_MODE` | `1` for one farm shared by a team, with printers per person (below). |
 | `OPHQ_OWNER_GROUP`, `OPHQ_USER_GROUP` | Authentik groups for owners and users (default `openprinthq-owners`, `openprinthq-users`). |
 

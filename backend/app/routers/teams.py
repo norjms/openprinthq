@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from ..auth import Principal, need, signed_in_user
 from ..config import settings
 from ..db import get_db
+from ..services import signin
 from ..jobs import event
 from ..models import Connection, Invite, Membership, PERMS, ROLE_PERMS, ROLES, Team, User
 from ..services import connections as conns, teams as tsvc
@@ -150,7 +151,8 @@ class MemberIn(BaseModel):
 
 
 @router.patch("/team/members/{user_id}")
-def set_member(user_id: int, body: MemberIn, db: Session = Depends(get_db), p: Principal = Depends(need("people"))):
+def set_member(user_id: int, body: MemberIn, db: Session = Depends(get_db), p: Principal = Depends(need("people")),
+               _: None = Depends(signin.recent("change what someone may do"))):
     m = tsvc.membership(db, p.team_id, user_id)
     if not m:
         raise HTTPException(404)
@@ -200,7 +202,8 @@ def team_printers(p: Principal = Depends(need("people"))):
 
 
 @router.put("/team/members/{user_id}/printers")
-def set_member_printers(user_id: int, body: PrintersIn, db: Session = Depends(get_db), p: Principal = Depends(need("people"))):
+def set_member_printers(user_id: int, body: PrintersIn, db: Session = Depends(get_db), p: Principal = Depends(need("people")),
+                        _: None = Depends(signin.recent("change what someone may do"))):
     """Which of the farm's printers a person may see and send to: all of them, or a chosen list (B32)."""
     from ..services import printer_access
     _printer_owner(p)
@@ -278,7 +281,8 @@ class InviteIn(BaseModel):
 
 
 @router.post("/team/invites")
-def invite(body: InviteIn, db: Session = Depends(get_db), p: Principal = Depends(need("invite"))):
+def invite(body: InviteIn, db: Session = Depends(get_db), p: Principal = Depends(need("invite")),
+           _: None = Depends(signin.recent("invite someone"))):
     perms = _check_grant(p, body.role, body.perms)
     by = db.get(User, p["user_id"]) if p.get("user_id") else None
     try:
@@ -542,7 +546,8 @@ class PersonIn(BaseModel):
 
 
 @router.post("/platform/people")
-def add_person(body: PersonIn, db: Session = Depends(get_db), p: Principal = Depends(need("platform"))):
+def add_person(body: PersonIn, db: Session = Depends(get_db), p: Principal = Depends(need("platform")),
+               _: None = Depends(signin.recent("add someone"))):
     by = db.get(User, p["user_id"]) if p.get("user_id") else None
     # An installation has one team: everyone added joins it, with the role chosen.
     if body.mode not in (None, "", "join"):

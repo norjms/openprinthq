@@ -57,7 +57,7 @@
           <tr class={a.active ? '' : 'muted'}>
             <td><span class="chip {a.active ? sevCls(a.severity) : ''}">{a.severity}</span></td>
             <td>{a.printer_name || `printer ${a.printer_id}`}</td>
-            <td>{a.message}<div class="text-xs muted font-mono">{a.source} {a.code}</div></td>
+            <td><b>{a.title || a.message}</b>{#if a.title && (a.detail || a.action)}<div>{[a.detail, a.action].filter(Boolean).join(' ')}</div>{/if}{#if a.error_code}<div class="text-xs muted">Code {a.error_code}</div>{/if}</td>
             <td class="text-xs">{ago(a.first_seen)}{#if !a.active}<div class="muted">cleared {ago(a.cleared_at)}</div>{/if}</td>
             <td class="text-right">
               {#if a.acknowledged_at}<span class="text-xs muted">seen by {a.acknowledged_by || 'someone'}</span>

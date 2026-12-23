@@ -207,7 +207,27 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return out
 
     @staticmethod
-    def _shape(p: dict, s: dict) -> dict:
+    def _fault_model(p: dict) -> str | None:
+        """The model a printer's error texts go by: for Bambu the start of its serial number, as its own lists do."""
+        if str(p.get("connection_type") or "bambu").lower() == "bambu":
+            return (str(p.get("serial_number") or "")[:3].upper() or None)
+        return p.get("model")
+
+    def _active_alarms(self, printer_id: int | None = None) -> dict | None:
+        """{printer id: its active alarms}, or None when the engine has no alarm feed or it did not answer."""
+        try:
+            if not self.engine_alarms():
+                return None
+            params = [("state", "active"), ("limit", "500")] + ([("printer_id", str(printer_id))] if printer_id is not None else [])
+            out: dict = {}
+            for a in self.e("GET", "/alarms", params=params, retries=1) or []:
+                out.setdefault(a.get("printer_id"), []).append(a)
+            return out
+        except (ApiError, AttributeError, TypeError):
+            return None
+
+    @staticmethod
+    def _shape(p: dict, s: dict, alarms: dict | None = None) -> dict:
         state = str(s.get("state") or "").upper()
         online = bool(s.get("connected"))
         busy = state in BUSY
@@ -223,14 +243,19 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
                 "file": s.get("subtask_name") or s.get("gcode_file"), "job": s.get("subtask_name") or s.get("current_print"),
                 "layer": s.get("layer_num"), "total_layers": s.get("total_layers"), "temps": temps,
                 "nozzle_temp": temps.get("nozzle"), "bed_temp": temps.get("bed"),
-                "error": (errs[0].get("full_code") or errs[0].get("code")) if errs else None}
+                "error": (errs[0].get("full_code") or errs[0].get("code")) if errs else None,
+                # for services/printer_status.py, which turns them into words and takes them out again
+                "_codes": [c for c in (e.get("full_code") or e.get("code") for e in errs) if c],
+                "_alarms": None if alarms is None else alarms.get(p.get("id")) or [],
+                "_fault_model": OpenPrintHQClient._fault_model(p)}
 
     def printers(self):
-        return {"printers": [self._shape(p, self._status(p["id"])) for p in self._printers_raw() if p.get("is_active", True)]}
+        alarms = self._active_alarms()
+        return {"printers": [self._shape(p, self._status(p["id"]), alarms) for p in self._printers_raw() if p.get("is_active", True)]}
 
     def printer(self, name: str):
         p = self._by_name(name)
-        return self._shape(p, self._status(p["id"]))
+        return self._shape(p, self._status(p["id"]), self._active_alarms(int(p["id"])))
 
     def printers_full(self):
         out = []
@@ -643,7 +668,9 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             params.append(("severity", s))
         if unacknowledged:
             params.append(("unacknowledged", "true"))
-        return self.e("GET", "/alarms", params=params) or []
+        rows = self.e("GET", "/alarms", params=params) or []
+        models = {p.get("id"): self._fault_model(p) for p in self._printers_raw()} if rows else {}
+        return [{**a, "fault_model": models.get(a.get("printer_id"))} for a in rows]
 
     def alarm_summary(self) -> dict:
         if not self.engine_alarms():

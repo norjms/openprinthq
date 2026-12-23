@@ -4,9 +4,41 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Security: the farm's control-plane believes who somebody is only when the proxy's secret, `OPHQ_GATEWAY_SECRET`, comes
+  with the request. Without that setting it used to believe anyone, and now nobody can sign in through the proxy until it
+  is set. The installer always sets it.
+- Security: the address the engine fetches a remote printer's camera frames from no longer holds that secret. It holds a
+  pass for that one printer's frames, and addresses made before are replaced when the printer's connector connects. The
+  control-plane's log no longer keeps what follows the `?` of an address.
+- Security: alerts (ntfy and Slack), the use read from Klipper printers and links from a product search can no longer be
+  pointed at the hub's own machine, its database and other containers, or a cloud's metadata address. One's own ntfy
+  server and printers at home work as before. A Slack address must be public.
+- Security: `POST /api/v1/ingest` fetches `image_urls` and `file_urls` from public sites only, like an import by link. To
+  add files from your own network, send them with the request.
+- Security: the web server in front of an installation (Caddy) is built here now, with the current Go and libraries. The
+  ready-made image was compiled in the month of its release and kept the flaws found since (`caddy/README.md`).
 - Security: a specially made address could read files of the hub's own container without signing in, its settings
   included. The hub now serves only the files of its own front end. Update at once, and then change what the hub keeps
   in its settings.
+- One sign-in for everything (`docs/sign-in.md`): the hub, the farm, the desktops, the model library and Laser Crafting
+  open and close together, after 2 hours without anyone there, 12 hours in all, or 30 days with "Keep me signed in".
+  Before, the hub stayed open for two weeks while the farm had long asked to sign in again. Without a sign-in nobody
+  sees anything, a page left open empties itself in every tab, signing out signs out everywhere, and signing in comes
+  back to the same page. The page that asked you to allow OpenPrintHQ to know who you are is gone. Phones, add-ons and
+  API keys are not affected. Everyone signs in once after this update.
+- Adding a phone or a TV, making a key, inviting people and changing what someone may do ask for the password again
+  unless it was typed in the last 10 minutes.
+- The list of API calls (`/api/docs`) and the sidebar's contents are for people who are signed in. A password someone
+  changes signs them out on every computer.
+- Printers: an error now reads in plain words for every kind of printer, with what to do about it: Bambu Lab, Klipper,
+  Creality, Snapmaker, Prusa, FlashForge, Anycubic, Elegoo, Duet, OctoPrint and MKS. A code is only small print under it, and one
+  nobody has described says "Unknown error" with the code, never a number alone. The Farm page, the farm's printer
+  pages, alerts, maintenance tasks and the phone app show the same words. They are in the hub's database, filled from
+  lists that ship with it and kept current for Bambu (`docs/printer-errors.md`).
+- Printers: a printer shows what it reports now, the newest serious problem first with the others under it. The hub
+  used to look only at the first code, which could be one from weeks ago or one Bambu gives no meaning.
+- Farm: hiding a printer's error from the Farm page works again, the page shows maintenance that is due, and it no
+  longer offers commands a printer does not have.
 - People: someone new starts with no printers until an owner picks theirs in the Printers column, which says None yet.
   Until then they see no printers and can send nothing, in the hub, the farm, OrcaSlicer and the phone app, and each
   page says why. People already on the team keep the printers they had, and so do owners. An invite sent before this
