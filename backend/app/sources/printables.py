@@ -115,16 +115,33 @@ def fetch(pid: str) -> dict:
             "packs": p.get("downloadPacks") or [], "raw": p}
 
 
+class HumanCheck(ApiError):
+    """Printables wants a person's browser for this download (since December 2026, for free models too)."""
+
+
 def download_link(pid: str, fid: str, ftype: str) -> str:
     q = """mutation D($id: ID!, $printId: ID!, $t: DownloadFileTypeEnum!) {
       getDownloadLink(id: $id, printId: $printId, fileType: $t, source: model_detail) { ok errors { messages } output { link } } }"""
     d = gql(q, {"id": str(fid), "printId": str(pid), "t": ftype}).get("getDownloadLink") or {}
     if not d.get("ok") or not (d.get("output") or {}).get("link"):
-        raise ApiError("printables", 403, str(d.get("errors") or "no download link (paid or members-only model?)")[:200])
+        said = "; ".join(str(m) for e in d.get("errors") or [] for m in e.get("messages") or [])
+        if "turnstile" in said:
+            raise HumanCheck("printables", 403, "Printables lets only a person's browser download this")
+        raise ApiError("printables", 403, (said or "no download link (paid or members-only model?)")[:200])
     return d["output"]["link"]
 
 
 def files_for(n: dict, include_gcode: bool = False):
+    """The model's files. When Printables asks for a person, none, and the import then says how to send them from a
+    browser (files_in_browser), as for the sites that never let the hub download."""
+    try:
+        return _files_for(n, include_gcode)
+    except HumanCheck:
+        n["files_in_browser"] = True
+        return []
+
+
+def _files_for(n: dict, include_gcode: bool = False):
     """Model files as Printables' single "model files" pack when there is one (one request instead of many),
     otherwise one by one. G-code only when asked (it is printer specific)."""
     pack = next((x for x in n.get("packs") or [] if x.get("fileType") == "MODEL_FILES"), None)

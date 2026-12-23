@@ -66,6 +66,35 @@ def test_printables_fixture(monkeypatch):
     assert normalize(n["license_raw"], "printables") == "CC0"
 
 
+def test_printables_asks_for_a_person(monkeypatch, env):
+    """Since December 2026 Printables answers the hub's own download with a human check: the import still works, and
+    says to send the files from a browser instead of showing the site's error."""
+    from app import sources as srcs_mod
+    from app.clients.base import ApiError
+    from app.db import SessionLocal
+    from app.services import licensing
+    from app.sources import printables
+    d = fx("printables_3161.json")
+    said = ["turnstile_verification_failed"]
+    monkeypatch.setattr(licensing, "wayback", lambda url: None)
+    monkeypatch.setattr(printables, "gql", lambda q, v=None, cache_s=0: {"getDownloadLink": {
+        "ok": False, "errors": [{"messages": said}], "output": None}} if "getDownloadLink" in q else d["data"])
+    monkeypatch.setattr(printables, "page_html", lambda n: None)
+    monkeypatch.setattr(printables.HTTP, "bytes", lambda *a, **k: (_ for _ in ()).throw(ApiError("printables", 404, "no photo in this test")))
+    db = SessionLocal()
+    try:
+        m, rep = srcs_mod.run_import(db, "printables", "3161")
+        assert m.extra["printables"]["files_in_browser"] is True
+        assert rep["files"] == 0 and rep["files_in_browser"] and "printables.com/model/3161" in rep["download_page"]
+        assert not any("turnstile" in w for w in rep["warnings"]) and any("Send files" in w for w in rep["warnings"])
+    finally:
+        db.rollback()
+        db.close()
+    said[0] = "Only for club members"
+    with pytest.raises(ApiError, match="Only for club members"):
+        printables.files_for({"id": "3161", "title": "x", "packs": [{"id": "1", "fileType": "MODEL_FILES"}]})
+
+
 def test_thingiverse_fixture(monkeypatch):
     from app.sources import thingiverse
     d = fx("thingiverse_763622.json")
