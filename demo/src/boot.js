@@ -98,6 +98,11 @@
     HTMLInputElement.prototype.click = function () { if (this.type === 'file') return popup(...NO.upload); return press.call(this); };
   }
 
+  // Minutes after a new version goes online a page can ask for a file that this corner of the network doesn't have yet,
+  // which leaves it blank. Opening it once more is enough.
+  const late = (e) => { if (!/dynamically imported module|Importing a module script failed/i.test(String((e.reason || e.error)?.message || e.message))) return; try { if (sessionStorage.ophqLate) return; sessionStorage.ophqLate = '1'; } catch { return; } setTimeout(() => location.reload(), 1500); };
+  addEventListener('error', late); addEventListener('unhandledrejection', late); setTimeout(() => { try { delete sessionStorage.ophqLate; } catch {} }, 60000);
+
   // ---- the bar at the bottom right: what this is, when it goes back, and feedback ----
   let foot = null, unknown = null;
   function bar() {
