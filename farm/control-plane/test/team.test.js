@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { oddNumber, mustLookUp, foundElsewhere, printerIdFromPath as printerIn } from '../src/team.js';
 import {
   teamMode, parseAccessMap, accessFor, inTeam, allows, onlyPrinter, printerIdFromPath, engineReads,
   checkEngineRequest, filterEngineAnswer, filterPrinters, answerHidden, isAll
@@ -114,4 +115,21 @@ test('engine answers are filtered', () => {
   assert.ok(!answerHidden('all', { printer_id: 9 }));
   assert.deepEqual(filterPrinters(ben, [{ id: 2 }, { id: 8 }]), [{ id: 2 }]);
   assert.equal(filterEngineAnswer('all', '/api/v1/queue/', 'x'), 'x');
+});
+
+test('an address that names a job, not its printer, is looked up first', () => {
+  for (const p of ['/printers/12/status', '/queue/printer/12/resume', '/maintenance/printers/12/log', '/firmware/updates/12/upload', '/smart-plugs/by-printer/12',
+    '/ams-history/12/0', '/spoolman/sync/12', '/inventory/assignments/12/0/1', '/webhook/printer/12/stop', '/printer-groups/3/printers/12']) assert.equal(printerIn('/api/v1' + p), 12, p);
+  assert.equal(printerIn('/api/v1/queue/12'), null);
+  assert.ok(oddNumber('/api/v1/printers/+12/x') && oddNumber('/a/1_2') && oddNumber('/a/12.0/x') && !oddNumber('/api/v1/printers/12/files/2024-01.png'));
+  const asked = (m, p, body) => mustLookUp(m, '/api/v1' + p, body);
+  assert.deepEqual(asked('POST', '/queue/5/stop'), { ask: [{ path: '/api/v1/queue/5' }] });
+  assert.equal(asked('GET', '/queue/5'), null, 'the answer itself is checked');
+  assert.deepEqual(asked('GET', '/archives/5/thumbnail'), { ask: [{ path: '/api/v1/archives/5' }] });
+  assert.deepEqual(asked('PATCH', '/queue/bulk', Buffer.from('{"item_ids":[5,"6"]}')).ask.map((x) => x.id), [5, 6]);
+  assert.ok(asked('PATCH', '/queue/bulk', '{').refuse && asked('POST', '/queue/history/clear').refuse);
+  assert.equal(asked('POST', '/queue/', { printer_id: 1 }), null);
+  const mine = new Set([2]);
+  assert.ok(foundElsewhere(mine, { id: 5, printer_id: 1 }) && !foundElsewhere(mine, { id: 5, printer_id: 2 }) && !foundElsewhere(mine, { id: 5, printer_id: null }));
+  assert.ok(foundElsewhere(mine, [{ id: 5, printer_id: 1 }], { id: 5 }) && !foundElsewhere(mine, [{ id: 5, printer_id: 1 }], { id: 6 }) && !foundElsewhere('all', [{ id: 5, printer_id: 1 }], { id: 5 }));
 });

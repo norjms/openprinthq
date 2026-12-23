@@ -1,10 +1,11 @@
 """Which of the farm's printers each person may see and send to.
 
-One installation, one team, one set of printers everyone shares. The owner may narrow that per person on People:
-all printers (the default, also for every new person) or a chosen list. Owners, the hub owner and keys that belong
-to no person (the installer's, a service's) always have all of them.
+One installation, one team, one set of printers. The owner says per person on People which ones they use: all printers
+or a chosen list. Someone who joins starts with none, and until an owner picks some they see no printer, can send no
+work and control nothing (Membership.live_perms). Owners, the hub owner and keys that belong to no person (the
+installer's, a service's) always have all of them.
 
-The hub keeps the list (Membership.printers: None for all, else printer keys) and applies it wherever it shows or
+The hub keeps the list (Membership.printers: None for all, else printer keys, [] for none) and applies it wherever it shows or
 acts on a printer: a printer outside someone's list is left out of every listing and answers 404 when asked for by
 name. It also hands the list to the farm (push), which applies it in its own pages and its print host, so
 OrcaSlicer only offers a person their own printers. What each person may do on the farm (watch it, send work to its
@@ -109,6 +110,19 @@ def require(db: Session, p, name: str | None):
         raise HTTPException(404, "printer not found")
 
 
+def require_all(db: Session, p):
+    """403 for something that is about the whole farm, asked by someone who has only some of its printers."""
+    if allowed(db, p) is not None:
+        raise HTTPException(403, "this changes every printer, and you have only some of them")
+
+
+def require_job(db: Session, p, fj):
+    """404 for a job that is on, or waiting for, a printer outside the caller's list."""
+    if fj is not None and fj.printer_name:
+        if not may_use(db, p, fj.printer_name):
+            raise HTTPException(404, "no such job")
+
+
 # ---------- handing the list to the farm ----------
 
 # What the farm calls each thing a person may do there, and the hub permission that gives it.
@@ -139,7 +153,7 @@ def payload(db: Session, team_id: int | None = None) -> dict:
         elif email not in owners:
             # the farm's printer ids are its engine's, positive integers; a name-only key has no place there
             people[email] = "all" if m.printers is None else sorted({int(x) for x in m.printers if str(x).isdigit() and int(x) > 0})
-            mine = set(m.effective_perms)
+            mine = set(m.live_perms)
             rights[email] = [r for r, perm in FARM_RIGHTS.items() if perm in mine]
     # An older farm reads the first three and passes over the rights, so the version stays 1.
     return {"version": 1, "people": dict(sorted(people.items())), "owners": sorted(owners),

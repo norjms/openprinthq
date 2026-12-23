@@ -24,6 +24,9 @@ export function allowed(me) {
   return { queue: r.includes('queue'), control, spools: control || r.includes('inventory'), owner: false };
 }
 
+/** Is this someone an owner has not picked any printers for yet? They watch nothing and send nothing until then. */
+export const withoutPrinters = (me) => !!me?.team && !me?.isOwner && Array.isArray(me?.printerAccess) && me.printerAccess.length === 0;
+
 /** The names of the marks on <html> that app.css goes by. */
 export const marks = (can) => NEEDS.filter((n) => !can[n]).map((n) => 'may-not-' + n);
 

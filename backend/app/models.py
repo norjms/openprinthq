@@ -663,9 +663,9 @@ class Membership(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("hub_user.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(10), default="member")
     perms: Mapped[list | None] = mapped_column(JSON)          # None = the role's set; owners always have all
-    # The farm's printers this person may see and send to (services/printer_access.py): None = all of them, the
-    # default; owners always have all.
-    printers: Mapped[list | None] = mapped_column(JSON)
+    # The farm's printers this person may see and send to (services/printer_access.py): None = all of them, else the
+    # chosen ones. Someone new starts with none until an owner picks theirs; owners always have all.
+    printers: Mapped[list | None] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     team: Mapped[Team] = relationship(back_populates="members")
 
@@ -677,6 +677,17 @@ class Membership(Base):
             have = current_perms(self.perms) | {"view"}
             return [p for p in PERMS if p in have]
         return list(ROLE_PERMS.get(self.role, ["view"]))
+
+    @property
+    def no_printers(self) -> bool:
+        """Nobody has picked a printer for this person yet (or an owner took them all away)."""
+        return self.role != "owner" and self.printers is not None and not self.printers
+
+    @property
+    def live_perms(self) -> list[str]:
+        """What they can do now: with no printers there is nothing to send work to and nothing to control, so the two
+        farm permissions wait until there is one."""
+        return [p for p in self.effective_perms if not (self.no_printers and p in LEGACY_PERMS["farm"])]
     user: Mapped[User] = relationship(back_populates="memberships")
 
 

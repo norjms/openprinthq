@@ -301,7 +301,7 @@
         <PresetSelect id="sd-printer" options={printerOpts} value={selPrinter} placeholder="Choose a printer" searchable={false}
           onchange={choosePrinter} disabled={slicing} />
         {#if farmPrinters.length === 0 && skipped.length === 0}
-          <p class="muted hint">The farm has no printers yet.</p>
+          <p class="muted hint">No printers to slice for yet.</p>
         {/if}
         {#if farmPrinter && profiles.length === 1 && profile}
           <p class="muted hint">Slices as {profile.name}{nozzle ? `, the ${nozzle} mm nozzle ${farmPrinter.name} reports` : ''}.</p>

@@ -72,6 +72,11 @@ printers, the farm engine's accounts, sign-ins, keys, backups and updates are fo
 People, invites and API keys from before December 2026 have one permission, `farm`; it means Queue and Control, and
 they keep what they had.
 
+Which printers someone uses is chosen beside it, in the Printers column on People: all of them, or a chosen list.
+**Someone new has none until an owner picks some.** Until then the column says None yet, every farm page tells them
+why it is empty, and Queue and Control wait, whatever their role says. Owners always have every printer. Someone
+limited to some printers sees and changes only those printers' jobs, plate checks, alarms and maintenance.
+
 The hub sends the farm what each person may do together with their printers (`services/printer_access.py`), right after
 a change and again every 15 minutes, and the farm checks it on every request, whatever it came through
 (`farm/docs/single-tenant.md`). Until a farm says it has taken the permissions the hub sends them again every 5 minutes.

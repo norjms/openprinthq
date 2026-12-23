@@ -119,11 +119,60 @@ export function engineReads(path) {
   } catch { return null; }
 }
 
+// Where the engine's addresses name a printer: /printers/12/..., and the few that keep the number elsewhere.
+const PRINTER_IN_PATH = new RegExp('^/api/v1/(?:(?:queue/|webhook/|maintenance/|printer-groups/\\d+/)?printers?|firmware/updates|' +
+  '(?:smart-plugs|ha-sensors)/by-printer|ams-history|printer-sensor-history|spoolman/sync|inventory/assignments)/(\\d+)(?:/|$)');
+
 /** The printer an engine path is about, e.g. /api/v1/printers/12/status -> 12. */
 export function printerIdFromPath(path) {
-  const p = String(path || '').split('?')[0];
-  const m = /^\/api\/v1\/printers\/(\d+)(?:\/|$)/.exec(p);
+  const m = PRINTER_IN_PATH.exec(String(path || '').split('?')[0]);
   return m ? Number(m[1]) : null;
+}
+
+/** A number written so that the engine reads it and the rules here would not: "+12", "1_2", "12.0". */
+export const oddNumber = (path) => String(path || '').split('/').some((s) => /^\s*\+?[\d_]+(\.0*)?\s*$/.test(s) && !/^\d+$/.test(s));
+
+/**
+ * Some engine addresses name a job, an alarm, a plug... and not its printer. What has to be looked up first, for
+ * someone who has only some of the printers:
+ *   null                         nothing: the address or the body says it all
+ *   { refuse: '<reason>' }       it is about every printer at once
+ *   { ask: [{ path, id?, key? }] }  read `path` from the engine; with `id`, the entry of that list (by `key`, "id"
+ *                                unless named). None of it may belong to a printer they do not have.
+ */
+export function mustLookUp(method, path, body) {
+  const write = !['GET', 'HEAD', 'OPTIONS'].includes(String(method || 'GET').toUpperCase());
+  const p = String(path || '').split('?')[0].replace(/^\/api\/v1/, '').replace(/\/+$/, '');
+  let m;
+  // Reading one of these answers with its printer, and that is checked in the answer; what is below it need not be.
+  if ((m = /^\/(queue|archives|smart-plugs|alarms)\/(\d+)(\/|$)/.exec(p))) {
+    return write || m[3] ? { ask: [{ path: `/api/v1/${m[1]}/${m[2]}` }] } : null;
+  }
+  if ((m = /^\/filament-matching\/queue\/(\d+)(\/|$)/.exec(p))) return { ask: [{ path: `/api/v1/queue/${m[1]}` }] };
+  if (!write) return null;
+  if (/^\/queue\/(bulk|reorder)$/.test(p)) {
+    let j = body;
+    if (Buffer.isBuffer(j) || typeof j === 'string') { try { j = JSON.parse(String(j)); } catch { return { refuse: 'that request cannot be read' }; } }
+    const ids = [...(Array.isArray(j?.item_ids) ? j.item_ids : []), ...(Array.isArray(j?.items) ? j.items.map((x) => x?.id) : [])];
+    return { ask: ids.map((id) => ({ path: '/api/v1/queue/', id: Number(id) })) };
+  }
+  if ((m = /^\/queue\/batches\/(\d+)(\/|$)/.exec(p))) return { ask: [{ path: '/api/v1/queue/', id: Number(m[1]), key: 'batch_id' }] };
+  if ((m = /^\/maintenance\/items\/(\d+)(\/|$)/.exec(p))) return { ask: [{ path: '/api/v1/maintenance/overview', id: Number(m[1]) }] };
+  if ((m = /^\/(scheduled-dryings|alarm-suppressions)\/(\d+)$/.exec(p))) return { ask: [{ path: `/api/v1/${m[1]}`, id: Number(m[2]) }] };
+  if ((m = /^\/failure-events\/(\d+)\/ack$/.exec(p))) return { ask: [{ path: '/api/v1/failure-events?limit=1000', id: Number(m[1]) }] };
+  if (/^\/(queue\/(history|model)|maintenance\/(log|worklog)|archives\/(merge|tags|recalculate-costs|backfill-hashes|purge))(\/|$)/.test(p)) {
+    return { refuse: 'this is for all printers at once, and you have some of them' };
+  }
+  return null;
+}
+
+/** Does a looked-up answer show something on a printer they do not have? */
+export function foundElsewhere(access, json, { id, key = 'id' } = {}) {
+  if (access === ALL || json == null || typeof json !== 'object') return false;
+  if (id === undefined) return namesForbiddenPrinter(access, json);
+  if (Array.isArray(json)) return json.some((x) => foundElsewhere(access, x, { id, key }));
+  if (json[key] === id && namesForbiddenPrinter(access, json)) return true;
+  return Object.values(json).some((x) => Array.isArray(x) && foundElsewhere(access, x, { id, key }));
 }
 
 /** Is this engine path the printers collection itself (list or create)? */
@@ -195,11 +244,16 @@ export function checkEngineRequest(access, { method, path, search, body, isMulti
   const write = !['GET', 'HEAD', 'OPTIONS'].includes(m);
   const pid = printerIdFromPath(path);
   const notFound = { ok: false, status: 404, error: 'printer not found' };
+  if (access !== ALL && oddNumber(String(path || '').split('?')[0])) return { ok: false, status: 400, error: 'that address cannot be read' };
   if (pid !== null && !allows(access, pid)) return notFound;
   const forOwner = ownerOnlyInEngine(m, String(path || '').split('?')[0]);
   if (forOwner) return { ok: false, status: 403, error: forOwner };
   if (access === ALL) return { ok: true };
   for (const id of idsInQuery(search)) if (!allows(access, id)) return notFound;
+  // /bulk/... asks about several printers at once, as ?ids=1,2
+  if (/^\/api\/v1\/bulk\//.test(String(path))) {
+    for (const v of new URLSearchParams(search || '').getAll('ids')) for (const id of v.split(',')) if (id.trim() && !allows(access, id)) return notFound;
+  }
   if (write && body !== undefined && body !== null) {
     if (Buffer.isBuffer(body)) {
       if (isMultipart) for (const id of idsInMultipart(body)) if (!allows(access, id)) return notFound;

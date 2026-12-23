@@ -32,7 +32,7 @@
     if (t.role === 'owner') loadPrinters();   // owners hold every permission, People's included
   }
 
-  // ---- printers: everyone shares the farm's printers; the owner may narrow them per person (all by default)
+  // ---- printers: which of the farm's printers each person uses. Someone new has none until an owner picks them here.
   let farmPrinters = $state(null);  // [{ id, name }] from the farm, null until loaded
   let choosing = $state(null);      // { member, all, ids }
   let printerBusy = $state(false);
@@ -42,8 +42,10 @@
   function printersText(m) {
     if (m.role === 'owner' || m.printers === 'all') return 'All';
     const n = m.printers.length;
-    return n === 0 ? 'None' : `${n} of ${farmPrinters?.length ?? n}`;
+    return n === 0 ? 'None yet' : `${n} of ${farmPrinters?.length ?? n}`;
   }
+  const waiting = $derived((t?.members || []).filter((m) => m.role !== 'owner' && m.printers !== 'all' && !m.printers.length));
+  const names = (list) => new Intl.ListFormat('en-US').format(list.map((m) => m.name));
   function openPrinters(m) {
     choosing = { member: m, all: m.printers === 'all', ids: m.printers === 'all' ? (farmPrinters || []).map((x) => x.id) : [...m.printers] };
   }
@@ -295,7 +297,7 @@
               {#if inv.custom}<PermPicker catalog={t.perm_catalog} bind:value={inv.perms} allowed={mine} />{/if}
             {/if}
           </form>
-          <p class="ah-muted">They get a link. If they don't have a login yet, the link lets them create one first. Invites last 14 days.</p>
+          <p class="ah-muted">They get a link. If they don't have a login yet, the link lets them create one first. Invites last 14 days. {inv.role === 'owner' ? 'An owner has every printer.' : 'They start with no printers: pick theirs in the list below once they join.'}</p>
           {#if sent}
             <div class="ah-banner ah-banner--live" style="flex-direction:column;align-items:flex-start">
               <div><b>Send them this link</b> <button class="btn sm" onclick={() => copy(sent.link)}>Copy</button></div><code style="word-break:break-all">{sent.link}</code>
@@ -308,6 +310,9 @@
       {/if}
       <section class="ah-glass ah-card" style="flex:1 0 auto;min-height:220px">
         <h2 class="ah-card-title">{t.members.length} {t.members.length === 1 ? 'person' : 'people'}</h2>
+        {#if isOwner && farmPrinters?.length && waiting.length}
+          <div class="ah-banner" role="status">{names(waiting)} {waiting.length === 1 ? 'has' : 'have'} no printers yet, so {waiting.length === 1 ? 'this person sees' : 'they see'} none and can't print. Pick {waiting.length === 1 ? 'some' : 'some for each'} in the Printers column.</div>
+        {/if}
         <table class="grid"><thead><tr><th>Person</th><th>Role</th><th>Print farm</th>{#if farmPrinters?.length}<th>Printers</th>{/if}<th>Signed in</th><th></th></tr></thead><tbody>
           {#each t.members as m}
             <tr>
@@ -316,7 +321,7 @@
                 <div class="ah-muted">{m.role === 'owner' ? 'All' : permCount(m)} permissions</div></td>
               <td>{farmText(m)}</td>
               {#if farmPrinters?.length}
-                <td style="white-space:nowrap">{#if m.role === 'owner'}All{:else}<button class="btn sm ghost" onclick={() => openPrinters(m)} aria-label="Choose printers for {m.name}">{printersText(m)}</button>{/if}</td>
+                <td style="white-space:nowrap">{#if m.role === 'owner'}All{:else}<button class="btn sm {m.printers.length ? 'ghost' : 'primary'}" onclick={() => openPrinters(m)} aria-label="Choose printers for {m.name}">{printersText(m)}</button>{/if}</td>
               {/if}
               <td class="ah-muted">{m.last_login_at ? ago(m.last_login_at) : 'Never'}</td>
               <td style="text-align:right">
@@ -330,7 +335,7 @@
           {#each can('invite') ? t.invites || [] : [] as i}
             <tr><td>{i.name || i.email}{#if i.name}<div class="ah-muted" style="word-break:break-all">{i.email}</div>{/if}</td><td><span class="chip warn">Invited</span> {ROLE_LABEL[i.role]}{#if i.perms} <span class="chip warn">Custom</span>{/if}</td>
               <td>{farmText({ role: i.role, perms: i.perms || t.role_perms[i.role] || [] })}</td>
-              {#if farmPrinters?.length}<td class="ah-muted">All</td>{/if}
+              {#if farmPrinters?.length}<td class="ah-muted">{i.role === 'owner' ? 'All' : 'None yet'}</td>{/if}
               <td class="ah-muted">{i.expired ? 'Invite expired' : 'Sent ' + ago(i.created_at)}{i.needs_account ? ', no login yet' : ''}</td>
               <td style="text-align:right"><button class="btn sm ghost" onclick={() => revoke(i)}>Cancel invite</button></td></tr>
           {/each}
@@ -514,7 +519,7 @@
   <div class="ah-dialog-back" role="presentation" onclick={(e) => e.target === e.currentTarget && (choosing = null)}>
     <form class="ah-dialog" role="dialog" aria-modal="true" aria-label="Printers for {choosing.member.name}" onsubmit={(e) => { e.preventDefault(); savePrinters(); }}>
       <h3 class="ah-card-title">Printers for {choosing.member.name}</h3>
-      <p class="ah-muted">The printers they see and can send to, in the hub, the farm, the phone app and OrcaSlicer. Owners always have every printer.</p>
+      <p class="ah-muted">The printers they see and use, in the hub, the farm, the phone app and OrcaSlicer. Someone new has none until you pick some. Owners always have every printer.</p>
       <label class="flex items-center gap-2"><input type="radio" name="pall" checked={choosing.all} onchange={() => (choosing.all = true)} /> All printers, including ones added later</label>
       <label class="flex items-center gap-2"><input type="radio" name="pall" checked={!choosing.all} onchange={() => (choosing.all = false)} /> Only the printers chosen below</label>
       <div style="max-height:240px;overflow:auto;padding-left:24px">
@@ -523,7 +528,7 @@
             onchange={(e) => togglePrinter(pr.id, e.currentTarget.checked)} /> {pr.name}</label>
         {/each}
       </div>
-      {#if !choosing.all && !choosing.ids.length}<p class="ah-muted">With none chosen they see no printers.</p>{/if}
+      {#if !choosing.all && !choosing.ids.length}<p class="ah-muted">With none chosen they see no printers and can't print.</p>{/if}
       <div class="flex gap-2 justify-end">
         <button type="button" class="btn ghost" onclick={() => (choosing = null)}>Cancel</button>
         <button type="submit" class="btn primary" disabled={printerBusy}>Save printers</button>

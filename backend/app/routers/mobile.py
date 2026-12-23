@@ -67,7 +67,7 @@ def me(request: Request, db: Session = Depends(get_db), p: Principal = Depends(n
     key = db.get(ApiKey, p["key_id"]) if p.get("key_id") else None
     return {"api": API_VERSION, "actor": _actor(p), "kind": p.get("kind"), "owner": bool(p.get("platform_admin")),
             "team": {"id": p.team_id, "slug": p.get("team_slug"), "name": p.get("team_name")},
-            "perms": perms_out(p.get("perms")),
+            "perms": perms_out(p.get("perms")), "no_printers": bool(p.get("no_printers")),
             "key": {"id": key.id, "name": key.name, "scopes": key.scopes, "expires_at": _iso(key.expires_at),
                     "instance_bound": bool(key.instance_id)} if key else None,
             "connected": {k: is_connected(k, p.team_id) for k in KINDS if k not in ("slicer",)},
@@ -87,10 +87,13 @@ def _farm_info() -> dict | None:
 def overview(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """The phone's home screen: one call, counts and the farm at a glance."""
     from ..services import farm
-    active = list(db.execute(select(FarmJob).where(FarmJob.status.in_(farm.ACTIVE))).scalars())
+    active = [j for j in db.execute(select(FarmJob).where(FarmJob.status.in_(farm.ACTIVE))).scalars()
+              if printer_access.may_use(db, p, j.printer_name)]
+    checks = [n for n in db.scalars(select(PlateCheck.printer_name).where(PlateCheck.state == "waiting"))
+              if printer_access.may_use(db, p, n)]
     out = {"api": API_VERSION, "team": p.get("team_name"), "time": now().isoformat(),
            "queue": {s: sum(1 for j in active if j.status == s) for s in sorted({j.status for j in active})},
-           "plate_checks_waiting": db.scalar(select(func.count()).select_from(PlateCheck).where(PlateCheck.state == "waiting")) or 0,
+           "plate_checks_waiting": len(checks),
            "orders_open": db.scalar(select(func.count()).select_from(Order).where(Order.status.in_(("processing", "on-hold")))) or 0,
            "quotes_waiting": db.scalar(select(func.count()).select_from(Quote).where(Quote.status == "ordered")) or 0,
            "products_live": db.scalar(select(func.count()).select_from(Product).where(Product.live.is_(True))) or 0,
@@ -104,7 +107,8 @@ def overview(db: Session = Depends(get_db), p: Principal = Depends(need("view"))
         out["errors"]["printers"] = str(getattr(e, "message", e))[:200]
     try:
         from ..services import maintenance
-        m = maintenance.overview(db)
+        from .farm import my_maintenance
+        m = my_maintenance(db, p, maintenance.overview(db))
         out["maintenance"] = {"open": len(m["open"]), "due": sum(1 for x in m["plans"] if x.get("due")), "down": m["down"]}
     except Exception as e:  # noqa: BLE001
         out["errors"]["maintenance"] = str(e)[:200]
@@ -362,7 +366,8 @@ def queue(include_done: bool = False, db: Session = Depends(get_db), p: Principa
     statuses = farm.ACTIVE + (farm.DONE if include_done else ())
     rows = db.execute(select(FarmJob).where(FarmJob.status.in_(statuses))
                       .order_by(FarmJob.priority.desc().nullslast(), FarmJob.created_ext)).scalars()
-    return {"jobs": [farm.job_dict(j, {}) for j in list(rows)[:300]]}
+    return {"jobs": printer_access.visible_items(db, p, [farm.job_dict(j, {}) for j in list(rows)[:300]],
+                                                 name_fields=("printer",))}
 
 
 class PriorityIn(BaseModel):
@@ -373,11 +378,12 @@ class PriorityIn(BaseModel):
 def job_priority(job_id: str, body: PriorityIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     if not 1 <= body.priority <= 100:
         raise HTTPException(400, "priority is 1 to 100 (25 low, 50 normal, 75 high, 100 urgent)")
+    fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
+    printer_access.require_job(db, p, fj)
     try:
         _farm().set_priority(job_id, body.priority)
     except Exception as e:  # noqa: BLE001
         _err(e)
-    fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
     if fj:
         fj.priority = body.priority
     event(db, "farm", f"Job {job_id} priority {body.priority} from the mobile API", actor=_actor(p))
@@ -394,6 +400,7 @@ def job_cancel(job_id: str, body: CancelIn, db: Session = Depends(get_db), p: Pr
     """Cancel a job: one that hasn't started is taken out of the queue; a printing one is stopped."""
     fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
     printing = bool(fj and fj.status in ("printing", "paused", "resuming"))
+    printer_access.require_job(db, p, fj)
     need_to_stop(p, printing)
     try:
         if printing:
@@ -426,6 +433,7 @@ def plate_checks(db: Session = Depends(get_db), p: Principal = Depends(need("vie
     from ..services import farm
     rows = db.execute(select(PlateCheck).order_by(PlateCheck.id.desc()).limit(60)).scalars()
     rows = list(rows)
+    rows = [c for c in rows if printer_access.may_use(db, p, c.printer_name)]
     return {"waiting": [farm.check_dict(c, {}) for c in rows if c.state == "waiting"],
             "recent": [farm.check_dict(c, {}) for c in rows if c.state != "waiting"][:20],
             "reasons": farm.FAIL_REASONS, "stagger_minutes": farm.stagger(db) / timedelta(minutes=1)}
@@ -804,7 +812,8 @@ def tiles(spool_low_g: float = 150, db: Session = Depends(get_db), p: Principal 
 
     try:
         from ..services import maintenance
-        m = maintenance.overview(db)
+        from .farm import my_maintenance
+        m = my_maintenance(db, p, maintenance.overview(db))
         out["maintenance"] = {"open": len(m["open"]), "due": sum(1 for x in m["plans"] if x.get("due")), "down": m["down"]}
     except Exception as e:  # noqa: BLE001
         db.rollback()

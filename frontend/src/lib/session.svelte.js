@@ -13,6 +13,9 @@ export async function loadMe() {
 const LEGACY = { read: 'view', write: 'models', admin: 'settings' };
 export const can = (perm) => !!session.me?.perms?.includes(LEGACY[perm] || perm);
 
+// What someone reads where their printers would be, until an owner picks some (session.me.no_printers).
+export const NO_PRINTERS = 'You have no printers yet. An owner picks them for you on the People page.';
+
 export async function switchTeam(team) {
   await api.post('/api/me/team', { team });
   location.href = '/';

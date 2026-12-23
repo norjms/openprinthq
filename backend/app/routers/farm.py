@@ -20,10 +20,18 @@ def _actor(p: Principal) -> str:
     return p.get("username") or p.get("email") or "someone"
 
 
+def _mine(db, p, items):
+    """Jobs, plate checks and maintenance of the caller's own printers; what names no printer stays."""
+    return printer_access.visible_items(db, p, items, name_fields=("printer",))
+
+
 @router.get("/api/farm")
 def overview(live: bool = True, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     out = farm.overview(db, live_printers=live)
     out["printers"] = printer_access.visible(db, p, out.get("printers"))
+    for k in ("queue", "history", "checks", "recent_checks"):
+        out[k] = _mine(db, p, out.get(k))
+    out["blocked"] = sum(1 for q in out["queue"] or [] if q.get("blocked"))
     return out
 
 
@@ -53,6 +61,10 @@ def hidden_errors(db: Session = Depends(get_db), _: Principal = Depends(need("vi
 @router.post("/api/farm/hidden-errors")
 def hide_error(body: HideCodeIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..services import printer_status
+    if body.printer:
+        printer_access.require(db, p, body.printer)
+    else:
+        printer_access.require_all(db, p)
     try:
         row = printer_status.hide(db, body.code, body.printer, _actor(p))
     except ValueError:
@@ -62,8 +74,9 @@ def hide_error(body: HideCodeIn, db: Session = Depends(get_db), p: Principal = D
 
 
 @router.delete("/api/farm/hidden-errors/{code}")
-def unhide_error(code: str, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
+def unhide_error(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..services import printer_status
+    printer_access.require_all(db, p)
     gone = printer_status.unhide(db, code)
     db.commit()
     return {"removed": gone}
@@ -71,7 +84,7 @@ def unhide_error(code: str, db: Session = Depends(get_db), _: Principal = Depend
 
 @router.get("/api/farm/jobs")
 def jobs(q: str | None = None, status: str | None = None, printer: str | None = None, limit: int = 100,
-         db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+         db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """Search the mirrored queue (active and finished jobs)."""
     from ..models import Model
     s = select(FarmJob)
@@ -84,7 +97,7 @@ def jobs(q: str | None = None, status: str | None = None, printer: str | None = 
     rows = list(db.execute(s.order_by(FarmJob.id.desc()).limit(max(1, min(limit, 500)))).scalars())
     ids = {r.model_id for r in rows if r.model_id}
     models = {m.id: m for m in db.execute(select(Model).where(Model.id.in_(ids))).scalars()} if ids else {}
-    return {"jobs": [farm.job_dict(r, models) for r in rows]}
+    return {"jobs": _mine(db, p, [farm.job_dict(r, models) for r in rows])}
 
 
 @router.post("/api/farm/sync")
@@ -100,11 +113,12 @@ def sync_now(db: Session = Depends(get_db), _: Principal = Depends(need("farm_qu
 
 
 @router.get("/api/farm/jobs/{job_id}/preflight")
-def job_preflight(job_id: int, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+def job_preflight(job_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """Why a queued job isn't printing, from the farm itself, printer by printer."""
     fj = db.get(FarmJob, job_id)
     if not fj:
         raise HTTPException(404, "no such job")
+    printer_access.require_job(db, p, fj)
     w = farm._client()
     if not w.has("preflight"):
         raise HTTPException(400, "this farm can't explain its queue")
@@ -201,14 +215,14 @@ def alerts_test(db: Session = Depends(get_db), _: Principal = Depends(need("farm
 
 
 @router.get("/api/plate-checks/{cid}/photo")
-def check_photo(cid: int, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+def check_photo(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     from fastapi.responses import FileResponse
     from ..services.alerts import photo_path
-    c = _check(db, cid)
-    p = photo_path(c.photo)
-    if not p:
+    c = _check(db, cid, p)
+    path = photo_path(c.photo)
+    if not path:
         raise HTTPException(404)
-    return FileResponse(p, media_type="image/jpeg")
+    return FileResponse(path, media_type="image/jpeg")
 
 
 class PassIn(BaseModel):
@@ -223,16 +237,17 @@ class FailIn(BaseModel):
     set_ready: bool = True
 
 
-def _check(db, cid) -> PlateCheck:
+def _check(db, cid, p: Principal) -> PlateCheck:
     c = db.get(PlateCheck, cid)
     if not c:
         raise HTTPException(404)
+    printer_access.require(db, p, c.printer_name)
     return c
 
 
 @router.post("/api/plate-checks/{cid}/pass")
 def check_pass(cid: int, body: PassIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
-    c = _check(db, cid)
+    c = _check(db, cid, p)
     try:
         farm.pass_check(db, c, _actor(p), set_ready=body.set_ready, note=body.note)
     except ValueError as e:
@@ -243,7 +258,7 @@ def check_pass(cid: int, body: PassIn, db: Session = Depends(get_db), p: Princip
 
 @router.post("/api/plate-checks/{cid}/fail")
 def check_fail(cid: int, body: FailIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
-    c = _check(db, cid)
+    c = _check(db, cid, p)
     try:
         farm.fail_check(db, c, _actor(p), body.reason, note=body.note, reprint=body.reprint, set_ready=body.set_ready)
     except ValueError as e:
@@ -254,7 +269,7 @@ def check_fail(cid: int, body: FailIn, db: Session = Depends(get_db), p: Princip
 
 @router.post("/api/plate-checks/{cid}/skip")
 def check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
-    c = _check(db, cid)
+    c = _check(db, cid, p)
     try:
         farm.skip_check(db, c, _actor(p))
     except ValueError as e:
@@ -264,9 +279,9 @@ def check_skip(cid: int, db: Session = Depends(get_db), p: Principal = Depends(n
 
 
 @router.post("/api/plate-checks/{cid}/retry-ready")
-def check_retry_ready(cid: int, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
+def check_retry_ready(cid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """Setting Ready failed (printer offline, busy): try again."""
-    c = _check(db, cid)
+    c = _check(db, cid, p)
     if c.state == "waiting":
         raise HTTPException(400, "pass or fail the plate first")
     farm.request_ready(db, c)
@@ -335,9 +350,35 @@ def order_prioritise(order_id: int, body: PrioIn, db: Session = Depends(get_db),
 # ---------- maintenance ----------
 
 @router.get("/api/maintenance")
-def maint_overview(db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+def maint_overview(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     from ..services import maintenance
-    return maintenance.overview(db)
+    return my_maintenance(db, p, maintenance.overview(db))
+
+
+def my_maintenance(db: Session, p: Principal, out: dict) -> dict:
+    """The maintenance page, kept to the caller's printers."""
+    if printer_access.allowed(db, p) is None:
+        return out
+    for k in ("open", "recent", "plans"):
+        out[k] = _mine(db, p, out.get(k))
+    out["hours"] = {n: h for n, h in (out.get("hours") or {}).items() if printer_access.may_use(db, p, n)}
+    out["down"] = _mine_down(db, p, out.get("down"))
+    return out
+
+
+def _mine_down(db, p, down):
+    if isinstance(down, dict):
+        return {n: v for n, v in down.items() if printer_access.may_use(db, p, n)}
+    return [x for x in down or [] if printer_access.may_use(db, p, x if isinstance(x, str) else x.get("printer") or x.get("printer_name"))]
+
+
+def _maint(db: Session, p: Principal, model, row_id: int):
+    """A maintenance task or plan on one of the caller's printers."""
+    row = db.get(model, row_id)
+    if not row:
+        raise HTTPException(404)
+    printer_access.require(db, p, row.printer_name)
+    return row
 
 
 class TaskIn(BaseModel):
@@ -356,6 +397,7 @@ def maint_task_new(body: TaskIn, db: Session = Depends(get_db), p: Principal = D
     from ..services import maintenance
     if not body.printer.strip() or not body.title.strip():
         raise HTTPException(400, "printer and title are needed")
+    printer_access.require(db, p, body.printer.strip())
     try:
         parts = maintenance.clean_parts(body.parts)
         due = datetime.fromisoformat(body.due_at).replace(tzinfo=timezone.utc) if body.due_at else maintenance.now()
@@ -383,9 +425,7 @@ def maint_task_service(tid: int, body: ServiceIn, db: Session = Depends(get_db),
     """Take the task's printer out of service in the farm (no new jobs), or bring it back."""
     from ..models import MaintTask
     from ..services import maintenance
-    t = db.get(MaintTask, tid)
-    if not t:
-        raise HTTPException(404)
+    t = _maint(db, p, MaintTask, tid)
     if t.state != "open" and body.out_of_service:
         raise HTTPException(400, "the task is closed")
     try:
@@ -414,9 +454,7 @@ class DoneIn(BaseModel):
 def maint_task_done(tid: int, body: DoneIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..models import MaintTask
     from ..services import maintenance
-    t = db.get(MaintTask, tid)
-    if not t:
-        raise HTTPException(404)
+    t = _maint(db, p, MaintTask, tid)
     try:
         maintenance.complete(db, t, _actor(p), notes=body.notes, parts=body.parts)
     except ValueError as e:
@@ -429,9 +467,7 @@ def maint_task_done(tid: int, body: DoneIn, db: Session = Depends(get_db), p: Pr
 def maint_task_dismiss(tid: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..models import MaintTask
     from ..services import maintenance
-    t = db.get(MaintTask, tid)
-    if not t:
-        raise HTTPException(404)
+    t = _maint(db, p, MaintTask, tid)
     if t.state != "open":
         raise HTTPException(400, f"this task is already {t.state}")
     t.state, t.done_at, t.done_by = "dismissed", maintenance.now(), _actor(p)
@@ -473,10 +509,11 @@ def _plan_fields(body: PlanIn) -> dict:
 
 
 @router.post("/api/maintenance/plans")
-def maint_plan_new(body: PlanIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
+def maint_plan_new(body: PlanIn, db: Session = Depends(get_db), who: Principal = Depends(need("farm_control"))):
     from ..models import MaintPlan
     from ..services import maintenance
     p = MaintPlan(**_plan_fields(body))
+    printer_access.require(db, who, p.printer_name)
     db.add(p)
     db.flush()
     maintenance.check_plans(db)
@@ -485,12 +522,10 @@ def maint_plan_new(body: PlanIn, db: Session = Depends(get_db), _: Principal = D
 
 
 @router.put("/api/maintenance/plans/{pid}")
-def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
+def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), who: Principal = Depends(need("farm_control"))):
     from ..models import MaintPlan
     from ..services import maintenance
-    p = db.get(MaintPlan, pid)
-    if not p:
-        raise HTTPException(404)
+    p = _maint(db, who, MaintPlan, pid)
     if p.farm_schedule_id:
         # linked to the farm: the task and its interval are the farm's; the hub keeps parts, notes and on/off
         try:
@@ -499,6 +534,7 @@ def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), _: Pr
             raise HTTPException(400, str(e))
         p.notes, p.active = body.notes, body.active
     else:
+        printer_access.require(db, who, body.printer.strip())
         for k, v in _plan_fields(body).items():
             setattr(p, k, v)
     db.commit()
@@ -506,12 +542,10 @@ def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), _: Pr
 
 
 @router.delete("/api/maintenance/plans/{pid}")
-def maint_plan_delete(pid: int, db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
+def maint_plan_delete(pid: int, db: Session = Depends(get_db), who: Principal = Depends(need("farm_control"))):
     """Removes the plan only; its past tasks stay in the history."""
     from ..models import MaintPlan
-    p = db.get(MaintPlan, pid)
-    if not p:
-        raise HTTPException(404)
+    p = _maint(db, who, MaintPlan, pid)
     if p.farm_schedule_id:
         raise HTTPException(400, "this plan comes from the farm's maintenance: turn it off here or remove it there")
     db.delete(p)
@@ -642,11 +676,12 @@ def farm_job_priority(job_id: str, body: FarmPriorityIn, db: Session = Depends(g
     from ..jobs import event
     if not 1 <= body.priority <= 100:
         raise HTTPException(400, "priority is 1 to 100 (25 low, 50 normal, 75 high, 100 urgent)")
+    fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
+    printer_access.require_job(db, p, fj)
     try:
         farm._client().set_priority(job_id, body.priority)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, (getattr(e, "message", None) or str(e))[:300])
-    fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
     if fj:
         fj.priority = body.priority
     event(db, "farm", f"Job {job_id} priority {body.priority} from the Farm page", actor=_actor(p))
@@ -660,6 +695,7 @@ def farm_job_cancel(job_id: str, db: Session = Depends(get_db), p: Principal = D
     from ..jobs import event
     fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
     printing = bool(fj and fj.status in ("printing", "paused", "resuming"))
+    printer_access.require_job(db, p, fj)
     need_to_stop(p, printing)
     try:
         if printing:
@@ -701,6 +737,10 @@ def farm_alarm_summary(db: Session = Depends(get_db), p: Principal = Depends(nee
 @router.post("/api/farm/alarms/{alarm_id}/ack")
 def farm_alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..jobs import event
+    if printer_access.allowed(db, p) is not None:
+        a = _alarm_call(lambda: farm._client().alarm(alarm_id))
+        if not a or not printer_access.visible_items(db, p, [a]):
+            raise HTTPException(404, "no such alarm")
     out = _alarm_call(lambda: farm._client().ack_alarm(alarm_id, _actor(p)))
     event(db, "farm", f"Alarm {alarm_id} acknowledged from the Farm page", actor=_actor(p))
     db.commit()

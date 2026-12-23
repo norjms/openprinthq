@@ -4,6 +4,14 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- People: someone new starts with no printers until an owner picks theirs in the Printers column, which says None yet.
+  Until then they see no printers and can send nothing, in the hub, the farm, OrcaSlicer and the phone app, and each
+  page says why. People already on the team keep the printers they had, and so do owners. An invite sent before this
+  counts as new when it is accepted.
+- People: someone limited to some printers could still act on another printer's job, plate check, alarm, smart plug or
+  maintenance task by its number. The hub and the farm now answer "not found" for those, and leave other printers'
+  jobs, plate checks and maintenance out of the hub's farm pages and the phone app. What changes every printer at once
+  needs every printer.
 - People: what someone may do on the print farm is now three steps instead of one permission: Watch (everyone), Queue
   (send, order and cancel jobs) and Control (the printers, plates, filament slots, maintenance and farm settings), so
   someone can send jobs without touching a printer (`docs/farm.md`). The farm itself checks them on every action,
@@ -89,8 +97,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   always write. The installation reads the list (`GET /api/platform/shares`, with its own key) when it starts someone's
   desktop and opens what they may use under Files, Shared. Removing a folder marks it; its files go only when the
   owner confirms on the installer's summary.
-- Printers are shared by the team, and the owner may narrow them per person on People: all printers (the default,
-  also for anyone new) or a chosen list. Owners always have every printer. The hub leaves other printers out of every
+- Printers are shared by the team, and the owner chooses per person on People: all printers or a chosen list
+  (none for someone new, until the owner picks). Owners always have every printer. The hub leaves other printers out of every
   listing (web, phone API, alarms, timeline, plates) and answers 404 for them, and hands the list to the farm
   (`PUT /api/team/printer-access`), so the farm and OrcaSlicer's print host offer each person only their own.
 - The farm is called "the farm" in the hub's pages, messages and connection settings.

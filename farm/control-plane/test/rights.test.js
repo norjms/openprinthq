@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
-import { RIGHTS, parseRights, rightsFor, engineNeeds, farmNeeds, covers, mayMakeKey } from '../src/rights.js';
+import { NO_PRINTERS, RIGHTS, parseRights, rightsFor, noPrinters, whyNot, engineNeeds, farmNeeds, covers, mayMakeKey } from '../src/rights.js';
 import { engineReads, parseAccessMap } from '../src/team.js';
 
 const SRC = fileURLToPath(new URL('../src/server.js', import.meta.url));
@@ -34,6 +34,19 @@ test('rights come with the list; without them people watch, and strangers do not
   assert.match(parseAccessMap({ ...body, rights: [] }).error, /rights/);
   assert.match(parseRights({ 'a@x.test': 'all' }).error, /list/);
   assert.deepEqual(rightsFor({ people: {} }, '__proto__', false), []);
+});
+
+test('someone with no printers watches, whatever they were given', () => {
+  const map = parseAccessMap({ version: 1, people: { 'new@x.test': [], 'one@x.test': [2], 'boss@x.test': [] }, owners: ['boss@x.test'],
+    rights: { 'new@x.test': RIGHTS, 'one@x.test': RIGHTS } }).map;
+  assert.deepEqual(rightsFor(map, 'new@x.test', false), ['watch', 'inventory']);
+  assert.deepEqual(rightsFor(map, 'one@x.test', false), RIGHTS);
+  assert.deepEqual(rightsFor(map, 'boss@x.test', false), RIGHTS);
+  assert.deepEqual(['New@x.test', 'one@x.test', 'boss@x.test', 'stranger@x.test'].map((e) => noPrinters(map, e, false)), [true, false, false, false]);
+  assert.equal(noPrinters(map, 'new@x.test', true), false);
+  assert.equal(whyNot(['queue'], true), NO_PRINTERS);
+  assert.match(whyNot(['queue']), /Queue/);
+  assert.equal(whyNot('owner', true), 'only an owner changes this');
 });
 
 const need = (method, path) => { const n = engineNeeds(method, engineReads('/api/v1' + path)); return Array.isArray(n) ? n.join('|') : n; };
@@ -149,6 +162,12 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     engine = Fastify();
     engine.addContentTypeParser(/^multipart\/form-data/, { parseAs: 'buffer' }, (req, body, done) => done(null, body));
     engine.get('/api/v1/printers/', async () => [{ id: 1, name: 'P1', is_active: true }, { id: 2, name: 'P2', is_active: true }]);
+    // What names no printer in its address: jobs, alarms, plugs, archives and maintenance, on printer 1 or 2, and job 7 on none yet.
+    const JOBS = [{ id: 5, printer_id: 1, batch_id: 1 }, { id: 6, printer_id: 2, batch_id: 2 }, { id: 7, printer_id: null, batch_id: null }];
+    engine.get('/api/v1/queue/', async () => JOBS);
+    engine.get('/api/v1/queue/:id', async (req, reply) => JOBS.find((j) => j.id === Number(req.params.id)) || reply.code(404).send({}));
+    for (const kind of ['alarms', 'smart-plugs', 'archives']) engine.get(`/api/v1/${kind}/:id`, async (req) => ({ id: Number(req.params.id), printer_id: Number(req.params.id) }));
+    engine.get('/api/v1/maintenance/overview', async () => [1, 2].map((n) => ({ printer_id: n, maintenance_items: [{ id: n, printer_id: n }] })));
     engine.post('/api/v1/library/files', async (req) => { seen.push(req.url); return { id: 9, name: 'cube.gcode' }; });
     engine.setNotFoundHandler(async (req, reply) => { if (req.method !== 'GET') seen.push(`${req.method} ${req.url}`); return reply.code(200).send({ ok: true }); });
     const engineUrl = await engine.listen({ host: '127.0.0.1', port: 0 });
@@ -239,6 +258,37 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     for (const k of [keys.read, keys.feed]) assert.equal((await ask(k, 'POST', '/printhost/api/files/local', plate())).status, 403);
     assert.equal((await ask(keys.read, 'GET', '/printhost/printers')).status, 200);
     assert.deepEqual(seen, []);
+  });
+
+  test('no printers, no work: until an owner picks one, and then only that one', async () => {
+    const mine = (printers) => push(GIVEN, { ...PEOPLE, [RUNNER]: printers });
+    await mine([]);
+    assert.deepEqual(await (await ask(RUNNER, 'GET', `${E}/printers/`)).json(), []);
+    assert.equal((await ask(RUNNER, 'GET', `${E}/printers/1/status`)).status, 404);
+    const no = await ask(RUNNER, 'POST', `${E}/queue/`, { library_file_id: 1 });
+    assert.deepEqual([no.status, (await no.json()).error], [403, NO_PRINTERS]);
+    assert.equal((await (await ask(keys[RUNNER], 'POST', `${E}/printers/1/print/pause`)).json()).error, NO_PRINTERS);
+    assert.deepEqual((await (await ask(RUNNER, 'GET', '/api/me')).json()).printerAccess, []);
+    seen = [];
+    await mine([2]);
+    const go = async (method, path, body) => (await ask(RUNNER, method, E + path, body)).status;
+    // Jobs 5 and 6 are on printers 1 and 2, job 7 waits for any printer. Alarms, plugs and tasks likewise.
+    assert.equal(await go('POST', '/printers/1/print/pause'), 404);
+    assert.equal(await go('POST', '/printers/+1/print/pause'), 400);
+    for (const [method, path, body] of [['POST', '/queue/5/stop'], ['POST', '/queue/5/cancel'], ['PATCH', '/queue/5', { position: 1 }], ['DELETE', '/queue/5'],
+      ['PATCH', '/queue/bulk', { item_ids: [6, 5], position: 1 }], ['POST', '/queue/reorder', { items: [{ id: 6, position: 1 }, { id: 5, position: 2 }] }],
+      ['DELETE', '/queue/batches/1'], ['POST', '/filament-matching/queue/5/mapping', {}], ['POST', '/alarms/1/ack'], ['POST', '/smart-plugs/1/control', { action: 'off' }],
+      ['POST', '/maintenance/items/1/perform', {}], ['DELETE', '/archives/1'], ['POST', '/queue/printer/1/resume'], ['GET', '/bulk/printer-statuses?ids=2,1']]) {
+      assert.equal(await go(method, path, body), 404, `${method} ${path}`);
+    }
+    for (const [method, path] of [['POST', '/queue/history/clear'], ['POST', '/queue/model/H2D/resume'], ['DELETE', '/maintenance/log']]) assert.equal(await go(method, path), 403, path);
+    assert.deepEqual(seen.filter((x) => !x.startsWith('GET')), [], 'the engine heard of none of it');
+    for (const [method, path, body] of [['POST', '/printers/2/print/pause'], ['POST', '/queue/6/stop'], ['POST', '/queue/7/cancel'], ['POST', '/queue/reorder', { items: [{ id: 6, position: 1 }, { id: 7, position: 2 }] }],
+      ['DELETE', '/queue/batches/2'], ['POST', '/alarms/2/ack'], ['POST', '/smart-plugs/2/control', { action: 'off' }], ['POST', '/maintenance/items/2/perform', {}]]) {
+      assert.equal(await go(method, path, body), 200, `${method} ${path}`);
+    }
+    await push(GIVEN);
+    assert.equal(await go('POST', '/queue/5/stop'), 200);
   });
 
   test('an older hub that sends no rights leaves everyone watching, and says so', async () => {

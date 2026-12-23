@@ -48,8 +48,8 @@ import { readAddon, addonFor, addonVersion, ADDON_FILE_NAME, desktopPrinters, wr
   dropPendingConnection, DESKTOP_KEY_LABEL, ADDON_KEY_LABEL } from './orcaslicer.js';
 import { engineBaseOf, singleTenant, engineUrl } from './tenancy.js';
 import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwner, allows, onlyPrinter, isAll,
-  checkEngineRequest, engineReads, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
-import { RIGHTS, rightsFor, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
+  checkEngineRequest, mustLookUp, foundElsewhere, engineReads, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
+import { RIGHTS, rightsFor, noPrinters, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
   setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
@@ -235,6 +235,11 @@ async function rightsOf(req, user) {
   const owner = req && !req.apiKey ? isOwner(req, user) : !!a?.is_owner;
   return rightsFor(await teamAccessMap(), a?.email, owner);
 }
+async function hasNoPrinters(req, user) {
+  if (!teamMode()) return false;
+  const a = actorOf(user);
+  return noPrinters(await teamAccessMap(), a?.email, req && !req.apiKey ? isOwner(req, user) : !!a?.is_owner);
+}
 /** What this request needs: rights, or 'owner'. Null when its address cannot be read. */
 function needsOf(req) {
   const route = req.routeOptions?.url || req.url;
@@ -248,7 +253,7 @@ async function mayDo(req, reply, user) {
   if (need === null) { reply.code(400).send({ error: 'that address cannot be read' }); return false; }
   if (await ownsFarm(req, user)) return true;
   if (covers(await rightsOf(req, user), need)) return true;
-  reply.code(403).send({ error: whyNot(need), needs: need });
+  reply.code(403).send({ error: whyNot(need, await hasNoPrinters(req, user)), needs: need });
   return false;
 }
 async function heldToRights(req, reply, user) {
@@ -262,7 +267,7 @@ async function keyMayDo(req, reply, who) {
   const need = needsOf(req);
   const map = await teamAccessMap();
   if (user.is_owner || listedOwner(map, user.email) || covers(rightsFor(map, user.email, false), need)) return true;
-  reply.code(403).send({ error: whyNot(need), needs: need });
+  reply.code(403).send({ error: whyNot(need, noPrinters(map, user.email, false)), needs: need });
   return false;
 }
 
@@ -517,7 +522,7 @@ app.post('/api/slicer/desktop-connect', async (req, reply) => {
   if (!DESKTOP_URL || !settings.inbox) return reply.code(404).send({ error: 'there is no OrcaSlicer desktop here' });
   if (!dir) return reply.code(409).send({ error: 'no OrcaSlicer desktop of yours to connect' });
   // Everyone who opens the shared desktop sends with the key made here, so whoever connects it can do what it does.
-  if (!settings.perPerson && !(await rightsOf(req, user)).includes('control')) return reply.code(403).send({ error: whyNot(['control']), needs: ['control'] });
+  if (!settings.perPerson && !(await rightsOf(req, user)).includes('control')) return reply.code(403).send({ error: whyNot(['control'], await hasNoPrinters(req, user)), needs: ['control'] });
   try {
     const out = await connectDesktop(dir, settings.perPerson, actorOf(user), user.id, await printerAccess(req, user));
     dbg('slicer', 'OrcaSlicer desktop connection written', { userId: actorOf(user).id, shared: !settings.perPerson, printers: out.printers.length });
@@ -1980,13 +1985,19 @@ app.post('/api/batch', async (req, reply) => {
 
 app.get('/api/batch/active', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
-  return (await activeBatchForUser(user)) || { status: 'none' };
+  const batch = await activeBatchForUser(user);
+  return batch && (await allTheirs(req, user, batch)) ? batch : { status: 'none' };
 });
 
+// A batch is followed, moved on and canceled by someone who has every printer it is on.
+async function allTheirs(req, user, batch) {
+  const access = await printerAccess(req, user);
+  return (batch.steps || []).every((s) => allows(access, s.printerId));
+}
 async function ownBatch(req, reply) {
   const user = await requireUser(req, reply); if (!user) return null;
   const batch = await getBatchById(Number(req.params.id));
-  if (!batch || batch.user_id !== user.id) { reply.code(404).send({ error: 'batch not found' }); return null; }
+  if (!batch || batch.user_id !== user.id || !(await allTheirs(req, user, batch))) { reply.code(404).send({ error: 'batch not found' }); return null; }
   return batch;
 }
 app.post('/api/batch/:id/advance', async (req, reply) => {
@@ -2721,6 +2732,24 @@ app.get('/api/camera/capability/:printerId', async (req, reply) => {
 // Headers of the engine's binary answers (downloads, pictures) passed on to the browser.
 const ENGINE_FILE_HEADERS = ['content-disposition', 'cache-control', 'etag', 'last-modified'];
 
+/** For someone with some of the printers: look up what a request names (team.js), and say why it stops here, or null. */
+async function onAnotherPrinter(base, access, need) {
+  if (!need) return null;
+  if (need.refuse) return { status: 403, error: need.refuse };
+  const read = new Map();
+  for (const { path, ...what } of need.ask) {
+    if (!read.has(path)) {
+      const r = await fetch(base + path, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+      // What is not there the engine answers itself. Anything else unread is not let through.
+      const json = r?.ok ? await r.json().catch(() => undefined) : r?.status === 404 ? null : undefined;
+      if (json === undefined) return { status: 502, error: 'could not check which printer that is on' };
+      read.set(path, json);
+    }
+    if (foundElsewhere(access, read.get(path), what)) return { status: 404, error: 'not found on your printers' };
+  }
+  return null;
+}
+
 app.all('/api/engine/*', async (req, reply) => {
   const enginePathForScope = req.url.replace(/^\/api\/engine/, '') || '/';
   const user = await callerFor(req, reply, scopeFor(req.method, enginePathForScope)); if (!user) return;
@@ -2747,6 +2776,10 @@ app.all('/api/engine/*', async (req, reply) => {
       isMultipart: /multipart/i.test(String(req.headers['content-type'] || '')) });
     if (!chk.ok) return reply.code(chk.status).send({ error: chk.error });
     if (chk.body) req.body = chk.body;
+    if (!isAll(access)) {
+      const stop = await onAnotherPrinter(base, access, mustLookUp(method, readPath, req.body));
+      if (stop) return reply.code(stop.status).send({ error: stop.error });
+    }
   }
   // Stored credentials stay with the owner (credentials.js): blank in the answers below, and here the files that
   // hold them are refused and a form that returns a blank does not save it over the real value.

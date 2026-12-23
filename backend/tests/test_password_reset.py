@@ -198,7 +198,7 @@ def test_the_hubs_owner_makes_a_link_from_people(people, real_auth, lldap, mail)
         boss = User(sub=f"boss-{tag}", email=f"boss-{tag}@shop.example", name="Hub Owner", platform_admin=True)
         db.add(boss)
         db.flush()
-        db.add(Membership(team_id=1, user_id=boss.id, role="member"))
+        db.add(Membership(team_id=1, user_id=boss.id, role="member", printers=None))
         boss_id = boss.id
     lldap.users["outsider"] = {"id": "outsider", "email": people["outsider_email"], "groups": {"hub-users"}}
     r = as_user(boss_id).post(f"/api/account/password-link/{people['outsider']}")

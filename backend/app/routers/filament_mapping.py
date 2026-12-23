@@ -4,10 +4,12 @@ See services/filament_mapping.py and docs/filament-mapping.md.
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..auth import Principal, need
 from ..db import get_db
+from ..models import FarmJob
 from ..services import farm, printer_access
 from ..services import filament_mapping as fmap
 
@@ -56,6 +58,10 @@ def _call(fn):
         raise HTTPException(502, (getattr(e, "message", None) or str(e))[:300])
 
 
+def _my_job(db: Session, p: Principal, job_id: int):
+    printer_access.require_job(db, p, db.scalar(select(FarmJob).where(FarmJob.external_id == str(job_id))))
+
+
 def _mine(db: Session, p: Principal, opts: dict) -> dict:
     """Only the printers this person may use."""
     opts["printers"] = printer_access.visible_items(db, p, opts.get("printers") or [], id_field="printer_id",
@@ -73,6 +79,7 @@ def get_options(job_id: int, all_printers: bool = False, db: Session = Depends(g
 def post_mapping(job_id: int, body: MapIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Print the job with the chosen mapping: it starts, or the hub reslices it first when the mapping changes the
     material or the printer model."""
+    _my_job(db, p, job_id)
     c = farm._client()
     opts = _mine(db, p, _call(lambda: fmap.options(db, c, job_id, all_printers=True)))
     if not any(r.get("printer_id") == body.printer_id for r in opts["printers"]):
@@ -86,6 +93,7 @@ def post_mapping(job_id: int, body: MapIn, db: Session = Depends(get_db), p: Pri
 def put_level(job_id: int, body: LevelIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     if body.level is not None and body.level not in LEVELS:
         raise HTTPException(400, "level is exact, close, family or any")
+    _my_job(db, p, job_id)
     _call(lambda: farm._client().set_job_match_level(job_id, body.level))
     return {"ok": True, "level": body.level}
 

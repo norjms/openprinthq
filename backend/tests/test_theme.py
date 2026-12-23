@@ -23,7 +23,7 @@ def _user(prefs, team_role=None):
         db.add(u)
         db.flush()
         if team_role:
-            db.add(Membership(team_id=1, user_id=u.id, role=team_role))
+            db.add(Membership(team_id=1, user_id=u.id, role=team_role, printers=None))
         uid = u.id
     return email, uid
 

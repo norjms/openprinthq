@@ -7,7 +7,7 @@
   import Glyph from '$lib/Glyph.svelte';
   import { api, fmtTime, ago, fmtWhen } from '$lib/api.js';
   import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { session, can, NO_PRINTERS } from '$lib/session.svelte.js';
   import Timeline from '$lib/farm/Timeline.svelte';
   import Maintenance from '$lib/farm/Maintenance.svelte';
   import Plates from '$lib/farm/Plates.svelte';
@@ -190,6 +190,7 @@
     {/each}
   </div>
   {#if view !== 'printers' && view !== 'cameras'}
+  {#if session.me?.no_printers}<div class="ah-banner" role="status">{NO_PRINTERS}</div>{/if}
   <div class="flex flex-wrap gap-2">
     {#each d.printers as p}
       <button class="chip {p.out_of_service ? 'bad' : p.busy ? 'live' : !p.online ? '' : p.ready ? 'ok' : 'warn'} {sel === p.name ? 'ring-2' : ''}" title={p.state}
@@ -218,7 +219,7 @@
             {#if p.busy && p.eta_minutes != null}<span style="margin-left:auto">{fmtTime(p.eta_minutes * 60)} left</span>{/if}
           </div>
         </button>
-      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">The farm reports no printers yet.</div>{/each}
+      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</div>{/each}
     </div>
   {:else if view === 'cameras'}
     <div class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">
@@ -230,7 +231,7 @@
             <CameraTile name={p.name} {tick} />
           </div>
         </section>
-      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">The farm reports no printers yet.</div>{/each}
+      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</div>{/each}
     </div>
   {/if}
   {#if hiddenCodes.length}

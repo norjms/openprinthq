@@ -519,7 +519,7 @@
       </div>
     {/each}
   </div>
-  {#if printers.length === 0}
+  {#if printers.length === 0 && $can.owner}
     <p class="muted hint">No printers yet, items stay unassigned until you <a href="{basePath}/app/printers/add">add a printer</a>. The scheduler dispatches unassigned jobs to any compatible machine.</p>
   {/if}
 {/if}
