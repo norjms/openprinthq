@@ -238,7 +238,9 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
         who_ = data.get("printer_name") or data.get("printer")
         code_ = data.get("code") or data.get("error_code") or data.get("event_code")
         if name == "alarm.raised":
-            printer_status.alarm_raised(db, who_, code_, data.get("message"))
+            data, fed = _in_words(db, data)
+            if not fed:              # a farm with an alarm feed says itself what is still active
+                printer_status.alarm_raised(db, who_, code_, data.get("message"))
         else:
             printer_status.alarm_cleared(db, who_, code_)
             from .alert_inbox import resolve_prefix
@@ -250,22 +252,46 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
     if name in ("printer.offline", "alarm.raised", "vision.failure_detected"):
         from .alerts import notify
         who = data.get("printer_name") or data.get("printer") or "a printer"
-        what = {"printer.offline": "went offline", "alarm.raised": f"alarm: {data.get('message') or data.get('code') or ''}",
+        what = {"printer.offline": "went offline", "alarm.raised": f": {data.get('title') or 'the printer reports an error'}",
                 "vision.failure_detected": f"print failure detected ({round((data.get('confidence') or 0) * 100)}%)"}[name]
-        event(db, "farm", f"{who} {what}".strip(), level="warn")
+        line = f"{who}{what}" if what.startswith(":") else f"{who} {what}"
+        event(db, "farm", line, level="warn")
         kind = {"printer.offline": "printer_offline", "alarm.raised": "alarm", "vision.failure_detected": "failure_detected"}[name]
         busy = db.execute(select(FarmJob).where(FarmJob.printer_name == who, FarmJob.status == "printing")).first()
         if kind != "printer_offline" or busy:     # offline only matters mid-print
             code = data.get("code") or data.get("event_code")
             from .printer_status import norm
             ref = f"alert:{kind}:{who}" + (f":{norm(code)}" if kind == "alarm" and norm(code) else "")
-            notify(db, kind, f"{who} {what}".strip(), data.get("message") or "", link=_link(), ref=ref,
+            notify(db, kind, line, data.get("message") or "", link=_link(), ref=ref,
                    subject={"printer": who if who != "a printer" else None, "code": code,
-                            "message": data.get("message"), "confidence": data.get("confidence")})
+                            "message": data.get("message"), "confidence": data.get("confidence"),
+                            "alarm_code": data.get("alarm_code")})
         if kind == "alarm" and who != "a printer":
             from .maintenance import from_alarm
-            from_alarm(db, who, data.get("code") or data.get("event_code"), data.get("message"))
+            from_alarm(db, who, data.get("code") or data.get("event_code"), data.get("title") or data.get("message"))
     return {"event": name}
+
+
+def _in_words(db: Session, data: dict) -> tuple[dict, bool]:
+    """An alarm webhook with its text in plain words, and whether the farm's alarm feed holds that alarm. The webhook
+    says only what went wrong; the feed adds which code and which kind of printer it came from."""
+    from . import error_texts
+    who = data.get("printer_name") or data.get("printer")
+    code = data.get("code") or data.get("error_code") or data.get("event_code")
+    text = data.get("detail") or data.get("message")
+    row: dict = {}
+    if who:
+        try:
+            rows = _client().alarms(state="active", printer=who) or []
+            c = error_texts.norm(code)
+            row = next((r for r in rows if c and c in (error_texts.norm(r.get("code")), error_texts.norm(r.get("full_code")))),
+                       None) or next((r for r in rows if not c and text and r.get("message") and r["message"] in text), None) or {}
+        except Exception:  # noqa: BLE001 - no feed, or the farm is not answering: the webhook's own words do
+            row = {}
+    e = error_texts.explain(row.get("source") or data.get("source"), row.get("full_code") or code or row.get("code"),
+                            row.get("message") or text, row.get("fault_model"), db=db, printer=who)
+    return {**data, "code": code or e["code"] or None, "alarm_code": row.get("full_code") or row.get("code"),
+            "title": e["title"], "message": e["message"]}, bool(row)
 
 
 def _quiet_alarm(db: Session, data: dict) -> bool:
@@ -273,10 +299,11 @@ def _quiet_alarm(db: Session, data: dict) -> bool:
     Upkeep task when the printer reports them)."""
     from . import printer_status
     who = data.get("printer_name") or data.get("printer")
-    code = data.get("code") or data.get("error_code") or data.get("event_code")
-    if not printer_status.norm(code):
-        return False
-    return printer_status.is_hidden(db, who, code) or printer_status.is_maintenance(code)
+    codes = [c for c in (data.get("code") or data.get("error_code") or data.get("event_code"), data.get("alarm_code"),
+                         data.get("title")) if printer_status.norm(c)]
+    if any(printer_status.is_hidden(db, who, c) for c in codes):
+        return True
+    return printer_status.is_maintenance(codes[0] if codes else None, data.get("message"), db)
 
 
 def _link(path: str = "/farm") -> str:
@@ -696,7 +723,8 @@ def overview(db: Session, live_printers: bool = True) -> dict:
             down = {}
     # id: a member limited to some printers is limited by printer id (printer_access.visible).
     keys = ("id", "name", "model", "online", "ready", "busy", "state", "progress", "eta_minutes", "job", "layer",
-            "total_layers", "nozzle_temp", "bed_temp", "error")
+            "total_layers", "nozzle_temp", "bed_temp", "error", "error_message", "error_detail", "error_action", "error_code",
+            "error_severity", "error_since", "error_hidden", "reported_code", "alerts", "mx_due", "last_result", "commands")
     return {"plate_checks_on": gate_on(db), "capabilities": caps, "farm_label": label, "farm_kind": kind, "checks": [check_dict(c, models) for c in waiting],
             "recent_checks": [check_dict(c, models) for c in done], "queue": queue,
             "blocked": sum(1 for q in queue if q["blocked"]), "history": [job_dict(f, models) for f in hist],

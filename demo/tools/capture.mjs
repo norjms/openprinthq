@@ -75,7 +75,7 @@ const add = (base2, ...tails) => tails.forEach((t) => want.add(base2 + t));
 const F = '/apps/farm/api', PRINTERS = ['H2D', 'MK4S', 'H3C', 'U1', 'H2C', 'P3C'];
 add(E, '/firmware/updates', '/printers/catalog/mechanisms', '/inventory/locations', '/cloud/devices', '/maintenance/overview', '/maintenance/types', '/slicer/loaded-spools', '/printers/available-filaments', '/printers/out-of-service', '/alarms/summary', '/discovery/scan/status', '/discovery/printers',
   '/discovery/klipper/scan/status', '/discovery/klipper/printers', '/library/folders', '/library/stats', '/queue/stats?days=30', '/printer-groups/1', '/printer-groups/2', '/slicer/presets?refresh=true', '/print-log/?limit=500', '/archives/?limit=500', ...[7, 30, 90, 365].map((d) => `/archives/analysis/failures?period_days=${d}`));
-add(F, '/health', '/pub/branding', '/pub/signup-info', '/link/printers', '/slicer/printers', '/hms/descriptions', '/camera/ice', ...PRINTERS.map((p) => `/slicer/compatible?printer=${p}`));
+add(F, '/health', '/pub/branding', '/pub/signup-info', '/link/printers', '/slicer/printers', '/camera/ice', ...PRINTERS.map((p) => `/slicer/compatible?printer=${p}`));
 await get(`${E}/archives/?limit=500`);
 for (const a of json(`${E}/archives/?limit=500`) || []) add(E, `/archives/${a.id}/thumbnail`);
 for (let i = 1; i <= 21; i++) add(E, `/queue/${i}`, `/queue/${i}/preflight`);
@@ -84,7 +84,7 @@ for (let i = 1; i <= 5; i++) add(E, `/projects/${i}`, `/projects/${i}/archives`,
 for (let i = 1; i <= 30; i++) { // the root's files, and the ones kept with project versions
   add(E, ...['', '/thumbnail', '/plates', '/gcode', '/download', '/filament-requirements?full_slots=true'].map((t) => `/library/files/${i}${t}`), ...[1, 2, 3].flatMap((n) => [`/library/files/${i}/plate-thumbnail/${n}`, `/library/files/${i}/filament-requirements?full_slots=true&plate_id=${n}`, `/library/files/${i}/gcode?plate=${n}`]));
 }
-add('/api', '/filaments/catalog', '/planner?include=all', '/planner?include=live', '/stores', '/stores/etsy', '/platform/shares?members=1', '/mobile/v1/plate-checks', '/mobile/v1/printers', '/mobile/v1/queue', '/alerts?state=all', '/farm/jobs?limit=200', '/setup/v1/status', '/farm/alarms?state=all', '/designers', '/grants',
+add('/api', '/filaments/catalog', '/planner?include=all', '/planner?include=live', '/stores', '/stores/etsy', '/platform/shares?members=1', '/mobile/v1/plate-checks', '/mobile/v1/printers', '/mobile/v1/queue', '/alerts?state=all', '/farm/jobs?limit=200', '/setup/v1/status', '/farm/alarms?state=all', '/farm/alarms?state=active', '/designers', '/grants',
   ...[7, 14, 30, 60, 90, 180, 365].flatMap((d) => [`/reports/farm?days=${d}`, `/reports/filament?days=${d}`, `/reports/profit?days=${d}`, ...['models', 'printers', 'profit', 'reasons'].map((k) => `/reports/${k}.csv?days=${d}`)]),
   ...PRINTERS.flatMap((p) => ['', '/loaded', '/nozzles', '/filament-paths', '/plate'].map((t) => `/mobile/v1/printers/${p}${t}`)));
 for (let i = 1; i <= 8; i++) add('/api', `/quotes/${i}/preview/preview_plate_1.png`, `/quotes/${i}/model`, `/alerts/${i}`);

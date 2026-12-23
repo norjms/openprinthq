@@ -1,0 +1,20 @@
+match	code	severity	title	detail	action
+text	heater * fault: temperature excursion	fatal	Heater {1} can't hold its temperature		Check the heater and its sensor, clear the fault (M562), then heat again.
+text	heater * fault	fatal	Heater {1} has a fault	The printer turned it off to be safe.	Check the heater and its sensor, clear the fault (M562), then heat again.
+text	filament error on extruder *: nofilament	serious	Extruder {1} is out of filament		Load filament, then resume the print.
+text	filament error on extruder *	serious	Extruder {1}'s filament isn't moving as it should		Check for a tangled spool or a clogged nozzle, then resume.
+text	driver * error: *over temperature	fatal	Motor driver {1} overheated		Let it cool and check the electronics fan.
+text	driver * error	fatal	Motor driver {1} reports a fault		Check the motor's cable and the electronics cooling.
+text	driver * warning	warning	Motor driver {1} is getting too hot		Check the electronics fan.
+text	driver * stall	serious	Motor {1} stalled	Something may have blocked it.	Check that the axes move freely.
+text	undervoltage	fatal	The printer's power dropped		Check the power supply.
+text	overvoltage	fatal	The printer's power is too high		Turn the printer off and check the power supply.
+text	board over temperature	fatal	The control board is too hot	It turned its motors off.	Let it cool and check the electronics fan.
+text	expansion board * stopped sending status	fatal	Board {1} stopped answering		Check its cable, then restart the printer.
+text	emergency stop	fatal	The printer was emergency stopped		Make sure it is safe, then restart it.
+text	insufficient axes homed	serious	The printer has to home first		Home the printer, then try again.
+text	g0/g1: outside machine limits	serious	The print tried to move outside the printer's limits		Slice the model again for this printer.
+text	target position outside machine limits	serious	The print tried to move outside the printer's limits		Slice the model again for this printer.
+text	probe already triggered	serious	The probe was already triggered before it moved		Clean the nozzle and the probe, then try again.
+text	probe was not triggered	serious	The bed probe never triggered		Check that the probe works, then try again.
+text	halted	fatal	The printer has stopped	It takes no commands until it restarts.	Make sure it is safe, then restart it.

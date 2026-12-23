@@ -144,3 +144,15 @@ export const models = files.map((f, i) => ({
   files: [{ id: 600 + i, filename: f.filename, file_type: f.file_type, file_size: f.file_size, url: `/library-files/${f.filename}` }],
   prints: [], created_at: f.created_at, updated_at: f.created_at
 }));
+
+// What the printers report as wrong: the hub's answer (in words) and the engine's own feed, used when there is no hub.
+export const hubAlarms = [
+  { id: 11, printer_id: 3, printer_name: 'MK3S-01', source: 'octoprint', code: 'printer_error', severity: 'serious', active: true, first_seen: iso(4 * 60e3),
+    title: 'The printer is out of filament', detail: null, action: 'Load filament, then resume the print.', message: 'The printer is out of filament. Load filament, then resume the print.', error_code: null, known: true, internal: false },
+  { id: 12, printer_id: 1, printer_name: 'H2D-01', source: 'bambu', code: '0C00_0014', full_code: '0C00010000020014', severity: 'warning', active: true, first_seen: iso(3 * H),
+    title: 'Nozzle Camera is malfunctioning', detail: 'If this issue occurs multiple times during printing, please contact customer support.', action: null,
+    message: 'Nozzle Camera is malfunctioning. If this issue occurs multiple times during printing, please contact customer support.', error_code: '0C00-0100-0002-0014', known: true, internal: false }
+];
+export const alarms = [
+  { id: 11, printer_id: 3, source: 'octoprint', code: 'printer_error', severity: 'serious', active: true, first_seen: iso(4 * 60e3), message: 'The printer reports an error' }
+];

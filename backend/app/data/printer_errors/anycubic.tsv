@@ -1,0 +1,98 @@
+match	code	severity	title	detail	action
+code	10101	warning	The printer already has a print		Wait for it to finish, or stop it first.
+code	10102	warning	There is no print to act on		Start a print first.
+code	10103	warning	The print is paused		Resume it when you are ready.
+code	10104	warning	The print was stopped		
+code	10105	serious	The print file didn't finish downloading		Check the printer's network and free space, then send it again.
+code	10106	serious	The printer's storage is full		Delete old files, then try again.
+code	10107	serious	The printer is out of filament	The filament ran out or broke.	Load filament, then resume the print.
+code	10111	serious	The print ended with an error		Check the slice settings, then start it again.
+code	10113	serious	The print file was damaged on the way		Send it again.
+code	10114	warning	The printer can't do that right now		Wait until it is idle, then try again.
+code	10115	serious	The printer can't read the print file		Slice the model again and send the new file.
+code	10116	serious	The print file has wrong settings		Slice the model again with this printer's own profile.
+code	10118	serious	The X axis didn't home		Check that nothing blocks the X axis and its motor cable is plugged in.
+code	10119	serious	The Y axis didn't home		Check that nothing blocks the Y axis and its motor cable is plugged in.
+code	10120	serious	The Z axis didn't home		Check that nothing blocks the Z axis and its motor cable is plugged in.
+code	10121	fatal	The heated bed isn't heating as it should		Turn the printer off and check the bed's cable.
+code	10122	fatal	The nozzle isn't heating as it should		Turn the printer off and check the nozzle's heater and cable.
+code	10123	fatal	The bed's temperature sensor reads wrong		Turn the printer off and check the bed's cable.
+code	10124	fatal	The nozzle's temperature sensor reads wrong		Turn the printer off and check the print head's cable.
+code	10125	warning	The print has already resumed		
+code	10126	serious	The X vibration test found a problem		Check the X belt's tightness, then try again.
+code	10127	serious	The Y vibration test found a problem		Check the Y belt's tightness, then try again.
+code	10128	serious	The vibration sensor doesn't work properly		Check that the sensor is plugged in, then try again.
+code	10130	serious	The Z axis didn't home	The nozzle's pressure sensor never responded.	Clean the nozzle, check the print head's cable, then home again.
+code	10131	fatal	The print head doesn't answer		Turn the printer off and check the print head's cable.
+code	10132	serious	The print head is scraping		Check that the hot end is fitted properly.
+code	10133	serious	The print file is missing commands the printer needs		Slice the model again with this printer's own profile.
+code	10134	warning	This needs a camera		Connect the camera, then try again.
+code	10135	warning	This needs a USB drive		Plug one in, then try again.
+code	10136	warning	This needs a camera and a USB drive		Connect both, then try again.
+code	10137	warning	The USB drive is too full for a time-lapse	It needs 800 MB free.	Free some space, then try again.
+code	10237	serious	Bed leveling didn't work		Clean the nozzle and the bed, then try again.
+code	10401	warning	The print was stopped at the printer		
+code	10402	serious	The printer is out of filament	The filament ran out or broke.	Load new filament, then resume the print.
+code	10403	serious	The ACE is out of filament	The filament ran out or broke.	Load new filament into the ACE, then resume the print.
+code	10408	serious	The print head's or mainboard's firmware is too old		Update the firmware.
+code	10409	fatal	The printer's boards lost contact with each other		Turn the printer off, check the print head and ACE cables, then turn it on.
+code	10411	fatal	A motor driver is too hot		Let the printer cool and check its fans.
+code	10412	serious	The ACE stopped answering		Restart the printer and plug the ACE's cable in again.
+code	10413	serious	The ACE stopped answering		Restart the printer and plug the ACE's cable in again.
+code	10414	serious	The ACE stopped answering		Restart the printer and plug the ACE's cable in again.
+code	10415	fatal	The heated bed is too hot		Turn the printer off at the wall and have it checked before using it again.
+code	10536	serious	The ACE reports an error		Restart it.
+code	10537	serious	The print was sliced for a different nozzle size		Fit the right nozzle, or slice again.
+code	10603	serious	The print was cut off	The power went out or the print was canceled.	Resume it or start it again.
+code	10607	serious	The printer ended the print after an error		Start it again.
+code	10608	serious	The print was cut off by a power loss		Choose whether to resume it.
+code	10609	warning	The print was canceled after a power loss		
+code	10801	warning	The firmware didn't download		Check the printer's network, then try again.
+code	10802	warning	The firmware update didn't finish		Check the printer's network, then try again.
+code	10803	serious	The printer's storage is full		Delete old files, then try again.
+code	10804	serious	The printer can't read the USB drive		Plug it in again, or try another drive.
+code	10805	warning	The firmware file is damaged		Download it again.
+code	11001	warning	The file couldn't be deleted		Restart the printer, then try again.
+code	11101	warning	The printer couldn't join the Wi-Fi		Check the Wi-Fi password.
+code	11401	warning	The camera isn't connected		Check its cable.
+code	11402	warning	The network connection timed out		Check the printer's network.
+code	11403	warning	The camera doesn't work properly		Check its cable, then restart the printer.
+code	11404	warning	The live video couldn't start		Check the printer's network.
+code	11407	fatal	The printer couldn't start	It can't reach the print head.	Turn the printer off and check the print head's cable.
+code	11410	warning	The live video stopped		Check the printer's network.
+code	11412	fatal	The printer's boards lost contact with each other		Turn the printer off and on. If it comes back, contact Anycubic support.
+code	11503	serious	The ACE isn't connected properly		Check its cable, then try again.
+code	11504	serious	The printer doesn't know which filament to load		Choose the filament on the printer, then try again.
+code	11505	warning	Drying needs a temperature		Set one, then start drying.
+code	11506	warning	Drying needs a time		Set one, then start drying.
+code	11508	warning	The filament has a color but no type		Choose the type too.
+code	11509	serious	The ACE didn't answer in time		Check its power and cable, then try again.
+code	11510	warning	Filament colors can't be changed during a print		
+code	11511	serious	The filament didn't reach the print head		Check that it isn't tangled or stuck, then resume.
+code	11512	serious	The filament didn't pull back out of the print head		Check that it isn't stuck, then resume.
+code	11513	serious	The ACE didn't answer in time		Check its power and cable, then try again.
+code	11517	serious	The ACE isn't connected		Connect it first.
+code	11518	serious	The filament is clogged		Clear the nozzle, then resume.
+code	11519	serious	The filament is tangled		Untangle the spool, then resume.
+code	11520	serious	The ACE is out of filament		Load filament, then resume.
+code	11521	serious	The ACE's motor didn't turn properly		Turn the ACE off and on.
+code	11524	serious	The ACE isn't connected properly		Check its power and cable.
+code	11525	serious	The print needs more filaments than the ACE holds		Load the missing ones.
+code	11527	warning	The ACE is busy, so it can't update		Try again when it is done.
+code	11529	serious	The ACE's temperature sensor reads wrong		Turn it off and check it.
+code	11530	serious	The ACE's heater doesn't work	Drying has stopped.	Turn it off and have it checked.
+code	11531	serious	The print has more than 8 colors		Use fewer colors, then slice again.
+code	11532	serious	The printer has to level its bed first		Run the bed leveling.
+code	11534	serious	Bed leveling didn't work		Clean the nozzle and the bed, then try again.
+code	11535	serious	There is unknown filament in the runout sensor		Take it out, then load the filament again.
+code	11538	serious	The filament cutter doesn't respond		Check that it moves freely.
+code	11801	serious	The camera saw spaghetti	The print is paused.	Look at the print, then resume or stop it.
+code	11802	serious	There is something on the build plate		Clear the plate, then try again.
+code	11810	warning	It is too dark for the camera		Turn on the printer's light.
+code	11811	warning	The camera's view is blocked		Clear or clean the camera.
+code	11812	serious	The camera saw spaghetti		Look at the print, then resume or stop it.
+code	11813	fatal	The bed's power board shut down	It saw too much current or voltage.	Turn the printer off and contact Anycubic support.
+code	11817	fatal	The extruder motor may have a short		Turn the printer off and check the motor's cable.
+code	11830	warning	The printer's storage is nearly full		Delete old files.
+code	11831	warning	The file couldn't be unpacked		Free some space, then send it again.
+code	11871	serious	The print head's cover came off		Pause the print and put it back on.

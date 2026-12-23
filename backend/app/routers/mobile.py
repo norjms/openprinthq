@@ -178,8 +178,8 @@ def _cameras() -> dict:
 
 def _printer(x: dict, profiles: dict | None = None, cameras: dict | None = None) -> dict:
     keep = ("id", "name", "family", "model", "state", "online", "busy", "ready", "progress", "eta_minutes", "file", "layer",
-            "total_layers", "temps", "nozzle_temp", "bed_temp", "error", "nozzle_count", "error_message", "reported_code",
-            "error_hidden", "mx_due", "last_result", "commands")
+            "total_layers", "temps", "nozzle_temp", "bed_temp", "error", "nozzle_count", "error_message", "error_detail",
+            "error_action", "error_code", "error_severity", "error_since", "alerts", "reported_code", "error_hidden", "mx_due", "last_result", "commands")
     out = {k: x.get(k) for k in keep if k in x}
     out["brand"], model = brand_model((profiles or {}).get(x.get("name")), x.get("family"))
     out["model"] = x.get("model") or model

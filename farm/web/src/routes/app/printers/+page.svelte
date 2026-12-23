@@ -7,6 +7,7 @@
   import PageHead from '$lib/components/PageHead.svelte';
   import Icon from '$lib/components/AppIcon.svelte';
   import { displayState } from '$lib/printerState.js';
+  import { printerAlarms, errorOf } from '$lib/printerErrors.js';
   import CameraImg from '$lib/components/CameraImg.svelte';
   import { cameraPresence } from '$lib/printerCameras.svelte.js';
   import DownloadClient from '$lib/components/DownloadClient.svelte';
@@ -32,6 +33,10 @@
   // frame instantly on load, then swaps in the live one.
   let camTick = $state(0);
   let camTimer = null;
+  // What each printer reports as wrong, in words; read again every 15 s.
+  let alarms = $state({});
+  async function loadAlarms() { alarms = await printerAlarms(basePath); }
+  const wrong = (p) => (p.live?.connected ? errorOf(p.live.state, alarms[p.id]) : null);
 
   function base(data) {
     const arr = Array.isArray(data) ? data : (data?.printers || data?.items || data?.results || []);
@@ -79,6 +84,8 @@
   onMount(() => {
     load(true);
     loadConnectors();
+    loadAlarms();
+    const alarmTimer = setInterval(loadAlarms, 15000);
     api.me().then((m) => { me = m; }).catch(() => {});
     api.pubConfig().then((c) => { deploymentMode = c.deployment_mode || 'both'; }).catch(() => {});
     timer = setInterval(() => { load(false); loadConnectors(); }, 5000);
@@ -87,7 +94,7 @@
     // Which printers have a camera is read again with them, so one added elsewhere shows up on its own.
     cameraPresence.load();
     camTimer = setInterval(() => { camTick++; cameraPresence.load(); }, 60000);
-    return () => { clearInterval(timer); clearInterval(camTimer); };
+    return () => { clearInterval(timer); clearInterval(camTimer); clearInterval(alarmTimer); };
   });
 
   function statusOf(p) {
@@ -156,7 +163,7 @@
   function matches(p) {
     const k = displayState(p.id, p.live).key;
     if (view === 'all') return true;
-    if (view === 'attention') return ['paused', 'error', 'clear'].includes(k);
+    if (view === 'attention') return !!wrong(p) || ['paused', 'error', 'clear'].includes(k);
     return k === view;
   }
   const shown = $derived(printers.filter(matches));
@@ -303,7 +310,7 @@
       <div class="printers">
         {#each shown as p (p.id)}
           {@const st = statusOf(p)}
-          {@const d = dispOf(p)}
+          {@const d = wrong(p) && !dispOf(p).clear ? { label: 'Error', tone: 'danger' } : dispOf(p)}
           <article class="printer" aria-label={p.name}>
             <div class="p-top">
               <a class="cardlink" href="{basePath}/app/printers/{p.id}"><h3>{p.name}</h3></a>
@@ -318,6 +325,7 @@
             </div>
             <a class="cardlink body" href="{basePath}/app/printers/{p.id}">
               <div class="meta">{printerLabel(p.vendor, p.model)}</div>
+              {#if wrong(p)}<div class="wrong" title={[wrong(p).title, wrong(p).more].filter(Boolean).join('. ')}><Icon name="alert" size={14} /><span>{wrong(p).title}</span></div>{/if}
               {#if p.live?.connected || recentlyOnline(p.id)}
                 <div class="cam">
                   {#if cameraPresence.has(p.id) === false}
@@ -424,6 +432,8 @@
 {/if}
 
 <style>
+  .wrong { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; line-height: 1.35; color: var(--ah-chip-bad-text, var(--danger)); }
+  .wrong span { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr); gap: 14px; flex: 1; min-height: 0; }
   .grid-card { padding: 14px; min-height: 0; overflow: auto; }
   .printers { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }

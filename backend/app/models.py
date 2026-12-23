@@ -1096,6 +1096,51 @@ class UpcLookup(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class PrinterErrorText(Base):
+    """What a printer's error means, in plain words (services/error_texts.py): the same for every team. Filled from
+    backend/app/data/printer_errors at start, and for Bambu from its published list; a row with origin "team" is
+    someone's own wording and is never overwritten."""
+    __tablename__ = "printer_error_text"
+    __table_args__ = (UniqueConstraint("source", "model", "lang", "match", "code", name="uq_printer_error_text"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(20), index=True)       # bambu | klipper | creality | prusa | duet | ...
+    model: Mapped[str] = mapped_column(String(40), default="")        # printer model it is for ("" for all of them)
+    lang: Mapped[str] = mapped_column(String(8), default="en")
+    match: Mapped[str] = mapped_column(String(8), default="code")     # code | text (a message, * for what varies)
+    code: Mapped[str] = mapped_column(String(300))
+    title: Mapped[str] = mapped_column(String(300), default="")
+    detail: Mapped[str | None] = mapped_column(Text)
+    action: Mapped[str | None] = mapped_column(Text)
+    choices: Mapped[str | None] = mapped_column(Text)                 # what the printer's own window offers
+    severity: Mapped[str | None] = mapped_column(String(10))          # fatal | serious | warning
+    internal: Mapped[bool] = mapped_column(Boolean, default=False)    # listed by its maker without any text
+    origin: Mapped[str] = mapped_column(String(10), default="seed")   # seed | bambu | team
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class PrinterErrorUnknown(Base):
+    """An error code that printer_error_text has no words for, and how often printers sent it."""
+    __tablename__ = "printer_error_unknown"
+    __table_args__ = (UniqueConstraint("source", "code", name="uq_printer_error_unknown"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(20), default="")
+    code: Mapped[str] = mapped_column(String(120))
+    model: Mapped[str | None] = mapped_column(String(40))
+    text: Mapped[str | None] = mapped_column(String(500))             # what came with it, if anything
+    seen: Mapped[int] = mapped_column(Integer, default=1)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PrinterErrorSeed(Base):
+    """Which version of each list is loaded into printer_error_text (the file's digest)."""
+    __tablename__ = "printer_error_seed"
+    source: Mapped[str] = mapped_column(String(40), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class FarmLibraryMigration(TenantMixin, Base):
     """What spools.migrate_to_farm copied from the hub's own Spoolman into the farm's library: one row per vendor,
     filament or spool, so a second run skips what is already there (2026-10-23). The engine's API has no way to

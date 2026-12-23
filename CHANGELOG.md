@@ -7,6 +7,15 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Security: a specially made address could read files of the hub's own container without signing in, its settings
   included. The hub now serves only the files of its own front end. Update at once, and then change what the hub keeps
   in its settings.
+- Printers: an error now reads in plain words for every kind of printer, with what to do about it: Bambu Lab, Klipper,
+  Creality, Snapmaker, Prusa, FlashForge, Anycubic, Elegoo, Duet, OctoPrint and MKS. A code is only small print under it, and one
+  nobody has described says "Unknown error" with the code, never a number alone. The Farm page, the farm's printer
+  pages, alerts, maintenance tasks and the phone app show the same words. They are in the hub's database, filled from
+  lists that ship with it and kept current for Bambu (`docs/printer-errors.md`).
+- Printers: a printer shows what it reports now, the newest serious problem first with the others under it. The hub
+  used to look only at the first code, which could be one from weeks ago or one Bambu gives no meaning.
+- Farm: hiding a printer's error from the Farm page works again, the page shows maintenance that is due, and it no
+  longer offers commands a printer does not have.
 - People: someone new starts with no printers until an owner picks theirs in the Printers column, which says None yet.
   Until then they see no printers and can send nothing, in the hub, the farm, OrcaSlicer and the phone app, and each
   page says why. People already on the team keep the printers they had, and so do owners. An invite sent before this

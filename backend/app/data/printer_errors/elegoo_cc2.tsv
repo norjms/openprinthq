@@ -1,0 +1,39 @@
+match	code	severity	title	detail	action
+code	101	fatal	The heated bed isn't heating as it should		Turn the printer off and check the bed's cable.
+code	102	fatal	The bed's temperature sensor is disconnected		Turn the printer off and check the bed's cable.
+code	103	fatal	The nozzle isn't heating as it should		Turn the printer off and check the print head's cables.
+code	104	fatal	The nozzle's temperature sensor is disconnected		Turn the printer off and check the nozzle's cable.
+code	109	serious	The printer is out of filament		Load filament, then resume the print.
+code	205	serious	The chamber's temperature sensor is disconnected		Turn the printer off and check its cable.
+code	206	serious	The chamber's temperature sensor has a short		Turn the printer off and check its cable.
+code	304	fatal	The Z motor has a problem		Turn the printer off and check the Z motor's cable.
+code	605	serious	The leveling sensor reads wrong		Stand the printer on something firm and level, then try again.
+code	701	serious	The mainboard's fan doesn't turn		Check that nothing blocks it and its cable is plugged in.
+code	702	serious	The nozzle's cooling fan doesn't turn		Turn the printer off, then check the fan and its cable.
+code	703	serious	The part cooling fan doesn't turn		Check that nothing blocks it and its cable is plugged in.
+code	704	serious	Bed leveling didn't work		Clean the nozzle and the bed, stand the printer level, then try again.
+code	705	serious	The side fan doesn't turn		Check that nothing blocks it and its cable is plugged in.
+code	706	serious	The chamber's fan doesn't turn		Check that nothing blocks it and its cable is plugged in.
+code	707	serious	The print head's front cover came off		Put it back on.
+code	801	fatal	The printer lost contact with the print head		Turn the printer off and check the print head's cable.
+code	802	serious	The printer lost contact with the leveling sensor		Turn the printer off and on. If it comes back, contact Elegoo support.
+code	1026	warning	The bed hasn't been leveled		Run the bed leveling.
+code	1101	serious	The exhaust vent didn't open		Check that nothing blocks it.
+code	1102	serious	The exhaust vent didn't close		Check that nothing blocks it.
+code	1211	serious	The CANVAS is out of filament		Put filament in the same slot, then tap Continue on the printer.
+code	1220	serious	There is filament in the extruder that shouldn't be there		Take it out by hand.
+code	1231	serious	The filament wasn't cut		Check that the cutter's block is in place.
+code	1232	serious	The filament cutter is stuck		Check that its handle moves freely.
+code	1241	serious	The filament didn't load		Check that the tube is pushed in at both ends, then try again.
+code	1242	serious	The filament didn't reach the print head	It may have slipped or jammed in the CANVAS.	Clear it, then try again.
+code	1243	serious	The filament won't come out of the nozzle		Check for a tangled spool or a clogged nozzle, then try again.
+code	1251	serious	The filament didn't unload	It may have slipped or jammed in the CANVAS.	Clear it, then try again.
+code	1252	serious	The filament didn't unload	It may be stuck in the extruder.	Heat the nozzle and pull it out gently, then try again.
+code	1263	serious	The filament won't come out of the nozzle		Check that the spool turns freely, then try again.
+code	1264	serious	The filament won't come out of the nozzle		Check for a tangled spool or a clogged nozzle, then try again.
+code	1265	serious	The filament is stuck on its way to the print head		Try pulling it out by hand.
+code	1266	serious	The print head's filament sensor reads wrong		Clean out the print head and the tube, then resume.
+code	1267	serious	The print head's filament sensor reads wrong		Clean out the print head and the tube, then resume.
+code	2002	warning	The printer can't reach Elegoo's cloud		Try again later. Printing still works.
+code	2003	warning	The printer can't reach Elegoo's cloud		Try again later. Printing still works.
+code	9999	serious	The printer reports an error it can't name		Look at the printer's screen.

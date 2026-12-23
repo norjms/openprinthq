@@ -395,6 +395,24 @@ A waiting job whose filament doesn't match what is loaded: `GET /farm/jobs/{id}/
 /farm/jobs/{id}/filament`, `PUT /farm/jobs/{id}/match-level`, `GET /farm/filament-matching/unmatched`,
 `/farm/filament-matching/settings` and `/farm/filament-matching/aliases`. Shapes and rules: `docs/filament-mapping.md`.
 
+## Printer errors
+
+`GET /printers`, `GET /printers/{name}` and `GET /overview` say what is wrong with a printer in words
+(`docs/printer-errors.md`):
+
+| Field | What it is |
+|---|---|
+| `error` | A short title ("AMS C slot 1 feed resistance is too high"), or null. Until December 2026 this was the raw code |
+| `error_detail`, `error_action` | What it means and what to do, each may be null |
+| `error_message` | All of it as sentences |
+| `error_code` | The code for looking it up (`0702-2000-0002-0025`), null when the printer sent none |
+| `error_severity`, `error_since` | `fatal`, `serious` or `warning`, and since when |
+| `alerts` | Everything the printer reports now, the error first: `title`, `detail`, `action`, `message`, `choices`, `code`, `severity`, `since`, `alarm_id`, `seen` |
+| `reported_code` | What `POST /printers/{name}/hide-error` takes to never show this error again |
+| `error_hidden` | True when someone hid what it reports |
+
+A paused printer has `state` `pause` and `busy` true, also when it has an error: offer resume and stop.
+
 ## Alarms (OpenPrintHQ, capability `alarms`)
 
 What every printer is reporting right now, from the engine's alarm feed: Bambu HMS codes (fatal, serious,
@@ -418,6 +436,11 @@ Each alarm: `id`, `printer_id`, `printer_name`, `source` (bambu, klipper, prusal
 and from engines with suppressions `full_code`, `hms_code` (as Bambu writes it, `HMS_0C00-0100-0002-0017`),
 `dismissed_at`, `dismissed_by`. Each suppression: `id`, `printer_id`, `printer_name`, `source`, `code`, `message`,
 `created_at`, `created_by`.
+
+Alarms and suppressions are in plain words for every kind of printer (`docs/printer-errors.md`): `message` is all of it,
+and `title`, `detail`, `action` and `choices` its parts. `error_code` is the code for looking it up, null when the
+printer sent none; show it small, never alone. `raw_message` is what the printer or the farm said, `known` is false when
+the hub has no words for it.
 An alarm clears by itself 30 seconds after the printer stops reporting it; acknowledging only marks it seen.
 Dismissing hides it until the printer clears it and reports it again. Suppressing stops the engine recording that
 code on that printer, and stops its notifications, until the suppression is removed. Only alarms and suppressions

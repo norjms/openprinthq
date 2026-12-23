@@ -308,3 +308,5 @@ def init_db():
             move_farm_data(c)
         from .services.teams import bootstrap
         bootstrap(c, fresh)
+        from .services import error_texts
+        error_texts.seed(c)
