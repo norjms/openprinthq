@@ -265,7 +265,7 @@ def _member(role="member"):
         u = User(sub=f"c-{tag}", email=f"c-{tag}@x.example", name="C")
         db.add(u)
         db.flush()
-        db.add(Membership(team_id=1, user_id=u.id, role=role))
+        db.add(Membership(team_id=1, user_id=u.id, role=role, printers=None))
         return u.id
 
 

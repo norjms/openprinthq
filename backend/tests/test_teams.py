@@ -34,8 +34,8 @@ def two_teams():
         db.add_all([owner, member, viewer, outsider])
         db.flush()
         t2 = tsvc.create_team(db, f"Team B {tag}", owner=owner)
-        db.add(Membership(team_id=t2.id, user_id=member.id, role="member"))
-        db.add(Membership(team_id=t2.id, user_id=viewer.id, role="viewer"))
+        db.add(Membership(team_id=t2.id, user_id=member.id, role="member", printers=None))
+        db.add(Membership(team_id=t2.id, user_id=viewer.id, role="viewer", printers=None))
         tsvc.create_team(db, f"Otto's {tag}", owner=outsider, personal=True)
         db.flush()
         return {"t2": t2.id, "slug": t2.slug, "owner": owner.id, "member": member.id, "viewer": viewer.id,
@@ -58,8 +58,8 @@ def people():
         db.add_all([owner, member, viewer, outsider])
         db.flush()
         db.add(Membership(team_id=1, user_id=owner.id, role="owner"))
-        db.add(Membership(team_id=1, user_id=member.id, role="member"))
-        db.add(Membership(team_id=1, user_id=viewer.id, role="viewer"))
+        db.add(Membership(team_id=1, user_id=member.id, role="member", printers=None))
+        db.add(Membership(team_id=1, user_id=viewer.id, role="viewer", printers=None))
         db.flush()
         return {"owner": owner.id, "member": member.id, "viewer": viewer.id, "outsider": outsider.id,
                 "outsider_email": outsider.email}

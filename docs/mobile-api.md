@@ -35,6 +35,8 @@ Make keys in the hub (Settings, API keys) or with `POST /keys`:
   - `farm`, the one farm permission until December 2026, still works and means both `farm_queue` and `farm_control`.
     `GET /me` lists it too, after the others, for someone who has both, so an app from before keeps working. A new app
     goes by the two.
+    `no_printers: true` there means an owner has not picked any printers for this person yet (someone new starts that
+    way): the farm permissions are left out until they do, and a farm call answers 403 with that reason.
   - `relay:<app>` or `relay:*`: raw access to a connected app. Also needs `connections`.
   - `owner`: the hub owner's provisioning endpoints. Only works on a key made by a platform admin.
 - A key can never have more than the person who made it. Keys record their last IP and last use.

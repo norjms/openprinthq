@@ -28,7 +28,7 @@ def _person(role="owner"):
         u = User(sub=f"p-{tag}", email=f"p-{tag}@x.example", name=f"P{tag}")
         db.add(u)
         db.flush()
-        db.add(Membership(team_id=1, user_id=u.id, role=role))
+        db.add(Membership(team_id=1, user_id=u.id, role=role, printers=None))
         return u.id, u.email
 
 

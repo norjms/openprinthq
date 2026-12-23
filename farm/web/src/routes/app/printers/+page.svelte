@@ -257,7 +257,7 @@
   <div class="card card-pad empty">
     <span class="empty-ic"><Icon name="printer" size={28} /></span>
     <h3>No printers to show</h3>
-    <p class="muted">Ask the owner for access to more printers.</p>
+    <p class="muted">{limited ? 'The printers an owner picks for you on the People page show here.' : 'The farm has no printers yet. An owner adds them.'}</p>
   </div>
 {:else if printers.length === 0}
   {@render clientStatus()}

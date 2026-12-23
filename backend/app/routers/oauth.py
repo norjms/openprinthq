@@ -346,20 +346,23 @@ def principal_for(db: Session, raw: str):
     if not row.team_id:
         return None
     from ..models import Team
+    from ..auth import _held, _none_yet
     from ..services.teams import membership, perms_for_scopes
     scopes = perms_for_scopes(row.scopes or [])
-    role = None
+    role, none = None, False
     if row.user_id:     # never more than the person's current permissions, and nothing once they leave the team
         m = membership(db, row.team_id, row.user_id)
         if not m:
             return None
         role = m.role
-        scopes = [s for s in scopes if s in m.effective_perms]
+        none = _none_yet(db, row.user_id, m)
+        scopes = [s for s in scopes if s in _held(db, row.user_id, m)]
     team = db.get(Team, row.team_id)
     u = row.user or {}
     return {"username": u.get("username") or u.get("email") or "oauth", "name": u.get("name"),
             "email": u.get("email"), "scopes": scopes, "perms": scopes, "client_id": row.client_id, "user_id": row.user_id,
-            "team_id": row.team_id, "team_slug": team.slug, "team_name": team.name, "role": role, "platform_admin": False}
+            "team_id": row.team_id, "team_slug": team.slug, "team_name": team.name, "role": role, "platform_admin": False,
+            "no_printers": none}
 
 
 # ---------- Settings: connected apps ----------

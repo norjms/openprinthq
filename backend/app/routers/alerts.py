@@ -184,8 +184,9 @@ def _move(job_id: str, body: MoveIn, db: Session = Depends(get_db), p: Principal
     name = names.get(body.printer_id)
     if not name or not printer_access.may_use(db, p, name):
         raise HTTPException(404, "no such printer")
-    c.move_job(int(job_id), body.printer_id)
     fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
+    printer_access.require_job(db, p, fj)
+    c.move_job(int(job_id), body.printer_id)
     if fj:
         fj.printer_name = name
     event(db, f"farmjob:{fj.id if fj else job_id}", f"{fj.name if fj else 'Job ' + job_id} moved to {name}",

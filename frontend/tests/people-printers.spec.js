@@ -1,4 +1,4 @@
-// People: printers shared by the team, narrowed per person by the owner. Everyone has every printer until the owner
+// People: printers shared by the team, narrowed per person by the owner. Someone new has none until the owner
 // chooses; owners always have all. At both desktop sizes, with no page scroll and nothing cut off. The hub's answers
 // are stood in for.
 import { test, expect } from '@playwright/test';
@@ -34,7 +34,7 @@ async function standIn(page, state) {
   await page.route('**/api/team', (r) => r.fulfill({ json: {
     id: 1, slug: 'artisan-prints', name: 'Artisan Prints', personal: false, role: 'owner', my_perms: ALL,
     perm_catalog: CATALOG, role_perms: { viewer: ['view'], member: ALL.slice(0, 5), admin: ALL, owner: ALL },
-    members: state.members, invites: [] } }));
+    members: state.members, invites: state.invites || [] } }));
   await page.route('**/api/team/printers', (r) => r.fulfill({ json: { printers: PRINTERS } }));
   await page.route(/\/api\/team\/members\/\d+$/, async (r) => {
     const m = state.members.find((x) => x.user_id === Number(new URL(r.request().url()).pathname.split('/').pop()));
@@ -101,6 +101,40 @@ test('the owner narrows the printers one person may use, and back to all', async
   await expect(page.getByRole('row', { name: /Sam Ortiz/ })).toContainText('All');
   expect(state.calls).toEqual(['PUT 2 ["2","3"]', 'PUT 3 "all"']);
   expect(errors).toEqual([]);
+});
+
+test('someone new has no printers yet, and People says so until the owner picks some', async ({ page }, info) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const state = { calls: [], members: [person(1, 'James Norman', 'owner', 'all'), person(2, 'Riley Chen', 'member', []), person(3, 'Sam Ortiz', 'member', 'all')],
+    invites: [{ id: 9, email: 'alex@example.com', name: 'Alex Reyes', role: 'member', perms: null, created_at: '2026-12-20T10:00:00Z' }] };
+  await standIn(page, state);
+  await page.goto('/people', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByText("Riley Chen has no printers yet")).toBeVisible();
+  await expect(page.getByRole('row', { name: /Riley Chen/ })).toContainText('None yet');
+  await expect(page.getByRole('row', { name: /Alex Reyes/ })).toContainText('None yet');
+  await expect(page.getByText('They start with no printers')).toBeVisible();
+  await check(page, info, 'people_none_yet');
+  await page.getByRole('button', { name: 'Choose printers for Riley Chen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Printers for Riley Chen' });
+  await expect(dialog.getByLabel('Only the printers chosen below')).toBeChecked();
+  await dialog.getByLabel('MK4S').check();
+  await dialog.getByRole('button', { name: 'Save printers' }).click();
+  await expect(page.getByRole('row', { name: /Riley Chen/ })).toContainText('1 of 4');
+  await expect(page.getByText('no printers yet')).toHaveCount(0);
+  expect(state.calls).toEqual(['PUT 2 ["2"]']);
+  expect(errors).toEqual([]);
+});
+
+test('someone with no printers reads why the farm is empty', async ({ page }, info) => {
+  const me = await (await page.request.get('/api/me')).json();
+  await page.route('**/api/me', (r) => r.fulfill({ json: { ...me, no_printers: true, perms: ['view'] } }));
+  await page.route('**/api/farm', (r) => r.fulfill({ json: { kind: 'openprinthq', farm_label: 'OpenPrintHQ', capabilities: [], printers: [], queue: [], checks: [], history: [], recent_checks: [], blocked: 0 } }));
+  await page.goto('/farm?view=printers', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByText('You have no printers yet. An owner picks them for you on the People page.')).toBeVisible();
+  await check(page, info, 'farm_no_printers');
 });
 
 test('what each person may do on the print farm is plain to see and to change', async ({ page }, info) => {

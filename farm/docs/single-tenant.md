@@ -67,13 +67,17 @@ installation is:
   ```
 
   It answers `{"rights": true}`, or `{"rights": false}` when the list came without them; a farm from before
-  December 2026 answers 204 and ignores them. Owners always have every printer. A person missing from the list has none. `GET` on the same
-  path returns the list to an owner.
+  December 2026 answers 204 and ignores them. Owners always have every printer. A person missing from the list has none. An empty list means no
+  printers: that person watches, and looks after spools if they may, but `queue` and `control` wait until an owner
+  picks a printer, whatever `rights` says. `GET` on the same path returns the list to an owner.
 - Everything about a printer follows the list: the printers page and overview, status, cameras, the queue,
   archives, batches, commands, the print host's printer list and its per-printer addresses, and the engine
   gateway (`/api/engine/...`), which refuses a printer outside the list with 404 and filters it out of every
   answer. A job sent with no printer by someone limited to some printers goes to their one printer, or is
-  refused when they have several, so the scheduler never places it elsewhere.
+  refused when they have several, so the scheduler never places it elsewhere. A request that names a job, batch,
+  alarm, smart plug, archive, maintenance task or planned drying instead of a printer is looked up first, and answers
+  404 when it is on a printer outside their list. What touches every printer at once (clearing the queue's history or
+  the maintenance log, resuming a whole model) needs every printer.
 - What each person may do comes in the same list, as `rights`: `watch` (look, change nothing), `queue` (send work:
   files, slicing, jobs, projects), `control` (every other change: printers, plates, filament slots, maintenance,
   settings) and `inventory` (spools). Owners have all of them. Someone in the list without rights, as from an older

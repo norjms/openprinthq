@@ -1,6 +1,7 @@
 <script>
   import { base as basePath } from '$app/paths';
   import { onMount } from 'svelte';
+  import { can } from '$lib/rights.js';
   import { api } from '$lib/api';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
@@ -90,6 +91,7 @@
     if (p.disp.key === 'error') return 'Stopped with an error.';
     return p.job.name ? `Paused: ${p.job.name}` : 'Paused.';
   }
+  // Adding the first printer is an owner's step. Anyone else sees the counts, and the note above the page.
   const noPrinters = $derived(instance?.status === 'running' && (stats?.printersTotal ?? 0) === 0);
 
   function fmtDate(s) {
@@ -139,7 +141,7 @@
 {:else}
   <div class="ov fill">
     <div class="ov-main">
-      {#if noPrinters}
+      {#if noPrinters && $can.owner}
         <div class="card card-pad getstarted">
           <span class="eyebrow">Get started</span>
           <h2>Your HQ is live. Add your first printer.</h2>

@@ -12,6 +12,7 @@
   import { api } from '$lib/api';
   import { branding } from '$lib/stores/appearance';
   import { crumbDetail } from '$lib/stores/crumb';
+  import { withoutPrinters } from '$lib/rights.js';
   import { liveFeed } from '$lib/stores/feed';
   import { fallbackNav, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '$lib/hubnav';
 
@@ -213,6 +214,7 @@
       </div>
     </header>
     <div class="content">
+      {#if withoutPrinters(me)}<div class="ah-banner no-printers" role="status">You have no printers yet. An owner picks them for you on the People page.</div>{/if}
       {@render children()}
     </div>
   </main>

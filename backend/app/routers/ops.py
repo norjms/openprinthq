@@ -54,6 +54,7 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
             "prefs": prefs,
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
             "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
+            "no_printers": bool(p.get("no_printers")),   # an owner has not picked any for them yet
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
                       "models": settings().models_url or None,
                       "manyfold": public_url("manyfold"), "farm": public_url("openprinthq"),

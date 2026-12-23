@@ -82,7 +82,7 @@ def _check_grant(p: Principal, role: str, perms: list[str] | None) -> list[str] 
         raise HTTPException(400, "unknown role")
     if role == "owner" and p.get("role") != "owner":
         raise HTTPException(403, "only an owner can make someone an owner")
-    mine = list(p.get("perms") or [])
+    mine = list(p.get("given") or p.get("perms") or [])
     over = [x for x in ROLE_PERMS[role] if x not in mine] if perms is None else []
     if over:
         raise HTTPException(403, f"you can't give the {role} role: it includes {', '.join(over)}, which you don't have")
@@ -173,7 +173,7 @@ def set_member(user_id: int, body: MemberIn, db: Session = Depends(get_db), p: P
         dropped = [x for x in old[1] if x not in m.effective_perms]
         event(db, "team", f"{u.label}: permissions" + (f" +{','.join(added)}" if added else "")
               + (f" -{','.join(dropped)}" if dropped else ""), actor=p.actor)
-    if "farm_queue" not in m.effective_perms:
+    if "farm_queue" not in m.live_perms:
         _close_shared_desktop(db, u, p.actor)
     _push_printers(db)
     db.commit()
@@ -216,6 +216,8 @@ def set_member_printers(user_id: int, body: PrintersIn, db: Session = Depends(ge
     u = db.get(User, user_id)
     event(db, "team", f"{u.label}: printers " + ("all" if m.printers is None else (", ".join(m.printers) or "none")),
           actor=p.actor)
+    if "farm_queue" not in m.live_perms:
+        _close_shared_desktop(db, u, p.actor)
     printer_access.push_soon(db)
     db.commit()
     return _member_view(m, u)
@@ -663,6 +665,9 @@ def set_orcaslicer_access(user_id: int, body: OrcaIn, db: Session = Depends(get_
             raise HTTPException(400, f"{u.label} has no login in the hub's user directory")
         if body.allowed and _shared_desktop():
             m = tsvc.membership(db, p.team_id, u.id)
+            if m and m.no_printers:
+                raise HTTPException(400, f"Everyone who opens {ORCA} on this hub can send jobs, so choose {u.label}'s printers "
+                                         "first")
             if m and "farm_queue" not in m.effective_perms:
                 raise HTTPException(400, f"Everyone who opens {ORCA} on this hub can send jobs, so {u.label} first needs the "
                                          "permission to send work to the print farm")

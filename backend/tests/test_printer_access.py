@@ -1,12 +1,13 @@
 """Printers shared by the team, narrowed per person by the owner (B32): the hub keeps who may use which printer,
 applies it wherever it shows or acts on a printer, and hands it to the farm. The farm is a fake with three
 printers."""
+import secrets
 from types import SimpleNamespace
 
 import pytest
 
 from app.clients.base import ApiError
-from tests.test_teams import as_user, people, real_auth  # noqa: F401  (fixtures)
+from tests.test_teams import as_user, client, key_for, people, real_auth  # noqa: F401  (fixtures)
 
 PRINTERS = [{"id": 1, "name": "Alpha", "online": True, "busy": False, "state": "idle"},
             {"id": 2, "name": "Beta", "online": True, "busy": False, "state": "idle"},
@@ -89,7 +90,7 @@ def _names(c):
     return [x["name"] for x in r.json()["printers"]]
 
 
-def test_everyone_has_every_printer_until_the_owner_narrows_it(farm, people, real_auth):
+def test_people_from_before_keep_every_printer_until_the_owner_narrows_it(farm, people, real_auth):
     assert _names(as_user(people["member"])) == ["Alpha", "Beta", "Gamma"]
     team = as_user(people["owner"]).get("/api/team").json()
     mine = {m["user_id"]: m["printers"] for m in team["members"]}
@@ -137,6 +138,115 @@ def test_the_owner_chooses_printers_and_the_rest_disappear(farm, people, real_au
 def test_an_empty_list_means_no_printers(farm, people, real_auth):
     as_user(people["owner"]).put(f"/api/team/members/{people['member']}/printers", json={"printers": []})
     assert _names(as_user(people["member"])) == []
+
+
+def _join(people, role="member", perms=None):
+    """Someone invited by the owner who accepts: the way in for everyone who is not the hub's first owner."""
+    from app.db import session_scope
+    from app.models import User
+    from app.services import teams as ts
+    from app.tenant import unscoped
+    tag = secrets.token_hex(3)
+    with session_scope() as db, unscoped():
+        u = User(sub=f"new-{tag}", email=f"new-{tag}@shop.example", name="New Person")
+        db.add(u)
+        db.flush()
+        _, inv = ts.create_invite(db, 1, u.email, role, db.get(User, people["owner"]), perms=perms)
+        ts.accept_invite(db, inv, u)
+        return u.id, u.email.lower()
+
+
+def test_someone_new_has_no_printers_until_the_owner_picks_them(farm, people, real_auth):
+    from app.auth import NO_PRINTERS
+    from app.db import session_scope
+    from app.services import printer_access
+    from app.tenant import use_team
+    uid, email = _join(people)
+    boss, new = as_user(people["owner"]), as_user(uid)
+    row = next(m for m in boss.get("/api/team").json()["members"] if m["user_id"] == uid)
+    assert row["printers"] == [] and "farm_control" in row["perms"]      # what they were given waits for a printer
+    me = new.get("/api/me").json()
+    assert me["no_printers"] is True and not {"farm", "farm_queue", "farm_control"} & set(me["perms"])
+    assert new.get("/api/mobile/v1/me").json()["no_printers"] is True
+    assert _names(new) == [] and new.get("/api/farm").json()["printers"] == []
+    assert new.get("/api/farm/cameras").json() == {"cameras": {}}
+    for path, body in (("/api/farm/printers/Alpha/command", {"command": "pause"}), ("/api/mobile/v1/queue/1/cancel", {}),
+                       ("/api/farm/jobs/1/priority", {"priority": 50}), ("/api/plate-checks/1/pass", {})):
+        r = new.post(path, json=body)
+        assert r.status_code == 403 and r.json()["detail"] == NO_PRINTERS, path
+    key = key_for(1, uid, ("read", "write"))
+    r = client().post("/api/mobile/v1/printers/Alpha/command", json={"command": "pause"}, headers={"Authorization": f"Bearer {key}"})
+    assert r.status_code == 403 and r.json()["detail"] == NO_PRINTERS
+    with session_scope() as db, use_team(1):
+        body = printer_access.payload(db, 1)
+        assert body["people"][email] == [] and body["rights"][email] == ["watch", "inventory"]
+    assert farm.commands == []
+    # One printer, and what they were given works, on that one.
+    assert boss.put(f"/api/team/members/{uid}/printers", json={"printers": ["2"]}).json()["printers"] == ["2"]
+    assert new.get("/api/me").json()["no_printers"] is False and _names(new) == ["Beta"]
+    assert new.post("/api/farm/printers/Beta/command", json={"command": "pause"}).status_code == 200
+    assert new.post("/api/farm/printers/Alpha/command", json={"command": "pause"}).status_code == 404
+
+
+def test_an_owner_has_every_printer_from_the_first_minute(farm, people, real_auth):
+    uid, email = _join(people, role="owner")
+    assert _names(as_user(uid)) == ["Alpha", "Beta", "Gamma"]
+    boss, (mid, _) = as_user(people["owner"]), _join(people)
+    assert _names(as_user(mid)) == []
+    assert boss.patch(f"/api/team/members/{mid}", json={"role": "owner"}).json()["printers"] == "all"
+    assert _names(as_user(mid)) == ["Alpha", "Beta", "Gamma"]
+
+
+def test_an_invite_to_someone_already_here_leaves_their_printers(farm, people, real_auth):
+    from app.db import session_scope
+    from app.models import User
+    from app.services import teams as ts
+    from app.tenant import unscoped
+    with session_scope() as db, unscoped():
+        u = db.get(User, people["viewer"])
+        _, inv = ts.create_invite(db, 1, "someone@shop.example", "member", None)
+        inv.email = u.email
+        ts.accept_invite(db, inv, u)
+    assert _names(as_user(people["viewer"])) == ["Alpha", "Beta", "Gamma"]
+
+
+def test_what_belongs_to_another_printer_is_out_of_reach_by_its_number(farm, people, real_auth):
+    """A job, a plate check and a maintenance task do not name their printer in the address."""
+    from app.db import session_scope
+    from app.models import FarmJob, MaintTask, PlateCheck
+    from app.tenant import use_team
+    tag = secrets.token_hex(3)
+    with session_scope() as db, use_team(1):
+        rows = {}
+        for n in ("Alpha", "Beta"):
+            j = FarmJob(external_id=f"{tag}{n}", name=f"{tag} {n}", status="printing", printer_name=n)
+            c = PlateCheck(printer_name=n, external_job_id=f"{tag}{n}", job_name=f"{tag} {n}", state="waiting")
+            t = MaintTask(printer_name=n, title=f"{tag} {n}", state="open")
+            db.add_all([j, c, t])
+            db.flush()
+            rows[n] = (j.external_id, c.id, t.id)
+    boss, mo = as_user(people["owner"]), as_user(people["member"])
+    boss.put(f"/api/team/members/{people['member']}/printers", json={"printers": ["2"]})
+    job, check, task = rows["Alpha"]
+    for method, path, body in (("post", f"/api/farm/jobs/{job}/cancel", None), ("post", f"/api/mobile/v1/queue/{job}/cancel", {}),
+                               ("post", f"/api/farm/jobs/{job}/priority", {"priority": 50}), ("post", f"/api/mobile/v1/queue/{job}/priority", {"priority": 50}),
+                               ("post", f"/api/plate-checks/{check}/pass", {}), ("post", f"/api/mobile/v1/plate-checks/{check}/fail", {"reason": "other"}),
+                               ("post", f"/api/plate-checks/{check}/skip", None), ("post", f"/api/maintenance/tasks/{task}/done", {}),
+                               ("post", f"/api/maintenance/tasks/{task}/dismiss", None), ("post", f"/api/maintenance/tasks/{task}/service", {"out_of_service": True}),
+                               ("post", "/api/farm/alarms/10/ack", None), ("post", "/api/maintenance/tasks", {"printer": "Alpha", "title": "x"})):
+        r = getattr(mo, method)(path, json=body)
+        assert r.status_code == 404, (path, r.status_code, r.text)
+    assert mo.post("/api/farm/hidden-errors", json={"code": "0300"}).status_code == 403          # for every printer
+    mine = lambda rows, k: [x[k] for x in rows if x[k].startswith(tag)]  # noqa: E731
+    seen = mo.get("/api/farm").json()
+    assert mine(seen["queue"], "name") == mine(seen["checks"], "job_name") == [f"{tag} Beta"]
+    assert mine(mo.get("/api/mobile/v1/queue").json()["jobs"], "name") == [f"{tag} Beta"]
+    assert mine(mo.get("/api/mobile/v1/plate-checks").json()["waiting"], "job_name") == [f"{tag} Beta"]
+    assert mine(mo.get("/api/maintenance").json()["open"], "title") == [f"{tag} Beta"]
+    assert mo.post(f"/api/maintenance/tasks/{rows['Beta'][2]}/dismiss").status_code == 200
+    assert sorted(mine(boss.get("/api/farm").json()["queue"], "name")) == [f"{tag} Alpha", f"{tag} Beta"]
+    boss.put(f"/api/team/members/{people['member']}/printers", json={"printers": "all"})
+    assert mo.post(f"/api/plate-checks/{check}/skip").status_code == 200
 
 
 def test_only_an_owner_chooses_and_owners_cannot_be_narrowed(farm, people, real_auth):

@@ -16,6 +16,9 @@
 // made before someone became a viewer is a viewer's key from then on. Anything that changes something and is not
 // named below needs control, so a route added later is closed until someone opens it.
 //
+// Someone with no printers (new people start that way, until an owner picks some in the hub) sends no work and controls
+// nothing, whatever the hub gave them: they watch, and look after spools if they may.
+//
 // Someone in the list whose rights have not arrived (an older hub sends none) only watches; someone who is not in
 // the list does nothing. This module is pure; server.js does the I/O.
 
@@ -35,6 +38,14 @@ export function parseRights(value) {
   return { rights: out };
 }
 
+/** Is this someone who may use no printer at all? Owners have every one. */
+export function noPrinters(map, email, isOwner) {
+  const e = normEmail(email);
+  if (isOwner || map?.owners?.includes(e)) return false;
+  const v = Object.hasOwn(map?.people || {}, e) ? map.people[e] : null;
+  return Array.isArray(v) && v.length === 0;
+}
+
 /** What one person may do on the farm: a list of rights. */
 export function rightsFor(map, email, isOwner) {
   if (isOwner) return [...RIGHTS];
@@ -42,7 +53,9 @@ export function rightsFor(map, email, isOwner) {
   if (map?.owners?.includes(e)) return [...RIGHTS];
   if (!Object.hasOwn(map?.people || {}, e)) return [];
   const mine = map.rights && Object.hasOwn(map.rights, e) ? map.rights[e] : null;
-  return Array.isArray(mine) ? RIGHTS.filter((r) => mine.includes(r)) : ['watch'];
+  if (!Array.isArray(mine)) return ['watch'];
+  const without = noPrinters(map, e, false) ? ['queue', 'control'] : [];
+  return RIGHTS.filter((r) => mine.includes(r) && !without.includes(r));
 }
 
 // ---------- what a request needs ----------
@@ -139,8 +152,12 @@ const WHAT = {
   control: 'your role on this farm does not control printers; that needs the permission "Print farm: Control"',
   owner: 'only an owner changes this'
 };
-/** The reason to give someone who may not. */
-export const whyNot = (need) => WHAT[Array.isArray(need) ? need[0] : 'owner'];
+export const NO_PRINTERS = 'you have no printers yet; an owner picks them for you on the People page';
+/** The reason to give someone who may not. `none`: they have no printers yet, which comes before any permission. */
+export const whyNot = (need, none = false) => {
+  const first = Array.isArray(need) ? need[0] : 'owner';
+  return none && (first === 'queue' || first === 'control') ? NO_PRINTERS : WHAT[first];
+};
 
 // ---------- keys ----------
 

@@ -141,6 +141,20 @@ def _perms(p: list[str]) -> dict:
     return {"perms": list(p), "scopes": list(p)}
 
 
+NO_PRINTERS = "you have no printers on this farm yet: an owner picks them for you on the People page"
+
+
+def _none_yet(db: Session, user_id: int, m) -> bool:
+    """Has nobody picked a printer for this person? The hub's owners always have all of them."""
+    u = db.get(User, user_id) if m.no_printers else None
+    return bool(m.no_printers and not (u and u.platform_admin))
+
+
+def _held(db: Session, user_id: int, m) -> list[str]:
+    """What a person may do right now (Membership.live_perms)."""
+    return m.live_perms if _none_yet(db, user_id, m) else m.effective_perms
+
+
 def _bind(request: Request, db: Session, p: Principal) -> Principal:
     tenant.bind_session(db, p["team_id"])
     request.state.principal = p
@@ -177,13 +191,13 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
                         raise HTTPException(401, "this key ties itself to the first app instance that uses it: send X-Hub-Instance")
                     k.instance_id = inst
                 perms = perms_for_scopes(k.scopes or [])
-                role = None
+                role, none = None, False
                 if k.user_id:   # a person's key never outranks the person, and stops when they leave the team
                     m = membership(db, k.team_id, k.user_id)
                     if not m:
                         raise HTTPException(401, "the person who made this key is no longer in the team")
-                    role = m.role
-                    perms = [x for x in perms if x in m.effective_perms]
+                    role, none = m.role, _none_yet(db, k.user_id, m)
+                    perms = [x for x in perms if x in _held(db, k.user_id, m)]
                 # clip: the browser add-on's key. It can only add models by link and send their files
                 # (routers/clipper.py), and only while its person may add models.
                 if "clip" in (k.scopes or []) and k.user_id and "models" in (m.effective_perms if m else []):
@@ -200,6 +214,7 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
                 return _bind(request, db, Principal(username=f"api:{k.name}", kind="api", user_id=k.user_id, team_id=k.team_id,
                                                     team_slug=team.slug, team_name=team.name, role=role,
                                                     platform_admin=owner, key_id=k.id, key_scopes=list(k.scopes or []),
+                                                    no_printers=none,
                                                     **_perms(perms)))
         raise HTTPException(401, "invalid API key")
     if raw and raw.startswith("aht_"):
@@ -226,7 +241,9 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
         request.session["team_id"] = team.id
     return _bind(request, db, Principal(username=user.username or user.email, email=user.email, name=user.name, kind="user",
                                         user_id=user.id, team_id=team.id, team_slug=team.slug, team_name=team.name,
-                                        role=m.role, platform_admin=user.platform_admin, **_perms(m.effective_perms)))
+                                        role=m.role, platform_admin=user.platform_admin, no_printers=_none_yet(db, user.id, m),
+                                        given=m.effective_perms,   # what they may hand on, printers or not
+                                        **_perms(_held(db, user.id, m))))
 
 
 def need_to_stop(p: Principal, printing: bool):
@@ -244,6 +261,8 @@ def need(scope: str):
             if not p.get("platform_admin"):
                 raise HTTPException(403, "only the hub owner can do this")
         elif perm not in (p.get("perms") or []):
+            if perm.startswith("farm_") and p.get("no_printers"):
+                raise HTTPException(403, NO_PRINTERS)
             from .models import PERMS
             what = PERMS.get(perm, perm).lower()
             raise HTTPException(403, f"you don't have permission to {what[0].lower() + what[1:]}" if p.get("role")

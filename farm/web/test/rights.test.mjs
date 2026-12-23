@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { allowed, marks, NEEDS } from '../src/lib/rights.js';
+import { allowed, marks, NEEDS, withoutPrinters } from '../src/lib/rights.js';
 
 const member = (...rights) => ({ hasAccount: true, team: true, isOwner: false, rights });
 
@@ -12,6 +12,13 @@ test('a page offers what the person may do', () => {
   assert.deepEqual(allowed(member('watch', 'queue', 'control')), { queue: true, control: true, spools: true, owner: false });
   assert.deepEqual(allowed(member('watch', 'inventory')), { queue: false, control: false, spools: true, owner: false });
   assert.deepEqual(marks(allowed(member('watch', 'queue'))), ['may-not-control', 'may-not-spools', 'may-not-owner']);
+});
+
+test('a person with no printers yet is told so, and nobody else', () => {
+  const who = (over) => withoutPrinters({ ...member('watch'), printerAccess: [], ...over });
+  assert.equal(who({}), true);
+  for (const over of [{ printerAccess: [2] }, { printerAccess: 'all' }, { isOwner: true }, { team: false }, { printerAccess: undefined }]) assert.equal(who(over), false);
+  assert.equal(withoutPrinters(null), false);
 });
 
 test('an owner, a farm of one and a farm that does not say hide nothing they can use', () => {

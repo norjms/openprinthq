@@ -339,6 +339,8 @@ class HideIn(BaseModel):
 def printer_hide_error(name: str, body: HideIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     """A nuisance code: never an error again, for this printer or (all_printers) every printer."""
     printer_access.require(db, p, name)
+    if body.all_printers:
+        printer_access.require_all(db, p)
     from ..services import printer_status
     try:
         row = printer_status.hide(db, body.code, None if body.all_printers else name, _actor(p))
@@ -359,6 +361,7 @@ def printer_errors_hidden(db: Session = Depends(get_db), p: Principal = Depends(
 @router.delete("/printer-errors/hidden/{code}")
 def printer_errors_unhide(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
     from ..services import printer_status
+    printer_access.require_all(db, p)
     gone = printer_status.unhide(db, code)
     db.commit()
     return {"removed": gone}
@@ -1245,6 +1248,8 @@ def product_print_now(product_id: int, body: PrintNowIn, db: Session = Depends(g
     prof = db.get(PrinterProfile, body.profile_id)
     if not prof:
         raise HTTPException(404, "printer not found")
+    from ..services.plates import farm_printer_name
+    printer_access.require(db, p, farm_printer_name(prof))
     try:
         out = farm.print_now(db, m, prof, _actor(p), body.quantity)
     except ValueError as e:
