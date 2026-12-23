@@ -28,6 +28,7 @@ function hubAnswer(p) {
     return { version: 1, product: 'OpenPrintHQ', installation: 'Artisan Prints', farm, groups };
   }
   if (p === '/api/stats') return F.hubStats;
+  if (p === '/api/farm/alarms') return { alarms: F.hubAlarms };
   return undefined;
 }
 
@@ -70,7 +71,6 @@ function route(method, p, q) {
   if (p.startsWith('/library/')) return [];
   if (p === '/filament-backend') return { mode: 'builtin' };
   if (p === '/batch/active') return [];
-  if (p === '/hms/descriptions') return {};
   if (p === '/admin/summary') return { users: 3, instances: 3, invites: 2 };
   if (p === '/admin/settings') return {};
   if (p === '/admin/users') return [{ id: 1, email: 'james@example.com', display_name: 'James Norman', role: 'owner', created_at: '2026-07-25T14:14:00Z' }];
@@ -85,6 +85,7 @@ function route(method, p, q) {
   if ((r = e.match(/^\/printers\/(\d+)$/))) return F.printers.find((x) => x.id === Number(r[1])) || null;
   if ((r = e.match(/^\/printers\/(\d+)\/status$/))) return F.status[r[1]] || null;
   if (e === '/queue/') return F.queue;
+  if (e.startsWith('/alarms')) return F.alarms;
   if (e === '/filament-matching/settings') return { level: 'close', levels: ['exact', 'close', 'family', 'any'], material_groups: {} };
   if (e === '/library/files' || e.startsWith('/library/files?')) return F.files;
   if (e === '/projects/') return F.projects;

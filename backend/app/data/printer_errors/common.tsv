@@ -1,0 +1,13 @@
+match	code	severity	title	detail	action
+code	PRINTER_ERROR	serious	The printer reports an error	It doesn't say which one over the network.	Look at the printer's screen.
+code	ATTENTION	serious	The printer needs attention	It is waiting for someone, for example to load filament or answer a question. It doesn't say why over the network.	Look at the printer's screen.
+code	PRINT_ERROR	serious	The print stopped with an error		Look at the printer's screen.
+code	FILAMENT_RUNOUT	serious	The printer is out of filament		Load filament, then resume the print.
+code	DOOR_OPEN	serious	The enclosure's door is open	The printer waits until it is closed.	Close the door, then resume.
+code	EMERGENCY_STOP	fatal	The printer was emergency stopped		Make sure it is safe, then restart it.
+code	HEATER_FAULT	fatal	A heater has a fault	The printer turned it off to be safe.	Check the heater and its sensor.
+code	PRINTER_HALTED	fatal	The printer has stopped	It takes no commands until it restarts.	Make sure it is safe, then restart it.
+code	KLIPPY_SHUTDOWN	fatal	The printer has shut down	Klipper stopped the printer to be safe, so it takes no commands.	Read the reason on the printer's own page, fix it, then restart the firmware.
+code	KLIPPY_DISCONNECTED	fatal	The printer's software lost its connection	Klipper stopped or is restarting.	Wait a moment. If it stays like this, restart Klipper or the printer.
+code	KLIPPY_ERROR	fatal	The printer couldn't start	Something in its configuration is wrong.	Read the reason on the printer's own page, fix it, then restart the firmware.
+code	MESSAGE_BOX	warning	The printer has a question for you		Answer it on the printer's screen or its own page.

@@ -1,0 +1,216 @@
+match	code	severity	title	detail	action
+code	0522-*-0000	fatal	The printer hit a system error		Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-*-0001	fatal	The printer hit a system error		Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-*-0002	fatal	The printer stopped itself after a system error		Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-*-0003	fatal	The printer couldn't start	Its configuration could not be loaded.	Restart it. If it comes back, restore the factory settings or contact Snapmaker support.
+code	0522-*-0004	fatal	The printer couldn't start	Its configuration could not be loaded.	Restart it. If it comes back, restore the factory settings or contact Snapmaker support.
+code	0522-*-0005	fatal	The printer couldn't start	Its boards run firmware that does not match.	Update the firmware, then restart.
+code	0522-*-0007	fatal	The printer couldn't start	One of its boards did not connect properly.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0000-0006	fatal	The host board didn't answer at startup	The printer couldn't start.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0001-0006	fatal	The mainboard didn't answer at startup	The printer couldn't start.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0002-0006	fatal	Toolhead 1 didn't answer at startup	The printer couldn't start.	Turn the printer off, check toolhead 1's cable, then turn it on.
+code	0522-0003-0006	fatal	Toolhead 2 didn't answer at startup	The printer couldn't start.	Turn the printer off, check toolhead 2's cable, then turn it on.
+code	0522-0004-0006	fatal	Toolhead 3 didn't answer at startup	The printer couldn't start.	Turn the printer off, check toolhead 3's cable, then turn it on.
+code	0522-0005-0006	fatal	Toolhead 4 didn't answer at startup	The printer couldn't start.	Turn the printer off, check toolhead 4's cable, then turn it on.
+code	0522-0100-0006	fatal	No toolhead answers	The printer lost all four toolheads at once.	Turn the printer off, check the toolhead cables, then turn it on. If it comes back, contact Snapmaker support.
+code	0522-0000-0008	fatal	The host board dropped out	The printer shut down to be safe.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0001-0008	fatal	The mainboard dropped out	The printer shut down to be safe.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0002-0008	fatal	Toolhead 1 dropped out	The printer shut down to be safe.	Turn the printer off, check toolhead 1's cable, then turn it on.
+code	0522-0003-0008	fatal	Toolhead 2 dropped out	The printer shut down to be safe.	Turn the printer off, check toolhead 2's cable, then turn it on.
+code	0522-0004-0008	fatal	Toolhead 3 dropped out	The printer shut down to be safe.	Turn the printer off, check toolhead 3's cable, then turn it on.
+code	0522-0005-0008	fatal	Toolhead 4 dropped out	The printer shut down to be safe.	Turn the printer off, check toolhead 4's cable, then turn it on.
+code	0522-0100-0008	fatal	No toolhead answers	The printer lost all four toolheads at once.	Turn the printer off, check the toolhead cables, then turn it on. If it comes back, contact Snapmaker support.
+code	0522-0000-0016	fatal	The host board answered too late	The printer shut down to be safe.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0001-0016	fatal	The mainboard answered too late	The printer shut down to be safe.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-0002-0016	fatal	Toolhead 1 answered too late	The printer shut down to be safe.	Turn the printer off, check toolhead 1's cable, then turn it on.
+code	0522-0003-0016	fatal	Toolhead 2 answered too late	The printer shut down to be safe.	Turn the printer off, check toolhead 2's cable, then turn it on.
+code	0522-0004-0016	fatal	Toolhead 3 answered too late	The printer shut down to be safe.	Turn the printer off, check toolhead 3's cable, then turn it on.
+code	0522-0005-0016	fatal	Toolhead 4 answered too late	The printer shut down to be safe.	Turn the printer off, check toolhead 4's cable, then turn it on.
+code	0522-0100-0016	fatal	No toolhead answers	The printer lost all four toolheads at once.	Turn the printer off, check the toolhead cables, then turn it on. If it comes back, contact Snapmaker support.
+code	0522-*-0009	warning	The vibration sensor doesn't work properly		Turn the printer off and on. If it comes back, contact Snapmaker support.
+code	0522-*-0010	warning	The vibration sensor doesn't answer		Turn the printer off and on. If it comes back, contact Snapmaker support.
+code	0522-*-0011	fatal	A motor driver reports a fault		Turn the printer off, let it cool, then turn it on. If it comes back, contact Snapmaker support.
+code	0522-0000-0012	serious	The X axis has to home first		Home the printer, then move it.
+code	0522-0000-0013	serious	The print tried to move X outside the printer's limits		Slice the model again for the U1.
+code	0528-0000-0002	serious	The X axis didn't home		Check that nothing blocks the X axis and the nozzle is clean, then home again.
+code	0528-0000-0003	serious	The X axis didn't home		Check that nothing blocks the X axis and the nozzle is clean, then home again.
+code	0528-0000-0004	serious	The X axis didn't home		Check that nothing blocks the X axis and the nozzle is clean, then home again.
+code	0530-0000-0008	serious	The X calibration didn't work		Check that nothing blocks the X axis and the nozzle is clean, then try again.
+code	0522-0001-0012	serious	The Y axis has to home first		Home the printer, then move it.
+code	0522-0001-0013	serious	The print tried to move Y outside the printer's limits		Slice the model again for the U1.
+code	0528-0001-0002	serious	The Y axis didn't home		Check that nothing blocks the Y axis and the nozzle is clean, then home again.
+code	0528-0001-0003	serious	The Y axis didn't home		Check that nothing blocks the Y axis and the nozzle is clean, then home again.
+code	0528-0001-0004	serious	The Y axis didn't home		Check that nothing blocks the Y axis and the nozzle is clean, then home again.
+code	0530-0001-0008	serious	The Y calibration didn't work		Check that nothing blocks the Y axis and the nozzle is clean, then try again.
+code	0522-0002-0012	serious	The Z axis has to home first		Home the printer, then move it.
+code	0522-0002-0013	serious	The print tried to move Z outside the printer's limits		Slice the model again for the U1.
+code	0528-0002-0002	serious	The Z axis didn't home		Check that nothing blocks the Z axis and the nozzle is clean, then home again.
+code	0528-0002-0003	serious	The Z axis didn't home		Check that nothing blocks the Z axis and the nozzle is clean, then home again.
+code	0528-0002-0004	serious	The Z axis didn't home		Check that nothing blocks the Z axis and the nozzle is clean, then home again.
+code	0530-0002-0008	serious	The Z calibration didn't work		Check that nothing blocks the Z axis and the nozzle is clean, then try again.
+code	0528-*-0002	serious	The printer didn't home		Check that nothing blocks the axes and the nozzle is clean, then home again.
+code	0528-*-0003	serious	The printer didn't home		Check that nothing blocks the axes and the nozzle is clean, then home again.
+code	0528-*-0004	serious	The printer didn't home		Check that nothing blocks the axes and the nozzle is clean, then home again.
+code	0530-*-0008	serious	The calibration didn't work		Check that nothing blocks the axes and the nozzle is clean, then try again.
+code	0522-*-0014	fatal	A temperature sensor reads outside its limits	The printer shut down to be safe.	Restart the printer. If it comes back, contact Snapmaker support.
+code	0522-*-0015	fatal	A heater isn't heating as it should	The printer shut down to be safe.	Contact Snapmaker support if it comes back after a restart.
+code	0522-*-0017	fatal	The printer noticed its power dropping	It shut down to protect the print.	Check the power cord and outlet, then restart the printer.
+code	0522-*-0018	fatal	The printer was emergency stopped	The emergency stop was pressed on a web page, an app or the screen.	Make sure the printer is safe, then restart it.
+code	0522-*-0019	fatal	The printer was emergency stopped	An emergency stop command (M112) was sent.	Make sure the printer is safe, then restart it.
+code	0522-*-0020	warning	The motor calibration couldn't start		Restart the printer, then run the calibration again.
+code	0522-*-0021	warning	The motor calibration didn't finish		Restart the printer, then run the calibration again.
+code	0523-*-0000	serious	Toolhead {n} is out of filament		Load filament, then resume the print.
+code	0523-*-0001	serious	Toolhead {n}'s nozzle is too cold to push filament	It has to be above 170 °C.	Heat the nozzle, then try again.
+code	0523-*-0002	fatal	Toolhead {n}'s temperature sensor reads wrong		Turn the printer off and check toolhead {n}'s temperature sensor connection.
+code	0523-*-0003	fatal	Toolhead {n} isn't heating as it should		Turn the printer off and check toolhead {n}'s heater and temperature sensor connections.
+code	0523-*-0004	serious	The print asked toolhead {n} for too long a filament move		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0523-*-0005	serious	The print asked toolhead {n} for too much filament at once		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0523-*-0006	serious	The print uses a toolhead this printer doesn't have		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0523-*-0007	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0008	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0009	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0010	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0011	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0012	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0013	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0014	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0015	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0016	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0017	serious	The printer couldn't swap to toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0018	serious	A toolhead swap went wrong		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0020	serious	A toolhead swap went wrong		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0023	serious	A toolhead swap went wrong		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0035	serious	A toolhead swap went wrong		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0019	serious	Toolhead {n} didn't park		Check that nothing is in its dock, then resume.
+code	0523-*-0021	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0022	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0024	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0025	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0026	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0027	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0028	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0029	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0030	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0031	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0032	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0033	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0034	serious	The printer couldn't pick up toolhead {n}		Check that every toolhead sits straight in its dock, put any loose one back, then resume.
+code	0523-*-0036	serious	The print asked toolhead {n} for a temperature it can't reach		Choose the right filament, then slice again.
+code	0523-*-0037	warning	The toolheads are due for maintenance	They have been swapped often enough to need it.	Clean the gold contact pins on both sides and grease the steel balls and pins.
+code	0523-*-0038	serious	Toolhead {n}'s filament is tangled or stuck	It may be broken in the tube, tangled on the spool, or the nozzle may be clogged.	Clear it, then resume the print.
+code	0523-*-0039	serious	Toolhead {n} has no filament set	The printer does not know which filament is loaded.	Set it on the filament page, then resume the print.
+code	0523-*-0040	serious	Toolhead {n} came off		Put it back in its dock by hand, then resume.
+code	0523-*-0043	serious	Toolhead {n} came off		Put it back in its dock by hand, then resume.
+code	0523-*-0046	serious	Toolhead {n} came off		Put it back in its dock by hand, then resume.
+code	0523-*-0041	serious	Toolhead {n} isn't sitting right		Put it back in its dock by hand, then resume.
+code	0523-*-0044	serious	Toolhead {n} isn't sitting right		Put it back in its dock by hand, then resume.
+code	0523-*-0047	serious	Toolhead {n} isn't sitting right		Put it back in its dock by hand, then resume.
+code	0523-*-0042	serious	Toolhead {n} didn't go back to its dock	Something may be in the way.	Clear the dock and the print area, then resume.
+code	0523-*-0045	serious	Toolhead {n}'s contacts don't connect		Clean the gold contact pins on the toolhead and the carriage with a lint-free cloth, then resume.
+code	0523-*-0048	warning	A toolhead's contacts dropped out during the print		Clean the gold contact pins when the print is done.
+code	0523-*-9000	serious	Toolhead {n}'s flow calibration didn't work		Check that filament comes out freely, then try again.
+code	0523-*-9001	warning	Toolhead {n}'s filament can't be flow calibrated		Choose another filament type or print without the calibration.
+code	0524-*-0000	warning	The time-lapse couldn't start		Check the camera, then try again.
+code	0525-*-0000	serious	Feeder {n} has a problem		Unload and load the filament again. If it comes back, contact Snapmaker support.
+code	0525-*-0001	serious	Feeder {n} has a problem		Unload and load the filament again. If it comes back, contact Snapmaker support.
+code	0525-*-0010	serious	Feeder {n} has a problem		Unload and load the filament again. If it comes back, contact Snapmaker support.
+code	0525-*-0030	serious	Feeder {n} has a problem		Unload and load the filament again. If it comes back, contact Snapmaker support.
+code	0525-*-0050	serious	Feeder {n} has a problem		Unload and load the filament again. If it comes back, contact Snapmaker support.
+code	0525-*-0011	serious	Feeder {n}'s motor isn't turning at the right speed		Check that the feeder cable is plugged in.
+code	0525-*-0031	serious	Feeder {n}'s motor isn't turning at the right speed		Check that the feeder cable is plugged in.
+code	0525-*-0002	serious	Feeder {n}'s filament isn't moving	It may be tangled, or the path may be blocked.	Clear it and load the filament again, then resume.
+code	0525-*-0012	serious	Feeder {n}'s filament isn't moving	It may be tangled, or the path may be blocked.	Clear it and load the filament again, then resume.
+code	0525-*-0032	serious	Feeder {n}'s filament isn't moving	It may be tangled, or the path may be blocked.	Clear it and load the filament again, then resume.
+code	0525-*-0003	serious	There is no filament in feeder {n}		Insert filament.
+code	0525-*-0013	serious	There is no filament in feeder {n}		Insert filament.
+code	0525-*-0033	serious	There is no filament in feeder {n}		Insert filament.
+code	0525-*-0004	serious	Toolhead {n}'s filament is stuck at the drive gear		Clean the gear, then try again.
+code	0525-*-0005	serious	Feeder {n} took too long to load filament	It may be tangled, or the tube may be loose or blocked.	Clear the path and load the filament again, then resume.
+code	0525-*-0006	serious	Feeder {n} took too long to load filament	It may be tangled, or the tube may be loose or blocked.	Clear the path and load the filament again, then resume.
+code	0525-*-0014	serious	Feeder {n} took too long to load filament	It may be tangled, or the tube may be loose or blocked.	Clear the path and load the filament again, then resume.
+code	0525-*-0034	serious	Feeder {n} took too long to load filament	It may be tangled, or the tube may be loose or blocked.	Clear the path and load the filament again, then resume.
+code	0525-*-0008	warning	There is old filament left in toolhead {n}		Unload it first, then load the new filament.
+code	0525-*-0015	warning	There is old filament left in toolhead {n}		Unload it first, then load the new filament.
+code	0525-*-0035	serious	Feeder {n} pushed too much filament without reaching the toolhead	The tube may have come off.	Reconnect the tube, then resume.
+code	0525-*-0051	serious	Feeder {n}'s filament won't come out of the nozzle	It may be tangled, stuck in the gears, or the nozzle may be clogged.	Clear it, then try again.
+code	0525-*-0070	serious	Feeder {n} couldn't unload its filament		Heat the nozzle and pull the filament out gently, then try again.
+code	0525-*-0090	warning	Loading feeder {n} by hand didn't work		Try again. If it comes back, contact Snapmaker support.
+code	0526-*-0000	fatal	The heated bed is too hot	The printer shut down to be safe.	Turn it off and contact Snapmaker support.
+code	0526-*-0001	fatal	The heated bed isn't heating as it should		Restart the printer. If it comes back, contact Snapmaker support.
+code	0526-*-0002	serious	The print asked for a bed temperature the printer can't reach		Choose the right filament, then slice again.
+code	0527-*-0000	fatal	The chamber is too hot		Open the door and let it cool. If it comes back, check the chamber sensor.
+code	0528-*-0000	serious	The printer has to home X and Y first		Home the printer, then try again.
+code	0528-*-0010	serious	The printer has to home X and Y first		Home the printer, then try again.
+code	0528-*-0001	serious	The printer can't home with this toolhead		Check that the toolhead sits right, restart the printer and home again.
+code	0528-*-0005	serious	An axis didn't move freely while homing		Check that nothing blocks the axes, then home again.
+code	0528-*-0006	serious	X and Y didn't home accurately		Check that the belts are tight and nothing is in the corners, then home again.
+code	0528-*-0011	serious	X and Y didn't home accurately		Check that the belts are tight and nothing is in the corners, then home again.
+code	0528-*-0012	serious	X and Y didn't home accurately		Check that the belts are tight and nothing is in the corners, then home again.
+code	0528-*-0007	fatal	The printer can't home because it shut down		Look for the first error, then restart the printer.
+code	0528-*-0008	fatal	The printer can't level because it shut down		Look for the first error, then restart the printer.
+code	0528-*-0009	serious	The probe was already triggered before it moved		Clean the nozzle and the bed, then try again.
+code	0528-*-0013	serious	Toolhead {n} came off while homing		Put it back in its dock by hand, then resume.
+code	0528-*-0014	serious	Toolhead {n} isn't sitting right		Put it back in its dock by hand, then resume.
+code	0529-*-0000	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0001	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0002	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0003	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0004	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0005	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0006	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0007	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0008	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0009	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0010	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0011	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0012	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0013	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0014	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0529-*-0015	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0530-*-0000	serious	Toolhead {n}'s calibration sensor doesn't answer		Check that the calibration sensor is plugged in.
+code	0530-*-0001	serious	Toolhead {n}'s calibration sensor reads outside its limits		Clean the nozzle and try again. If it comes back, contact Snapmaker support.
+code	0530-*-0002	serious	The printer has to home before it calibrates		Home the printer, then try again.
+code	0530-*-0003	serious	The calibration can't run		Restart the printer. If it comes back, contact Snapmaker support.
+code	0530-*-0006	serious	The calibration can't run		Restart the printer. If it comes back, contact Snapmaker support.
+code	0530-*-0007	serious	The calibration can't run		Restart the printer. If it comes back, contact Snapmaker support.
+code	0530-*-0009	serious	The calibration can't run		Restart the printer. If it comes back, contact Snapmaker support.
+code	0530-*-0012	serious	The calibration can't run		Restart the printer. If it comes back, contact Snapmaker support.
+code	0530-*-0004	serious	The calibration couldn't tell where the toolhead is		Put every toolhead back in its dock, then try again.
+code	0530-*-0005	serious	A different toolhead is mounted than the printer expected		Check that each toolhead is in the dock with its own number, then try again.
+code	0530-*-0010	serious	The build plate is missing		Put the build plate on, then try again.
+code	0530-*-0011	serious	The build plate is still on		Take it off, then run the calibration again.
+code	0530-*-0013	serious	No toolhead is mounted		Attach any toolhead, then try again.
+code	0530-*-0014	serious	Toolhead {n} came off		Put it back in its dock by hand, then try again.
+code	0530-*-0016	serious	Toolhead {n} isn't sitting right		Put it back in its dock by hand, then try again.
+code	0530-*-0015	serious	Toolhead {n}'s contacts don't connect		Clean the gold contact pins on the toolhead and the carriage with a lint-free cloth, then try again.
+code	0530-*-0017	serious	The build plate isn't in the right place		Set it against the stops, then try again.
+code	0530-*-0019	warning	The parking calibration can't start yet	The parking position is not set.	Run the full calibration first.
+code	0530-*-0020	warning	Every toolhead has to be parked first		Park the toolheads, then try again.
+code	0530-*-0023	warning	The new parking position is too far from the old one		Check the toolhead and dock, then calibrate again.
+code	0530-*-0024	serious	The homing calibration didn't work		Check that the belts are tight and X and Y move freely, then try again.
+code	0530-*-0025	serious	The homing calibration didn't work		Check that the belts are tight and X and Y move freely, then try again.
+code	0530-*-0026	serious	The homing calibration didn't work		Check that the belts are tight and X and Y move freely, then try again.
+code	0530-*-0027	serious	The homing calibration didn't work		Check that the belts are tight and X and Y move freely, then try again.
+code	0530-*-0028	serious	The homing calibration didn't work		Check that the belts are tight and X and Y move freely, then try again.
+code	0530-*-0029	warning	The bed needs leveling		Run the bed leveling.
+code	0531-*-0000	warning	The printer can't list its files		Restart the printer.
+code	0531-*-0001	warning	The printer is busy, so its files can't be changed		Try again when it is idle.
+code	0531-*-0002	serious	The print file has a command the printer can't use		Slice the model again with Snapmaker Orca or the U1 profile.
+code	0531-*-0003	warning	The print file can't be reset while it prints		
+code	0531-*-0004	serious	The printer can't open the print file	It may have been deleted, renamed or only partly sent.	Send the file again.
+code	0531-*-0005	serious	The print couldn't continue after the power went out		Start the print again.
+code	0531-*-0006	warning	The saved power-loss point can't be deleted during a print		
+code	0531-*-0010	serious	The printer can't read the print file		Send the file again.
+code	0531-*-0015	warning	Print settings can't be changed while it prints		
+code	0531-*-0016	warning	Print settings can't be changed while it prints		
+code	0531-*-0021	serious	The print can't start while filament is loading		Wait for the loading to finish, then start it again.
+code	0531-*-0026	warning	The print can't resume because it isn't paused		
+code	0531-*-0027	warning	The print can't pause because nothing is printing		
+code	0531-*-0028	serious	The printer can't use this file name	Some characters, such as #, are not allowed.	Rename the file and send it again.
+code	0532-*-0000	serious	The camera noticed a print problem		Look at the print, then resume or stop it.
+code	0532-*-0001	serious	The build plate isn't clear	The camera saw something on it.	Clear the plate, then resume.
+code	0532-*-0002	serious	The camera saw spaghetti	The print may have come loose from the plate.	Look at the print, then resume or stop it.
+code	0532-*-0004	serious	The nozzle is dirty	The camera saw filament stuck to it.	Clean the nozzle, then resume.
+code	0532-*-0005	serious	Filament is building up around the toolhead	The camera saw a blob.	Clear it before it hardens, then resume or stop the print.
+code	0533-*-0000	serious	The air purifier's fan isn't turning		Check that nothing blocks it and its cable is plugged in.
+code	0533-*-0001	serious	The chamber is too hot	The purifier could not cool it.	Open the door or the top cover.

@@ -67,7 +67,7 @@
   }
   // Commands a printer's connection supports (PrusaLink has no home or temperatures); none listed means all.
   const allows = (p, c) => !p.commands || p.commands.includes(c);
-  // Printer codes hidden as nuisances: never shown as errors (also hidden from the phone app).
+  // Printer errors hidden as nuisances: never shown as errors (also hidden from the phone app).
   let hiddenCodes = $state([]);
   async function loadHidden() { try { hiddenCodes = (await api.get('/api/farm/hidden-errors')).hidden; } catch { hiddenCodes = []; } }
   async function hideCode(p, everywhere) {
@@ -75,7 +75,7 @@
       everywhere ? 'Hidden on every printer' : `Hidden on ${p.name}`);
     load();
   }
-  async function unhideCode(c) { await attempt(() => api.del(`/api/farm/hidden-errors/${c.code}`), 'Shown again'); load(); }
+  async function unhideCode(c) { await attempt(() => api.del(`/api/farm/hidden-errors/${encodeURIComponent(c.code)}`), 'Shown again'); load(); }
   let sel = $state(null);         // printer name with its control panel open
   let heat = $state('PLA');
   const farmName = $derived(d?.farm_label || 'the farm');
@@ -193,7 +193,7 @@
   {#if session.me?.no_printers}<div class="ah-banner" role="status">{NO_PRINTERS}</div>{/if}
   <div class="flex flex-wrap gap-2">
     {#each d.printers as p}
-      <button class="chip {p.out_of_service ? 'bad' : p.busy ? 'live' : !p.online ? '' : p.ready ? 'ok' : 'warn'} {sel === p.name ? 'ring-2' : ''}" title={p.state}
+      <button class="chip {p.out_of_service ? 'bad' : p.busy ? 'live' : !p.online ? '' : p.ready ? 'ok' : 'warn'} {sel === p.name ? 'ring-2' : ''}" title={p.error ? p.error_message : p.state}
               onclick={() => (sel = sel === p.name ? null : p.name)}>
         {p.name}: {!p.online ? 'offline' : p.error ? 'error' : p.busy ? `printing${p.progress != null ? ` ${Math.round(p.progress)}%` : ''}` : p.ready ? 'Ready' : 'needs plate cleared'}{p.out_of_service ? ', out of service' : ''}{#if p.mx_due?.length}<span title="Maintenance due: {p.mx_due.map((m) => m.message).join('; ')}"><Glyph name="wrench" size={13} label="Maintenance due" /></span>{/if}
       </button>
@@ -210,6 +210,7 @@
           <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="printer" /></div>
             <div style="flex:1;min-width:0"><div class="ah-card-title">{p.name}</div><div class="ah-muted">{p.model || ''}</div></div>
             <span class="chip {st[0]}">{st[1]}</span></div>
+          {#if p.error}<div class="text-sm" style="color:var(--ah-chip-bad-text)">{p.error}</div>{/if}
           <div class="flex items-center gap-[10px] ah-muted"><span class="truncate">{p.busy ? p.job || 'Printing' : p.ready ? 'Ready for the next job' : !p.online ? 'Not reachable' : 'Waiting for the plate to be cleared'}</span>
             <span class="ah-num" style="margin-left:auto">{p.busy && p.progress != null ? `${Math.round(p.progress)}%` : ''}</span></div>
           <div class="ah-progress{st[0] === 'warn' ? ' ah-progress--attention' : ''}"><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
@@ -235,8 +236,8 @@
     </div>
   {/if}
   {#if hiddenCodes.length}
-    <details class="mb-4 text-sm"><summary class="muted cursor-pointer">{hiddenCodes.length} printer code{hiddenCodes.length === 1 ? '' : 's'} hidden as nuisances</summary>
-      <ul class="mt-2 space-y-1">{#each hiddenCodes as c (c.code)}<li class="flex items-center gap-2"><span class="font-mono text-xs">{c.code}</span><span class="flex-1">{c.message || 'no description'} <span class="muted">({c.printer || 'every printer'}, by {c.by})</span></span>{#if can('farm_control')}<button class="btn sm" onclick={() => unhideCode(c)}>Show again</button>{/if}</li>{/each}</ul>
+    <details class="mb-4 text-sm"><summary class="muted cursor-pointer">{hiddenCodes.length} printer error{hiddenCodes.length === 1 ? '' : 's'} hidden as nuisances</summary>
+      <ul class="mt-2 space-y-1">{#each hiddenCodes as c (c.code)}<li class="flex items-center gap-2"><span class="flex-1">{c.message || 'Unknown error'} <span class="muted">({c.printer || 'every printer'}, by {c.by}{/\d/.test(c.code) ? `, code ${c.code}` : ''})</span></span>{#if can('farm_control')}<button class="btn sm" onclick={() => unhideCode(c)}>Show again</button>{/if}</li>{/each}</ul>
     </details>
   {/if}
   {#each d.printers.filter((x) => x.name === sel) as p (p.name)}
@@ -256,9 +257,14 @@
         </div>
       {/if}
       {#if p.error}
-        <div class="text-sm text-red-600">Printer error: {p.error_message || p.error} <span class="muted font-mono text-xs">({p.error})</span></div>
-        {#if can('farm_control')}<div class="flex gap-2"><button class="btn sm" onclick={() => hideCode(p, false)}>Hide this code on {p.name}</button><button class="btn sm" onclick={() => hideCode(p, true)}>Hide on every printer</button></div>{/if}
+        <div class="text-sm flex flex-col gap-1" role="alert">
+          <b class="text-red-600">{p.error}</b>
+          {#if p.error_detail || p.error_action}<span>{[p.error_detail, p.error_action].filter(Boolean).join(' ')}</span>{/if}
+          {#if p.error_code}<span class="muted text-xs">Code {p.error_code}</span>{/if}
+        </div>
+        {#if can('farm_control')}<div class="flex gap-2"><button class="btn sm" onclick={() => hideCode(p, false)}>Hide this error on {p.name}</button><button class="btn sm" onclick={() => hideCode(p, true)}>Hide on every printer</button></div>{/if}
       {/if}
+      {#each (p.alerts || []).filter((a) => a.title !== p.error) as a}<div class="text-sm"><span class="chip {a.severity === 'warning' ? 'warn' : 'bad'}">Also</span> {a.message}{#if a.code} <span class="muted text-xs">Code {a.code}</span>{/if}</div>{/each}
       {#each p.mx_due || [] as m}<div class="text-sm flex items-center gap-2" style="color:var(--ah-chip-warn-text)"><Glyph name="wrench" size={14} />Maintenance due: {m.message} It is on the Maintenance tab.</div>{/each}
       {#if !p.error && p.last_result}<div class="text-xs muted">Last job {p.last_result}; the alarm has been cleared.</div>{/if}
       {#if p.out_of_service}<div class="text-sm text-amber-600">Out of service{p.out_of_service_reason ? `: ${p.out_of_service_reason}` : ''}. It gets no new jobs.</div>{/if}

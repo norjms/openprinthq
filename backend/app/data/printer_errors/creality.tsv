@@ -1,0 +1,39 @@
+match	code	severity	title	detail	action
+code	KEY3	warning	The printer is still starting	Its software is connecting to the control board.	Wait a moment. If it stays like this, restart the printer.
+code	KEY4	fatal	Homing stopped because the printer shut down		Look for the first error, then restart the printer.
+code	KEY5	fatal	Probing stopped because the printer shut down		Look for the first error, then restart the printer.
+code	KEY6	serious	The probe was already triggered before it moved	It touched something, or it is stuck.	Clean the nozzle and the bed, then try again.
+code	KEY16	warning	The print can't resume because it isn't paused		
+code	KEY28	fatal	A temperature sensor reads outside its limits		Check the temperature sensor's wiring, then restart the printer.
+code	KEY56	warning	The vibration sensor measured nothing		Check that the sensor is plugged in, then run the calibration again.
+code	KEY60	fatal	The printer's software hit an internal error		Restart the printer. If it comes back, send the file again.
+code	KEY65	warning	The vibration sensor doesn't answer	It is usually a loose cable or a faulty sensor.	Check that the sensor is plugged in, then run the calibration again.
+code	KEY70	fatal	The printer was emergency stopped	An emergency stop command (M112) was sent.	Make sure the printer is safe, then restart it.
+code	KEY73	serious	The print file has a broken acceleration command		Slice the model again and send the new file.
+code	KEY96	serious	The printer has to home first		Home the printer, then try again.
+code	KEY111	serious	The nozzle is too cold to push filament		Heat the nozzle, then try again.
+code	KEY112	serious	The print asked for too much filament at once	The printer stopped a move that would push far more filament than normal.	Slice the model again with the right nozzle and filament size.
+code	KEY118	warning	The vibration sensor doesn't answer		Check that the sensor is plugged in, then run the calibration again.
+code	KEY119	warning	The vibration sensor doesn't answer	It is usually a loose cable or a faulty sensor.	Check that the sensor is plugged in, then run the calibration again.
+code	KEY121	serious	The printer can't open the print file	It may have been deleted, renamed or only partly uploaded.	Send the file again.
+code	KEY164	serious	A macro on the printer has a mistake in it		Correct the macro in the printer's configuration.
+code	KEY165	serious	A macro on the printer stopped with an error		Correct the macro in the printer's configuration.
+code	KEY170	fatal	The printer has shut down		Read the reason on the printer's screen, then restart it.
+code	KEY211	warning	The print is already paused		
+code	KEY232	warning	The vibration sensor measured nothing		Check that the sensor is plugged in, then run the calibration again.
+code	KEY283	warning	The printer isn't ready yet		Wait a moment, then try again.
+code	KEY294	fatal	The control board didn't answer in time		Restart the printer. If it comes back, check the board's cables.
+code	KEY295	fatal	The control board couldn't be restarted		Turn the printer off and on.
+code	KEY296	fatal	The control board's settings don't match the printer's		Restart the printer.
+code	KEY298	fatal	The control board has shut down		Restart the printer.
+code	KEY299	fatal	The control board couldn't be set up		Turn the printer off and on.
+code	KEY300	fatal	The control board reported an error while starting		Turn the printer off and on.
+code	KEY301	fatal	The control board couldn't be restarted		Turn the printer off and on.
+code	KEY339	serious	The print asked for a temperature this printer can't reach		Choose a lower temperature or the right filament, then slice again.
+code	KEY340	serious	The print asked for a temperature this printer can't reach		Choose a lower temperature or the right filament, then slice again.
+code	KEY513	serious	The print file has a broken command		Slice the model again and send the new file.
+code	KEY514	serious	The print file has a broken command		Slice the model again and send the new file.
+code	KEY570	fatal	A motor driver doesn't answer		Turn the printer off and on. If it comes back, check the motor's cable.
+code	KEY571	serious	The print file can't be read	It has characters the printer doesn't understand.	Rename the file, slice again and send it.
+code	KEY572	serious	The print file can't be read	It has characters the printer doesn't understand.	Rename the file, slice again and send it.
+code	KEY581	serious	Homing didn't finish		Check that nothing blocks the axes, then home again.

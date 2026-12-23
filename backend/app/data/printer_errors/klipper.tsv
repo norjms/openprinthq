@@ -1,0 +1,61 @@
+match	code	severity	title	detail	action
+text	heater * not heating at expected rate	fatal	The {1} heater isn't heating as it should	Klipper shut the printer down because the temperature didn't rise or hold as expected.	Check the heater and its temperature sensor for loose wires, then restart the firmware.
+text	mcu '*' shutdown: timer too close	fatal	The printer's computer couldn't keep up	The board "{1}" got its next command too late, so Klipper stopped to be safe. It usually means the host computer was overloaded.	Check for other heavy programs, a failing SD card or low voltage on the host, then restart the firmware.
+text	timer too close	fatal	The printer's computer couldn't keep up	A command reached the control board too late, so Klipper stopped to be safe. It usually means the host computer was overloaded.	Check for other heavy programs, a failing SD card or low voltage on the host, then restart the firmware.
+text	missed scheduling of next	fatal	The connection to the control board dropped out	Commands arrived late or were lost between the host computer and the board.	Check the USB or CAN cable and its connectors, then restart the firmware.
+text	adc out of range	fatal	A temperature sensor reads outside its limits	A heater is hotter or colder than its limits allow, or its sensor is unplugged or shorted.	Check the temperature sensor's wiring, then restart the firmware.
+text	adc temperature * in *	fatal	A temperature sensor reads outside its limits	{2} reports a temperature outside its limits.	Check the temperature sensor's wiring, then restart the firmware.
+text	rescheduled timer in the past	fatal	The control board couldn't step fast enough	The printer was asked to move faster than its board can drive the motors.	Lower the speed or the microstepping, then restart the firmware.
+text	stepper too far in past	fatal	The control board couldn't step fast enough	The printer was asked to move faster than its board can drive the motors.	Lower the speed or the microstepping, then restart the firmware.
+text	command request	fatal	The printer was emergency stopped	An emergency stop was sent, or Klipper stopped itself after an internal error.	Make sure the printer is safe, then restart the firmware.
+text	shutdown due to m112 command	fatal	The printer was emergency stopped	An emergency stop command (M112) was sent.	Make sure the printer is safe, then restart the firmware.
+text	shutdown due to webhooks request	fatal	The printer was emergency stopped	The emergency stop was pressed on a web page, an app or the printer's screen.	Make sure the printer is safe, then restart the firmware.
+text	shutdown due to kill button	fatal	The printer was emergency stopped	Its stop button was pressed.	Make sure the printer is safe, then restart the firmware.
+text	lost communication with mcu '*'	fatal	The printer lost contact with its control board "{1}"	The cable came loose, or the board lost power or reset.	Check the board's cable and power, then restart the firmware.
+text	unable to connect	fatal	The printer can't connect to its control board	Klipper is running but its board doesn't answer.	Check the board's cable and power, then restart the firmware.
+text	mcu protocol error	fatal	The control board's firmware doesn't match Klipper	The board runs an older or different version from the host.	Update the firmware on the board, then restart.
+text	protocol error	fatal	The control board's firmware doesn't match Klipper	The board runs an older or different version from the host.	Update the firmware on the board, then restart.
+text	tmc '*' reports error: * ot=1	fatal	The {1} motor driver overheated	The driver switched itself off because it got too hot.	Let it cool, check the electronics fan and the motor current, then restart the firmware.
+text	tmc '*' reports error: *otpw=1	serious	The {1} motor driver is getting too hot	It hasn't switched off yet, but it is close to its limit.	Check the electronics fan and the motor current.
+text	tmc '*' reports error: *s2g	fatal	The {1} motor or its wiring has a short	The motor driver found a short circuit and stopped.	Turn the printer off and check the motor's cable and connector.
+text	tmc '*' reports error: *uv_cp=1	fatal	The {1} motor driver's supply voltage is too low	The driver stopped because its voltage dropped.	Check the power supply and the wiring, then restart the firmware.
+text	tmc '*' reports error	fatal	The {1} motor driver reports a fault	The driver stopped the motor to protect it.	Check the motor's cable and the electronics cooling, then restart the firmware.
+text	unable to read tmc uart '*'	fatal	The {1} motor driver doesn't answer	Klipper can't talk to the driver.	Check that the printer's main power is on and the driver is seated, then restart the firmware.
+text	unable to write tmc spi '*'	fatal	The {1} motor driver doesn't answer	Klipper can't talk to the driver.	Check that the printer's main power is on and the driver is seated, then restart the firmware.
+text	unable to write tmc uart '*'	fatal	The {1} motor driver doesn't answer	Klipper can't talk to the driver.	Check that the printer's main power is on and the driver is seated, then restart the firmware.
+text	no trigger on * after full movement	serious	The {1} endstop never triggered	The printer moved the whole way and the switch or probe didn't respond.	Check that the switch or probe works and nothing blocks the axis.
+text	endstop * still triggered after retract	serious	The {1} endstop is stuck on	It still reads pressed after the axis backed off.	Check the switch or probe and its wiring.
+text	probe triggered prior to movement	serious	The probe was already triggered before it moved	It touched something, or it is stuck.	Clean the nozzle and the probe, and check the probe moves freely.
+text	probe samples exceed samples_tolerance	serious	The bed probe gives uneven readings	Its measurements of the same spot differ too much.	Clean the nozzle and the bed, and check that the probe and the toolhead aren't loose.
+text	probe samples exceed tolerance	serious	The bed probe gives uneven readings	Its measurements of the same spot differ too much.	Clean the nozzle and the bed, and check that the probe and the toolhead aren't loose.
+text	bltouch failed to deploy	serious	The bed probe's pin didn't come down		Check that the pin moves freely and isn't bent.
+text	bltouch failed to raise	serious	The bed probe's pin didn't go back up		Check that the pin moves freely and isn't bent.
+text	failed to verify bltouch probe is raised	serious	The bed probe's pin didn't go back up		Check that the pin moves freely and isn't bent.
+text	must home axis first	serious	The printer has to home first	A move was asked for before the printer knew where its axes are.	Home the printer, then try again.
+text	must home before probe	serious	The printer has to home first	The probe can't run until the printer knows where its axes are.	Home the printer, then try again.
+text	must home x and y axes first	serious	The printer has to home X and Y first		Home the printer, then try again.
+text	move out of range	serious	The print tried to move outside the printer's limits	The file was sliced for a different or larger printer, or it is placed off the bed.	Slice the model again for this printer.
+text	homing failed due to printer shutdown	fatal	Homing stopped because the printer shut down		Look for the first error, then restart the firmware.
+text	probing failed due to printer shutdown	fatal	Probing stopped because the printer shut down		Look for the first error, then restart the firmware.
+text	communication timeout during homing	fatal	The printer lost contact with a board while homing		Check the board's cable, then restart the firmware and home again.
+text	extrude below minimum temp	serious	The nozzle is too cold to push filament	Klipper blocks extrusion until the nozzle is hot enough.	Heat the nozzle, then try again.
+text	move exceeds maximum extrusion	serious	The print asked for too much filament at once	Klipper stopped a move that would push far more filament than normal.	Slice the model again with the right nozzle and filament size.
+text	extrude only move too long	serious	The print asked for too long a filament move	A load, unload or retract was longer than this printer allows.	Slice the model again with this printer's own profile.
+text	* requested temperature * out of range *	serious	The print asked for a temperature this printer can't reach	{1} was asked for {2}, and its range is {3}.	Choose a lower temperature or the right filament, then slice again.
+text	unknown command*"*"	warning	The print used a command this printer doesn't know	The command was {2}.	Slice the model again with this printer's own profile.
+text	malformed command '*'	serious	The print file has a broken command	The command was {1}.	Slice the model again and send the new file.
+text	unable to parse move '*'	serious	The print file has a broken command	The move was {1}.	Slice the model again and send the new file.
+text	unable to open file	serious	The printer can't open the print file	It may have been deleted, renamed or only partly uploaded.	Send the file again.
+text	retries aborting: * is increasing	serious	Leveling the gantry or bed keeps getting worse	Each try was further off than the one before.	Check that the belts and Z motors are connected in the right order.
+text	too many retries	serious	Leveling the gantry or bed didn't settle	It ran out of tries before it was level enough.	Check for loose belts, screws or a dirty nozzle, then try again.
+text	error loading template '*'	serious	A macro on the printer has a mistake in it	The macro is {1}.	Correct the macro in the printer's configuration.
+text	error evaluating '*'	serious	A macro on the printer stopped with an error	The macro is {1}.	Correct the macro in the printer's configuration.
+text	section '*' is not a valid config section	fatal	The printer's configuration has a section Klipper doesn't know	The section is {1}.	Correct or remove it in printer.cfg, then restart.
+text	option '*' is not valid in section '*'	fatal	The printer's configuration has an option Klipper doesn't know	The option is {1} in {2}.	Correct or remove it in printer.cfg, then restart.
+text	option '*' in section '*' must be specified	fatal	The printer's configuration is missing a setting	{2} needs the option {1}.	Add it to printer.cfg, then restart.
+text	unable to parse option '*' in section '*'	fatal	The printer's configuration has a value Klipper can't read	The option is {1} in {2}.	Correct it in printer.cfg, then restart.
+text	unable to open config file	fatal	Klipper can't open the printer's configuration		Check that printer.cfg exists and can be read, then restart.
+text	filament runout	serious	The printer is out of filament		Load filament, then resume the print.
+text	printer is not ready	warning	The printer is still starting	Klipper is connecting to its control board.	Wait a moment. If it stays like this, restart the firmware.
+text	klipper reports shutdown	fatal	The printer has shut down	Klipper stopped the printer to be safe, so it takes no commands.	Read the reason on the printer's own page, fix it, then restart the firmware.
+text	klipper reports disconnected	fatal	The printer's software lost its connection	Klipper stopped or is restarting.	Wait a moment. If it stays like this, restart Klipper or the printer.
