@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Security: a specially made address could read files of the hub's own container without signing in, its settings
+  included. The hub now serves only the files of its own front end. Update at once, and then change what the hub keeps
+  in its settings.
 - People: someone new starts with no printers until an owner picks theirs in the Printers column, which says None yet.
   Until then they see no printers and can send nothing, in the hub, the farm, OrcaSlicer and the phone app, and each
   page says why. People already on the team keep the printers they had, and so do owners. An invite sent before this
