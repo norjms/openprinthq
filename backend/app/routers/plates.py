@@ -120,6 +120,8 @@ def set_printer_plate(profile_id: int, body: InstalledIn, db: Session = Depends(
     prof = db.get(PrinterProfile, profile_id)
     if not prof:
         raise HTTPException(404, "printer profile not found")
+    from ..services import printer_access
+    printer_access.require(db, who, plates.farm_printer_name(prof))
     plate = None
     if body.plate_id is not None:
         plate = db.get(BuildPlate, body.plate_id)

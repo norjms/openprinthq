@@ -213,7 +213,7 @@ def test_an_invite_to_someone_already_here_leaves_their_printers(farm, people, r
 def test_what_belongs_to_another_printer_is_out_of_reach_by_its_number(farm, people, real_auth):
     """A job, a plate check and a maintenance task do not name their printer in the address."""
     from app.db import session_scope
-    from app.models import FarmJob, MaintTask, PlateCheck
+    from app.models import FarmJob, MaintTask, PlateCheck, PrinterProfile
     from app.tenant import use_team
     tag = secrets.token_hex(3)
     with session_scope() as db, use_team(1):
@@ -225,6 +225,11 @@ def test_what_belongs_to_another_printer_is_out_of_reach_by_its_number(farm, peo
             db.add_all([j, c, t])
             db.flush()
             rows[n] = (j.external_id, c.id, t.id)
+    with session_scope() as db, use_team(1):
+        prof = PrinterProfile(name=f"{tag} Alpha", farm_printer="Alpha", machine_preset="any")
+        db.add(prof)
+        db.flush()
+        profile = prof.id
     boss, mo = as_user(people["owner"]), as_user(people["member"])
     boss.put(f"/api/team/members/{people['member']}/printers", json={"printers": ["2"]})
     job, check, task = rows["Alpha"]
@@ -233,8 +238,9 @@ def test_what_belongs_to_another_printer_is_out_of_reach_by_its_number(farm, peo
                                ("post", f"/api/plate-checks/{check}/pass", {}), ("post", f"/api/mobile/v1/plate-checks/{check}/fail", {"reason": "other"}),
                                ("post", f"/api/plate-checks/{check}/skip", None), ("post", f"/api/maintenance/tasks/{task}/done", {}),
                                ("post", f"/api/maintenance/tasks/{task}/dismiss", None), ("post", f"/api/maintenance/tasks/{task}/service", {"out_of_service": True}),
+                               ("put", f"/api/printer-profiles/{profile}/plate", {"plate_id": None}), ("get", f"/api/farm/jobs/{job}/why", None),
                                ("post", "/api/farm/alarms/10/ack", None), ("post", "/api/maintenance/tasks", {"printer": "Alpha", "title": "x"})):
-        r = getattr(mo, method)(path, json=body)
+        r = getattr(mo, method)(path, **({} if method == "get" else {"json": body}))
         assert r.status_code == 404, (path, r.status_code, r.text)
     assert mo.post("/api/farm/hidden-errors", json={"code": "0300"}).status_code == 403          # for every printer
     mine = lambda rows, k: [x[k] for x in rows if x[k].startswith(tag)]  # noqa: E731

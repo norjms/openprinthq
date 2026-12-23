@@ -166,9 +166,11 @@ def _set_choices(body: ChoicesIn, db: Session = Depends(get_db), p: Principal = 
 
 # ---------------------------------------------------------------- actions the guided fixes use
 
-def _why(job_id: str, p: Principal = Depends(need("view"))):
+def _why(job_id: str, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """Why a queued job isn't starting, printer by printer (offline, busy, plate not cleared, filament)."""
+    from ..services import printer_access
     from ..services.farm import _client
+    printer_access.require_job(db, p, db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar())
     try:
         return _client().preflight(int(job_id))
     except (ValueError, TypeError):
