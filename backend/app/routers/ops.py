@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import io
 import json
+import os
 import shutil
 import tempfile
 import time
@@ -499,7 +500,10 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
                 except safe_fetch.FetchError as e:
                     raise HTTPException(e.status, f"{str(url)[:200]}: {e.message}") from None
                 name = Path(unquote(urlsplit(url).path)).name or got.filename or f"{uuid.uuid4().hex}.jpg"
-                (work / name).write_bytes(got.content or b"")
+                to = os.path.normpath(os.path.join(work, name))
+                if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
+                    raise HTTPException(400, f"{str(url)[:200]}: the address names no file")
+                Path(to).write_bytes(got.content or b"")
         m = importer.import_generic_folder(db, work, meta)
         prod = m.product
         if meta.get("sku"):
