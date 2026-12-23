@@ -267,6 +267,13 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/apps/laser)" = "http://127.0.0.1:8080/apps/laser/"
 
   # A hub image built from the repository root, with ui/ beside the frontend.
+  caddy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build and try the web server
+        run: docker build -t ophq-caddy:ci caddy && caddy/test/smoke.sh ophq-caddy:ci
+
   hub-image:
     runs-on: ubuntu-latest
     steps:
