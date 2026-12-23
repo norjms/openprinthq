@@ -16,6 +16,7 @@ import httpx
 from ..config import settings
 from ..jobs import enqueue, event
 from ..kv import setting
+from . import safe_fetch
 
 log = logging.getLogger("hub.alerts")
 
@@ -195,9 +196,9 @@ def _ntfy(c, title, msg, link, data, urgent):
     if data:
         h["Filename"] = "photo.jpg"
         h["Message"] = _ascii(msg)
-        r = httpx.put(url, content=data, headers=h, timeout=30)
+        r = safe_fetch.send("PUT", url, inside=True, content=data, headers=h)     # one's own ntfy may be at home
     else:
-        r = httpx.post(url, content=msg.encode(), headers=h, timeout=30)
+        r = safe_fetch.send("POST", url, inside=True, content=msg.encode(), headers=h)
     r.raise_for_status()
 
 
@@ -218,7 +219,7 @@ def _telegram(c, title, msg, link, data):
 
 def _slack(c, title, msg, link):
     text = f"*{title}*\n{msg}" + (f"\n<{link}|Open in OpenPrintHQ>" if link else "")
-    r = httpx.post(c["slack_webhook_url"], json={"text": text}, timeout=30)
+    r = safe_fetch.send("POST", c["slack_webhook_url"], json={"text": text})
     r.raise_for_status()
 
 

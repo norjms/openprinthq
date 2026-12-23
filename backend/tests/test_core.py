@@ -118,6 +118,10 @@ def test_api_flow(env):
                                        "images_b64": [{"filename": "x.jpg", "data": __import__("base64").b64encode(buf.getvalue()).decode()}]})
     assert r.status_code == 200, r.text
     assert r.json()["model"]["product"]["price"] == 9.5
+    for url in ("http://127.0.0.1/x.jpg", "http://169.254.169.254/latest/meta-data/x.jpg", "http://postgres/x.jpg"):
+        for field in ("image_urls", "file_urls"):
+            r = c.post("/api/v1/ingest", json={"name": "Reaches inside", "category": "Desk", field: [url]})
+            assert r.status_code == 400 and "private network" in r.text, r.text
 
 
 def test_client_factories_not_shadowed():
