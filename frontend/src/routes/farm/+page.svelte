@@ -265,7 +265,7 @@
         </div>
         {#if can('farm_control')}<div class="flex gap-2"><button class="btn sm" onclick={() => hideCode(p, false)}>Hide this error on {p.name}</button><button class="btn sm" onclick={() => hideCode(p, true)}>Hide on every printer</button></div>{/if}
       {/if}
-      {#each (p.alerts || []).filter((a) => a.title !== p.error) as a}<div class="text-sm"><span class="chip {a.severity === 'warning' ? 'warn' : 'bad'}">Also</span> {a.message}{#if a.code}<span class="muted text-xs ml-2">Code {a.code}</span>{/if}</div>{/each}
+      {#each (p.alerts || []).filter((a) => a.title !== p.error) as a}<div class="text-sm"><span class="chip {a.severity === 'warning' ? 'warn' : 'bad'}">Also</span> {a.message}{#if a.code}{' '}<span class="muted text-xs">Code {a.code}</span>{/if}</div>{/each}
       {#each p.mx_due || [] as m}<div class="text-sm flex items-center gap-2" style="color:var(--ah-chip-warn-text)"><Glyph name="wrench" size={14} />Maintenance due: {m.message} It is on the Maintenance tab.</div>{/each}
       {#if !p.error && p.last_result}<div class="text-xs muted">Last job {p.last_result}; the alarm has been cleared.</div>{/if}
       {#if p.out_of_service}<div class="text-sm text-amber-600">Out of service{p.out_of_service_reason ? `: ${p.out_of_service_reason}` : ''}. It gets no new jobs.</div>{/if}
