@@ -6,9 +6,15 @@ import time
 import httpx
 import pytest
 
-from tests.test_teams import client, session_cookie
+from tests.test_teams import session_cookie
 
 HUB = "https://hub.test"
+
+
+def client():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    return TestClient(app, base_url=HUB, follow_redirects=False)
 
 
 class SignInService:
