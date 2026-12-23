@@ -172,7 +172,7 @@ def test_alarm_resume_clear_and_mute(setup):
     aid = _alert("alarm", "H2C alarm", "alert:alarm:H2C:03001A0000020001", sub)
     a, paths = _paths(c, h, aid)
     assert paths["resume"]["off"] is None and paths["task"]["open"]["app"] == "farm:maintenance"
-    assert ["What it means", "The nozzle is clogged"] in a["context"]["summary"]
+    assert ["What it means", "The nozzle is covered with filament, or the build plate is crooked."] in a["context"]["summary"]
     assert c.post(f"/api/alerts/{aid}/do/task", headers=h, json={}).status_code == 400     # a link, not an action
     r = c.post(f"/api/alerts/{aid}/do/resume", headers=h, json={}).json()
     assert r["closed"] and ("command", "H2C", "resume") in f.calls and ("dismiss", 77) in f.calls

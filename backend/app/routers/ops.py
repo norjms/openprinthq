@@ -777,7 +777,10 @@ async def ophq_hook(request: Request, team_slug: str | None = None, db: Session 
         enqueue(db, "slicing.farm_job", ref=f"ophqprint:{pdata['printer_name']}:{pdata['timestamp']}",
                 payload={"event": OPHQ_PRINTS[name], "data": pdata}, delay=5, max_attempts=3)
     if name in OPHQ_ALERTS:
+        # error_detail is the error itself; message is the farm's notification, with the printer's name in it.
+        detail = body.get("error_detail")
         data = {"printer_name": body.get("printer_name") or body.get("printer"), "message": body.get("message"),
+                "detail": None if detail in (None, "", "No details available") else detail,
                 "code": body.get("error_code") or body.get("code"), "confidence": body.get("confidence")}
         enqueue(db, "farm.event", payload={"event": OPHQ_ALERTS[name], "data": data}, max_attempts=3)
     else:

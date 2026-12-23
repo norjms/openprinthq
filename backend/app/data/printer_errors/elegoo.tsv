@@ -1,0 +1,34 @@
+match	code	severity	title	detail	action
+code	1	fatal	A temperature is too high		Turn the printer off and let it cool.
+code	2	serious	The leveling sensor couldn't be calibrated		Clean the nozzle and the bed, then try again.
+code	3	serious	The printer is out of filament		Load filament, then resume the print.
+code	6	serious	The filament is jammed		Clear it, then resume the print.
+code	7	serious	Bed leveling didn't work		Clean the nozzle and the bed, then try again.
+code	12	serious	The USB drive was pulled out during the print	The print stopped.	Plug it in and start the print again.
+code	13	serious	The X axis didn't home		Check that nothing blocks the X axis, then home again.
+code	14	serious	The Z axis didn't home		Check that nothing blocks the Z axis, then home again.
+code	17	serious	The printer didn't home		Check that nothing blocks the axes, then home again.
+code	18	serious	The print came loose from the bed		Clean the bed, then start again.
+code	19	serious	The print stopped with an error		Look at the printer's screen for the reason.
+code	20	serious	A motor didn't move as expected		Check that nothing blocks the axes.
+code	23	serious	The Y axis didn't home		Check that nothing blocks the Y axis, then home again.
+code	24	serious	The print file is damaged		Slice the model again and send the new file.
+code	25	warning	The camera doesn't work		Check that it is plugged in.
+code	26	warning	The printer lost its network		Check its Wi-Fi or cable.
+code	27	warning	The printer can't reach Elegoo's server		Try again later. Printing still works.
+code	28	warning	The time-lapse needs the printer linked to the app		Link it, or turn the time-lapse off.
+code	33	fatal	The nozzle's temperature sensor is disconnected		Turn the printer off and check the nozzle's cable.
+code	34	fatal	The bed's temperature sensor is disconnected		Turn the printer off and check the bed's cable.
+code	45	serious	The printer is out of filament		Load filament, then resume the print.
+code	FILE-1	serious	The print file was damaged on the way		Send it again.
+code	FILE-2	serious	The printer can't read the print file		Send it again.
+code	FILE-3	serious	The print was sliced for a different printer		Slice it again for this one.
+code	FILE-4	serious	The printer can't use this kind of file		Slice the model again for this printer.
+code	FILE-5	serious	The print was sliced for a different printer		Slice it again for this one.
+code	SCREEN-101	fatal	The heated bed isn't heating as it should		Turn the printer off and check the bed's cable.
+code	SCREEN-104	fatal	The nozzle's temperature sensor reads wrong		Turn the printer off and check the nozzle's cable.
+code	SCREEN-401	warning	The vibration sensor doesn't work		Restart the printer, then try again.
+code	SCREEN-502	serious	The leveling sensor reads wrong		Stand the printer on something firm and level, then try again.
+code	SCREEN-701	serious	The mainboard's fan doesn't turn		Check that nothing blocks it and its cable is plugged in.
+code	SCREEN-702	serious	The nozzle's cooling fan doesn't turn		Check that nothing blocks it and its cable is plugged in.
+code	SCREEN-703	serious	The part cooling fan doesn't turn		Check that nothing blocks it and its cable is plugged in.

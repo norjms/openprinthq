@@ -1033,6 +1033,30 @@ def _has_slices(team) -> bool:
         s.close()
 
 
+@handler("farm.error_texts")
+def farm_error_texts(db, job):
+    """Bambu's published error texts, once a day for the whole hub: the general list and the ones of the models this
+    farm has. The hub ships with all of them (backend/app/data/printer_errors); this keeps the wording current."""
+    from .models import PrinterErrorSeed
+    from .services import error_texts, farm
+    from .models import now as _now
+    models = sorted({m for m in (farm._client()._fault_model(p) for p in farm._client()._printers_raw()
+                                 if str(p.get("connection_type") or "bambu").lower() == "bambu") if m})
+    if not models:
+        return {"skipped": "no Bambu printers"}
+    key = f"bambu online {' '.join(models)}"[:40]
+    last = db.get(PrinterErrorSeed, key)
+    at = last.loaded_at if last else None
+    if at is not None and (_now() - (at if at.tzinfo else at.replace(tzinfo=_now().tzinfo))).total_seconds() < 20 * 3600:
+        return {"skipped": "refreshed today"}
+    out = error_texts.refresh_bambu(db, models)
+    if last is None:
+        last = PrinterErrorSeed(source=key, digest="")
+        db.add(last)
+    last.rows, last.loaded_at = out["changed"], _now()
+    return out
+
+
 every("inventory.refresh_parts", 300, needs="inventree")
 every("inventory.refresh_spools", 300, needs=_spool_library)
 every("store.sync_stock", 300, needs=_any_store)
@@ -1050,6 +1074,7 @@ every("slicing.check_stale", 6 * 3600, needs=_has_slices)
 every("slicing.nightly", 1800, needs=_has_slices)
 every("farm.sync", 120, needs=_farm)
 every("farm.ready_check", 120, needs=_farm)
+every("farm.error_texts", 6 * 3600, needs=_ophq_farm)
 every("farm.sync_locations", 300, needs=_ophq_farm)
 every("farm.plate_scan", 60, needs=_ophq_farm)
 every("maint.check", 3600, needs=_has_maint)

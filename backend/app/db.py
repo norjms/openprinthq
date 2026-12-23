@@ -311,3 +311,5 @@ def init_db():
         renew_keys(c)
         from .services.teams import bootstrap
         bootstrap(c, fresh)
+        from .services import error_texts
+        error_texts.seed(c)

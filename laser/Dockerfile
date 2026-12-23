@@ -6,7 +6,10 @@ RUN npm ci --omit=dev --ignore-scripts
 COPY . .
 RUN sh tools/build.sh
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
+# The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
+ARG OS_UPDATES=2026-12-23
+RUN apk upgrade --no-cache
 LABEL org.opencontainers.image.title="OpenPrintHQ Laser" \
       org.opencontainers.image.source="https://github.com/norjms/openprinthq" \
       org.opencontainers.image.licenses="AGPL-3.0-only"

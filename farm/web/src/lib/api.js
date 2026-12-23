@@ -481,8 +481,6 @@ export const api = {
   linkPrinters: () => req('/link/printers'),
   // Compatible process/filament preset names for a printer (control-plane join).
   compatiblePresets: (printer) => req('/slicer/compatible?printer=' + encodeURIComponent(printer)),
-  // Bambu HMS error dictionary (short_code -> description) for decoding alerts.
-  hmsDescriptions: () => req('/hms/descriptions'),
   // Clear/acknowledge a printer's HMS flags (like dismissing on the printer screen).
   hmsClear: (id) => req('/engine/api/v1/printers/' + id + '/hms/clear', { method: 'POST' }),
   // Acknowledge the build plate is cleared after a finished/failed/stopped print

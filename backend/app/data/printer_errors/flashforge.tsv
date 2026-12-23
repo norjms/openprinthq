@@ -1,0 +1,121 @@
+match	code	severity	title	detail	action
+code	E0001	serious	The print tried to move outside the printer's limits	The file was probably sliced for a different printer.	Home the printer, choose the right printer and slice again.
+code	E0002	fatal	The printer lost contact with its control board		Restart the printer. If it comes back, check the extruder cable.
+code	E0003	fatal	A motor driver reports a fault		Restart the printer. If it comes back, contact Flashforge support.
+code	E0004	fatal	A motor driver doesn't answer		Restart the printer. If it comes back, contact Flashforge support.
+code	E0005	fatal	The printer can't connect to its control board		Turn the printer off and check the extruder cable.
+code	E0006	fatal	The nozzle reads colder than it can be	Its temperature sensor is probably loose or broken.	Turn the printer off and check the nozzle's connection.
+code	E0007	fatal	The nozzle isn't heating as it should		Turn the printer off and check the nozzle's connection.
+code	E0008	fatal	The second nozzle isn't heating as it should		Turn the printer off and check the nozzle's connection.
+code	E0009	fatal	The heated bed isn't heating as it should		Turn the printer off and check the bed's cable.
+code	E0010	fatal	The chamber isn't heating as it should		Close the door and lid, then try again.
+code	E0011	fatal	The printer hit a system error		Restart the printer.
+code	E0012	serious	The X axis didn't home	Its sensor never triggered.	Check that nothing blocks the X axis, then home again.
+code	E0013	serious	The Y axis didn't home	Its sensor never triggered.	Check that nothing blocks the Y axis, then home again.
+code	E0014	serious	The Z axis didn't home	Its sensor never triggered.	Check that nothing blocks the Z axis, then home again.
+code	E0015	fatal	The nozzle's temperature sensor reads wrong	It is probably loose or broken.	Turn the printer off and check the nozzle's connection.
+code	E0016	fatal	The bed's temperature sensor reads wrong	It is probably loose or broken.	Turn the printer off and check the bed's cable.
+code	E0017	serious	The printer got more commands than it can handle		Restart the printer, then slice again with its own profile.
+code	E0018	warning	The printer couldn't load its language		Restart the printer.
+code	E0019	serious	The printer can't read the USB drive		Plug it in again, or try another drive.
+code	E0020	warning	The camera's live video stopped		Restart the printer.
+code	E0021	warning	The camera doesn't work		Check that it is plugged in, then restart the printer.
+code	E0022	serious	The printer's storage is full		Delete old files, then try again.
+code	E0028	serious	The file couldn't be copied		Try again, or use another USB drive.
+code	E0029	serious	The model couldn't be downloaded		Check the printer's network, then send it again.
+code	E0041	serious	The leveling sensor couldn't be reset		Clean the nozzle, make sure nothing touches it, then try again.
+code	E0042	serious	The leveling sensor never triggered		Check that the build plate is on and the nozzle is clean, then try again.
+code	E0043	serious	The leveling sensor triggered too early		Clean the nozzle and the bed, then try again.
+code	E0046	fatal	The heated bed can't hold its temperature		Restart the printer. If it comes back, contact Flashforge support.
+code	E0047	fatal	The heated bed took too long to heat		Restart the printer. If it comes back, check the bed's cable.
+code	E0048	fatal	The nozzle can't hold its temperature		Restart the printer. If it comes back, check the nozzle's connection.
+code	E0051	serious	Extruder 1 couldn't be picked up		Check that it sits right in its dock, then try again.
+code	E0052	serious	Extruder 2 couldn't be picked up		Check that it sits right in its dock, then try again.
+code	E0053	serious	Extruder 3 couldn't be picked up		Check that it sits right in its dock, then try again.
+code	E0054	serious	Extruder 4 couldn't be picked up		Check that it sits right in its dock, then try again.
+code	E0063	fatal	Extruder 1 isn't heating as it should		Turn the printer off and check its connection.
+code	E0064	fatal	Extruder 2 isn't heating as it should		Turn the printer off and check its connection.
+code	E0065	fatal	Extruder 3 isn't heating as it should		Turn the printer off and check its connection.
+code	E0066	fatal	Extruder 4 isn't heating as it should		Turn the printer off and check its connection.
+code	E0075	serious	The nozzle is too low		Level the bed again.
+code	E0076	serious	The nozzle is too high		Level the bed again.
+code	E0077	serious	The chamber took too long to heat		Close the door and lid, then try again.
+code	E0078	serious	The left chamber heater's fan is too slow		Check that nothing blocks the fan.
+code	E0079	serious	The right chamber heater's fan is too slow		Check that nothing blocks the fan.
+code	E0080	serious	The chamber's temperature sensor reads wrong		Restart the printer. If it comes back, contact Flashforge support.
+code	E0083	warning	The air filter's fan is slow or stopped		Check that nothing blocks the fan.
+code	E0088	warning	The build plate may not be Flashforge's own	The print may not stick as well.	
+code	E0089	warning	The first layer has flaws		Look at the print, then decide whether to go on.
+code	E0100	serious	Filament 1 took too long to load		Check that it isn't tangled and the tube is connected, then try again.
+code	E0101	serious	Filament 2 took too long to load		Check that it isn't tangled and the tube is connected, then try again.
+code	E0102	serious	Filament 3 took too long to load		Check that it isn't tangled and the tube is connected, then try again.
+code	E0103	serious	Filament 4 took too long to load		Check that it isn't tangled and the tube is connected, then try again.
+code	E0104	serious	Filament 1 took too long to pull back		Check that it isn't stuck, then try again.
+code	E0105	serious	Filament 2 took too long to pull back		Check that it isn't stuck, then try again.
+code	E0106	serious	Filament 3 took too long to pull back		Check that it isn't stuck, then try again.
+code	E0107	serious	Filament 4 took too long to pull back		Check that it isn't stuck, then try again.
+code	E0108	serious	The filament didn't reach the extruder		Check the tube and the filament's end, then try again.
+code	E0109	serious	The filament isn't moving in the feeder		Check that the spool turns freely, then try again.
+code	E0110	serious	The loaded filament doesn't match the print		Load the right filament or change the print's filament.
+code	E0111	serious	The bed leveling readings look wrong		Clean the nozzle and the plate, then level again.
+code	E0112	serious	The Z axis is blocked or the leveling sensor triggered early	This code means different things on different models.	Clear the bed and clean the nozzle, then level again.
+code	E0113	serious	There is filament where there shouldn't be		Take the filament out of the extruder by hand, then try again.
+code	E0114	serious	The filament feeder didn't find its home position		Turn the printer off and on, then try again.
+code	E0115	warning	The first-layer scanner can't focus		Clean the scanner's lens, then restart the printer.
+code	E0116	fatal	The printer's software hit an internal error		Restart the printer. If it comes back, send Flashforge the logs.
+code	E0117	fatal	The printer's software hit an internal error		Restart the printer. If it comes back, send Flashforge the logs.
+code	E0118	fatal	The printer's software hit an internal error		Restart the printer. If it comes back, send Flashforge the logs.
+code	E0119	fatal	The printer's computer couldn't keep up		Restart the printer. If it comes back, send Flashforge the logs.
+code	E0120	fatal	The printer restarted by itself		Check the power, then start the print again.
+code	E0121	fatal	A board inside the printer doesn't answer		Restart the printer. If it comes back, contact Flashforge support.
+code	E0122	fatal	The nozzle's temperature is wrong		Turn the printer off and check the nozzle's connection.
+code	E0123	fatal	The heated bed's temperature is wrong		Turn the printer off and check the bed's cable.
+code	E0125	fatal	The printer lost contact with its heater board		Restart the printer. If it comes back, check the board's cable.
+code	E0127	serious	Extruder 1 isn't in its dock		Put it back in its dock, then try again.
+code	E0128	serious	Extruder 2 isn't in its dock		Put it back in its dock, then try again.
+code	E0129	serious	Extruder 3 isn't in its dock		Put it back in its dock, then try again.
+code	E0130	serious	Extruder 4 isn't in its dock		Put it back in its dock, then try again.
+code	E0131	serious	There is already an extruder in dock 1		Clear the dock, then try again.
+code	E0132	serious	There is already an extruder in dock 2		Clear the dock, then try again.
+code	E0133	serious	There is already an extruder in dock 3		Clear the dock, then try again.
+code	E0134	serious	There is already an extruder in dock 4		Clear the dock, then try again.
+code	E0135	serious	Extruder 1 couldn't be put back		Check its dock, then try again.
+code	E0136	serious	Extruder 2 couldn't be put back		Check its dock, then try again.
+code	E0137	serious	Extruder 3 couldn't be put back		Check its dock, then try again.
+code	E0138	serious	Extruder 4 couldn't be put back		Check its dock, then try again.
+code	E0139	serious	The printer can't tell that the extruder is mounted		Check that it sits right, then try again.
+code	E0140	serious	The printer can't tell that the extruder is docked		Check that it sits right in its dock, then try again.
+code	E0141	serious	The extruder still reads as mounted		Check that it was put back, then try again.
+code	E0142	serious	The extruder still reads as docked		Check that it was picked up, then try again.
+code	E0143	serious	Picking up the extruder went wrong		Check that each extruder sits right, then try again.
+code	E0144	serious	Putting back the extruder went wrong		Check that each extruder sits right, then try again.
+code	E0145	serious	The extruder lock's motor has a problem		Restart the printer. If it comes back, contact Flashforge support.
+code	E0146	serious	The extruder didn't unlock		Restart the printer, then try again.
+code	E0147	serious	The build plate is still on		Take it off, then try again.
+code	E0148	serious	The bed is too uneven to level		Clean the bed and check it lies flat, then try again.
+code	E0149	serious	The leveling sensor never triggered		Check that the build plate is on and the nozzle is clean, then try again.
+code	E0150	serious	Homing took too long		Check that nothing blocks the axes, then home again.
+code	E0151	serious	The probe was already triggered before it moved		Clean the bed and the nozzle, then try again.
+code	E0152	serious	The leveling readings don't agree		Clean the plate and the nozzle, then try again.
+code	E0153	serious	The nozzle offset readings don't agree		Clean the sensor and the nozzles, then calibrate again.
+code	E0155	serious	The X axis sensor is stuck on		Check that nothing presses it, then home again.
+code	E0156	serious	The Y axis sensor is stuck on		Check that nothing presses it, then home again.
+code	E0157	serious	The Z axis sensor is stuck on		Check that nothing presses it, then home again.
+code	E0159	serious	The printer didn't home		Check that nothing blocks the axes, then home again.
+code	E0160	serious	The extruder can't be put back because homing failed		Home the printer, then try again.
+code	E0161	serious	The bed sensor isn't where it should be		Check the bed, then try again.
+code	E0162	serious	The printer is out of filament	The print is paused.	Load filament, then resume.
+code	E0163	serious	The nozzle is clogged	The print is paused.	Clear the nozzle, then resume.
+code	E0165	serious	There is no extruder mounted		Attach one, then start the print again.
+code	E0166	serious	The print file is damaged		Slice the model again and send the new file.
+code	E0167	serious	The build plate is missing		Put it on, then try again.
+code	E0168	serious	The build plate is missing		Put it on, then try again.
+code	E0169	serious	The print was sliced for a different printer		Slice it again for this one.
+code	E0170	fatal	The printer lost contact with its mainboard		Restart the printer.
+code	E0171	fatal	The printer lost contact with its extruder		Turn the printer off and check the extruder cable.
+code	E0172	fatal	The printer lost contact with its heater board		Restart the printer.
+code	E0173	fatal	The printer lost contact with its leveling board		Restart the printer.
+code	E0174	warning	The logs couldn't be copied		Try again.
+code	E0175	fatal	The printer's software hit an internal error		Restart the printer.
+code	E0176	serious	The print tried to move outside the printer's limits		Slice the model again for this printer.
+code	E0999	serious	The printer reports an error it can't name		Restart the printer. If it comes back, contact Flashforge support.

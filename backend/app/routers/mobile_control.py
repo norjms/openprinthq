@@ -346,7 +346,7 @@ def printer_hide_error(name: str, body: HideIn, db: Session = Depends(get_db), p
         row = printer_status.hide(db, body.code, None if body.all_printers else name, _actor(p))
     except ValueError:
         raise HTTPException(400, "no code")
-    event(db, "farm", f"Hid printer code {printer_status.norm(body.code)} on {'every printer' if body.all_printers else name}",
+    event(db, "farm", f"Hid a printer error on {'every printer' if body.all_printers else name}: {row.get('message') or body.code}",
           actor=_actor(p))
     db.commit()
     return {"hidden": {"code": printer_status.norm(body.code), **row}}
@@ -1306,9 +1306,10 @@ def alarms(state: str = "active", printer: str | None = None, unacknowledged: bo
     if state not in ("active", "cleared", "all"):
         raise HTTPException(400, "state is active, cleared or all")
     printer_access.require(db, p, printer)
+    from ..services import error_texts
     try:
-        return {"alarms": printer_access.visible_items(
-            db, p, _farm().alarms(state=state, printer=printer, unacknowledged=unacknowledged))}
+        return {"alarms": error_texts.alarms(printer_access.visible_items(
+            db, p, _farm().alarms(state=state, printer=printer, unacknowledged=unacknowledged)), db)}
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, str(getattr(e, "message", e))[:300])
 
@@ -1342,7 +1343,9 @@ def _my_alarm(db: Session, p: Principal, alarm_id: int) -> dict:
 
 
 def _alarm_label(a: dict) -> str:
-    return f"{a.get('printer_name') or 'printer ' + str(a.get('printer_id'))} {a.get('code') or ''}".strip()
+    from ..services.error_texts import explain
+    e = explain(a.get("source"), a.get("full_code") or a.get("code"), a.get("message"), a.get("fault_model"))
+    return f"{a.get('printer_name') or 'printer ' + str(a.get('printer_id'))}: {e['title']}"
 
 
 @router.post("/alarms/{alarm_id}/ack")
@@ -1404,7 +1407,8 @@ def alarm_suppressions(printer: str | None = None, db: Session = Depends(get_db)
         rows = _farm().alarm_suppressions(printer)
     except Exception as e:  # noqa: BLE001
         _alarm_error(e)
-    return {"suppressions": printer_access.visible_items(db, p, rows)}
+    from ..services import error_texts
+    return {"suppressions": [error_texts.alarm(x, db) for x in printer_access.visible_items(db, p, rows) or []]}
 
 
 @router.delete("/alarm-suppressions/{suppression_id}")

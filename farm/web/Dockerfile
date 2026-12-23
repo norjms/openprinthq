@@ -5,8 +5,8 @@
 FROM node:22-alpine AS build
 COPY ui/ /src/ui/
 WORKDIR /src/farm/web
-COPY farm/web/package.json farm/web/.npmrc ./
-RUN npm install --no-audit --no-fund
+COPY farm/web/package.json farm/web/package-lock.json farm/web/.npmrc ./
+RUN npm ci --no-audit --no-fund
 COPY farm/web/ ./
 # Deployed commit SHAs for the /legal AGPL §13 source offer (optional; empty by default).
 ARG OPHQ_APP_COMMIT=""
@@ -19,6 +19,11 @@ ENV OPHQ_ENGINE_COMMIT=$OPHQ_ENGINE_COMMIT
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine
+# The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
+ARG OS_UPDATES=2026-12-23
+# npm and its companions only build: they and their own weaknesses need not ship.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-v*
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
