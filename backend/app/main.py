@@ -82,8 +82,10 @@ def spa(path: str, request: Request):
     target = moved(path, request.url.query)
     if target:
         return RedirectResponse(target, status_code=301)
-    f = STATIC / path
-    if path and f.is_file():
+    # Only files inside STATIC. The path is whatever the browser sent: it can hold "..", and a second slash at the start
+    # ("//etc/passwd") makes it absolute, which would take the place of STATIC.
+    f = (STATIC / path).resolve()
+    if path and f.is_relative_to(STATIC.resolve()) and f.is_file():
         if path.startswith("theme/"):    # shared look for the supporting apps; fonts are also used by the sign-in pages
             return FileResponse(f, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=300"})
         return FileResponse(f)
