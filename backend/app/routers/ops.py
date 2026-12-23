@@ -22,6 +22,7 @@ from ..auth import need, Principal, new_api_key, current
 from ..clients import inventree, woo
 from ..config import settings
 from ..db import get_db
+from ..services import signin
 from ..jobs import enqueue, event
 from ..models import (Model, Image, Product, PartCache, SpoolCache, FilamentCatalog, Order, Job, ApiKey, Setting,
                       Category, perms_out)
@@ -445,7 +446,8 @@ class KeyIn(BaseModel):
 
 
 @router.post("/api/keys")
-def make_key(body: KeyIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))):
+def make_key(body: KeyIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys")),
+             _: None = Depends(signin.recent("make an API key"))):
     from ..models import SCOPE_PERMS
     have = set(p.get("perms") or [])
     scopes = [x for x in body.scopes if x in SCOPE_PERMS and set(SCOPE_PERMS[x]) <= have] or ["read"]

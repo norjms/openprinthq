@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal, need, need_to_stop, new_api_key
 from ..db import get_db
+from ..services import signin
 from ..services import printer_access
 from ..jobs import event
 from ..models import (LEGACY_PERMS, PERMS, ApiKey, Event, FarmJob, Membership, Order, PartCache, PlateCheck, Product,
@@ -719,7 +720,8 @@ def tv_poll(body: TvPollIn, db: Session = Depends(get_db)):
 
 
 @router.post("/tv/approve")
-def tv_approve(body: TvApproveIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))):
+def tv_approve(body: TvApproveIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys")),
+               _: None = Depends(signin.recent("connect a TV"))):
     """Approve the code a TV shows (from the hub's Connect a TV page or the phone app). The TV gets a view-only key."""
     from ..models import TvLink
     code = _tv_norm(body.code)
@@ -922,7 +924,8 @@ def keys(db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))
 
 
 @router.post("/keys")
-def make_key(body: KeyBody, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))):
+def make_key(body: KeyBody, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys")),
+             _: None = Depends(signin.recent("make a key"))):
     """A key for an app, shown once. Scopes never exceed the maker's own permissions; a person's key also stops
     working when they leave the team."""
     scopes = check_scopes(body.scopes, p, db)
@@ -994,7 +997,8 @@ def owner_add_person(body: dict, db: Session = Depends(get_db), p: Principal = D
 
 
 @router.post("/owner/teams/{team_id}/keys")
-def owner_team_key(team_id: int, body: KeyBody, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+def owner_team_key(team_id: int, body: KeyBody, db: Session = Depends(get_db), p: Principal = Depends(need("view")),
+                   _: None = Depends(signin.recent("make a key"))):
     """A key for another team (provisioning its apps). It belongs to the team, not a person; owner scope can't be
     given this way."""
     _owner(p)
@@ -1240,7 +1244,8 @@ class PairingIn(BaseModel):
 
 
 @router.post("/pairings")
-def make_pairing(body: PairingIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))):
+def make_pairing(body: PairingIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys")),
+                 _: None = Depends(signin.recent("add a phone"))):
     """Start pairing a phone: returns a QR code (SVG) the OpenPrintHQ app scans. It works once, for 10 minutes."""
     import secrets
     from ..models import PhonePairing

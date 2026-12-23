@@ -176,8 +176,13 @@ def _back(redirect_uri: str, **params) -> RedirectResponse:
     return RedirectResponse(redirect_uri + sep + urlencode({k: v for k, v in params.items() if v is not None}), status_code=302)
 
 
+async def _typed_lately(request: Request) -> bool:
+    from ..services import signin
+    return not request.session.get("uid") or await signin.typed_lately(request)
+
+
 @router.get("/oauth/authorize", include_in_schema=False)
-def authorize(request: Request, db: Session = Depends(get_db)):
+def authorize(request: Request, db: Session = Depends(get_db), lately: bool = Depends(_typed_lately)):
     q = dict(request.query_params)
     client, bad = _check_authz(db, q)
     if bad:
@@ -194,6 +199,8 @@ def authorize(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse("/auth/login?" + urlencode({"next": str(request.url.path) + "?" + str(request.url.query)}))
     if not teams:
         return _page("No team", "<h1>No team</h1><p>You are not in any team yet.</p>", 403)
+    if user and not lately:              # letting an app in hands out access, as making a key does
+        return RedirectResponse("/auth/login?" + urlencode({"again": 1, "next": f"{request.url.path}?{request.url.query}"}))
     csrf = secrets.token_urlsafe(24)
     request.session["oauth_csrf"] = csrf
     scopes = _scopes(q.get("scope"))
