@@ -40,7 +40,7 @@ test("the live feed shows the real print's name and picture only while it is pri
   const { get } = fresh();
   const st = (state) => ({ at: T0 - 1000, state: { status: { 1: { connected: true, state, subtask_name: 'Real part', has_picture: true, temperatures: {}, ams: [], vt_tray: [] } }, spools: [], stats: {}, cameras: false, cams: [], pics: [1] } });
   assert.equal(JSON.parse(get(`${E}/printers/1/status`, { feed: st('RUNNING') }).body).subtask_name, 'Real part');
-  assert.match(JSON.parse(get(`${E}/printers/1/status`, { feed: st('FINISH') }).body).subtask_name, /^Example: /);
+  assert.ok(!get(`${E}/printers/1/status`, { feed: { at: T0, state: { status: { 1: { connected: true, state: 'FINISH', subtask_name: null } } } } }).body.includes('Real part'));
   for (const p of [`${E}/archives/`, '/api/models', `${E}/library/files`, '/api/orders']) assert.ok(!(get(p, { feed: st('RUNNING') }).body || '').includes('Real part'), p);
 });
 test('no camera picture when cameras are off', () => { const { get } = fresh(); const r = get('/apps/farm/api/cameras/frame.jpeg?src=p1', { feed: { at: T0, state: { status: {}, cameras: false, cams: [1], pics: [] } } }); assert.match(r.body, /<svg/); assert.ok(!r.feed); });
@@ -51,4 +51,40 @@ test('a camera that is on but has no picture yet says so on every page; one that
   }
   assert.equal(get(`${E}/printers/3/camera/snapshot`, { feed }).feed, 'cam');
   assert.equal(get(`${E}/printers/1/camera/snapshot`, { feed: { at: T0, state: { ...feed.state, cameras: false } } }).sign, 'off');
+});
+
+// ---- every page says what the printer is doing, whatever that is ----
+const base = { connected: true, temperatures: { nozzle: 31, nozzle_target: 0, bed: 27, bed_target: 0 }, ams: [], vt_tray: [], awaiting_plate_clear: false };
+const feedOf = (one) => ({ at: T0 - 5000, state: { status: { 1: { ...base, ...one }, 2: { ...base, state: 'IDLE', progress: 0, remaining_time: 0, layer_num: 0, total_layers: 0, subtask_name: null } }, spools: [], stats: { total_prints: 7 }, cameras: false, cams: [], pics: [1] } });
+const where = (get, feed) => {
+  const all = (p) => JSON.parse(get(p, { feed }).body);
+  return { engine: all(`${E}/printers/1/status`), phone: all('/api/mobile/v1/printers').printers?.find((x) => x.name === 'H2D') ?? all('/api/mobile/v1/printers').find?.((x) => x.name === 'H2D'), queue: all(`${E}/queue/`).filter((q) => q.status === 'printing'), farm: all('/api/farm').queue.filter((q) => q.status === 'printing') };
+};
+test('a printer that is printing: its state, progress, layers and temperatures, and one row under way with its name', () => {
+  const { get } = fresh(), x = where(get, feedOf({ state: 'RUNNING', progress: 42, remaining_time: 58, layer_num: 80, total_layers: 200, subtask_name: 'Real part', has_picture: true }));
+  assert.equal(x.engine.progress, 42); assert.equal(x.engine.layer_num, 80); assert.equal(x.engine.temperatures.nozzle, 31); assert.equal(x.phone.progress, 42); assert.equal(x.phone.job, 'Real part');
+  assert.deepEqual(x.queue.map((q) => [q.printer_id, q.library_file_name]), [[1, 'Real part']]); assert.deepEqual(x.farm.map((q) => [q.printer, q.name, q.progress]), [['H2D', 'Real part', 42]]);
+});
+test('a printer that finished says so on every page, and has no print under way', () => {
+  const { get } = fresh(), x = where(get, feedOf({ state: 'FINISH', progress: 100, remaining_time: 0, layer_num: 200, total_layers: 200, subtask_name: null, has_picture: false, awaiting_plate_clear: true }));
+  assert.equal(x.engine.state, 'FINISH'); assert.equal(x.engine.progress, 100); assert.equal(x.engine.awaiting_plate_clear, true); assert.ok(!x.engine.subtask_name); assert.equal(x.engine.cover_url, null);
+  assert.equal(x.phone.state, 'finish'); assert.equal(x.phone.ready, false); assert.equal(x.phone.job, null); assert.deepEqual(x.queue, []); assert.deepEqual(x.farm, []);
+});
+test('an idle printer is idle, not busy with an example', () => {
+  const { get } = fresh(), x = where(get, feedOf({ state: 'IDLE', progress: 0, remaining_time: 0, layer_num: 0, total_layers: 0, subtask_name: null }));
+  assert.equal(x.engine.state, 'IDLE'); assert.equal(x.engine.progress, 0); assert.ok(!x.engine.subtask_name); assert.equal(x.phone.ready, true); assert.deepEqual(x.queue, []);
+});
+test('without the feed no printer is shown as connected, and the answers say so', () => {
+  const { get } = fresh();
+  for (const feed of [undefined, { ...feedOf({ state: 'RUNNING', progress: 42, subtask_name: 'Real part' }), at: T0 - 91_000 }]) {
+    const r = get(`${E}/printers/1/status`, { feed }), d = JSON.parse(r.body);
+    assert.equal(d.connected, false); assert.ok(!d.progress && !d.subtask_name && !d.temperatures?.nozzle); assert.equal(r.headers['x-ophq-live'], '0'); assert.equal(where(get, feed).phone.state, 'offline');
+  }
+  assert.equal(get(`${E}/printers/1/status`, { feed: feedOf({ state: 'IDLE' }) }).headers['x-ophq-live'], '1');
+});
+test('no invented print is ever on a printer', () => assert.ok(!/"Example: /.test(text)));
+test('Find models follows the license choice, and says that these are examples', () => {
+  const { get } = fresh(), ask = (l, p = 'makerworld') => JSON.parse(get(`/api/sources/search?platform=${p}&q=&licenses=${l}`).body);
+  assert.ok(ask('sellable').items.length > 3 && ask('sellable').items.every((x) => x.sellable)); assert.ok(ask('personal').items.length > 2 && ask('personal').items.every((x) => !x.sellable));
+  assert.equal(ask('any').items.length, ask('sellable').items.length + ask('personal').items.length); assert.match(ask('any').note, /doesn't search MakerWorld/);
 });

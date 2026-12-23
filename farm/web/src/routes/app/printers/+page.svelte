@@ -449,7 +449,7 @@
   .cam-prog { position: absolute; bottom: 8px; right: 8px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(20, 30, 38, 0.6); color: var(--ah-text); }
   .offhint { font-size: 12px; line-height: 1.45; min-height: 60px; }
   .cardbtns { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ah-row-line); }
-  .cbtn { flex: 1; display: inline-flex; align-items: center; justify-content: center; height: 34px; background: var(--ah-glass); border: 1px solid var(--ah-field-line); color: var(--ah-text); border-radius: var(--ah-radius-btn-sm); cursor: pointer; text-decoration: none; }
+  .cbtn { flex: 1; min-width: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; height: 34px; background: var(--ah-glass); border: 1px solid var(--ah-field-line); color: var(--ah-text); border-radius: var(--ah-radius-btn-sm); cursor: pointer; text-decoration: none; }
   .cbtn:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.4); color: var(--ah-text); }
   .cbtn.danger { color: var(--ah-chip-bad-text); }
   .cbtn:disabled { opacity: 0.4; cursor: default; }

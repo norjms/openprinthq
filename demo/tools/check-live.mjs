@@ -1,6 +1,6 @@
 // Tries, from outside, what a stranger would: node tools/check-live.mjs https://demo.openprinthq.com <dist folder>
 // Fetches every published file and looks for anything private, then tries to upload, to act on a printer, to push false
-// status, to read suggestions and to send rubbish. Sends no suggestion that would be kept. Exits 1 when something gives.
+// status, to read suggestions, to turn the search to other addresses and to send rubbish. Sends no suggestion that would be kept. Exits 1 when something gives.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
@@ -45,7 +45,13 @@ await refused('a suggestion that is too short', '/feed/suggest', sug({}), [400])
 await refused('a suggestion of 1 MB', '/feed/suggest', sug({ text: 'x'.repeat(1e6) }), [400, 413]);
 const many = []; for (let i = 0; i < 6; i++) many.push((await ask('/feed/suggest', sug({}, { 'x-demo-ip': `9.9.9.${i}` }))).s);
 say(many.at(-1) === 429, 'more than five an hour from one sender', many.join(' '));
+// The search: known words only, one site, nothing that shows its token, and no way to point it elsewhere.
+await refused('search another site', '/find/makerworld?q=vase', {}, [404]); await refused('search an address', '/find/https://example.com/', {}, [404]); await refused('send to the search', '/find/thingiverse?q=vase', { method: 'POST', body: 'x' }, [404, 405]);
+await refused('a license nobody knows', '/find/thingiverse?q=vase&licenses=../../', {}, [400]); await refused('search from another site', '/find/thingiverse?q=vase', { headers: { 'sec-fetch-site': 'cross-site' } }, [403]);
+const look = await ask('/find/thingiverse?q=vase&licenses=any&url=https://example.com/&page=../../users/me&sort=../users', { headers: { authorization: 'Bearer x', 'x-forwarded-host': 'example.com' } }); let got = {}; try { got = JSON.parse(look.t); } catch {}
+say([200, 429, 502, 503].includes(look.s) && (look.s !== 200 || got.items.every((x) => /^https:\/\/www\.thingiverse\.com\/thing:\d+$/.test(x.url) && (!x.cover || x.cover.startsWith('https://cdn.thingiverse.com/')))), 'the search answers with things on Thingiverse only', `${look.s}, ${got.items?.length ?? 0} found${got.note ? '' : ', no note'}`);
+say(!/bearer|token|authorization/i.test(look.t + JSON.stringify([...look.h])), 'the search says nothing about its token');
 const page = await ask('/', {}); const csp = page.h.get('content-security-policy') || '';
-say(/default-src 'none'/.test(csp) && /connect-src 'self'/.test(csp) && !/https?:/.test(csp), 'pages may talk to this site only'); say(page.h.get('x-frame-options') === 'SAMEORIGIN' && /noindex/.test(page.h.get('x-robots-tag') || ''), 'no framing elsewhere, no search engines');
+say(/default-src 'none'/.test(csp) && /connect-src 'self'/.test(csp) && (csp.match(/https?:[^\s;]*/g) || []).join() === 'https://cdn.thingiverse.com' && /img-src [^;]*https:\/\/cdn\.thingiverse\.com/.test(csp), "pages may talk to this site only, and show pictures from Thingiverse's picture server"); say(page.h.get('x-frame-options') === 'SAMEORIGIN' && /noindex/.test(page.h.get('x-robots-tag') || ''), 'no framing elsewhere, no search engines');
 const plain = await fetch(`http://${host}/`, { redirect: 'manual' }).then((r) => r.status).catch(() => 0); say(true, 'plain http answers', plain);
 console.log(bad ? `${bad} problem(s)` : 'all held'); process.exit(bad ? 1 : 0);

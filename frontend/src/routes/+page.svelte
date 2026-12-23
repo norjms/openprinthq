@@ -228,7 +228,7 @@
           <div class="flex flex-wrap gap-1">
             {#if m.live && m.units === 0}<span class="chip bad">Out of supplies</span>{:else if m.units != null}<span class="chip {m.units === 0 ? 'bad' : m.units < 3 ? 'warn' : ''}">Can build {m.units}</span>{/if}
             {#if m.print_ready}<span class="chip ok">Print-ready</span>{/if}
-            {#if !m.license_ok}<span class="chip {licenseChip(m.license_code).cls}">{licenseChip(m.license_code).label}</span>{:else if m.source_platform}<span class="chip">{({ makerworld: 'MakerWorld', printables: 'Printables', thingiverse: 'Thingiverse', creality: 'Creality' })[m.source_platform]}</span>{/if}
+            {#if !m.license_ok}<span class="chip {licenseChip(m.license_code).cls}">{licenseChip(m.license_code).label}</span>{:else if m.source_platform}<span class="chip">{({ makerworld: 'MakerWorld', printables: 'Printables', thingiverse: 'Thingiverse', creality: 'Creality', github: 'GitHub' })[m.source_platform] || m.source_platform}</span>{/if}
           </div>
         </div>
       </a>

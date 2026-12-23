@@ -3,7 +3,7 @@
 // The service worker (sw.js) runs it in each visitor's browser; serve.mjs runs it for a preview without https.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { cameraKind } from './live.js';
-import { cameraKind, printerStates, engineStatus, isBusy } from './live.js';
+import { cameraKind, printerStates, engineStatus, isBusy, startedAt } from './live.js';
 
 export const RESET_MS = 4 * 3600 * 1000;
 export const epochOf = (now) => Math.floor(now / RESET_MS);
@@ -29,6 +29,10 @@ export function shiftDates(text, ms) {
     return Number.isNaN(at.getTime()) ? all : `"${at.toISOString().slice(0, 10)}"`;
   });
 }
+
+const SITES = { makerworld: 'MakerWorld', printables: 'Printables', thingiverse: 'Thingiverse', creality: 'Creality Cloud' };
+// Answers that say what the printers are doing: they also say whether that is known right now (boot.js tells the visitor).
+const LIVE = /\/(status|cover|snapshot|frame\.jpeg|cameras|timeline|instance\/stats)$|^\/api\/farm$|\/mobile\/v1\/printers|\/engine\/api\/v1\/queue\/$/;
 
 export const REFUSALS = {
   printer: ['This is only a demo', 'This is only a demo environment without actual printers connected. In your own OpenPrintHQ this would go to the printer.'],
@@ -60,7 +64,7 @@ const clone = (o) => structuredClone(o);
 const hexOf = (c) => (c ? '#' + String(c).replace('#', '').slice(0, 6).toUpperCase() : null);
 
 /**
- * data: {at, answers: {key: {json} | {blob, type, size}}, examples, recorded, plates: {slug: [blob]}}
+ * data: {at, answers: {key: {json} | {blob, type, size}}, recorded: {printers, stats}, found, timelapses?}
  * Answers of handle(): {status, headers, body: string} | {status, headers, blob: name} | {status, headers, feed: 'cam'|'pic', n}
  */
 export function createSim(data) {
@@ -84,9 +88,8 @@ export function createSim(data) {
   // ---- what the printers are doing ----
   function world(now, feed) {
     const live = feed && feed.state && now - feed.at < 90_000 ? feed.state : null;
-    const src = live || data.recorded;
-    const st = printerStates({ printers: data.recorded.printers, status: src.status || {} }, data.examples, now);
-    return { live, st, stats: src.stats, spools: src.spools || [], camera: (n) => cameraKind(live, n), pics: live?.pics || [] };
+    const st = printerStates(data.recorded.printers, live?.status);
+    return { live, st, stats: live?.stats || data.recorded.stats, spools: live?.spools || [], camera: (n) => cameraKind(live, n), pics: live?.pics || [] };
   }
   const running = (w, n) => isBusy(w.st[n]?.status);
   const until = (now, w, n) => new Date(now + (w.st[n].status.remaining_time || 0) * 60000).toISOString();
@@ -95,9 +98,9 @@ export function createSim(data) {
     const n = NUM[p.name], s = w.st[n]?.status;
     if (!s) return p;
     const state = String(s.state || '').toUpperCase(), busy = isBusy(s);
-    const out = { ...p, state: s.connected ? state.toLowerCase() || null : 'offline', online: !!s.connected, busy, ready: !!s.connected && !busy && !s.awaiting_plate_clear && !['FINISH', 'FAILED'].includes(state), progress: s.progress, eta_minutes: s.remaining_time,
-      file: s.subtask_name, job: s.subtask_name, layer: s.layer_num, total_layers: s.total_layers, temps: s.temperatures, nozzle_temp: s.temperatures?.nozzle, bed_temp: s.temperatures?.bed, error: null };
-    if ('job_name' in p) Object.assign(out, { job_name: s.subtask_name, cover_available: !!(s.has_picture && s.subtask_name), has_camera: n !== 2 });
+    const out = { ...p, state: s.connected ? state.toLowerCase() || null : 'offline', online: !!s.connected, busy, ready: !!s.connected && !busy && !s.awaiting_plate_clear && !['FINISH', 'FAILED'].includes(state), progress: s.progress ?? null, eta_minutes: s.remaining_time ?? null,
+      file: s.subtask_name ?? null, job: s.subtask_name ?? null, layer: s.layer_num ?? null, total_layers: s.total_layers ?? null, temps: s.temperatures ?? null, nozzle_temp: s.temperatures?.nozzle ?? null, bed_temp: s.temperatures?.bed ?? null, error: null };
+    if ('job_name' in p) Object.assign(out, { job_name: s.subtask_name ?? null, cover_available: !!(s.has_picture && s.subtask_name), has_camera: n !== 2 });
     if ('eta' in p) out.eta = busy ? until(now, w, n) : null;
     if (p.loaded) out.loaded = loaded(p.loaded, w);
     return out;
@@ -120,16 +123,16 @@ export function createSim(data) {
     return w.spools.map((x, i) => ({ a: x, spool: { ...like, id: 9001 + i, material: x.material, subtype: x.subtype, color_name: x.color_name, rgba: x.rgba, brand: x.brand, label_weight: x.label_weight || 1000, weight_used: x.weight_used ?? 0, cost_per_kg: null, storage_location: `In ${NAMES[x.printer]}`, location_id: null } }));
   }
 
-  /** A queue row that is printing now: the example under way, or the real print's name. null when it is over. */
+  /** A queue row that is printing now, with the real print's name. null when that printer has none. */
   function queueNow(row, w, n, now, set) {
-    const s = w.st[n];
     if (!running(w, n)) return null;
-    const started = new Date(s.example ? s.example.startedAt : now - 1000 * 60 * Math.max(1, Math.round((s.status.remaining_time || 0) * (s.status.progress || 0) / Math.max(1, 100 - (s.status.progress || 0))))).toISOString();
-    return set({ ...row, started_at: started }, s);
+    const s = w.st[n].status;
+    return set({ ...row, started_at: new Date(startedAt(s, now)).toISOString() }, s);
   }
-  const queueList = (w, now) => raw(`${E}/queue/`).map((q) => (q.status !== 'printing' ? q : queueNow(q, w, q.printer_id, now, (r, s) => (s.example ? r
-    : { ...r, library_file_id: null, library_file_name: s.status.subtask_name || 'Print', library_file_thumbnail: null, print_time_seconds: null, filament_used_grams: null, filament_type: null, filament_color: null, project_id: null, plate_id: null })))).filter(Boolean);
-  const farmQueue = (list, w, now) => list.map((q) => (q.status !== 'printing' ? q : queueNow(q, w, NUM[q.printer], now, (r, s) => ({ ...r, progress: s.status.progress, ...(s.example ? {} : { name: s.status.subtask_name || 'Print', model: null, material: null, filament_g: null, est_time_s: null, orders: [] }) })))).filter(Boolean);
+  const queueList = (w, now) => raw(`${E}/queue/`).map((q) => (q.status !== 'printing' ? q : queueNow(q, w, q.printer_id, now, (r, s) => (
+    { ...r, library_file_id: null, library_file_name: s.subtask_name || 'Print', library_file_thumbnail: null, print_time_seconds: null, filament_used_grams: null, filament_type: null, filament_color: null, project_id: null, plate_id: null })))).filter(Boolean);
+  const farmQueue = (list, w, now) => list.map((q) => (q.status !== 'printing' ? q : queueNow(q, w, NUM[q.printer], now, (r, s) => (
+    { ...r, progress: s.progress, name: s.subtask_name || 'Print', model: null, material: null, filament_g: null, est_time_s: null, orders: [] })))).filter(Boolean);
 
   function timeline(w, now) {
     const text = JSON.stringify(data.answers['/api/farm/timeline'].json);
@@ -139,7 +142,7 @@ export function createSim(data) {
       Object.assign(lane, { online: !!s?.connected, state: s?.connected ? String(s.state || '').toLowerCase() : 'offline' });
       const free = now + (running(w, n) ? (s.remaining_time || 0) * 60000 : 0) + (d.turnaround_minutes || 0) * 60000;
       if (lane.bars.length) { const by = free - Date.parse(lane.bars[0].start); for (const b of lane.bars) { b.start = new Date(Date.parse(b.start) + by).toISOString(); b.end = new Date(Date.parse(b.end) + by).toISOString(); } }
-      if (running(w, n)) lane.bars.unshift({ ...(first || { orders: [], model_id: null, estimated: true, status: 'printing' }), job: first?.job || `now-${n}`, name: s.subtask_name || 'Print', start: new Date(w.st[n].example?.startedAt || now - 3600_000).toISOString(), end: until(now, w, n) });
+      if (running(w, n)) lane.bars.unshift({ orders: [], model_id: null, estimated: true, status: 'printing', job: first?.job || `now-${n}`, name: s.subtask_name || 'Print', start: new Date(startedAt(s, now)).toISOString(), end: until(now, w, n) });
       if (!lane.online) lane.bars = [];
     }
     return d;
@@ -159,7 +162,6 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/status$`)))) { const b = raw(key); return b ? json(engineStatus(b, Number(m[1]), w.st[m[1]])) : null; }
     if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/cover$`)))) {
       const s = w.st[m[1]];
-      if (s?.example) return { status: 200, headers: { 'content-type': 'image/png' }, blob: data.plates[s.example.slug][s.example.plate - 1] };
       return s?.real && w.pics.includes(Number(m[1])) ? { status: 200, headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }, feed: 'pic', n: Number(m[1]) } : json({ detail: 'no picture' }, 404);
     }
     if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/camera/snapshot$`)))) return m[1] === '2' ? json({ detail: 'This printer has no camera.' }, 404) : camera(w, Number(m[1]));
@@ -209,13 +211,23 @@ export function createSim(data) {
       const items = d.items.filter((i) => `${i.name} ${i.code}`.toLowerCase().includes(s) && (!pid || String(i.profile_id) === pid) && (pr === 'none' ? !i.problems.length : pr === 'some' ? i.problems.length : true));
       return json({ ...d, total: items.length, items: items.slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 48)) });
     }
-    if (path === `${E}/archives/`) return json(raw(`${E}/archives/?limit=500`).slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 60)));
+    if ((m = path.match(new RegExp(`^${E}/archives/(9\\d{5})(?:/(thumbnail|timelapse))?$`)))) { // a recorded print of the real farm
+      const x = films().find((y) => y.id === Number(m[1])); if (!x) return json({ detail: 'not found' }, 404);
+      return m[2] ? { status: 200, headers: { 'content-type': m[2] === 'timelapse' ? 'video/mp4' : 'image/jpeg' }, blob: `timelapse-${x.id}.${m[2] === 'timelapse' ? 'mp4' : 'jpg'}` } : json(x);
+    }
+    if (path === `${E}/archives/`) return json([...films(), ...raw(`${E}/archives/?limit=500`)].slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 60)));
     if (path === `${E}/print-log/`) {
       const d = raw(`${E}/print-log/?limit=500`), from = q.get('date_from'), to = q.get('date_to');
       const items = d.items.filter((i) => (!from || i.completed_at >= from.slice(0, 19)) && (!to || i.completed_at < to.slice(0, 19)) && (!q.get('status') || i.status === q.get('status')) && (!q.get('printer_id') || String(i.printer_id) === q.get('printer_id')));
       return json({ ...d, total: items.length, items: items.slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 50)) });
     }
-    if (path === '/api/sources/search') { const s = (q.get('q') || '').toLowerCase(), items = data.found.filter((x) => `${x.title} ${x.creator}`.toLowerCase().includes(s)); return json({ total: items.length, offset: 0, next_offset: items.length, items: num(q.get('offset'), 0) ? [] : items }); }
+    if (path === '/api/sources/status') return json({ ...raw(path), thingiverse: { ...raw(path)?.thingiverse, connected: true } });
+    if (path === '/api/sources/search') {
+      const s = (q.get('q') || '').toLowerCase(), lic = q.get('licenses') || 'sellable', site = SITES[q.get('platform')] || 'this site';
+      const items = data.found.filter((x) => (lic === 'any' ? true : lic === 'personal' ? !x.sellable : lic === 'sellable' ? x.sellable : x.license === lic) && `${x.title} ${x.creator}`.toLowerCase().includes(s));
+      return json({ total: items.length, offset: 0, next_offset: items.length, items: num(q.get('offset'), 0) ? [] : items, note: q.get('platform') === 'thingiverse' ? 'Thingiverse is not answering the demo right now, so these are example models.'
+        : `These are example models. The demo doesn't search ${site}. Your own OpenPrintHQ does.` });
+    }
     if (/^\/api\/sources\/(preview|plan)$/.test(path) || /\/makerworld\/preview$/.test(path)) return refuse('upload');
     if (/\/lookup$/.test(path)) return json({ detail: 'not found' }, 404);
     if ((m = path.match(/^\/api\/models\/(\d+)\/order-price$/))) { const d = raw(`${path}?quantity=1`), k = Math.max(1, num(q.get('quantity'), 1)); return d ? json(scaled(d, k)) : null; }
@@ -228,6 +240,14 @@ export function createSim(data) {
     // an answer recorded without this query is near enough for reading
     if (url.search && raw(path) !== undefined) return json(raw(path));
     return null;
+  }
+  /** The real farm's timelapses the owner chose to show (demo/publish.sh adds them), as rows of its print history. */
+  function films() {
+    if (A.has('films')) return A.get('films');
+    const like = raw(`${E}/archives/?limit=500`)[0];
+    const list = (data.timelapses || []).map((x) => ({ ...like, id: x.id, printer_id: x.printer, project_id: null, project_name: null, print_name: x.name, filename: x.name, file_path: '', designer: x.designer || null, external_url: x.link || null, plate_id: 1, status: 'completed', timelapse_path: `timelapse-${x.id}.mp4`, thumbnail_path: `timelapse-${x.id}.jpg`, timelapse_count: 1,
+      print_time_seconds: x.minutes ? x.minutes * 60 : null, actual_time_seconds: null, time_accuracy: null, filament_used_grams: null, filament_type: null, filament_color: null, layer_height: null, total_layers: null, cost: null, energy_kwh: null, energy_cost: null, quantity: 1, is_favorite: false, started_at: x.at, completed_at: x.at, created_at: x.at, last_run_at: x.at }));
+    A.set('films', JSON.parse(shiftDates(JSON.stringify(list), shift))); return A.get('films');
   }
   const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const categoryId = (name) => (raw('/api/categories') || []).find((c) => c.name === name)?.id;
@@ -291,7 +311,7 @@ export function createSim(data) {
       const head = method === 'HEAD';
       if (method === 'GET' || head) {
         const r = read(u, now, feed);
-        if (r) return r;
+        if (r) { if (LIVE.test(u.pathname)) r.headers = { ...r.headers, 'x-ophq-live': feed?.state && now - feed.at < 90_000 ? '1' : '0' }; return r; }
         return json({ detail: 'Not in the demo' }, 404);
       }
       let b = null;

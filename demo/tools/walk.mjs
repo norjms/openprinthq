@@ -10,7 +10,7 @@ const repo = new URL('../..', import.meta.url).pathname, SKIP = /logout|setup|in
 const routes = (dir, base) => { const out = []; const go = (d, p) => { for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) go(join(d, e.name), /^\(/.test(e.name) ? p : `${p}/${e.name}`); if (existsSync(join(d, '+page.svelte'))) out.push(base + p || '/'); }; go(join(repo, dir), ''); return out; };
 const fill = (p) => p.replace('[name]', 'H2D').replace('[craft]', 'laser').replace('/jobs/[id]', '/jobs/1').replace('[id]', '1');
 const tabs = ['general', 'shop', 'slicing', 'sites', 'keys', 'updates'].map((t) => `/settings?tab=${t}`);
-const pages = [...routes('frontend/src/routes', ''), ...routes('farm/web/src/routes', '/apps/farm')].filter((p) => !SKIP.test(p)).map(fill).concat(tabs);
+const pages = [...routes('frontend/src/routes', ''), ...routes('farm/web/src/routes', '/apps/farm')].filter((p) => !SKIP.test(p)).map(fill).concat(tabs, '/apps/laser/');
 const QUIET = /\/camera\/stream|\/klipper\/console|\/cover\b|filament\/?$|\/library\/models\//;
 const { server, url } = await serve({ dist: process.argv[2] }), browser = await launch();
 let broken = 0; const missing = new Map(), all = pages.length;
@@ -24,6 +24,25 @@ await Promise.all(Array.from({ length: 6 }, async () => {
     await ctx.close();
   }
 }));
+// Laser Crafting opens a visitor's own file. Its words must not leave the tab: every request made meanwhile is looked at.
+{
+  const SECRET = 'visitors-own-drawing', page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true })).newPage(), sent = [];
+  const wrong = (m) => { broken += 1; console.log(`::error::/apps/laser/: ${m}`); };
+  try {
+    await page.goto(url + '/apps/laser/'); await page.waitForSelector('.ophq-demo-try button');
+    page.on('request', (r) => { if (/^(blob|data):/.test(r.url())) return; if (r.method() !== 'GET' || r.postData() || r.url().includes(SECRET)) sent.push(`${r.method()} ${r.url().slice(url.length)}`); });
+    const convert = async (want, to) => {
+      await page.waitForFunction((w) => document.querySelector('#info')?.textContent.includes(w), want, { timeout: 15000 });
+      await page.click(`#targets label:has(input[value="${to}"])`); await page.click('#go');
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#results a[download]')]); return d.suggestedFilename();
+    };
+    await page.setInputFiles('#file', { name: `${SECRET}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50"><title>${SECRET}</title><rect x="5" y="5" width="40" height="40" fill="none" stroke="#f00"/></svg>`) });
+    const names = [await convert(SECRET, 'lac-r1')];
+    for (const [i, to, name] of [[0, 'lac-r1', 'demo-phone-stand'], [1, 'svg', 'demo-coasters']]) { await page.locator('.ophq-demo-try button').nth(i).click(); names.push(await convert(name, to)); }
+    console.log(`laser: ${names.join(', ')}`);
+  } catch (e) { wrong(e.message.slice(0, 300)); }
+  if (sent.length) wrong(`a visitor's file made these requests: ${sent.slice(0, 5).join(', ')}`);
+}
 await browser.close(); server.close();
 for (const [u, p] of missing) console.log(`::warning::${p}: the recording has no answer for ${u}. Record the example shop again (docs/demo.md).`);
 console.log(`${all} pages, ${broken} broken, ${missing.size} without an answer`);

@@ -38,7 +38,7 @@ if (serve) { console.log(base); await new Promise(() => {}); }
 export const PAGES = [
   ...['/', '/new', '/find', '/licenses', '/farm', '/farm?view=printers', '/farm?view=cameras', '/farm?view=queue', '/farm?view=filament', '/farm?view=timeline', '/farm?view=maintenance', '/farm?view=checks', '/slicing', '/slicing?tab=grid', '/slicing?tab=problems', '/slicing?tab=printers', '/slicing?tab=review', '/slicing?tab=plates',
     '/orders', '/quotes', '/inventory', '/planner', '/reports', '/sync', '/people', '/people?view=hub', '/connections', '/devices', '/settings', '/settings?tab=slicing', '/settings?tab=sites', '/settings?tab=keys', '/settings?tab=crafts', '/alerts', '/models/1', '/models/13', '/models/16'],
-  ...['', '/printers', '/printers/groups', '/printers/add', '/printers/1', '/printers/2', '/printers/3', '/printers/4', '/printers/5', '/printers/6', '/printers/1/camera', '/cameras', '/queue', '/filament', '/files', '/files/20', '/slicer', '/projects', '/statistics', '/reports', '/timelapses', '/settings', '/genfilament'].map((p) => '/apps/farm/app' + p)];
+  ...['', '/printers', '/printers/groups', '/printers/add', '/printers/1', '/printers/2', '/printers/3', '/printers/4', '/printers/5', '/printers/6', '/printers/1/camera', '/cameras', '/queue', '/filament', '/files', '/files/20', '/slicer', '/projects', '/statistics', '/reports', '/timelapses', '/settings', '/genfilament'].map((p) => '/apps/farm/app' + p), '/crafts/laser'];
 
 const browser = await launch();
 const errors = [];

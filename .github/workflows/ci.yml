@@ -61,12 +61,13 @@ jobs:
       - name: Tests
         working-directory: demo
         run: node --test test/*.test.mjs
-      - name: Build both sets of pages
+      - name: Build the hub's, the farm's and the laser app's pages
         run: |
           (cd frontend && npm install --no-audit --no-fund && npm run build) &
           hub=$!
           (cd farm/web && npm ci --no-audit --no-fund && OPHQ_DEMO=1 BASE_PATH=/apps/farm npx vite build) &
           farm=$!
+          (cd laser && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && sh tools/build.sh)
           wait $hub && wait $farm
       - name: Build the demo and look for anything private
         run: node demo/build.mjs --out /tmp/demo-site

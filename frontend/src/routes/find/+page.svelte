@@ -16,6 +16,7 @@
   let lic = $state(sp.get('lic') || 'sellable');
   let items = $state([]);
   let total = $state(0);
+  let note = $state('');           // what the server says about these results, when it says anything
   let nextOffset = $state(0);
   let busy = $state(false);
   let done = $state(false);
@@ -40,6 +41,7 @@
       const r = await attempt(() => api.get(`/api/sources/search?platform=${platform}&q=${encodeURIComponent(q)}&sort=${sort}&licenses=${lic}&offset=${off}&limit=40`));
       items = reset ? r.items : [...items, ...r.items.filter((x) => !items.some((y) => y.id === x.id))];
       total = r.total;
+      note = r.note || '';
       nextOffset = r.next_offset ?? off + 40;
       done = (r.total != null && nextOffset >= r.total) || (r.items.length === 0 && nextOffset > off + 200);
       if (reset) goto(`?platform=${platform}&q=${encodeURIComponent(q)}&sort=${sort}&lic=${lic}`, { replaceState: true, keepFocus: true, noScroll: true });
@@ -93,6 +95,7 @@
   <button class="btn primary">Search</button>
 </form>
 {#if platform === 'thingiverse' && lic !== 'any'}<p class="text-xs muted -mt-2 mb-3">Thingiverse can't filter by license, so the hub checks each result; pages load slower and may show fewer than 20.</p>{/if}
+{#if note}<p class="text-sm mb-3" role="status">{note}</p>{/if}
 
 <div class="grid gap-5 {picked ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}">
   <div>
@@ -103,10 +106,10 @@
           <div class="aspect-[3/4] bg-ah-panel relative">
             {#if it.cover}<img src={it.cover} alt="" loading="lazy" class="w-full h-full object-cover" referrerpolicy="no-referrer" />{/if}
             {#if it.imported_model_id}<span class="chip live absolute top-2 left-2">In hub</span>{/if}
-            {#if it.needs_parts}<span class="chip absolute top-2 right-2" style="background:var(--panel)">Needs hardware</span>{/if}
-            {#if it.paid}<span class="chip warn absolute top-2 right-2" style="background:var(--panel)">Paid</span>{/if}
-            {#if it.ip_flags?.length}<span class="chip bad absolute bottom-2 left-2" style="background:var(--panel)" title="Mentions {it.ip_flags.join(', ')}: a design license can't cover someone else's brand or character">IP risk</span>{/if}
-            {#if !it.sellable}<span class="chip bad absolute bottom-2 right-2" style="background:var(--panel)" title="{it.license_label}: does not allow selling prints">Personal use</span>{/if}
+            {#if it.needs_parts}<span class="chip absolute top-2 right-2">Needs hardware</span>{/if}
+            {#if it.paid}<span class="chip warn absolute top-2 right-2">Paid</span>{/if}
+            {#if it.ip_flags?.length}<span class="chip bad absolute bottom-2 left-2" title="Mentions {it.ip_flags.join(', ')}: a design license can't cover someone else's brand or character">IP risk</span>{/if}
+            {#if !it.sellable}<span class="chip bad absolute bottom-2 right-2" title="{it.license_label}: does not allow selling prints">Personal use</span>{/if}
           </div>
           <div class="p-2.5">
             <div class="text-sm font-semibold leading-snug line-clamp-2">{it.title}</div>

@@ -29,6 +29,8 @@
       printerId: a.printer_id != null ? String(a.printer_id) : '',
       printer: a.printer_name || '',
       hasTL: !!a.timelapse_path,
+      designer: a.designer || '',
+      page: [a.makerworld_url, a.external_url].find((u) => /^https:\/\//.test(u || '')) || null,
       thumb: a.thumbnail_path ? api.archiveThumbUrl(a.id) : null,
       when: a.completed_at || a.created_at
     }));
@@ -107,6 +109,7 @@
             </button>
             <div class="meta">
               <span class="tn">{a.name}</span>
+              {#if a.designer}<span class="sub"><span class="by">Design by {#if a.page}<a href={a.page} target="_blank" rel="noopener noreferrer">{a.designer}</a>{:else}{a.designer}{/if}</span></span>{/if}
               <span class="sub"><span>{printerOf(a)}</span><span>{fmtWhen(a.when)}</span></span>
             </div>
           </article>
@@ -122,7 +125,7 @@
     <!-- svelte-ignore a11y_media_has_caption -->
     <video src={api.archiveTimelapseUrl(play.id)} controls autoplay onclick={(e) => e.stopPropagation()}></video>
     <div class="lb-cap">
-      {play.name}, {printerOf(play)}
+      {[play.name, play.designer && `design by ${play.designer}`, printerOf(play)].filter(Boolean).join(', ')}
       <a class="btn btn-sm" href={api.archiveTimelapseUrl(play.id)} download onclick={(e) => e.stopPropagation()}><Icon name="download" size={15} />Download</a>
     </div>
   </div>
@@ -143,6 +146,7 @@
   .meta { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 3px; }
   .tn { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ah-text-2); font-variant-numeric: tabular-nums; }
+  .by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .empty { text-align: center; padding: 40px 18px; display: flex; flex-direction: column; align-items: center; }
   .empty-ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty h3 { margin: 0; }

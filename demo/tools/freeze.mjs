@@ -1,16 +1,15 @@
 // Turns a recording (tools/capture.mjs) into the demo's snapshot: demo/snapshot/data.json.gz and demo/snapshot/blobs/.
 // Takes out what a visitor has no use for (addresses of the throwaway stack, its keys), and stops when anything that
-// looks private is left. node tools/freeze.mjs <work dir> <capture dir>
+// looks private is left. node tools/freeze.mjs <capture dir>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { catalog, examples } from './examples.mjs';
 import { findPrivate } from './private.mjs';
 
-const [work, cap] = process.argv.slice(2), here = new URL('..', import.meta.url).pathname, out = join(here, 'snapshot');
-const engine = JSON.parse(readFileSync(join(work, 'engine.json')));
+const [cap] = process.argv.slice(2), here = new URL('..', import.meta.url).pathname, out = join(here, 'snapshot');
+const catalog = JSON.parse(readFileSync(join(here, 'seed/catalog.json'))), recorded = JSON.parse(readFileSync(join(here, 'seed/recorded.json')));
 const { at, answers } = JSON.parse(readFileSync(join(cap, 'capture.json')));
 const F = '/apps/farm/api', E = F + '/engine/api/v1', site = 'https://demo.openprinthq.com';
 mkdirSync(join(out, 'blobs'), { recursive: true });
@@ -18,6 +17,9 @@ mkdirSync(join(out, 'blobs'), { recursive: true });
 // Answers that are never needed: the sim makes them, or they repeat a longer one.
 const drop = [/\/camera\/snapshot/, /frame\.jpeg/, /\/cover(\?|$)/, /^\/media\/\d+\/original$/, new RegExp(`^${E}/archives/\\?limit=80$`), new RegExp(`^${E}/print-log/\\?(?!limit=500$)`), /date_from/, /\/api\/platform\/shares/];
 for (const k of Object.keys(answers)) if (drop.some((r) => r.test(k))) delete answers[k];
+
+// The recording had its printers look connected (overlay.mjs); kept is what the engine says with nothing connected.
+for (const [k, a] of Object.entries(answers)) if (/\/printers\/\d+\/status$/.test(k)) { if (!a.json.demo_base) throw new Error(`${k} has no answer of the engine's own`); a.json = a.json.demo_base; }
 
 // What the pages show about the installation itself.
 const set = (k, f) => { if (answers[k]?.json !== undefined) answers[k].json = f(answers[k].json); };
@@ -49,16 +51,22 @@ for (const [k, a] of Object.entries(answers)) {
   if (k.endsWith('.csv') || a.type === 'text/csv') a.name = 'openprinthq-demo.csv';
 }
 
-const ex = examples(engine), plates = {};
-for (const p of catalog.products) plates[p.slug] = p.plates.map((_, i) => answers[`${E}/library/files/${engine.files[p.slug].id}/plate-thumbnail/${i + 1}`]?.blob);
 const cards = answers['/api/models?page=1&per=60&sort=recent'].json.items;
 const found = catalog.products.filter((p) => p.license).map((p, i) => { const c = cards.find((x) => x.name === p.name); return { id: `open-${i + 1}`, platform: 'github', url: p.source, title: p.name, creator: p.designer[0], cover: c.thumb, license: p.license[0], license_label: p.license[1], sellable: true, downloads: null, imported_model_id: c.id, ip_flags: [] }; });
 
-const { about, prints, gap_minutes } = ex;
-const data = { at, answers, examples: { gap_minutes, prints }, recorded: JSON.parse(readFileSync(join(here, 'seed/recorded.json'))), plates, found };
+// Find models: a few invented designs that may be printed but not sold.
+const PERSONAL = [['Spiral bud vase', 'Willow Example', 'twist-vase-2', 'BY-NC', 'CC BY-NC 4.0'], ['Desk headphone hook', 'Northlight Example', 'headphone-stand-2', 'BY-NC-SA', 'CC BY-NC-SA 4.0'],
+  ['Hex planter with saucer', 'Willow Example', 'hex-planter-2', 'BY-NC-ND', 'CC BY-NC-ND 4.0'], ['Fidget gears for small hands', 'Tinker Example', 'gear-set-2', 'BY-NC', 'CC BY-NC 4.0']];
+PERSONAL.forEach(([title, creator, pic, license, license_label], i) => {
+  const cover = `/media/example/${i + 1}`;
+  answers[cover] = { blob: keep(readFileSync(join(here, `seed/models/${pic}.jpg`)), 'image/jpeg'), type: 'image/jpeg' };
+  found.push({ id: `personal-${i + 1}`, platform: 'example', url: 'https://models.example/', title, creator, cover, license, license_label, sellable: false, downloads: null, imported_model_id: null, ip_flags: [] });
+});
+
+const data = { at, answers, recorded: { printers: recorded.printers, stats: recorded.stats }, found };
 const text = JSON.stringify(data), bad = findPrivate(text);
 if (bad.length) { console.error('Not written. This looks private:\n' + bad.join('\n')); process.exit(1); }
 writeFileSync(join(out, 'data.json.gz'), gzipSync(text, { level: 9 }));
-const used = new Set([...Object.values(answers).map((a) => a.blob), ...Object.values(plates).flat()].filter(Boolean));
+const used = new Set(Object.values(answers).map((a) => a.blob).filter(Boolean));
 const extra = readdirSync(join(out, 'blobs')).filter((f) => !used.has(f));
 console.log(Object.keys(answers).length, 'answers,', used.size, 'files,', Math.round(text.length / 1024), 'KB of data;', extra.length, 'files no longer used', extra.length ? `(remove by hand: ${extra.slice(0, 5).join(' ')}...)` : '');
