@@ -22,7 +22,7 @@ def db():
 def test_every_list_is_loaded_into_the_table(db):
     have = dict(db.execute(select(PrinterErrorText.source, func.count()).group_by(PrinterErrorText.source)).all())
     assert set(have) == {p.stem for p in et.DATA.glob("*.tsv")}
-    assert have["bambu"] > 7000 and have["prusa"] > 500 and have["snapmaker_u1"] > 150
+    assert have["bambu"] > 7000 and have["prusa"] > 250 and have["snapmaker_u1"] > 150
     assert {s for v in et.LISTS.values() for s in v} <= set(have)
 
 
@@ -61,6 +61,7 @@ SAYS = [
     # Bambu: HMS and print-error codes, with the wording of its own model where it differs
     ("bambu", "0702200000020025", None, None, "AMS C slot 1 feed resistance is too high"),
     ("bambu", "HMS_0702-2000-0002-0025", None, "31B", "AMS C slot 1"),
+    ("bambu", "0500_809C", None, "31B", "plate"),
     ("bambu", "0500_8051", None, None, "build plate is not the same"),
     # Klipper: its shutdown and print messages, with the names in them made readable
     ("klipper", "klippy_shutdown", "MCU 'mcu' shutdown: Timer too close\nOnce the underlying issue is corrected, use the\n\"FIRMWARE_RESTART\" command", None, "mainboard"),
@@ -72,7 +73,8 @@ SAYS = [
     ("klipper", "print_error", '{"coded": "0003-0523-0000-0000", "oneshot": 0, "msg":"e0 filament runout"}', None, "filament"),
     # PrusaLink, OctoPrint and Marlin boards
     ("prusalink", "attention", "The printer needs attention (filament runout, MMU or a detected crash); resume it at the printer", None, "needs"),
-    ("prusalink", "17201", None, None, ""),
+    ("prusalink", "17201", None, None, "bed doesn't heat"),
+    ("prusalink", "04402", None, None, "MMU"),
     ("octoprint", "printer_error", "Error: Thermal Runaway, system stopped! Heater_ID: 0", None, "heat"),
     ("mks", "printer_error", "The printer reports an error", None, "error"),
     # numbers

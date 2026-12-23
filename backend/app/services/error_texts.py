@@ -112,7 +112,7 @@ def seed(c, folder: Path | None = None) -> dict[str, int]:
 
 def refresh_bambu(db: Session, prefixes=()) -> dict:
     """Bambu's published list as it stands today: the general one, and the one of each printer model on the farm (by
-    the first three characters of its serial number), since a new model's codes appear there before OrcaSlicer has them.
+    the first three characters of its serial number), since a new model's codes appear there.
     Bambu's newer wording replaces the shipped one; the team's own rows stay. {"changed": n}."""
     changed = 0
     for model in ["", *sorted({str(x).upper() for x in prefixes if x})]:

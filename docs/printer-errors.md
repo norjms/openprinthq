@@ -48,10 +48,10 @@ next version. Those rows have origin `bambu`.
 
 ## Where the words come from
 
-| List | Printers | Source |
+| List | Printers | What it covers |
 |---|---|---|
-| `bambu` | Bambu Lab | OrcaSlicer's `resources/hms`, which is Bambu's own list, and the choices its error windows offer. OrcaSlicer has no error list for any other brand |
-| `prusa` | Prusa (PrusaLink), MMU | [Prusa-Error-Codes](https://github.com/prusa3d/Prusa-Error-Codes) (GPL-3.0) |
+| `bambu` | Bambu Lab | Bambu's own public list, the one OrcaSlicer's `resources/hms` is filled from, and the choices the printer's window offers. OrcaSlicer has no error list for any other brand |
+| `prusa` | Prusa (PrusaLink), MMU | The numbers Prusa printers show, in our own words |
 | `klipper` | Voron, Qidi, Sovol, Elegoo Neptune, Snapmaker U1, Creality and everything else on Klipper | The messages in Klipper's source |
 | `creality` | Creality K1, K2, Hi, Ender-3 V3 | The `key` codes of Creality's Klipper |
 | `snapmaker_u1` | Snapmaker U1 | The exception codes of its firmware and wiki.snapmaker.com |
@@ -68,13 +68,13 @@ OctoPrint without a message, are the same.
 
 ## Changing the lists
 
-`bambu.tsv` and `prusa.tsv` are generated. Run this again when OrcaSlicer updates `resources/hms`:
+`bambu.tsv` is generated. Run this again when Bambu adds printers or codes:
 
 ```sh
-python3 tools/build_printer_errors.py --hms ../OrcaSlicer/resources/hms --prusa ../Prusa-Error-Codes/yaml
+python3 tools/build_printer_errors.py
 ```
 
-The other files are written by hand. Columns are `match`, `code`, `severity`, `title`, `detail` and `action`, separated
+The other files are written by hand, in our own words: don't copy text from another project's list into them. Columns are `match`, `code`, `severity`, `title`, `detail` and `action`, separated
 by tabs. In a `text` row, `*` in `code` stands for what varies and `{1}`, `{2}` in the words repeat it, so
 `heater * not heating at expected rate` can say which heater. `backend/tests/test_error_texts.py` checks every row.
 

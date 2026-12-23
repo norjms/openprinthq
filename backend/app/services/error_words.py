@@ -4,7 +4,7 @@ import re
 
 DO = re.compile(r"^(?:then\s+)?(?:please|check|try|clean|replace|restart|wait|reinstall|make sure|ensure|click|press|remove|"
                 r"insert|you can|contact|unplug|turn|power|open|close|reconnect|update)\b", re.I)
-CUT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"“(])|;\s+(?=please\b)|,\s+(?=please\s+(?:check|clean|replace|try|make|confirm)\b)", re.I)
+CUT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"“(])|;\s+(?=please\b)|,\s+(?=please\s+(?:check|clean|replace|try|make|confirm|update)\b)", re.I)
 
 
 def clean(s) -> str:

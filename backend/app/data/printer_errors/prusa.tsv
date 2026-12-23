@@ -1,747 +1,263 @@
-model	code	title	detail	action	choices
-	04101	FINDA didn't trigger	FINDA didn't trigger while loading the filament.	Ensure the filament can move and FINDA works.	Retry
-	04102	FINDA filament stuck	FINDA didn't switch off while unloading filament.	Try unloading manually. Ensure filament can move and FINDA works.	Retry
-	04103	Filament sensor didn't trigger	Filament sensor didn't trigger while loading the filament.	Ensure the sensor is calibrated and the filament reached it.	Retry
-	04104	Filament sensor filament stuck	Filament sensor didn't switch off while unloading filament.	Ensure filament can move and the sensor works.	Retry
-	04105	Pulley cannot move	Pulley motor stalled.	Ensure the pulley can move and check the wiring.	Retry
-	04106	Filament sensor too early	Filament sensor triggered too early while loading to extruder.	Check there isn't anything stuck in PTFE tube. Check that sensor reads properly.	Retry
-	04107	Inspect FINDA	Selector can't move due to FINDA detecting a filament.	Make sure no filament is in Selector and FINDA works properly.	Retry
-	04108	Load to extruder failed	Loading to extruder failed. Inspect the filament tip shape. Refine the sensor calibration, if needed.		Continue
-	04115	Selector cannot home	The Selector cannot home properly.	Check for anything blocking its movement.	Retry
-	04116	Selector cannot move	The Selector cannot move.	Check for anything blocking its movement. Check if the wiring is correct.	Retry
-	04125	Idler cannot home	The Idler cannot home properly.	Check for anything blocking its movement.	Retry
-	04126	Idler cannot move	The Idler cannot move properly.	Check for anything blocking its movement. Check if the wiring is correct.	Retry
-	04201	Warning TMC too hot	TMC driver for the Pulley motor is almost overheating.	Make sure there is sufficient airflow near the MMU board.	Continue; ResetMMU
-	04202	TMC overheat error	TMC driver for the Pulley motor is overheated. Cool down the MMU board and reset MMU.		ResetMMU
-	04211	Warning TMC too hot	TMC driver for the Selector motor is almost overheating.	Make sure there is sufficient airflow near the MMU board.	Continue; ResetMMU
-	04212	TMC overheat error	TMC driver for the Selector motor is overheated. Cool down the MMU board and reset MMU.		ResetMMU
-	04221	Warning TMC too hot	TMC driver for the Idler motor is almost overheating.	Make sure there is sufficient airflow near the MMU board.	Continue; ResetMMU
-	04222	TMC overheat error	TMC driver for the Idler motor is overheated. Cool down the MMU board and reset MMU.		ResetMMU
-	04301	TMC driver error	TMC driver for the Pulley motor is not responding. If the issue persists contact support.	Try resetting the MMU.	ResetMMU
-	04302	TMC driver reset	TMC driver for the Pulley motor was restarted. There is probably an issue with the electronics.	Check the wiring and connectors.	ResetMMU
-	04303	TMC undervoltage error	Not enough current for the Pulley TMC driver. There is probably an issue with the electronics.	Check the wiring and connectors.	ResetMMU
-	04304	TMC driver shorted	Short circuit on the Pulley TMC driver. If the issue persists contact support.	Check the wiring and connectors.	ResetMMU
-	04305	MMU selftest failed	MMU selftest failed on the Pulley TMC driver. If the issue persists contact support.	Check the wiring and connectors.	ResetMMU
-	04306	MMU MCU error	MMU detected a power-related issue. If the issue persists, contact support.	Check the wiring and connectors.	ResetMMU
-	04307	MMU MCU underpower	MMU MCU detected a 5V undervoltage. There might be an issue with the electronics.	Check the wiring and connectors	ResetMMU
-	04311	TMC driver error	TMC driver for the Selector motor is not responding. If the issue persists contact support.	Try resetting the MMU.	ResetMMU
-	04312	TMC driver reset	TMC driver for the Selector motor was restarted. There is probably an issue with the electronics.	Check the wiring and connectors.	ResetMMU
-	04313	TMC undervoltage error	Not enough current for the Selector TMC driver. There is probably an issue with the electronics.	Check the wiring and connectors.	ResetMMU
-	04314	TMC driver shorted	Short circuit on the Selector TMC driver. If the issue persists contact support.	Check the wiring and connectors.	ResetMMU
-	04315	MMU selftest failed	MMU selftest failed on the Selector TMC driver. If the issue persists contact support.	Check the wiring and connectors.	ResetMMU
-	04321	TMC driver error	TMC driver for the Idler motor is not responding. If the issue persists contact support.	Try resetting the MMU.	ResetMMU
-	04322	TMC driver reset	TMC driver for the Idler motor was restarted. There is probably an issue with the electronics.	Check the wiring and connectors.	ResetMMU
-	04323	TMC undervoltage error	Not enough current for the Idler TMC driver. There is probably an issue with the electronics.	Check the wiring and connectors.	ResetMMU
-	04324	TMC driver shorted	Short circuit on the Idler TMC driver. If the issue persists contact support.	Check the wiring and connectors.	ResetMMU
-	04325	MMU selftest failed	MMU selftest failed on the Idler TMC driver. If the issue persists contact support.	Check the wiring and connectors.	ResetMMU
-	04401	MMU not responding	MMU not responding.	Check the wiring and connectors.	ResetMMU; DisableMMU
-	04402	Communication error	MMU not responding correctly.	Check the wiring and connectors.	ResetMMU; DisableMMU
-	04501	Filament already loaded	Cannot perform the action, filament is already loaded. Unload it first.		Unload; Continue
-	04502	Invalid tool	Requested filament tool is not available on this hardware.	Check the G-code for tool index out of range (T0-T4).	StopPrint; ResetMMU
-	04503	Queue full	MMU Firmware internal error, please reset the MMU.		ResetMMU
-	04504	MMU firmware update needed	The MMU firmware version is incompatible with the printer's FW.	Update to compatible version.	ResetMMU; DisableMMU
-	04505	Firmware runtime error	Internal runtime error.	Try resetting the MMU or updating the firmware.	ResetMMU
-	04506	Unload manually	Filament detected unexpectedly.	Ensure no filament is loaded. Check the sensors and wiring.	Retry
-	04507	Filament ejected	Tip: Filament is automatically ejected when the end of the spool is reached.	Remove the ejected filament from the front of the MMU.	Continue
-	04900	Unexpected error occurred			ResetMMU
-	XX203	Thermal runaway		Check the heatbed thermistor wiring for possible damage.	
-	XX211	Heatbreak MINTEMP error		Check the heatbreak thermistor wiring for possible damage.	
-	XX212	Heatbreak MAXTEMP error		Check the heatbreak thermistor wiring for possible damage.	
-	XX213	MCU MAXTEMP error	MCU in … is overheated.		
-	XX306	USB port overcurrent	Overcurrent detected on USB port.		
-	XX307	USB device overcurrent	Overcurrent detected on the connected USB device, disconnect it.		
-	XX310	MMU overcurrent	Overcurrent detected on the MMU port, disconnect the device.		
-	XX311	I2C send failed	HAL detected an I2C error when sending data via I2C.		
-	XX312	I2C send busy	HAL detected an I2C busy state when sending data via I2C.		
-	XX313	I2C send timeout	HAL detected an I2C timeout when sending data via I2C.		
-	XX314	I2C send undefined	HAL detected an I2C undefined error when sending data via I2C.		
-	XX315	I2C receive failed	HAL detected an I2C error when receiving data via I2C.		
-	XX316	I2C receive busy	HAL detected an I2C busy state when receiving data via I2C.		
-	XX317	I2C receive timeout	HAL detected an I2C timeout when receiving data via I2C.		
-	XX318	I2C receive undefined	HAL detected an I2C undefined error when receiving data via I2C.		
-	XX323	Accelerometer communication failed	The accelerometer is not responding.	Check the wiring and retry.	
-	XX401	Connect registration failed	Registration to Prusa Connect failed due to:		
-	XX403	G-code metrics config change	Gcode is trying to change metrics configuration. Allow the changes?		
-	XX405	OpenPrintTag cannot track	The OpenPrintTag does not allow filament usage tracking. Filament consumption will not be saved.		
-	XX406	OpenPrintTag write failed	Failed to write usage data to OpenPrintTag.	Make sure it has not been removed from the reader.	
-	XX510	Emergency stop	Emergency stop invoked by G-code (M112).		
-	XX530	Marlin request timeout	Marlin client could not send message to Marlin server and timeout was reached.		
-	XX531	BBF allocation failed	Space allocation for firmware BBF file failed. Repeat the action or try another USB drive.		
-	XX532	BBF initialization failed	BBF initialization failed, repeat the action or try another USB drive.		
-	XX534	G-code corruption	Gcode on the USB drive is corrupt. Fix manually before resuming.		
-	XX535	G-code cropped	G-code command was too long and did not fit in the internal buffers. As a result, it may have been executed incorrectly.		
-	XX537	Selftest not passed	The previous tests must be completed before this one.		
-	XX538	We are actively working on resolving these issues		Please send the crash dump, saved upon reset, to our support team.	
-	XX601	This error code is not found in our database		Contact the support.	
-	XX602	USB flash drive not connected	USB drive not connected!	Please insert a USB drive with a valid firmware file.	
-	XX603	Invalid firmware size on USB flash drive	Firmware file has invalid size!	Check the file on the USB drive and try again.	
-	XX604	No firmware on USB flash drive	Firmware file missing in the USB flash!		
-	XX605	Flash erase error	Error erasing flash!	Restart the printer and try again.	
-	XX606	Imposter! fake signature	Firmware signature verification failed! Only official signed firmware can be flashed.		
-	XX607	Hash verification failed	Firmware hash verification failed! Firmware file is damaged.	Try downloading and copying it onto the USB drive again.	
-	XX608	Firmware in internal flash corrupted	Firmware in the internal flash corrupted!	Please reflash the firmware.	
-	XX610	Unsupported printer model	Firmware/printer types do not match.	Make sure you have the right firmware file for your printer model.	
-	XX611	Unsupported buddy firmware	Firmware/printer versions do not match! You are trying to flash FW meant for other revision of the Buddy board.		
-	XX612	Firmware missing	No firmware found in the internal flash!	Please flash firmware first!	
-	XX613	USB flash error	File system error!	Try a different USB drive or format the drive with FAT32 filesystem (all data will be lost)!	
-	XX614	Unsupported firmware BBF file	USB flash drive contains unsupported firmware BBF file.		
-	XX615	Extruder not detected	Unable to verify the extruder type, check the wiring and connectors.		
-	XX703	Unknown file system	Use a different USB drive or reformat this one to the supported FAT32 file system.		
-	XX801	Please complete Calibrations & Tests before using the printer			
-	XX803	The G-code isn't fully compatible			
-	XX804	Filament not detected	Load filament now? Select NO to cancel the print. Select DISABLE FS to disable the filament sensor and continue print.		
-	XX807	File error	File error		
-	XX808	The heatbed cooled down during the power outage, printed object might have detached	Inspect it before continuing.		
-	XX809	Crash detected	Length of an axis is too long. Motor current is too low, probably. Retry check, pause or resume the print?		
-	XX810	Crash detected	Length of an axis is too short. There's an obstacle or bearing issue. Retry check, pause or resume the print?		
-	XX811	Crash detected	Repeated collision has been detected. Do you want to resume or pause the print?		
-	XX812	Crash detected	Unable to home the printer. Do you want to try again?		
-	XX816	Print fan not spinning		Check it for possible debris, then inspect the wiring.	
-	XX818	Measured temperature is not matching expected value	In case of damage, replace it.	Check the thermistor is in contact with hotend.	
-	XX820	Steppers disabled due to inactivity			
-	XX821	USB drive or file error, the print is now paused		Reconnect the drive.	
-	XX822	Heatbreak thermistor is disconnected	Inspect the wiring.		
-	XX824	The G-code download is behind the print	The print resumes when enough data has arrived.		
-	XX825	MCU in Buddy is overheated, likely due to exceeding the printer's operating temperature	Prevent overheating for optimal performance.		
-	XX828	Hotend fan not spinning		Check it for possible debris, then inspect the wiring.	
-	XX829	Replace filament		Please replace filament.	
-	XX836	Loading timeout	Filament loading timed out.		
-	XX848	Untrusted identity	G-Code signed by an identity not trusted by this printer. Do you want to save identity as trusted? Identity name: … Identity key hash: …		
-COREONE	XX101	Stuck filament detected	The filament seems to be stuck, please unload it from nextruder and load it again.		Unload
-COREONE	XX102	Precise homing failed	Failed to calibrate homing. Continuing can cause layer shifts after rehoming.		
-COREONE	XX109	Steel sheet not detected	Steel sheet was not detected.	Please put the sheet on to prevent printer damage.	Retry; Skip
-COREONE	XX110	Door open		Close the door to prevent air drafts, burns and other undesirable effects.	
-COREONE	XX111	Uneven bed	The bed doesn't seem to be aligned properly. Run Z alignment procedure?		
-COREONE	XX112	Ceiling clearance warning	A movement command risks causing the model to collide with the ceiling.		
-COREONE	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-COREONE	XX114	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris.		
-COREONE	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-COREONE	XX116	Filament loading warning	Printer recorded multiple loading errors. Run Nextruder Maintenance. Prusa.io/mmu-care	Check and clean the Nextruder main-plate inside the unit.	Continue
-COREONE	XX117	Maintenance Reminder	Filament changes have reached main-plate lifespan. Inspect the part and ensure you have a spare plate available. Visit prusa.io/mmu-care		Continue
-COREONE	XX118	Homing calibration needed	Homing calibration is needed to ensure repeatable homing.		
-COREONE	XX119	Loading obstruction	Filament was detected in the extruder filament sensor.	Please remove it manually before proceeding.	
-COREONE	XX120	Calibrate homing from menu	Continuing can result in homing shifts and toolcrashes.	Please run homing calibration from the Calibrations menu.	
-COREONE	XX140	Hotend burn risk	The nozzle is very hot.	Close the door to prevent burns.	
-COREONE	XX147	Filament sensor not ready	The extruder filament sensor is disabled or not calibrated, so filament cannot be loaded. Enable or calibrate it in the filament sensor settings.		
-COREONE	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-COREONE	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-COREONE	XX204	Thermal runaway		Check the print head thermistor wiring for possible damage.	
-COREONE	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONE	XX206	MAXTEMP error		Check the print head thermistor wiring for possible damage.	
-COREONE	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONE	XX208	MINTEMP error		Check the print head thermistor wiring for possible damage.	
-COREONE	XX214	Chamber MAXTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONE	XX215	Chamber MINTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONE	XX259	Chamber warming up	Target temperature not yet reached. Continue waiting?		
-COREONE	XX260	Chamber overheating	Chamber temperature above safety limit.	Ensure better ventilation.	
-COREONE	XX261	Chamber temperature is critical	Chamber temperature critical. Aborting print to prevent printer damage.		
-COREONE	XX301	Homing error Z	Failed to home the extruder in Z-axis, make sure the loadcell is working.		
-COREONE	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-COREONE	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-COREONE	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-COREONE	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-COREONE	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-COREONE	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-COREONE	XX511	Puppy error	Address assignment error		
-COREONE	XX512	Puppy error	Unassigned puppy found		
-COREONE	XX513	Puppy error	Puppy discovery error. No puppy found		
-COREONE	XX514	Puppy error	Puppy … not responding		
-COREONE	XX515	Puppy error	Puppy uses incompatible bootloader protocol …, Buddy FW requires …		
-COREONE	XX516	Puppy error	Unknown puppy type		
-COREONE	XX517	Puppy error	Unable to start puppy application		
-COREONE	XX518	Puppy error	Puppy … firmware not found		
-COREONE	XX519	Puppy error	Puppy … flash writing failed		
-COREONE	XX520	Puppy error	Puppy … firmware fingerprint mismatch		
-COREONE	XX521	Puppy error	Waiting for fingerprint timed out		
-COREONE	XX522	Puppy error	Waiting for puppies to start timed out		
-COREONE	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-COREONE	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-COREONE	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-COREONE	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-COREONE	XX701	Firmware update required	This will install the MK4 firmware.	Insert the bundled USB drive, restart the printer and click the knob once during the boot.	
-COREONE	XX702	Cold pull	Welcome to the Cold Pull wizard. Prepare a 30cm piece of PLA filament and follow the instructions. For more details, visit:		
-COREONE	XX802	New firmware available			
-COREONE	XX805	A filament specified in the G-code is either not loaded or wrong type			
-COREONE	XX806	Filament detected	Unload filament now? Select NO to start the print with the currently loaded filament.		
-COREONE	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-COREONE	XX815	Waiting for user input			
-COREONE	XX817	Heating disabled due to 30 minutes of inactivity			
-COREONE	XX819	Heating disabled due to 30 minutes of inactivity			
-COREONE	XX831	HEPA filter expiring	The HEPA filter is nearing the end of its life span. We recommend purchasing a new one.		
-COREONE	XX832	HEPA filter expired	The HEPA filter has expired. Change the HEPA filter before your next print.		
-COREONE	XX833	Bed leveling failed		Try again?	
-COREONE	XX834	Nozzle cleaning failed			
-COREONE	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-COREONE	XX837	Open chamber ventilation		Ensure the top ventilation grille is open for proper airflow.	
-COREONE	XX838	Close chamber ventilation		Ensure the top ventilation grille is closed for optimal chamber temperature.	
-COREONE	XX839	Chamber cooling fan error	Chamber cooling fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONE	XX840	Chamber filtration fan error	Chamber filtration fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONE	XX841	Cleaning the nozzle	Would you like to purge the filament? It will then retract to prevent oozing. Be careful, the nozzle is hot!		
-COREONE	XX842	Cleaning the nozzle	Waiting for nozzle temperature...		
-COREONE	XX843	Cleaning the nozzle	Purging the filament.	Please wait until the purge is complete.	
-COREONE	XX844	Cleaning the nozzle	The filament has been purged. The nozzle will now retract the filament to prevent oozing.		
-COREONE	XX845	Cleaning the nozzle	Be careful, the nozzle is hot!	Remove the purged filament and ensure the nozzle is clean and ready.	
-COREONE	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-COREONE	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-COREONE	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-COREONEL	XX101	Stuck filament detected	The filament seems to be stuck, please unload it from nextruder and load it again.		Unload
-COREONEL	XX102	Precise homing failed	Failed to calibrate homing. Continuing can cause layer shifts after rehoming.		
-COREONEL	XX109	Steel sheet not detected	Steel sheet was not detected.	Please put the sheet on to prevent printer damage.	Retry; Skip
-COREONEL	XX110	Door open		Close the door to prevent air drafts, burns and other undesirable effects.	
-COREONEL	XX111	Uneven bed	The bed doesn't seem to be aligned properly. Run Z alignment procedure?		
-COREONEL	XX112	Ceiling clearance warning	A movement command risks causing the model to collide with the ceiling.		
-COREONEL	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-COREONEL	XX114	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris.		
-COREONEL	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-COREONEL	XX116	Filament loading warning	Printer recorded multiple loading errors. Run Nextruder Maintenance. Prusa.io/mmu-care	Check and clean the Nextruder main-plate inside the unit.	Continue
-COREONEL	XX117	Maintenance Reminder	Filament changes have reached main-plate lifespan. Inspect the part and ensure you have a spare plate available. Visit prusa.io/mmu-care		Continue
-COREONEL	XX118	Homing calibration needed	Homing calibration is needed to ensure repeatable homing.		
-COREONEL	XX119	Loading obstruction	Filament was detected in the extruder filament sensor.	Please remove it manually before proceeding.	
-COREONEL	XX120	Calibrate homing from menu	Continuing can result in homing shifts and toolcrashes.	Please run homing calibration from the Calibrations menu.	
-COREONEL	XX140	Hotend burn risk	The nozzle is very hot.	Close the door to prevent burns.	
-COREONEL	XX147	Filament sensor not ready	The extruder filament sensor is disabled or not calibrated, so filament cannot be loaded. Enable or calibrate it in the filament sensor settings.		
-COREONEL	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-COREONEL	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-COREONEL	XX204	Thermal runaway		Check the print head thermistor wiring for possible damage.	
-COREONEL	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONEL	XX206	MAXTEMP error		Check the print head thermistor wiring for possible damage.	
-COREONEL	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONEL	XX208	MINTEMP error		Check the print head thermistor wiring for possible damage.	
-COREONEL	XX214	Chamber MAXTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONEL	XX215	Chamber MINTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONEL	XX259	Chamber warming up	Target temperature not yet reached. Continue waiting?		
-COREONEL	XX260	Chamber overheating	Chamber temperature above safety limit.	Ensure better ventilation.	
-COREONEL	XX261	Chamber temperature is critical	Chamber temperature critical. Aborting print to prevent printer damage.		
-COREONEL	XX270	MCU overheat	Microcontroller unit of … is overheating.		
-COREONEL	XX271	PCB overheat	Printed circuit board of … is overheating.		
-COREONEL	XX272	AC controller fault	Temperature sensor of the heated bed is disconnected.		
-COREONEL	XX273	AC controller fault	Temperature sensor of the heated bed is shorted.		
-COREONEL	XX301	Homing error Z	Failed to home the extruder in Z-axis, make sure the loadcell is working.		
-COREONEL	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-COREONEL	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-COREONEL	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-COREONEL	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-COREONEL	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-COREONEL	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-COREONEL	XX330	Data timeout			
-COREONEL	XX331	Link lost			
-COREONEL	XX332	AC controller fault	Residual-current device tripped.		
-COREONEL	XX333	AC controller fault		Power panic situation detected.	
-COREONEL	XX334	AC controller fault	Cooling fan of the power supply unit is operating outside of specification.		
-COREONEL	XX335	AC controller fault	Fan 0 of the heated bed is operating outside of specification.		
-COREONEL	XX336	AC controller fault	Fan 1 of the heated bed is operating outside of specification.		
-COREONEL	XX337	AC controller fault		Power grid is operating outside of specification.	
-COREONEL	XX338	AC controller fault	Heated bed is operating outside of specification.		
-COREONEL	XX339	AC controller fault		Power supply unit is operating outside of specification.	
-COREONEL	XX511	Puppy error	Address assignment error		
-COREONEL	XX512	Puppy error	Unassigned puppy found		
-COREONEL	XX513	Puppy error	Puppy discovery error. No puppy found		
-COREONEL	XX514	Puppy error	Puppy … not responding		
-COREONEL	XX515	Puppy error	Puppy uses incompatible bootloader protocol …, Buddy FW requires …		
-COREONEL	XX516	Puppy error	Unknown puppy type		
-COREONEL	XX517	Puppy error	Unable to start puppy application		
-COREONEL	XX518	Puppy error	Puppy … firmware not found		
-COREONEL	XX519	Puppy error	Puppy … flash writing failed		
-COREONEL	XX520	Puppy error	Puppy … firmware fingerprint mismatch		
-COREONEL	XX521	Puppy error	Waiting for fingerprint timed out		
-COREONEL	XX522	Puppy error	Waiting for puppies to start timed out		
-COREONEL	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-COREONEL	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-COREONEL	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-COREONEL	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-COREONEL	XX701	Firmware update required	This will install the MK4 firmware.	Insert the bundled USB drive, restart the printer and click the knob once during the boot.	
-COREONEL	XX702	Cold pull	Welcome to the Cold Pull wizard. Prepare a 30cm piece of PLA filament and follow the instructions. For more details, visit:		
-COREONEL	XX802	New firmware available			
-COREONEL	XX805	A filament specified in the G-code is either not loaded or wrong type			
-COREONEL	XX806	Filament detected	Unload filament now? Select NO to start the print with the currently loaded filament.		
-COREONEL	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-COREONEL	XX815	Waiting for user input			
-COREONEL	XX817	Heating disabled due to 30 minutes of inactivity			
-COREONEL	XX819	Heating disabled due to 30 minutes of inactivity			
-COREONEL	XX827	MCU in Modular Bed is overheated, likely due to exceeding the printer's operating temperature	Prevent overheating for optimal performance.		
-COREONEL	XX831	HEPA filter expiring	The HEPA filter is nearing the end of its life span. We recommend purchasing a new one.		
-COREONEL	XX832	HEPA filter expired	The HEPA filter has expired. Change the HEPA filter before your next print.		
-COREONEL	XX833	Bed leveling failed		Try again?	
-COREONEL	XX834	Nozzle cleaning failed			
-COREONEL	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-COREONEL	XX837	Open chamber ventilation		Ensure the top ventilation grille is open for proper airflow.	
-COREONEL	XX838	Close chamber ventilation		Ensure the top ventilation grille is closed for optimal chamber temperature.	
-COREONEL	XX839	Chamber cooling fan error	Chamber cooling fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONEL	XX840	Chamber filtration fan error	Chamber filtration fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONEL	XX841	Cleaning the nozzle	Would you like to purge the filament? It will then retract to prevent oozing. Be careful, the nozzle is hot!		
-COREONEL	XX842	Cleaning the nozzle	Waiting for nozzle temperature...		
-COREONEL	XX843	Cleaning the nozzle	Purging the filament.	Please wait until the purge is complete.	
-COREONEL	XX844	Cleaning the nozzle	The filament has been purged. The nozzle will now retract the filament to prevent oozing.		
-COREONEL	XX845	Cleaning the nozzle	Be careful, the nozzle is hot!	Remove the purged filament and ensure the nozzle is clean and ready.	
-COREONEL	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-COREONEL	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-COREONEL	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-COREONEL_INDX	XX102	Precise homing failed	Failed to calibrate homing. Continuing can cause layer shifts after rehoming.		
-COREONEL_INDX	XX109	Steel sheet not detected	Steel sheet was not detected.	Please put the sheet on to prevent printer damage.	Retry; Skip
-COREONEL_INDX	XX110	Door open		Close the door to prevent air drafts, burns and other undesirable effects.	
-COREONEL_INDX	XX111	Uneven bed	The bed doesn't seem to be aligned properly. Run Z alignment procedure?		
-COREONEL_INDX	XX112	Ceiling clearance warning	A movement command risks causing the model to collide with the ceiling.		
-COREONEL_INDX	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-COREONEL_INDX	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-COREONEL_INDX	XX118	Homing calibration needed	Homing calibration is needed to ensure repeatable homing.		
-COREONEL_INDX	XX120	Calibrate homing from menu	Continuing can result in homing shifts and toolcrashes.	Please run homing calibration from the Calibrations menu.	
-COREONEL_INDX	XX121	Unknown tool	A tool was detected, but could not be recognized. Select the correct dock.		
-COREONEL_INDX	XX123	Occupied dock	An obstruction was detected while moving to the dock.	Make sure the selected dock is correct and empty, then try again.	
-COREONEL_INDX	XX129	Abort print?	The current print will be aborted.		
-COREONEL_INDX	XX130	Tool offset failed	Tool offset calibration failed. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-COREONEL_INDX	XX131	Unsafe Z tool offset	The measured Z offset exceeds the safe limit. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-COREONEL_INDX	XX132	Dock area obstruction	An unexpected obstruction was detected in the dock area.		
-COREONEL_INDX	XX133	Unsafe XY tool offset	The measured XY offset exceeds the safe limit. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-COREONEL_INDX	XX134	Unsafe sensor position	The measured sensor position exceeds the safe limit. The sensor may have been knocked out of position.		
-COREONEL_INDX	XX135	Toolchanger error		Check all tools if they are properly parked or picked.	
-COREONEL_INDX	XX136	Calibrate dock from menu	Continuing can result in homing shifts and toolcrashes.	Please run Dock Position Calibration from the Calibrations menu.	
-COREONEL_INDX	XX137	Tool lost	The tool was not detected during operation. Motors are disabled. Put the tool back to its dock, then press Continue.		
-COREONEL_INDX	XX138	Tool pickup failed	The tool was not detected after pickup. Motors are disabled.	Make sure the tool is in its dock, then press Retry.	
-COREONEL_INDX	XX139	Tool park failed	The tool is still detected after parking. Motors are disabled.	Make sure the dock is empty, then press Retry.	
-COREONEL_INDX	XX144	Sensor not found	The tool offset sensor was not detected at the expected height.	Make sure it is installed and properly seated, then retry.	
-COREONEL_INDX	XX145	Sensor failure	The tool offset sensor stopped responding during the measurement. Retry, and if this repeats the sensor or its cable needs service.		
-COREONEL_INDX	XX146	Tool not picked up	The tool was not picked up.	Make sure it is seated in the dock and retry.	
-COREONEL_INDX	XX147	Filament sensor not ready	The extruder filament sensor is disabled or not calibrated, so filament cannot be loaded. Enable or calibrate it in the filament sensor settings.		
-COREONEL_INDX	XX150	Tool change failed	The tool could not be changed.	Make sure all tools are in their docks, then try again.	
-COREONEL_INDX	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-COREONEL_INDX	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-COREONEL_INDX	XX204	Thermal runaway		Check the heat block (black rectangle) on the tool for dirt or debris.	
-COREONEL_INDX	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONEL_INDX	XX206	MAXTEMP error		Check the heat block (black rectangle) on the tool for dirt or debris.	
-COREONEL_INDX	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONEL_INDX	XX208	MINTEMP error		Check the heat block (black rectangle) on the tool for dirt or debris.	
-COREONEL_INDX	XX214	Chamber MAXTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONEL_INDX	XX215	Chamber MINTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONEL_INDX	XX259	Chamber warming up	Target temperature not yet reached. Continue waiting?		
-COREONEL_INDX	XX260	Chamber overheating	Chamber temperature above safety limit.	Ensure better ventilation.	
-COREONEL_INDX	XX261	Chamber temperature is critical	Chamber temperature critical. Aborting print to prevent printer damage.		
-COREONEL_INDX	XX270	MCU overheat	Microcontroller unit of … is overheating.		
-COREONEL_INDX	XX271	PCB overheat	Printed circuit board of … is overheating.		
-COREONEL_INDX	XX272	AC controller fault	Temperature sensor of the heated bed is disconnected.		
-COREONEL_INDX	XX273	AC controller fault	Temperature sensor of the heated bed is shorted.		
-COREONEL_INDX	XX274	Board temperature too low	The INDX head board temperature is below the allowed range. Let the printer warm up and try again.		
-COREONEL_INDX	XX275	Board temperature too high	The INDX head board temperature is above the allowed range. Let the printer cool down and try again.		
-COREONEL_INDX	XX276	Ambient temperature too low	The INDX head ambient temperature is below the allowed range. Let the printer warm up and try again.		
-COREONEL_INDX	XX277	Ambient temperature too high	The INDX head ambient temperature is above the allowed range. Let the printer cool down and try again.		
-COREONEL_INDX	XX301	Homing error Z	Failed to home the extruder in Z-axis, make sure the loadcell is working.		
-COREONEL_INDX	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-COREONEL_INDX	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-COREONEL_INDX	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-COREONEL_INDX	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-COREONEL_INDX	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-COREONEL_INDX	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-COREONEL_INDX	XX330	Data timeout			
-COREONEL_INDX	XX331	Link lost			
-COREONEL_INDX	XX332	AC controller fault	Residual-current device tripped.		
-COREONEL_INDX	XX333	AC controller fault		Power panic situation detected.	
-COREONEL_INDX	XX334	AC controller fault	Cooling fan of the power supply unit is operating outside of specification.		
-COREONEL_INDX	XX335	AC controller fault	Fan 0 of the heated bed is operating outside of specification.		
-COREONEL_INDX	XX336	AC controller fault	Fan 1 of the heated bed is operating outside of specification.		
-COREONEL_INDX	XX337	AC controller fault		Power grid is operating outside of specification.	
-COREONEL_INDX	XX338	AC controller fault	Heated bed is operating outside of specification.		
-COREONEL_INDX	XX339	AC controller fault		Power supply unit is operating outside of specification.	
-COREONEL_INDX	XX340	Heater coil fault	A problem with the heater coil has been detected. Visually inspect the coil on the INDX Head. If it appears damaged, please contact support.		
-COREONEL_INDX	XX511	Puppy error	Address assignment error		
-COREONEL_INDX	XX512	Puppy error	Unassigned puppy found		
-COREONEL_INDX	XX513	Puppy error	Puppy discovery error. No puppy found		
-COREONEL_INDX	XX514	Puppy error	Puppy … not responding		
-COREONEL_INDX	XX515	Puppy error	Puppy uses incompatible bootloader protocol …, Buddy FW requires …		
-COREONEL_INDX	XX516	Puppy error	Unknown puppy type		
-COREONEL_INDX	XX517	Puppy error	Unable to start puppy application		
-COREONEL_INDX	XX518	Puppy error	Puppy … firmware not found		
-COREONEL_INDX	XX519	Puppy error	Puppy … flash writing failed		
-COREONEL_INDX	XX520	Puppy error	Puppy … firmware fingerprint mismatch		
-COREONEL_INDX	XX521	Puppy error	Waiting for fingerprint timed out		
-COREONEL_INDX	XX522	Puppy error	Waiting for puppies to start timed out		
-COREONEL_INDX	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-COREONEL_INDX	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-COREONEL_INDX	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-COREONEL_INDX	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-COREONEL_INDX	XX701	Firmware update required	This will install the MK4 firmware.	Insert the bundled USB drive, restart the printer and click the knob once during the boot.	
-COREONEL_INDX	XX802	New firmware available			
-COREONEL_INDX	XX805	A filament specified in the G-code is either not loaded or wrong type			
-COREONEL_INDX	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-COREONEL_INDX	XX817	Heating disabled due to 30 minutes of inactivity			
-COREONEL_INDX	XX819	Heating disabled due to 30 minutes of inactivity			
-COREONEL_INDX	XX827	MCU in Modular Bed is overheated, likely due to exceeding the printer's operating temperature	Prevent overheating for optimal performance.		
-COREONEL_INDX	XX831	HEPA filter expiring	The HEPA filter is nearing the end of its life span. We recommend purchasing a new one.		
-COREONEL_INDX	XX832	HEPA filter expired	The HEPA filter has expired. Change the HEPA filter before your next print.		
-COREONEL_INDX	XX833	Bed leveling failed		Try again?	
-COREONEL_INDX	XX834	Nozzle cleaning failed			
-COREONEL_INDX	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-COREONEL_INDX	XX837	Open chamber ventilation		Ensure the top ventilation grille is open for proper airflow.	
-COREONEL_INDX	XX838	Close chamber ventilation		Ensure the top ventilation grille is closed for optimal chamber temperature.	
-COREONEL_INDX	XX839	Chamber cooling fan error	Chamber cooling fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONEL_INDX	XX840	Chamber filtration fan error	Chamber filtration fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONEL_INDX	XX841	Cleaning the nozzle	Would you like to purge the filament? It will then retract to prevent oozing. Be careful, the nozzle is hot!		
-COREONEL_INDX	XX842	Cleaning the nozzle	Waiting for nozzle temperature...		
-COREONEL_INDX	XX843	Cleaning the nozzle	Purging the filament.	Please wait until the purge is complete.	
-COREONEL_INDX	XX844	Cleaning the nozzle	The filament has been purged. The nozzle will now retract the filament to prevent oozing.		
-COREONEL_INDX	XX845	Cleaning the nozzle	Be careful, the nozzle is hot!	Remove the purged filament and ensure the nozzle is clean and ready.	
-COREONEL_INDX	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-COREONEL_INDX	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-COREONEL_INDX	XX849	Dock fan is not spinning		Check for debris and inspect the wiring.	
-COREONEL_INDX	XX850	Nozzle cleaner full	The nozzle cleaner is full. Empty it to prevent overflow. Caution: the nozzle and print bed may be hot.		
-COREONEL_INDX	XX851	Nozzle cleaner may overflow	The nozzle cleaner may overflow during this print.		
-COREONEL_INDX	XX852	Empty nozzle cleaner	Empty the nozzle cleaner, then press Done.		
-COREONEL_INDX	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-COREONE_INDX	XX102	Precise homing failed	Failed to calibrate homing. Continuing can cause layer shifts after rehoming.		
-COREONE_INDX	XX109	Steel sheet not detected	Steel sheet was not detected.	Please put the sheet on to prevent printer damage.	Retry; Skip
-COREONE_INDX	XX110	Door open		Close the door to prevent air drafts, burns and other undesirable effects.	
-COREONE_INDX	XX111	Uneven bed	The bed doesn't seem to be aligned properly. Run Z alignment procedure?		
-COREONE_INDX	XX112	Ceiling clearance warning	A movement command risks causing the model to collide with the ceiling.		
-COREONE_INDX	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-COREONE_INDX	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-COREONE_INDX	XX118	Homing calibration needed	Homing calibration is needed to ensure repeatable homing.		
-COREONE_INDX	XX120	Calibrate homing from menu	Continuing can result in homing shifts and toolcrashes.	Please run homing calibration from the Calibrations menu.	
-COREONE_INDX	XX121	Unknown tool	A tool was detected, but could not be recognized. Select the correct dock.		
-COREONE_INDX	XX123	Occupied dock	An obstruction was detected while moving to the dock.	Make sure the selected dock is correct and empty, then try again.	
-COREONE_INDX	XX129	Abort print?	The current print will be aborted.		
-COREONE_INDX	XX130	Tool offset failed	Tool offset calibration failed. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-COREONE_INDX	XX131	Unsafe Z tool offset	The measured Z offset exceeds the safe limit. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-COREONE_INDX	XX132	Dock area obstruction	An unexpected obstruction was detected in the dock area.		
-COREONE_INDX	XX133	Unsafe XY tool offset	The measured XY offset exceeds the safe limit. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-COREONE_INDX	XX134	Unsafe sensor position	The measured sensor position exceeds the safe limit. The sensor may have been knocked out of position.		
-COREONE_INDX	XX135	Toolchanger error		Check all tools if they are properly parked or picked.	
-COREONE_INDX	XX136	Calibrate dock from menu	Continuing can result in homing shifts and toolcrashes.	Please run Dock Position Calibration from the Calibrations menu.	
-COREONE_INDX	XX137	Tool lost	The tool was not detected during operation. Motors are disabled. Put the tool back to its dock, then press Continue.		
-COREONE_INDX	XX138	Tool pickup failed	The tool was not detected after pickup. Motors are disabled.	Make sure the tool is in its dock, then press Retry.	
-COREONE_INDX	XX139	Tool park failed	The tool is still detected after parking. Motors are disabled.	Make sure the dock is empty, then press Retry.	
-COREONE_INDX	XX144	Sensor not found	The tool offset sensor was not detected at the expected height.	Make sure it is installed and properly seated, then retry.	
-COREONE_INDX	XX145	Sensor failure	The tool offset sensor stopped responding during the measurement. Retry, and if this repeats the sensor or its cable needs service.		
-COREONE_INDX	XX146	Tool not picked up	The tool was not picked up.	Make sure it is seated in the dock and retry.	
-COREONE_INDX	XX147	Filament sensor not ready	The extruder filament sensor is disabled or not calibrated, so filament cannot be loaded. Enable or calibrate it in the filament sensor settings.		
-COREONE_INDX	XX150	Tool change failed	The tool could not be changed.	Make sure all tools are in their docks, then try again.	
-COREONE_INDX	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-COREONE_INDX	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-COREONE_INDX	XX204	Thermal runaway		Check the heat block (black rectangle) on the tool for dirt or debris.	
-COREONE_INDX	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONE_INDX	XX206	MAXTEMP error		Check the heat block (black rectangle) on the tool for dirt or debris.	
-COREONE_INDX	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-COREONE_INDX	XX208	MINTEMP error		Check the heat block (black rectangle) on the tool for dirt or debris.	
-COREONE_INDX	XX214	Chamber MAXTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONE_INDX	XX215	Chamber MINTEMP error		Check the chamber thermistor wiring for possible damage.	
-COREONE_INDX	XX259	Chamber warming up	Target temperature not yet reached. Continue waiting?		
-COREONE_INDX	XX260	Chamber overheating	Chamber temperature above safety limit.	Ensure better ventilation.	
-COREONE_INDX	XX261	Chamber temperature is critical	Chamber temperature critical. Aborting print to prevent printer damage.		
-COREONE_INDX	XX274	Board temperature too low	The INDX head board temperature is below the allowed range. Let the printer warm up and try again.		
-COREONE_INDX	XX275	Board temperature too high	The INDX head board temperature is above the allowed range. Let the printer cool down and try again.		
-COREONE_INDX	XX276	Ambient temperature too low	The INDX head ambient temperature is below the allowed range. Let the printer warm up and try again.		
-COREONE_INDX	XX277	Ambient temperature too high	The INDX head ambient temperature is above the allowed range. Let the printer cool down and try again.		
-COREONE_INDX	XX301	Homing error Z	Failed to home the extruder in Z-axis, make sure the loadcell is working.		
-COREONE_INDX	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-COREONE_INDX	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-COREONE_INDX	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-COREONE_INDX	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-COREONE_INDX	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-COREONE_INDX	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-COREONE_INDX	XX340	Heater coil fault	A problem with the heater coil has been detected. Visually inspect the coil on the INDX Head. If it appears damaged, please contact support.		
-COREONE_INDX	XX511	Puppy error	Address assignment error		
-COREONE_INDX	XX512	Puppy error	Unassigned puppy found		
-COREONE_INDX	XX513	Puppy error	Puppy discovery error. No puppy found		
-COREONE_INDX	XX514	Puppy error	Puppy … not responding		
-COREONE_INDX	XX515	Puppy error	Puppy uses incompatible bootloader protocol …, Buddy FW requires …		
-COREONE_INDX	XX516	Puppy error	Unknown puppy type		
-COREONE_INDX	XX517	Puppy error	Unable to start puppy application		
-COREONE_INDX	XX518	Puppy error	Puppy … firmware not found		
-COREONE_INDX	XX519	Puppy error	Puppy … flash writing failed		
-COREONE_INDX	XX520	Puppy error	Puppy … firmware fingerprint mismatch		
-COREONE_INDX	XX521	Puppy error	Waiting for fingerprint timed out		
-COREONE_INDX	XX522	Puppy error	Waiting for puppies to start timed out		
-COREONE_INDX	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-COREONE_INDX	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-COREONE_INDX	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-COREONE_INDX	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-COREONE_INDX	XX701	Firmware update required	This will install the MK4 firmware.	Insert the bundled USB drive, restart the printer and click the knob once during the boot.	
-COREONE_INDX	XX802	New firmware available			
-COREONE_INDX	XX805	A filament specified in the G-code is either not loaded or wrong type			
-COREONE_INDX	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-COREONE_INDX	XX817	Heating disabled due to 30 minutes of inactivity			
-COREONE_INDX	XX819	Heating disabled due to 30 minutes of inactivity			
-COREONE_INDX	XX831	HEPA filter expiring	The HEPA filter is nearing the end of its life span. We recommend purchasing a new one.		
-COREONE_INDX	XX832	HEPA filter expired	The HEPA filter has expired. Change the HEPA filter before your next print.		
-COREONE_INDX	XX833	Bed leveling failed		Try again?	
-COREONE_INDX	XX834	Nozzle cleaning failed			
-COREONE_INDX	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-COREONE_INDX	XX837	Open chamber ventilation		Ensure the top ventilation grille is open for proper airflow.	
-COREONE_INDX	XX838	Close chamber ventilation		Ensure the top ventilation grille is closed for optimal chamber temperature.	
-COREONE_INDX	XX839	Chamber cooling fan error	Chamber cooling fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONE_INDX	XX840	Chamber filtration fan error	Chamber filtration fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-COREONE_INDX	XX841	Cleaning the nozzle	Would you like to purge the filament? It will then retract to prevent oozing. Be careful, the nozzle is hot!		
-COREONE_INDX	XX842	Cleaning the nozzle	Waiting for nozzle temperature...		
-COREONE_INDX	XX843	Cleaning the nozzle	Purging the filament.	Please wait until the purge is complete.	
-COREONE_INDX	XX844	Cleaning the nozzle	The filament has been purged. The nozzle will now retract the filament to prevent oozing.		
-COREONE_INDX	XX845	Cleaning the nozzle	Be careful, the nozzle is hot!	Remove the purged filament and ensure the nozzle is clean and ready.	
-COREONE_INDX	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-COREONE_INDX	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-COREONE_INDX	XX849	Dock fan is not spinning		Check for debris and inspect the wiring.	
-COREONE_INDX	XX850	Nozzle cleaner full	The nozzle cleaner is full. Empty it to prevent overflow. Caution: the nozzle and print bed may be hot.		
-COREONE_INDX	XX851	Nozzle cleaner may overflow	The nozzle cleaner may overflow during this print.		
-COREONE_INDX	XX852	Empty nozzle cleaner	Empty the nozzle cleaner, then press Done.		
-COREONE_INDX	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-IX	XX101	Stuck filament detected	The filament seems to be stuck, please unload it from nextruder and load it again.		Unload
-IX	XX102	Precise homing failed	Failed to calibrate homing. Continuing can cause layer shifts after rehoming.		
-IX	XX109	Steel sheet not detected	Steel sheet was not detected.	Please put the sheet on to prevent printer damage.	Retry; Skip
-IX	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-IX	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-IX	XX118	Homing calibration needed	Homing calibration is needed to ensure repeatable homing.		
-IX	XX119	Loading obstruction	Filament was detected in the extruder filament sensor.	Please remove it manually before proceeding.	
-IX	XX120	Calibrate homing from menu	Continuing can result in homing shifts and toolcrashes.	Please run homing calibration from the Calibrations menu.	
-IX	XX147	Filament sensor not ready	The extruder filament sensor is disabled or not calibrated, so filament cannot be loaded. Enable or calibrate it in the filament sensor settings.		
-IX	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-IX	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-IX	XX204	Thermal runaway		Check the print head thermistor wiring for possible damage.	
-IX	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-IX	XX206	MAXTEMP error		Check the print head thermistor wiring for possible damage.	
-IX	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-IX	XX208	MINTEMP error		Check the print head thermistor wiring for possible damage.	
-IX	XX216	Heatbreak cooling too slow		Check the thermistor wiring, cooling duct or heatbreak fan wiring for potential damage.	
-IX	XX250	Modular bed error	Heatbed tile no. …: Damaged tile or wiring. Follow online guide to diagnose.		
-IX	XX251	Modular bed error	Heatbed tile no. …: Damaged tile or wiring. Follow online guide to diagnose.		
-IX	XX252	Modular bed error	Heatbed tile no. …: Temperature measurement error; thermistor may be faulty.		
-IX	XX253	Modular bed error	Heatbed tile no. …: Temperature measurement error; thermistor may be faulty.		
-IX	XX254	Modular bed error	Heatbed tile no. …: Unexpected temperature drop detected.		
-IX	XX255	Modular bed error	Heatbed tile no. …: Unexpected temperature peak detected.		
-IX	XX256	Modular bed error	Heatbed tile no. …: Preheat error.		
-IX	XX257	Modular bed error	Heatbed tile no. …: Test heating error.		
-IX	XX258	Modular bed error	Heatbed connector no. …: Nothing should be connected here.		
-IX	XX301	Homing error Z	Failed to home the extruder in Z-axis, make sure the loadcell is working.		
-IX	XX302	Modular bed error	Overcurrent detected.		
-IX	XX303	Modular bed error	Unexpected invalid current.		
-IX	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-IX	XX305	Homing error Y	Failed to home the extruder in Y-axis, make sure there is no obstacle on Y-axis.		
-IX	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-IX	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-IX	XX319	Modular bed error		Power failure	
-IX	XX320	Modular bed error		Power panic	
-IX	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-IX	XX407	OpenPrintTag read failed	Failed to read filament data from the OpenPrintTag. The tag or its data may be damaged. Select the filament type manually.		
-IX	XX408	OpenPrintTag filament incompatible	The filament from the OpenPrintTag can't be loaded automatically on this printer. Select the filament type manually or remove the filament.		
-IX	XX501	Modular bed error	Heatbed tile no. …: Unknown error: …		
-IX	XX511	Puppy error	Address assignment error		
-IX	XX512	Puppy error	Unassigned puppy found		
-IX	XX513	Puppy error	Puppy discovery error. No puppy found		
-IX	XX514	Puppy error	Puppy … not responding		
-IX	XX515	Puppy error	Puppy uses incompatible bootloader protocol …, Buddy FW requires …		
-IX	XX516	Puppy error	Unknown puppy type		
-IX	XX517	Puppy error	Unable to start puppy application		
-IX	XX518	Puppy error	Puppy … firmware not found		
-IX	XX519	Puppy error	Puppy … flash writing failed		
-IX	XX520	Puppy error	Puppy … firmware fingerprint mismatch		
-IX	XX521	Puppy error	Waiting for fingerprint timed out		
-IX	XX522	Puppy error	Waiting for puppies to start timed out		
-IX	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-IX	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-IX	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-IX	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-IX	XX802	New firmware available			
-IX	XX805	A filament specified in the G-code is either not loaded or wrong type			
-IX	XX817	Heating disabled due to 10 minutes of inactivity			
-IX	XX819	Heating disabled due to 10 minutes of inactivity			
-IX	XX827	MCU in Modular Bed is overheated, likely due to exceeding the printer's operating temperature	Prevent overheating for optimal performance.		
-IX	XX833	Bed leveling failed		Try again?	
-IX	XX834	Nozzle cleaning failed			
-IX	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-IX	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-IX	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-IX	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-MINI	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-MINI	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-MINI	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-MINI	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-MINI	XX204	Thermal runaway		Check the print head thermistor wiring for possible damage.	
-MINI	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-MINI	XX206	MAXTEMP error		Check the print head thermistor wiring for possible damage.	
-MINI	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-MINI	XX208	MINTEMP error		Check the print head thermistor wiring for possible damage.	
-MINI	XX301	Homing error Z	SuperPINDA sensor is probably broken or disconnected, could not home Z-axis properly.		
-MINI	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-MINI	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-MINI	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-MINI	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-MINI	XX802	New FW available			
-MINI	XX805	This G-code was set up for another filament type			
-MINI	XX817	Heating disabled due to 30 minutes of inactivity			
-MINI	XX819	Heating disabled due to 30 minutes of inactivity			
-MINI	XX833	Bed leveling failed		Try again?	
-MINI	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-MINI	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-MK3.5	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-MK3.5	XX114	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris.		
-MK3.5	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-MK3.5	XX116	Maintenance failure warning	Printer has detected multiple consecutive filament loading errors. We recommend checking the extruder. Visit prusa.io/mmu-care.		Continue
-MK3.5	XX117	Maintenance Reminder	Filament changes have reached 30k. Inspect and clean the extruder. Visit prusa.io/mmu-care		Continue
-MK3.5	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-MK3.5	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-MK3.5	XX204	Thermal runaway		Check the print head thermistor wiring for possible damage.	
-MK3.5	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-MK3.5	XX206	MAXTEMP error		Check the print head thermistor wiring for possible damage.	
-MK3.5	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-MK3.5	XX208	MINTEMP error		Check the print head thermistor wiring for possible damage.	
-MK3.5	XX301	Homing error Z	Failed to home the extruder in Z-axis.		
-MK3.5	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-MK3.5	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-MK3.5	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-MK3.5	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-MK3.5	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-MK3.5	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-MK3.5	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-MK3.5	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-MK3.5	XX701	Firmware update required	This will install the MK4/MK3.9 firmware.	Insert the bundled USB drive, restart the printer and click the knob once during the boot.	
-MK3.5	XX702	Cold pull	Welcome to the Cold Pull wizard. Prepare a 30cm piece of PLA filament and follow the instructions. For more details, visit:		
-MK3.5	XX802	New firmware available			
-MK3.5	XX805	A filament specified in the G-code is either not loaded or wrong type			
-MK3.5	XX806	Filament detected	Unload filament now? Select NO to start the print with the currently loaded filament.		
-MK3.5	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-MK3.5	XX815	Waiting for user input			
-MK3.5	XX817	Heating disabled due to 30 minutes of inactivity			
-MK3.5	XX819	Heating disabled due to 30 minutes of inactivity			
-MK3.5	XX823	Nozzle doesn't seem to have round cross section		Make sure it is clean and perpendicular to the bed.	
-MK3.5	XX833	Bed leveling failed		Try again?	
-MK3.5	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-MK3.5	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-MK4	XX101	Stuck filament detected	The filament seems to be stuck, please unload it from nextruder and load it again.		Unload
-MK4	XX109	Steel sheet not detected	Steel sheet was not detected.	Please put the sheet on to prevent printer damage.	Retry; Skip
-MK4	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-MK4	XX114	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris.		
-MK4	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-MK4	XX116	Filament loading warning	Printer recorded multiple loading errors. Run Nextruder Maintenance. Prusa.io/mmu-care	Check and clean the Nextruder main-plate inside the unit.	Continue
-MK4	XX117	Maintenance Reminder	Filament changes have reached main-plate lifespan. Inspect the part and ensure you have a spare plate available. Visit prusa.io/mmu-care		Continue
-MK4	XX201	Preheat error		Check the heatbed heater & thermistor wiring for possible damage.	
-MK4	XX202	Preheat error		Check the print head heater & thermistor wiring for possible damage.	
-MK4	XX204	Thermal runaway		Check the print head thermistor wiring for possible damage.	
-MK4	XX205	MAXTEMP error		Check the heatbed thermistor wiring for possible damage.	
-MK4	XX206	MAXTEMP error		Check the print head thermistor wiring for possible damage.	
-MK4	XX207	MINTEMP error		Check the heatbed thermistor wiring for possible damage.	
-MK4	XX208	MINTEMP error		Check the print head thermistor wiring for possible damage.	
-MK4	XX301	Homing error Z	Failed to home the extruder in Z-axis, make sure the loadcell is working.		
-MK4	XX304	Homing error X	Failed to home the extruder in X-axis, make sure there is no obstacle on X-axis.		
-MK4	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on Y-axis.		
-MK4	XX308	Nozzle heater overcurrent	Overcurrent detected on nozzle heater.		
-MK4	XX309	Input port overcurrent	Overcurrent detected on xBuddy input port, disconnect the device.		
-MK4	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-MK4	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-MK4	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-MK4	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-MK4	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-MK4	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-MK4	XX701	Firmware update required	This will install the correct firmware for your hardware.	Insert the bundled USB drive, restart the printer and click the knob once during the boot.	
-MK4	XX702	Cold pull	Welcome to the Cold Pull wizard. Prepare a 30cm piece of PLA filament and follow the instructions. For more details, visit:		
-MK4	XX802	New firmware available			
-MK4	XX805	A filament specified in the G-code is either not loaded or wrong type			
-MK4	XX806	Filament detected	Unload filament now? Select NO to start the print with the currently loaded filament.		
-MK4	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-MK4	XX815	Waiting for user input			
-MK4	XX817	Heating disabled due to 30 minutes of inactivity			
-MK4	XX819	Heating disabled due to 30 minutes of inactivity			
-MK4	XX833	Bed leveling failed		Try again?	
-MK4	XX834	Nozzle cleaning failed			
-MK4	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-MK4	XX841	Cleaning the nozzle	Would you like to purge the filament? It will then retract to prevent oozing. Be careful, the nozzle is hot!		
-MK4	XX842	Cleaning the nozzle	Waiting for nozzle temperature...		
-MK4	XX843	Cleaning the nozzle	Purging the filament.	Please wait until the purge is complete.	
-MK4	XX844	Cleaning the nozzle	The filament has been purged. The nozzle will now retract the filament to prevent oozing.		
-MK4	XX845	Cleaning the nozzle	Be careful, the nozzle is hot!	Remove the purged filament and ensure the nozzle is clean and ready.	
-MK4	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-MK4	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-MK4	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-XL	XX102	Precise homing failed	Failed to calibrate homing. Continuing can cause layer shifts after rehoming and toolchange issues.		
-XL	XX103	Dock position out of bounds	Dock … position differs too much from expected values.		
-XL	XX104	Tool offset out of bounds	Tool … offset …: … is out of bounds […, …].		
-XL	XX105	XY probe unstable	XY probing failed due to the low measurement stability.		
-XL	XX106	XY position invalid	Probed XY position is … mm from expected. This is more than allowed difference of … mm.		
-XL	XX107	Pin not reached	Calibration pin has not been reached.	Please check the pin installation.	
-XL	XX108	Stuck filament detected	The filament seems to be stuck, please unload it from nextruder and load it again.		Unload
-XL	XX113	Filament sensor troubleshooting	If the filament sensor is unresponsive, clean it from debris. Alternatively, you can disable it.		
-XL	XX115	Filament sensors disabled	Filament sensors are disabled. Enable them manually after printing.		
-XL	XX118	Homing calibration needed	Homing calibration is needed to ensure repeatable homing.		
-XL	XX119	Loading obstruction	Filament was detected in the extruder filament sensor.	Please remove it manually before proceeding.	
-XL	XX120	Calibrate homing from menu	Continuing can result in homing shifts and toolcrashes.	Please run homing calibration from the Calibrations menu.	
-XL	XX130	Tool offset failed	Tool offset calibration failed. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-XL	XX131	Unsafe Z tool offset	The measured Z offset exceeds the safe limit. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-XL	XX133	Unsafe XY tool offset	The measured XY offset exceeds the safe limit. Caution: the nozzle may be hot.	Make sure the nozzle and the sensor are clean.	
-XL	XX134	Unsafe sensor position	The measured sensor position exceeds the safe limit. The sensor may have been knocked out of position.		
-XL	XX135	Toolchanger error		Check all tools if they are properly parked or picked.	
-XL	XX136	Calibrate dock from menu	Continuing can result in homing shifts and toolcrashes.	Please run Dock Position Calibration from the Calibrations menu.	
-XL	XX138	Tool pickup failed	The tool was not detected after pickup. Motors are disabled.	Make sure the tool is in its dock, then press Retry.	
-XL	XX141	Printer type set to XL+	XL-CAN bridge detected. Printer type has been set to Prusa XL+. Settings have been updated.		
-XL	XX142	Printer type set to XL	No XL-CAN bridge found. Printer type has been set to Original Prusa XL. Settings have been updated.		
-XL	XX143	Check XL-CAN connection	XL-CAN bridge is not responding and the Modular Bed reset is not under printer control. Cabling or board failure.		
-XL	XX144	Sensor not found	The tool offset sensor was not detected at the expected height.	Make sure it is installed and properly seated, then retry.	
-XL	XX145	Sensor failure	The tool offset sensor stopped responding during the measurement. Retry, and if this repeats the sensor or its cable needs service.		
-XL	XX146	Tool not picked up	The tool was not picked up.	Make sure it is seated in the dock and retry.	
-XL	XX147	Filament sensor not ready	The extruder filament sensor is disabled or not calibrated, so filament cannot be loaded. Enable or calibrate it in the filament sensor settings.		
-XL	XX148	Printer type mismatch	XL-CAN bridge detected, but the printer type is manually set to Original Prusa XL.	Check the Printer Type in the Hardware settings.	
-XL	XX149	Printer type mismatch	No XL-CAN bridge found, but the printer type is manually set to Prusa XL+.	Check the XL-CAN connection or the Printer Type in the Hardware settings.	
-XL	XX202	Extruder preheat error		Check the heater and thermistor wiring for potential damage.	
-XL	XX204	Extruder thermal runaway		Check the thermistor wiring for potential damage.	
-XL	XX206	Extruder MAXTEMP error		Check the thermistor wiring for potential damage.	
-XL	XX208	Extruder MINTEMP error		Check the thermistor wiring for potential damage.	
-XL	XX250	Modular bed error	Heatbed tile no. …: Damaged tile or wiring. Follow online guide to diagnose.		
-XL	XX251	Modular bed error	Heatbed tile no. …: Damaged tile or wiring. Follow online guide to diagnose.		
-XL	XX252	Modular bed error	Heatbed tile no. …: Temperature measurement error; thermistor may be faulty.		
-XL	XX253	Modular bed error	Heatbed tile no. …: Temperature measurement error; thermistor may be faulty.		
-XL	XX254	Modular bed error	Heatbed tile no. …: Unexpected temperature drop detected.		
-XL	XX255	Modular bed error	Heatbed tile no. …: Unexpected temperature peak detected.		
-XL	XX256	Modular bed error	Heatbed tile no. …: Preheat error.		
-XL	XX257	Modular bed error	Heatbed tile no. …: Test heating error.		
-XL	XX259	Chamber warming up	Target temperature not yet reached. Continue waiting?		
-XL	XX260	Chamber overheating	Chamber temperature above safety limit.	Ensure better ventilation.	
-XL	XX261	Chamber temperature is critical	Chamber temperature critical. Aborting print to prevent printer damage.		
-XL	XX301	Homing error Z	Failed to home the Z-axis, make sure the loadcell is working.		
-XL	XX302	Modular bed error	Overcurrent detected.		
-XL	XX303	Modular bed error	Unexpected invalid current.		
-XL	XX304	Homing error X	Failed to home the X-axis, make sure there is no obstacle on X-axis or Y-axis.		
-XL	XX305	Homing error Y	Failed to home the Y-axis, make sure there is no obstacle on X-axis or Y-axis.		
-XL	XX319	Modular bed error		Power failure	
-XL	XX320	Modular bed error		Power panic	
-XL	XX321	Power panic		Power panic detected on startup. Check power panic cable.	
-XL	XX322	Hotend heater overcurrent			
-XL	XX324	Display problem detected	Display issues detected. Reducing the refresh rate will possibly solve the problem. Proceed?		
-XL	XX501	Modular bed error	Heatbed tile no. …: Unknown error: …		
-XL	XX502	Dwarf error	Dwarf board encountered the following problem: …		
-XL	XX511	Puppy error	Address assignment error		
-XL	XX512	Puppy error	Unassigned puppy found		
-XL	XX513	Puppy error	Puppy discovery error. No puppy found		
-XL	XX514	Puppy error	Puppy … not responding		
-XL	XX515	Puppy error	Puppy uses incompatible bootloader protocol …, Buddy FW requires …		
-XL	XX516	Puppy error	Unknown puppy type		
-XL	XX517	Puppy error	Unable to start puppy application		
-XL	XX518	Puppy error	Puppy … firmware not found		
-XL	XX519	Puppy error	Puppy … flash writing failed		
-XL	XX520	Puppy error	Puppy … firmware fingerprint mismatch		
-XL	XX521	Puppy error	Waiting for fingerprint timed out		
-XL	XX522	Puppy error	Waiting for puppies to start timed out		
-XL	XX526	Loadcell measure failed	Loadcell measured an inifinite or undefined load value.		
-XL	XX528	Loadcell timeout	There was a timeout while waiting for measurement sample, please repeat the action.		
-XL	XX529	LED memory error	Memory allocation failed for scheduled LED animation		
-XL	XX536	Extruder error	Extruder motor is not spinning on tool …		
-XL	XX539	Chamber heater not responding	The chamber heater controller is not responding. Chamber heating will remain off until communication is restored.	Check the controller's cable connections and power supply.	
-XL	XX609	Firmware and printer mismatch	Firmware and hardware versions do not match.	Make sure you have the right firmware file for your printer.	
-XL	XX702	Cold pull	Welcome to the Cold Pull wizard. Prepare a 30cm piece of PLA filament and follow the instructions. For more details, visit:		
-XL	XX802	New firmware available			
-XL	XX805	A filament specified in the G-code is either not loaded or wrong type			
-XL	XX813	Crash detected	Toolchanger problem has been detected. Park all tools to docks and leave the carriage free.		
-XL	XX814	Changes of mapping available only in the Printer UI	Select Print to start the print with defaults.		
-XL	XX817	Heating disabled due to 30 minutes of inactivity			
-XL	XX819	Heating disabled due to 30 minutes of inactivity			
-XL	XX823	Nozzle doesn't seem to have round cross section		Make sure it is clean and perpendicular to the bed.	
-XL	XX826	MCU in Dwarf is overheated, likely due to exceeding the printer's operating temperature	Prevent overheating for optimal performance.		
-XL	XX827	MCU in Modular Bed is overheated, likely due to exceeding the printer's operating temperature	Prevent overheating for optimal performance.		
-XL	XX830	Enclosure fan not spinning		Check it for possible debris, then inspect the wiring.	
-XL	XX831	The HEPA filter is nearing the end of its life span (100 hours of printing time remaining)	We recommend purchasing a new one. Visit prusa.io/xl-filter for more information.		
-XL	XX832	The HEPA filter has expired	Change the HEPA filter before your next print. Visit prusa.io/xl-filter for more information.		
-XL	XX833	Bed leveling failed		Try again?	
-XL	XX834	Nozzle cleaning failed			
-XL	XX835	Quick pause	Waiting for the user.	Press "Resume" once the printer is ready.	
-XL	XX840	Chamber filtration fan error	Chamber filtration fan is not spinning.	Check it for possible debris, then inspect the wiring.	
-XL	XX841	Cleaning the nozzle	Would you like to purge the filament? It will then retract to prevent oozing. Be careful, the nozzle is hot!		
-XL	XX842	Cleaning the nozzle	Waiting for nozzle temperature...		
-XL	XX843	Cleaning the nozzle	Purging the filament.	Please wait until the purge is complete.	
-XL	XX844	Cleaning the nozzle	The filament has been purged. The nozzle will now retract the filament to prevent oozing.		
-XL	XX845	Cleaning the nozzle	Be careful, the nozzle is hot!	Remove the purged filament and ensure the nozzle is clean and ready.	
-XL	XX846	Nozzle cleaning failed	The auto-retract feature is disabled, which might have caused the failure. Do you want to enable auto-retract?		
-XL	XX847	Are you sure you want to abort the print?	The current print will be cancelled and you will need to start over.		
-XL	XX854	Incompatible filament	The filament is not compatible with the current printer hardware setup.		
-XL	XX855	Chamber heater fault	Chamber heating stopped because the heater controller detected a problem: abnormal temperature or current, no heating, a stopped fan, a failed safety check or a lost connection. The print continues without chamber heating.		
-XL	XX856	Chamber heater sensor error	The chamber heater controller detected an unreliable sensor reading. A temperature sensor may be disconnected or shorted, or the measurement electronics may be faulty. Chamber heating stays off until the issue is resolved.		
+match	code	severity	title	detail	action
+code	04101	serious	The filament didn't reach the MMU's sensor		Check that the filament slides freely and that the sensor on the MMU works.
+code	04102	serious	Filament is stuck at the MMU's sensor	The sensor still sees filament after unloading.	Pull the filament back by hand and check that the sensor works.
+code	04103	serious	The filament didn't reach the extruder's sensor		Check the tube between the MMU and the extruder, and the sensor's calibration.
+code	04104	serious	Filament is stuck in the extruder	The extruder's sensor still sees filament after unloading.	Pull it out by hand and check the sensor.
+code	04105	serious	The MMU's pulley can't turn		Look for something blocking it and check its wiring.
+code	04106	serious	The extruder's sensor saw filament too soon		Look for a piece of filament stuck in the tube or the extruder.
+code	04107	serious	The MMU's filament sensor needs a look	It sees filament where there shouldn't be any.	Remove any filament left in the selector and check that the sensor's ball moves freely.
+code	04108	serious	The filament didn't go into the extruder's gears		Check the filament's tip and the extruder's gear tension.
+code	04115	serious	The MMU's selector can't find its start position		Look for something blocking it.
+code	04116	serious	The MMU's selector can't move		Look for something blocking it and check its wiring.
+code	04125	serious	The MMU's idler can't find its start position		Look for something blocking it.
+code	04126	serious	The MMU's idler can't move		Look for something blocking it and check its wiring.
+code	04201	warning	The MMU's pulley motor driver is getting hot		Give the MMU more air before you go on.
+code	04202	fatal	The MMU's pulley motor driver is too hot		Let the MMU cool down, then reset it.
+code	04211	warning	The MMU's selector motor driver is getting hot		Give the MMU more air before you go on.
+code	04212	fatal	The MMU's selector motor driver is too hot		Let the MMU cool down, then reset it.
+code	04221	warning	The MMU's idler motor driver is getting hot		Give the MMU more air before you go on.
+code	04222	fatal	The MMU's idler motor driver is too hot		Let the MMU cool down, then reset it.
+code	04301	fatal	The MMU's pulley motor driver has a fault		Reset the MMU. If it comes back, its board may need service.
+code	04302	fatal	The MMU's pulley motor driver restarted by itself	This usually comes from the power supply.	Check the MMU's power cable.
+code	04303	fatal	The MMU's pulley motor driver gets too little power		Check the MMU's power cable and connectors.
+code	04304	fatal	The MMU's pulley motor has a short circuit		Turn the printer off and check the motor's cable.
+code	04305	fatal	The MMU's pulley motor failed its self-test		Check the motor's cable, then reset the MMU.
+code	04306	fatal	The MMU's board reports a fault		Reset the MMU. If it comes back, its board may need service.
+code	04307	fatal	The MMU's board gets too little power		Check the MMU's power cable and connectors.
+code	04311	fatal	The MMU's selector motor driver has a fault		Reset the MMU. If it comes back, its board may need service.
+code	04312	fatal	The MMU's selector motor driver restarted by itself	This usually comes from the power supply.	Check the MMU's power cable.
+code	04313	fatal	The MMU's selector motor driver gets too little power		Check the MMU's power cable and connectors.
+code	04314	fatal	The MMU's selector motor has a short circuit		Turn the printer off and check the motor's cable.
+code	04315	fatal	The MMU's selector motor failed its self-test		Check the motor's cable, then reset the MMU.
+code	04321	fatal	The MMU's idler motor driver has a fault		Reset the MMU. If it comes back, its board may need service.
+code	04322	fatal	The MMU's idler motor driver restarted by itself	This usually comes from the power supply.	Check the MMU's power cable.
+code	04323	fatal	The MMU's idler motor driver gets too little power		Check the MMU's power cable and connectors.
+code	04324	fatal	The MMU's idler motor has a short circuit		Turn the printer off and check the motor's cable.
+code	04325	fatal	The MMU's idler motor failed its self-test		Check the motor's cable, then reset the MMU.
+code	04401	serious	The MMU doesn't answer		Check the cable between the MMU and the printer.
+code	04402	serious	The printer and the MMU can't talk to each other reliably		Check the cable between them.
+code	04501	warning	Filament is already loaded		Unload it before you load another.
+code	04502	serious	The print asks for a filament slot the MMU doesn't have		Slice the model again for this printer.
+code	04503	serious	The MMU has too many commands waiting		Reset the MMU.
+code	04504	serious	The MMU's firmware doesn't fit the printer's		Update the MMU's firmware.
+code	04505	fatal	The MMU's firmware ran into a fault		Reset the MMU, and update its firmware if it comes back.
+code	04506	serious	The filament has to be unloaded by hand		Pull it out of the extruder, then continue.
+code	04507	warning	The MMU pushed the filament out		Take it away and put in the next one.
+code	04900	serious	The MMU ran into a fault it can't explain		Reset the MMU.
+code	XX101	serious	The filament is stuck	It isn't moving through the extruder.	Check for a tangled spool or a clogged nozzle.
+code	XX102	warning	Exact homing didn't work		Check that the X and Y axes move freely and the belts are tight, then calibrate homing.
+code	XX103	serious	A tool dock is outside the range it should be in		Check that the dock is fitted right, then calibrate it again.
+code	XX104	serious	A tool's offset is outside the range it should be in		Clean the nozzle and check that it is tight, then calibrate again.
+code	XX105	serious	Measuring the tool's position gave uneven results		Clean the nozzle and the calibration pin, then try again.
+code	XX106	serious	The tool's measured position can't be right		Check the calibration pin, then try again.
+code	XX107	serious	The nozzle didn't touch the calibration pin		Check that the pin is screwed in, then try again.
+code	XX108	serious	The filament is stuck	It isn't moving through the extruder.	Check for a tangled spool or a clogged nozzle.
+code	XX109	serious	No steel sheet on the bed		Put the sheet on the bed.
+code	XX110	warning	The door is open		Close it to go on.
+code	XX111	warning	The bed isn't level enough		Check for dirt under the sheet and level the bed.
+code	XX112	warning	The print may be too tall for the space above it		Check that nothing is in the way above the printer.
+code	XX113	warning	The filament sensor doesn't see what it should		Check that the filament is in and calibrate the sensor.
+code	XX114	warning	The filament sensor doesn't see what it should		Check that the filament is in and calibrate the sensor.
+code	XX115	warning	The filament sensors are off	The printer won't notice when filament runs out.	Turn them on in the printer's settings.
+code	XX116	warning	Something went wrong while loading filament or during upkeep		The printer's screen says which step.
+code	XX117	warning	The printer is due for upkeep		The printer's screen says what to do.
+code	XX118	warning	Homing needs calibration		Run the homing calibration from the printer's menu.
+code	XX119	serious	Something blocks the filament while loading		Check the filament's path to the nozzle.
+code	XX120	warning	Homing needs calibration		Run the homing calibration from the printer's menu.
+code	XX121	serious	The printer doesn't recognize this tool		Check the tool's cable and dock.
+code	XX123	serious	The dock is already taken		Take the tool out of the dock.
+code	XX129	warning	The printer asks whether to stop the print		Answer on the printer's screen.
+code	XX130	serious	Measuring the tool offsets didn't work		Clean the nozzles and try again.
+code	XX131	serious	A tool's height offset isn't safe		Check that its nozzle is all the way in, then calibrate the tools again.
+code	XX132	serious	Something is in the way at the tool docks		Clear the area in front of the docks.
+code	XX133	serious	A tool's sideways offset isn't safe		Check that its nozzle is straight, then calibrate the tools again.
+code	XX134	serious	The sensor is in a place that isn't safe		Check how it is fitted, then calibrate again.
+code	XX135	serious	The tool changer has a fault		Check that every tool sits in its dock.
+code	XX136	warning	A tool dock needs calibration		Run the dock calibration from the printer's menu.
+code	XX137	serious	The printer lost its tool		Put the tool back in its dock.
+code	XX138	serious	The printer couldn't pick up the tool		Check that it sits right in its dock.
+code	XX139	serious	The printer couldn't put the tool away		Check that the dock is free and calibrated.
+code	XX140	warning	The hotend is hot enough to burn you		Let it cool before you touch it.
+code	XX141	warning	The printer is now set up as an XL+		
+code	XX142	warning	The printer is now set up as an XL		
+code	XX143	serious	Check the cable of the XL's tool network		Turn the printer off and check the cable's plugs.
+code	XX144	serious	A sensor is missing		Check its cable.
+code	XX145	serious	A sensor has failed		Check its cable. If it comes back, replace the sensor.
+code	XX146	serious	The printer couldn't pick up the tool		Check that it sits right in its dock.
+code	XX147	warning	The filament sensor isn't ready		Calibrate it from the printer's menu.
+code	XX148	serious	The printer is set up as another model than it is		Pick the right model in the printer's settings.
+code	XX149	serious	The printer is set up as another model than it is		Pick the right model in the printer's settings.
+code	XX150	serious	Changing tools didn't work		Check that the tools sit right in their docks.
+code	XX201	fatal	The bed doesn't heat up as it should		Turn the printer off and check the bed's cables.
+code	XX202	fatal	The nozzle doesn't heat up as it should		Turn the printer off and check the heater's and the sensor's cables.
+code	XX203	fatal	The bed can't hold its temperature	The printer stopped heating to be safe.	Turn it off and check the bed's cables.
+code	XX204	fatal	The nozzle can't hold its temperature	The printer stopped heating to be safe.	Turn it off and check the heater's and the sensor's cables.
+code	XX205	fatal	The bed is too hot	The printer stopped heating to be safe.	Turn it off and check the bed's temperature sensor.
+code	XX206	fatal	The nozzle is too hot	The printer stopped heating to be safe.	Turn it off and check the nozzle's temperature sensor.
+code	XX207	fatal	The bed reads too cold	Its temperature sensor may be unplugged, or the room is too cold.	Check the sensor's cable.
+code	XX208	fatal	The nozzle reads too cold	Its temperature sensor may be unplugged, or the room is too cold.	Check the sensor's cable.
+code	XX211	fatal	The heatbreak reads too cold	Its temperature sensor may be unplugged.	Check the sensor's cable.
+code	XX212	fatal	The heatbreak is too hot		Check that the hotend's fan turns.
+code	XX213	fatal	The mainboard's chip is too hot		Let the printer cool down in a cooler place.
+code	XX214	fatal	The chamber is too hot		Open the door and let it cool down.
+code	XX215	serious	The chamber reads too cold	Its temperature sensor may be unplugged.	Check the sensor's cable.
+code	XX216	serious	The heatbreak cools down too slowly		Check that the hotend's fan turns.
+code	XX250	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX251	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX252	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX253	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX254	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX255	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX256	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX257	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX258	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX259	warning	The chamber is warming up		
+code	XX260	warning	The chamber is getting too hot		Open the door or lower the temperature.
+code	XX261	fatal	The chamber is dangerously hot	The printer stopped heating.	Open the door and let it cool down.
+code	XX270	fatal	One of the printer's boards is too hot		Turn the printer off and let it cool down.
+code	XX271	fatal	One of the printer's boards is too hot		Turn the printer off and let it cool down.
+code	XX272	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX273	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX274	serious	One of the printer's boards is too cold		Let the printer warm up to room temperature.
+code	XX275	fatal	One of the printer's boards is too hot		Turn the printer off and let it cool down.
+code	XX276	serious	It is too cold around the printer		Move it to a warmer place.
+code	XX277	serious	It is too hot around the printer		Move it to a cooler place, or open the enclosure.
+code	XX301	serious	The Z axis can't find its start position		Check that nothing blocks it and that the nozzle is clean.
+code	XX302	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX303	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX304	serious	The X axis can't find its start position		Check that nothing blocks it.
+code	XX305	serious	The Y axis can't find its start position		Check that nothing blocks it.
+code	XX306	serious	The USB port draws too much power		Take out what is plugged in and try another drive.
+code	XX307	serious	The USB port draws too much power		Take out what is plugged in and try another drive.
+code	XX308	fatal	The nozzle's heater draws too much power		Turn the printer off and check the heater for a short circuit.
+code	XX309	fatal	The printer draws too much power		Turn it off and check for a short circuit.
+code	XX310	fatal	The MMU draws too much power		Turn the printer off and check the MMU's cable.
+code	XX311	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX312	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX313	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX314	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX315	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX316	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX317	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX318	fatal	The printer's boards can't talk to each other		Turn the printer off and on. If it comes back, it needs service.
+code	XX319	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX320	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX321	fatal	The power failed	The printer saved the print.	Check the printer's screen to go on from there.
+code	XX322	fatal	The nozzle's heater draws too much power		Turn the printer off and check the heater for a short circuit.
+code	XX323	serious	The vibration sensor doesn't answer		Check its cable.
+code	XX324	warning	The printer's display had a problem		Check the display's cable if it comes back.
+code	XX330	serious	The printer lost contact with one of its parts		Check the part's cable, then turn the printer off and on.
+code	XX331	serious	The printer lost contact with one of its parts		Check the part's cable, then turn the printer off and on.
+code	XX332	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX333	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX334	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX335	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX336	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX337	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX338	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX339	fatal	The board that controls mains power has a fault		Turn the printer off. If it comes back, it needs service.
+code	XX340	fatal	A heater has a fault		Turn the printer off and check the heater's cable.
+code	XX401	warning	The printer couldn't sign up with Prusa Connect		Check its internet connection and try again.
+code	XX403	warning	The print file wants to change where the printer sends its measurements		Allow it only if you know the file.
+code	XX405	warning	The printer can't keep track of this spool's tag		Check that the spool's tag sits at the reader.
+code	XX406	warning	The printer couldn't write to the spool's tag		Hold the tag closer to the reader and try again.
+code	XX407	warning	The printer couldn't read the spool's tag		Hold the tag closer to the reader and try again.
+code	XX408	warning	The spool's filament doesn't suit this printer or print		Load another filament.
+code	XX501	fatal	The heated bed's board has a fault		Turn the printer off and on. If it comes back, check the bed's cables.
+code	XX502	fatal	A tool's board has a fault		Turn the printer off and on. If it comes back, check the tool's cable.
+code	XX510	fatal	The printer was stopped in an emergency		Check the printer, then turn it off and on.
+code	XX511	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX512	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX513	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX514	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX515	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX516	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX517	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX518	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX519	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX520	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX521	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX522	fatal	The printer can't start one of its smaller boards	The boards in the bed and the tools have their own firmware.	Turn the printer off and on. If it comes back, check the cables to the bed and the tools.
+code	XX526	fatal	The nozzle's force sensor doesn't answer		Turn the printer off and on. If it comes back, check the sensor's cable.
+code	XX528	fatal	The nozzle's force sensor doesn't answer		Turn the printer off and on. If it comes back, check the sensor's cable.
+code	XX529	serious	The printer ran out of memory for its lights		Turn the printer off and on.
+code	XX530	fatal	The printer's motion software didn't answer in time		Turn the printer off and on.
+code	XX531	fatal	The printer couldn't prepare its firmware file		Turn the printer off and on, then update its firmware.
+code	XX532	fatal	The printer couldn't prepare its firmware file		Turn the printer off and on, then update its firmware.
+code	XX534	serious	The print file is damaged		Send it again.
+code	XX535	serious	The print file is cut off		Send it again.
+code	XX536	serious	The extruder has a fault		Check that it turns freely.
+code	XX537	warning	The printer hasn't passed its self-test		Run the self-test from the printer's menu.
+code	XX539	fatal	The chamber's heater doesn't answer		Check its cable.
+code	XX602	warning	No USB drive in the printer		Put one in.
+code	XX603	serious	The firmware file on the USB drive has the wrong size		Download it again.
+code	XX604	warning	No firmware on the USB drive		Copy the firmware file onto it.
+code	XX605	fatal	The printer's firmware is missing or damaged		Install the firmware again from a USB drive.
+code	XX606	fatal	The firmware file isn't one that Prusa signed, or it is damaged		Download it again from Prusa's website.
+code	XX607	fatal	The firmware file isn't one that Prusa signed, or it is damaged		Download it again from Prusa's website.
+code	XX608	fatal	The printer's firmware is missing or damaged		Install the firmware again from a USB drive.
+code	XX609	serious	This firmware is for another printer		Download the one for your model.
+code	XX610	serious	This firmware is for another printer		Download the one for your model.
+code	XX611	serious	This firmware is for another printer		Download the one for your model.
+code	XX612	fatal	The printer's firmware is missing or damaged		Install the firmware again from a USB drive.
+code	XX613	serious	The USB drive can't be read		Try another drive.
+code	XX614	serious	This firmware is for another printer		Download the one for your model.
+code	XX615	fatal	The printer doesn't see its extruder		Turn it off and check the extruder's cable.
+code	XX701	warning	The printer needs a firmware update		Update it before you print.
+code	XX702	warning	The printer is ready for a cold pull	It cleans the nozzle.	Follow the steps on the printer's screen.
+code	XX703	serious	The USB drive has a format the printer can't read		Format it as FAT32.
+code	XX801	warning	The printer wants its calibration and tests finished first		Run them from the printer's menu.
+code	XX802	warning	New firmware is ready for the printer		Update when it isn't printing.
+code	XX803	warning	The print file doesn't fully suit this printer		Slice the model again for this printer.
+code	XX804	warning	No filament in the printer		Load filament.
+code	XX805	warning	The loaded filament isn't the one the print file asks for		Load the right filament, or go on if you are sure.
+code	XX806	warning	The printer sees filament		Choose on its screen what to do with it.
+code	XX807	serious	The printer can't read the print file		Send it again.
+code	XX808	warning	The bed cooled down while the power was off	The print may have come loose.	Check that it still sticks before you go on.
+code	XX809	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX810	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX811	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX812	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX813	serious	The printer hit something		Clear what is in the way, then go on at the printer.
+code	XX814	warning	Filaments can only be swapped around on the printer's own screen		Do it there.
+code	XX815	warning	The printer waits for an answer		Answer on its screen.
+code	XX816	serious	The print fan isn't turning		Check it for bits of filament and check its cable.
+code	XX817	warning	The printer turned its heaters off because nobody was there		Heat it up again to go on.
+code	XX818	fatal	A temperature isn't what it should be		Check the heater's and the sensor's cables.
+code	XX819	warning	The printer turned its heaters off because nobody was there		Heat it up again to go on.
+code	XX820	warning	The printer turned its motors off because nothing was happening		
+code	XX821	serious	The USB drive or the print file can't be read	The print is paused.	Put the drive back in, then go on.
+code	XX822	fatal	The heatbreak's temperature sensor is unplugged		Turn the printer off and check the sensor's cable.
+code	XX823	warning	The nozzle doesn't look round		Clean it, or replace it if it is worn.
+code	XX824	warning	The print is faster than its download	The printer waits for the rest of the file.	Check its network connection.
+code	XX825	serious	The mainboard's chip is too hot	It is probably too warm around the printer.	Open the enclosure or cool the room.
+code	XX826	serious	A tool's board is too hot	It is probably too warm around the printer.	Open the enclosure or cool the room.
+code	XX827	serious	The bed's board is too hot	It is probably too warm around the printer.	Open the enclosure or cool the room.
+code	XX828	serious	The hotend's fan isn't turning		Check it for bits of filament and check its cable.
+code	XX829	warning	The printer needs new filament		Load the next spool.
+code	XX830	serious	The enclosure's fan isn't turning		Check its cable.
+code	XX831	warning	The air filter is almost used up		Get a new one ready.
+code	XX832	warning	The air filter is used up		Replace it.
+code	XX833	serious	Leveling the bed didn't work		Clean the nozzle and the sheet, then try again.
+code	XX834	serious	Cleaning the nozzle didn't work		Clean it by hand, then try again.
+code	XX835	warning	The print is paused with the nozzle still over it		Go on or stop on the printer's screen.
+code	XX836	serious	Loading filament took too long		Check the filament's path and try again.
+code	XX837	warning	Open the chamber's vent	This filament prints better with it open.	
+code	XX838	warning	Close the chamber's vent	This filament prints better with it closed.	
+code	XX839	serious	The chamber's cooling fan isn't turning right		Check it for dirt and check its cable.
+code	XX840	serious	The chamber's filter fan isn't turning right		Check it for dirt and check its cable.
+code	XX841	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX842	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX843	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX844	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX845	warning	The nozzle is being cleaned		Follow the steps on the printer's screen.
+code	XX846	serious	Cleaning the nozzle didn't work		Clean it by hand, then try again.
+code	XX847	warning	The printer asks whether to stop the print		Answer on the printer's screen.
+code	XX848	serious	The printer can't be sure who it is talking to		Check the printer's network and try again.
+code	XX849	serious	A tool dock's fan isn't turning		Check its cable.
+code	XX850	warning	The nozzle cleaner is full		Empty it.
+code	XX851	warning	The nozzle cleaner is almost full		Empty it before a long print.
+code	XX852	warning	The nozzle cleaner is almost full		Empty it before a long print.
+code	XX854	warning	The filament doesn't suit this printer or its nozzle		Load another filament.
+code	XX855	fatal	The chamber's heater has a fault		Turn the printer off and check its cable.
+code	XX856	fatal	The chamber heater's temperature sensor has a fault		Check the sensor's cable.
