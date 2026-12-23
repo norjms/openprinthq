@@ -6,7 +6,7 @@
   import { goto } from '$app/navigation';
   import { api } from '$lib/api.js';
   import { attempt } from '$lib/toast.svelte.js';
-  import { licenseChip } from '$lib/license.js';
+  import { LICENSE_CHOICES, licenseChip } from '$lib/license.js';
   import SourceImport from '$lib/SourceImport.svelte';
 
   const sp = page.url.searchParams;
@@ -46,7 +46,9 @@
     } catch { done = true; }
     finally { busy = false; }
   }
-  function switchTo(p) { platform = p; lic = 'sellable'; picked = null; items = []; search(); }
+  // The choice stays when the site changes, unless it is one license that the other site doesn't have.
+  const common = LICENSE_CHOICES.map(([k]) => k);
+  function switchTo(p) { platform = p; if (![...common, ...LICS[p].map(([k]) => k)].includes(lic)) lic = 'sellable'; picked = null; items = []; search(); }
   onMount(() => {
     api.get('/api/sources/status').then((s) => (accts = s)).catch(() => {});
     search();
@@ -60,10 +62,14 @@
     importer?.preview(it.url);
   }
   const fmtN = (n) => (n == null ? '' : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : n);
+  const oneName = $derived(LICS[platform].find(([k]) => k === lic)?.[1]);
+  const about = $derived(lic === 'any' ? 'Every license. Models marked "Personal use" can\'t be sold.'
+    : lic === 'personal' ? "Models to print for yourself. Their licenses don't allow selling prints."
+    : oneName ? `Only ${oneName}, which allows selling prints.` : 'Only licenses that allow selling prints.');
   const needToken = $derived(platform === 'thingiverse' && accts && !accts.thingiverse?.connected);
 </script>
 
-<Page title="Find models" description={`Only licenses that allow selling prints.${total ? ` ${Number(total).toLocaleString()} matches.` : ''}`}>
+<Page title="Find models" description={`${about}${total ? ` ${Number(total).toLocaleString()} matches.` : ''}`}>
 <div class="ah-tabs" role="tablist" aria-label="Model sites">
   {#each PLATFORMS as [k, l]}
     <button role="tab" aria-selected={platform === k} onclick={() => switchTo(k)}>{l}</button>
@@ -74,17 +80,19 @@
 {/if}
 <form class="panel p-3 flex flex-wrap gap-2 mb-4" onsubmit={(e) => { e.preventDefault(); search(); }}>
   <input class="input flex-1 min-w-[200px]" placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
-  <select class="input w-auto" bind:value={lic} onchange={() => search()}>
-    <option value="sellable">All that allow selling</option>
-    {#each LICS[platform] as [v, l]}<option value={v}>{l}</option>{/each}
+  <select class="input w-auto" aria-label="License" bind:value={lic} onchange={() => search()}>
+    {#each LICENSE_CHOICES as [v, l]}<option value={v}>{l}</option>{/each}
+    <optgroup label="One license that allows selling">
+      {#each LICS[platform] as [v, l]}<option value={v}>{l}</option>{/each}
+    </optgroup>
   </select>
-  <select class="input w-auto" bind:value={sort} onchange={() => search()}>
+  <select class="input w-auto" aria-label="Order" bind:value={sort} onchange={() => search()}>
     <option value="relevance">Best match</option><option value="downloads">Most downloaded</option>
     <option value="prints">Most printed</option><option value="likes">Most liked</option><option value="newest">Newest</option>
   </select>
   <button class="btn primary">Search</button>
 </form>
-{#if platform === 'thingiverse'}<p class="text-xs muted -mt-2 mb-3">Thingiverse can't filter by license, so the hub checks each result; pages load slower and may show fewer than 20.</p>{/if}
+{#if platform === 'thingiverse' && lic !== 'any'}<p class="text-xs muted -mt-2 mb-3">Thingiverse can't filter by license, so the hub checks each result; pages load slower and may show fewer than 20.</p>{/if}
 
 <div class="grid gap-5 {picked ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}">
   <div>
@@ -98,6 +106,7 @@
             {#if it.needs_parts}<span class="chip absolute top-2 right-2" style="background:var(--panel)">Needs hardware</span>{/if}
             {#if it.paid}<span class="chip warn absolute top-2 right-2" style="background:var(--panel)">Paid</span>{/if}
             {#if it.ip_flags?.length}<span class="chip bad absolute bottom-2 left-2" style="background:var(--panel)" title="Mentions {it.ip_flags.join(', ')}: a design license can't cover someone else's brand or character">IP risk</span>{/if}
+            {#if !it.sellable}<span class="chip bad absolute bottom-2 right-2" style="background:var(--panel)" title="{it.license_label}: does not allow selling prints">Personal use</span>{/if}
           </div>
           <div class="p-2.5">
             <div class="text-sm font-semibold leading-snug line-clamp-2">{it.title}</div>

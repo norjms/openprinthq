@@ -4,6 +4,14 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Find models: the license menu has "Any license" and "Personal use only" on all four sites, beside the licenses that
+  allow selling, which stay the default. A result that can't be sold says "Personal use" on its picture, and the choice
+  stays when you change sites. `GET /api/sources/search` takes `licenses=any` and `licenses=personal`, and
+  `sellable=false` for the phone app now answers every license on every site, not only on MakerWorld. The store push
+  still waits for a commercial license.
+- Shopping list: it says what to buy and where to buy it, in two columns. The filament is the one linked to the color, or
+  else the closest color of the same kind: plain PLA no longer gets Aero, Silk or Sparkle. With nothing close it says so.
+  In the CSV, `product` is new and `supplier` is the shop for filament too.
 - Security: the farm's control-plane believes who somebody is only when the proxy's secret, `OPHQ_GATEWAY_SECRET`, comes
   with the request. Without that setting it used to believe anyone, and now nobody can sign in through the proxy until it
   is set. The installer always sets it.

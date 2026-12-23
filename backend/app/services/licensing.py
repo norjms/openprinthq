@@ -62,6 +62,18 @@ LICENSES = {
 }
 SELLABLE = [k for k, v in LICENSES.items() if v["sell"] and k not in ("OWN", "COMMERCIAL")]
 SELLABLE_MAKERWORLD = ["CC0", "BY", "BY-SA", "BY-ND"]
+PERSONAL = [k for k, v in LICENSES.items() if not v["sell"]]        # print for yourself, never for sale
+
+
+def wanted(choice: str | None) -> list[str] | None:
+    """The licenses a search is for. "sellable" gives None (each site's own list of those that allow selling),
+    "any" or nothing gives [] (every license), "personal" those that don't allow selling; or codes, comma apart."""
+    choice = (choice or "").strip()
+    if choice == "sellable":
+        return None
+    if choice in ("", "any"):
+        return []
+    return list(PERSONAL) if choice == "personal" else [x.strip() for x in choice.split(",") if x.strip()]
 
 # A CC license from the designer can't grant rights to someone else's characters, logos or brands.
 IP_TERMS = [

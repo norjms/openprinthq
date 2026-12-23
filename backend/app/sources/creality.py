@@ -140,7 +140,9 @@ def files_for(acct: dict, n: dict, profile: dict | None):
 
 def search(q: str, licenses: list[str] | None, sort: str, offset: int, limit: int) -> dict:
     from ..services import licensing
-    lic = [LICENSES[c] for c in (licenses or licensing.SELLABLE) if c in LICENSES]
+    lic = [LICENSES[c] for c in (licensing.SELLABLE if licenses is None else licenses) if c in LICENSES]
+    if licenses and not lic:
+        return {"total": 0, "items": [], "next_offset": offset}   # an empty list would mean every license
     per = min(limit, 40)
     body = {"page": offset // per + 1, "pageSize": per, "keyword": q or "", "licenses": lic, "isPay": 2,
             "sortType": SORT.get(sort, 0)}

@@ -84,6 +84,8 @@ def designer_for(db: Session, creator: dict) -> Designer | None:
     return d
 
 
+# What MakerWorld's own search calls the licenses that the hub has a code for.
+LICENSE_NAMES = {"SDFL": "Standard Digital File License", "MW-EXCLUSIVE": "MakerWorld Exclusive License"}
 PACK = re.compile(r"\((\d+)\s*(?:pcs|pieces|pack)\)", re.I)
 
 

@@ -114,12 +114,12 @@ def search(token: str | None, q: str, licenses: list[str] | None, sort: str, off
     page = offset // per + 1
     d = c.get(f"/search/{q or 'popular'}", cache_s=600, type="things", per_page=per, page=page, sort=SORT.get(sort, "relevant"))
     hits = d.get("hits") if isinstance(d, dict) else d
-    allowed = set(licenses or licensing.SELLABLE)
+    allowed = set(licensing.SELLABLE if licenses is None else licenses)      # empty: every license
     items = []
     for h in hits or []:
         lic = c.license_of(h["id"])
         code = licensing.normalize(lic, "thingiverse")
-        if code not in allowed:
+        if allowed and code not in allowed:
             continue
         cr = h.get("creator") or {}
         items.append({"id": str(h["id"]), "title": h.get("name"), "cover": h.get("preview_image") or h.get("thumbnail"),

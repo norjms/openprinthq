@@ -359,7 +359,7 @@ is at most 30 seconds old, so a camera added later shows up on its own. A printe
 | Call | What |
 |---|---|
 | `GET /sources/status` | Which model sites are signed in. |
-| `GET /sources/search?platform=printables\|makerworld\|thingiverse\|creality&q=&sellable=true&sort=&offset=&limit=` | Sellable licences only unless `sellable=false`. |
+| `GET /sources/search?platform=printables\|makerworld\|thingiverse\|creality&q=&sellable=true&sort=&offset=&limit=` | Licenses that allow selling only, or every license with `sellable=false`. |
 | `GET /sources/preview?url=` | |
 | `POST /sources/import` | `{"url", "profile_id"?}` -> `{"job_id", "model_id" (set when already imported), "platform"}` |
 | `GET /jobs/{id}` | `{id, kind, status: queued \| running \| done \| failed, result: {model_id, product_id, ...} \| null, error}` |

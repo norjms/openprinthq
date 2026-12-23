@@ -271,17 +271,18 @@ def planner_csv(include: str = "live", db: Session = Depends(get_db), _: Princip
     plan = availability.planner(db, include)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["type", "item", "required", "on_hand", "on_order", "short", "buy", "supplier", "link", "used_by"])
+    w.writerow(["type", "item", "required", "on_hand", "on_order", "short", "buy", "product", "supplier", "link", "used_by"])
     for f in plan["filament"]:
         if f["short_g"] > 0:
-            c = f["catalog"] or {}
+            c, shop = f["catalog"] or {}, f["shop"] or {}
             w.writerow(["filament", f["label"], f"{f['required_g']} g", f"{f['on_hand_g']} g", "", f"{f['short_g']} g",
-                        f"{f['buy_spools']} spool(s)", c.get("vendor") or "", c.get("url") or "", " ".join(f["used_by"])])
+                        f"{f['buy_spools']} spool(s)", " ".join(x for x in (c.get("vendor"), c.get("name")) if x), shop.get("name") or "",
+                        shop.get("link") or "", " ".join(f["used_by"])])
     for p in plan["parts"]:
         if p["short"] > 0:
             s = p["supplier"] or {}
             w.writerow(["part", p["name"], p["required"], p["on_hand"], p["on_order"], p["short"],
-                        f"{p['buy_packs']} pack(s)", s.get("name") or "", s.get("link") or "", " ".join(p["used_by"])])
+                        f"{p['buy_packs']} pack(s)", s.get("sku") or "", s.get("name") or "", s.get("link") or "", " ".join(p["used_by"])])
     return Response(buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": "attachment; filename=artisan-shopping-list.csv"})
 
