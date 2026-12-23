@@ -1,5 +1,5 @@
 <script>
-  import { farmName, FarmName } from '$lib/nav.svelte.js';
+  import { farmName, FarmName, farmPage } from '$lib/nav.svelte.js';
   import Page from '$lib/Page.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -28,6 +28,21 @@
   let size = $state(Number(globalThis.localStorage?.getItem('hub.size') || 260));
   let selecting = $state(false);
   let selected = $state(new Set());
+  let loose = $state(null);        // { loose, may }: the farm's files that aren't part of a model
+  let uploading = $state('');
+  let picker = $state();
+  const looseHref = $derived(farmPage('/app/files'));
+  async function upload(list) {
+    const files = [...list];
+    try {
+      for (const [n, f] of files.entries()) {
+        uploading = files.length > 1 ? `Uploading ${n + 1} of ${files.length}` : 'Uploading';
+        const fd = new FormData(); fd.append('file', f);
+        await attempt(() => api.form('/api/farm/files', fd));
+      }
+      location.href = looseHref;
+    } catch {} finally { uploading = ''; if (picker) picker.value = ''; }
+  }
   let sentinel;
   let timer;
 
@@ -78,6 +93,7 @@
     load(true);
     api.get('/api/categories').then((c) => (cats = c));
     api.get('/api/stats').then((s) => (stats = s));
+    api.get('/api/farm/files').then((d) => (loose = d)).catch(() => {});
     const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) load(); }, { rootMargin: '800px' });
     io.observe(sentinel);
     return () => io.disconnect();
@@ -127,6 +143,10 @@
 {#snippet actions()}
   <a href="/get-app" class="btn" data-sveltekit-reload title="Install the OpenPrintHQ app on an Android phone"><Icon name="download" size={16} />Get the app</a>
   <button class="btn" onclick={() => (byLink = true)} title="Paste a model link from Printables, Thingiverse, MakerWorld, Thangs, MyMiniFactory, Cults3D or any model file"><Glyph name="link" />Add by link</button>
+  {#if looseHref && loose?.may?.upload}
+    <input type="file" multiple hidden bind:this={picker} accept=".3mf,.stl,.obj,.gcode,.gco" onchange={(e) => upload(e.currentTarget.files)} />
+    <button class="btn" disabled={!!uploading} onclick={() => picker.click()} title="Add 3MF, STL, OBJ or G-code files without making a model yet"><Glyph name="upload" />{uploading || 'Upload files'}</button>
+  {/if}
   <a href="/new" class="btn primary"><Icon name="plus" size={16} />Add model</a>
 {/snippet}
 {#snippet widgets()}
@@ -169,6 +189,12 @@
   </div>
 {/if}
 
+{#if looseHref}
+  <nav class="ah-tabs" aria-label="Models and files">
+    <a href="/" aria-current="page">Models{stats ? ` (${stats.models})` : ''}</a>
+    <a href={looseHref} data-sveltekit-reload>Loose files{loose?.loose != null ? ` (${loose.loose})` : ''}</a>
+  </nav>
+{/if}
 <div class="flex flex-wrap gap-[10px] items-center">
   <div class="ah-seg" role="group" aria-label="Which models">
     {#each [['all', 'All'], ['live', 'Live'], ['hidden', 'Not live'], ['supplies', 'Out of supplies'], ['archived', 'Archived']] as [v, l]}

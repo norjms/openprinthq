@@ -9,7 +9,7 @@
   import { session, loadMe, ROLE_LABEL } from '$lib/session.svelte.js';
   import { initTheme } from '$lib/theme.svelte.js';
   import { shell } from '$lib/shell.svelte.js';
-  import { nav, loadNav, isCurrent, where } from '$lib/nav.svelte.js';
+  import { nav, loadNav, isCurrent, where, farmTabs } from '$lib/nav.svelte.js';
 
   let { children } = $props();
   const me = $derived(session.me);
@@ -47,7 +47,7 @@
     [count('licenses_attention'), 'licenses need attention', '/licenses'],
     [count('live_out_of_supplies'), 'live products out of supplies', '/planner']
   ].filter((a) => a[0]));
-  const jumpItems = $derived(groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
+  const jumpItems = $derived([...groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), ...farmTabs()]
     .filter((i) => !jq || i.label.toLowerCase().includes(jq.toLowerCase())));
 
   async function refresh() {

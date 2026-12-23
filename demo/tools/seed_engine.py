@@ -162,16 +162,17 @@ async def main():
     for g, members, color in (("Bambu Lab", [1, 3, 5, 6], "#3B82C4"), ("Any PLA printer", [1, 2, 3, 4, 5, 6], "#4AA36A")):
         call("POST", "/printer-groups/", {"name": g, "description": f"Any free printer of {len(members)}", "color": color, "printer_ids": members})
 
-    # Files: one sliced project per product, and the bare mesh of a few.
+    # Files: one sliced project per product, and a few loose ones that belong to no model.
     files = {}
+    loose = {"desk-caddy": "desk-caddy-wide-test.stl", "hex-planter": "hex-planter-tall-test.stl", "parts-bin": "parts-bin-no-lip.stl", "wall-hook": "wall-hook-v2.stl"}
     for i, p in enumerate(CATALOG["products"]):
         data, layers = sliced_3mf(p, MODEL_ID[FOR[i % 4]] if FOR[i % 4] not in ("H2D", "H2C") else FOR[i % 4])
         name = p["name"].replace(",", "") + ".gcode.3mf"
         f = call("POST", "/library/files", files={"file": (name, data)})
         files[p["slug"]] = dict(id=f["id"], layers=layers, name=name, size=len(data), p=p)
         print("file", f["id"], name, len(data) // 1024, "KB", len(layers), "plates")
-        if p["slug"] in ("desk-caddy", "hex-planter", "wall-hook", "parts-bin"):
-            call("POST", "/library/files", files={"file": (p["name"] + ".stl", (SEED / "models" / f'{p["slug"]}.stl').read_bytes())})
+        if p["slug"] in loose:
+            call("POST", "/library/files", files={"file": (loose[p["slug"]], (SEED / "models" / f'{p["slug"]}.stl').read_bytes())})
 
     # Projects.
     due = lambda d: (NOW + timedelta(days=d)).isoformat()

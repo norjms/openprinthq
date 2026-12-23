@@ -36,11 +36,12 @@ farm's own links. Anyone else gets the same shape with no groups and no name.
 | `badge` | The name of a count in `GET /api/stats` shown next to the item when it is not zero. |
 | `perm` | The permission the item needs; leave the item out for people without it. |
 | `match` | Older paths that also count as this item's page. |
+| `farm_match` | Farm pages that are a tab of this hub page, so the farm shows the item as current there: `/app/files` (loose files) for Models and `/app/slicer` (settings) for Slicing. |
 | `installation` | The installation's name, or `null` when the caller is not signed in. |
 | `groups[].craft` | The optional craft the group belongs to (`docs/crafts.md`). Groups without it are always there. |
 | `farm` | The installation's farm: `kind` (`openprinthq`, or `null` before first-run setup), a display `label`, and `app`, the farm's own address or `null`. |
 
-The **Farm** group, after Print, holds the pages only the farm has: Files, Slicer, Projects, Statistics, Print
+The **Farm** group, after Print, holds the pages only the farm has: Projects, Statistics, Print
 reports, Timelapses and Farm settings. In `nav.json` its items carry `"app": "farm"` and a `farm_path` but no `href`.
 The answer has the group only under the same rule as the Print group's farm links: signed in, with the installation's
 farm OpenPrintHQ with a public address (an installed farm). Otherwise the group, and any group left

@@ -37,6 +37,7 @@ const LIVE = /\/(status|cover|snapshot|frame\.jpeg|cameras|timeline|instance\/st
 export const REFUSALS = {
   printer: ['This is only a demo', 'This is only a demo environment without actual printers connected. In your own OpenPrintHQ this would go to the printer.'],
   upload: ['Uploads are off in the demo', 'The demo has its own example models, so nothing can be uploaded or imported here. In your own OpenPrintHQ you can add models from your computer or a model site.'],
+  make: ['Not in the demo', 'In your own OpenPrintHQ this makes a model from the file, with its picture and print settings, and opens it. The demo keeps its own example models.'],
   store: ['The shops here are made up', 'The demo is not connected to a real store, so nothing is sold, shipped or refunded.'],
   account: ['Not in the demo', 'Accounts, sign-ins, keys and connections can be looked at here, but not changed.'],
   other: ['Not in the demo', 'This is only a demo, so this change is not made.']
@@ -53,6 +54,7 @@ export function refusal(path) {
   if (QUIET.some((r) => r.test(path))) return null;
   // Settings, keys and uploads first: a camera's address or a printer's upload is not a print.
   if (/\/(add-to-queue|(re)?print)$/.test(path)) return 'printer';
+  if (/\/make-model$/.test(path)) return 'make';
   for (const [kind, list] of [['upload', UPLOAD], ['printer', PRINTER], ['store', STORE], ['account', ACCOUNT]]) if (list.some((r) => r.test(path))) return kind;
   return 'other';
 }
@@ -171,6 +173,11 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${F}/camera/capability/(\\d+)$`)))) return json({ ...raw(key), cameras: m[1] === '2' ? 0 : 1, stream_name: m[1] === '2' ? null : `p${m[1]}` });
     if (path === '/api/farm/cameras') return json({ cameras: Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n === 2 ? 'none' : 'on'])) });
     if (path === `${E}/queue/`) return json(queueList(w, now));
+    if (path === '/api/farm/files') {      // which of the farm's files belong to a model, as routers/loose_files.py answers
+      const own = Object.fromEntries(models().flatMap((x) => (raw(`/api/models/${x.id}`)?.files_all || []).filter((f) => f.farm_file_ref).map((f) => [f.farm_file_ref, { model_id: x.id, code: x.code, name: x.name }])));
+      const files = raw(`${E}/library/files`);
+      return json({ loose: files.filter((f) => !own[f.id]).length, in_models: Object.fromEntries(files.filter((f) => own[f.id]).map((f) => [f.id, own[f.id]])), may: { make_model: true, upload: true } });
+    }
     if (path === '/api/farm') {
       const d = raw(key), printers = d.printers.map((p) => { const x = mobilePrinter(p, w, now); return Object.fromEntries(Object.keys(p).map((k) => [k, x[k]])); });
       return json({ ...d, printers, queue: farmQueue(d.queue, w, now), synced_at: new Date(now - 40_000).toISOString() });

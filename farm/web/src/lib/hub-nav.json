@@ -55,14 +55,16 @@
           "label": "Files",
           "icon": "cube",
           "app": "farm",
-          "farm_path": "/app/files"
+          "farm_path": "/app/files",
+          "alone": true
         },
         {
           "id": "slicer",
           "label": "Slicer",
           "icon": "layers",
           "app": "farm",
-          "farm_path": "/app/slicer"
+          "farm_path": "/app/slicer",
+          "alone": true
         },
         {
           "id": "projects",

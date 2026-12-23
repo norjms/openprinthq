@@ -20,6 +20,15 @@ export async function loadNav() {
   } catch {}
 }
 
+/** The address of one of the installed farm's own pages, or null when the hub can't link to them. */
+export const farmPage = (path) => (nav.farm?.app ? nav.farm.app + path : null);
+
+/** The farm's pages that are tabs of hub pages, for "Search or jump to". */
+export const farmTabs = () => (nav.farm?.app ? [
+  { label: 'Loose files', href: farmPage('/app/files'), icon: 'cube', group: 'Library' },
+  { label: 'Slicer settings', href: farmPage('/app/slicer'), icon: 'layers', group: 'Print' }
+] : []);
+
 /** Whether a nav item is the page at this path and query. */
 export function isCurrent(item, url) {
   const p = url.pathname;

@@ -45,7 +45,7 @@ def test_farm_items_link_to_an_installed_farm():
     assert by_id(farm)["models"]["href"] == "/" and by_id(farm)["models"]["app"] == "hub"
 
 
-FARM_GROUP = ["Files", "Slicer", "Projects", "Statistics", "Print reports", "Timelapses", "Farm settings"]
+FARM_GROUP = ["Projects", "Statistics", "Print reports", "Timelapses", "Farm settings"]
 
 
 @needs_list
@@ -61,11 +61,14 @@ def test_the_farm_group_shows_only_with_the_farms_own_pages():
     group = next(g for g in farm["groups"] if g["label"] == "Farm")
     assert [i["label"] for i in group["items"]] == FARM_GROUP
     paths = {i["label"]: i["farm_path"] for i in group["items"]}
-    assert paths == {"Files": "/app/files", "Slicer": "/app/slicer", "Projects": "/app/projects",
+    assert paths == {"Projects": "/app/projects",
                      "Statistics": "/app/statistics", "Print reports": "/app/reports",
                      "Timelapses": "/app/timelapses", "Farm settings": "/app/settings"}
     for it in group["items"]:
         assert it["app"] == "farm" and it["href"] == "https://hub.example/apps/farm" + it["farm_path"]
+    # Files and Slicer are tabs of the hub's Models and Slicing pages, which count as current there (farm_match).
+    tabs = {i["id"]: i["farm_match"] for g in farm["groups"] for i in g["items"] if i.get("farm_match")}
+    assert tabs == {"models": ["/app/files"], "slicing": ["/app/slicer"]}
     # Timelapses lives in the Farm group only; the list in the file is not changed by resolving it.
     assert sum(i["id"] == "timelapses" for g in farm["groups"] for i in g["items"]) == 1
     assert "href" not in next(i for g in nav["groups"] for i in g["items"] if i["id"] == "timelapses")

@@ -1,6 +1,6 @@
 # Slicing in the farm
 
-The Files page's **Slice** dialog (`web/src/lib/components/SliceDialog.svelte`, choices in `web/src/lib/slice.js`)
+The **Slice** dialog (`web/src/lib/components/SliceDialog.svelte`, choices in `web/src/lib/slice.js`)
 slices a library file with the engine's OrcaSlicer for one of the farm's printers.
 
 ## What the dialog offers

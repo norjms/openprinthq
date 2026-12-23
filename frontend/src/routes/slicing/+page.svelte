@@ -6,6 +6,7 @@
   import { can } from '$lib/session.svelte.js';
   import { stateLabel, stateCls, ENGINE } from '$lib/slicing.js';
   import Page from '$lib/Page.svelte';
+  import { farmPage } from '$lib/nav.svelte.js';
   import PrinterProfiles from '$lib/slicing/PrinterProfiles.svelte';
 
   let view = $state(page.url.searchParams.get('tab') || page.url.searchParams.get('view') || 'review');
@@ -112,6 +113,7 @@
   {#each [['review', `Review${rv ? ` (${rv.total})` : ''}`], ['grid', 'All models'], ['problems', `Problems${pr ? ` (${pr.items.length})` : ''}`], ['printers', 'Printer profiles']] as [k, l]}
     <button role="tab" aria-selected={view === k} onclick={() => pick(k)}>{l}</button>
   {/each}
+  {#if farmPage('/app/slicer')}<a role="tab" aria-selected="false" href={farmPage('/app/slicer')} data-sveltekit-reload>Settings</a>{/if}
 </div>
 
 {#if view === 'printers'}

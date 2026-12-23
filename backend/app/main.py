@@ -12,7 +12,7 @@ from .config import settings
 from .db import init_db
 from . import auth
 from .services import installation, signin
-from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, apps, brand, shares, filament_mapping, updates
+from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, apps, brand, shares, filament_mapping, updates, loose_files
 from .routers import push as push_router
 from .routers import alerts as alerts_router
 
@@ -41,6 +41,7 @@ app.include_router(shares.router)     # shared folders for OrcaSlicer in the bro
 app.include_router(filament_mapping.router)   # before farm: /api/farm/jobs/{id}/filament
 app.include_router(push_router.router)
 app.include_router(alerts_router.router)   # before farm: /api/farm/jobs/{id}/move
+app.include_router(loose_files.router)   # the farm's files beside the models
 app.include_router(farm.router)
 app.include_router(plates.router)
 app.include_router(manual_orders.router)

@@ -14,8 +14,8 @@ import FALLBACK from './hub-nav.json';
 // a breadcrumb and a place in the jump-to palette whether or not the list does.
 export const FARM_PAGES = [
   { path: '/app', label: 'Farm', icon: 'grid', exact: true },
-  { path: '/app/files', label: 'Files', icon: 'cube' },
-  { path: '/app/slicer', label: 'Slicer', icon: 'layers' },
+  { path: '/app/files', label: 'Files', icon: 'cube', tab: 'Loose files' },
+  { path: '/app/slicer', label: 'Slicer', icon: 'layers', tab: 'Slicer settings' },
   { path: '/app/projects', label: 'Projects', icon: 'box' },
   { path: '/app/statistics', label: 'Statistics', icon: 'chart' },
   { path: '/app/reports', label: 'Print reports', icon: 'file-text' },
@@ -26,9 +26,32 @@ export const GENFILAMENT_PAGE = { path: '/app/genfilament', label: 'GenFilament'
 
 const isUrl = (h) => /^https?:\/\//i.test(h || '');
 
-/** The fallback list, as the hub would answer it to someone it cannot see. */
+/** The fallback list, as the hub would answer it to someone it cannot see. Items marked alone are pages that are a
+ *  tab of a hub page (farm_match in the hub's list): a farm without a hub keeps them in the sidebar. */
 export function fallbackNav() {
   return { ...FALLBACK, installation: null, farm: null, fromHub: false };
+}
+
+// The hub's last answer in this tab, so a page doesn't start with the built-in list and then change.
+const KEPT = 'ophq-hub-nav';
+function keep(d) {
+  try { d ? sessionStorage.setItem(KEPT, JSON.stringify(d)) : sessionStorage.removeItem(KEPT); } catch { /* private window */ }
+}
+
+/** What to draw until loadHubNav answers: the hub's last answer, or the built-in list without the "alone" pages. */
+export function firstNav() {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(KEPT));
+    if (validNav(d)) return { ...d, fromHub: true };
+  } catch { /* none, or a private window */ }
+  const d = fallbackNav();
+  return { ...d, groups: d.groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.alone) })) };
+}
+
+/** The hub page this farm page is a tab of (Models for the files, Slicing for the slicer), or null. */
+export function hubPageOf(doc, path) {
+  if (!doc?.fromHub) return null;
+  return doc.groups.flatMap((g) => g.items).find((i) => (i.farm_match || []).includes(path)) || null;
 }
 
 /** Whether an answer looks like the hub's sidebar (version 1). */
@@ -41,10 +64,12 @@ export function validNav(d) {
 export async function loadHubNav(fetchFn = fetch) {
   try {
     const r = await fetchFn('/api/nav/v1', { credentials: 'include', headers: { accept: 'application/json' } });
-    if (!r.ok) return fallbackNav();
-    const d = await r.json();
-    return validNav(d) ? { ...d, fromHub: true } : fallbackNav();
+    const d = r.ok ? await r.json() : null;
+    if (!validNav(d)) { keep(null); return fallbackNav(); }
+    keep(d);
+    return { ...d, fromHub: true };
   } catch {
+    keep(null);
     return fallbackNav();
   }
 }
@@ -66,7 +91,8 @@ export function farmGroups(doc) {
   })).filter((g) => g.items.length);
 }
 
-/** The farm page a path (without the base) belongs to: a sidebar item or one of FARM_PAGES. */
+/** The page a farm path (without the base) belongs to: a farm item of the sidebar, a hub item that has it as a tab, or
+ *  one of FARM_PAGES. */
 export function farmCurrent(groups, path, extra = []) {
   let best = null;
   for (const g of groups) {
@@ -78,6 +104,8 @@ export function farmCurrent(groups, path, extra = []) {
     }
   }
   if (best) return best;
+  const under = (p) => path === p || path.startsWith(p + '/');
+  for (const g of groups) for (const i of g.items) if ((i.farm_match || []).some(under)) return { group: g.label, item: { ...i, path: i.farm_match.find(under) } };
   let page = null;
   for (const p of [...FARM_PAGES, ...extra]) {
     const hit = p.exact ? path === p.path : path === p.path || path.startsWith(p.path + '/');
