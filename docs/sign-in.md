@@ -16,10 +16,11 @@ are all open while it lasts and all closed when it ends, at the same moment, in 
 Someone is there when they open a page, move the mouse, type or tap, in any part of OpenPrintHQ, a desktop included.
 Pages also ask for things by themselves all day; that does not count.
 
-A page that is open when the sign-in ends empties itself, closes its cameras and desktops, and goes to the sign-in
-page. Signing in again comes back to it. A line at the bottom warns two minutes before being away ends it, and a few
-minutes before the 12 hours are over. Pictures, statuses and rights that pages keep in the browser go with it, and
-pages are never stored by the browser, so the Back button shows nothing either.
+A page that is open when the sign-in ends empties itself, closes its cameras and desktops, and goes to the sign-in page.
+Signing in again comes back to it, and brings every other tab back to its own page too. A line at the bottom warns two
+minutes before being away ends it, and a few minutes before the 12 hours are over. Statuses and rights that pages keep
+in the browser go with it. Pages are never stored by the browser, so the Back button shows nothing either, and it asks
+the hub about a picture it kept every time.
 
 Phones, TVs, the browser add-on, the OrcaSlicer add-on, desktop slicers and anything else with an API key are not
 sign-ins. They go on until their key ends or someone disconnects them.
