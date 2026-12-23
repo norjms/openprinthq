@@ -202,7 +202,8 @@ def team_printers(p: Principal = Depends(need("people"))):
 
 
 @router.put("/team/members/{user_id}/printers")
-def set_member_printers(user_id: int, body: PrintersIn, db: Session = Depends(get_db), p: Principal = Depends(need("people"))):
+def set_member_printers(user_id: int, body: PrintersIn, db: Session = Depends(get_db), p: Principal = Depends(need("people")),
+                        _: None = Depends(signin.recent("change what someone may do"))):
     """Which of the farm's printers a person may see and send to: all of them, or a chosen list (B32)."""
     from ..services import printer_access
     _printer_owner(p)

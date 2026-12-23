@@ -1,0 +1,94 @@
+# Signing in
+
+OpenPrintHQ has one sign-in. The hub, the print farm, the desktops, the model library, Laser Crafting and the installer
+are all open while it lasts and all closed when it ends, at the same moment, in every tab.
+
+## When it ends
+
+| | |
+|---|---|
+| Nobody there | after 2 hours |
+| In all | after 12 hours, however busy |
+| With "Keep me signed in" | after 30 days, with no limit for being away |
+| Signing out, anywhere | at once, everywhere in that browser |
+| A new password | at once, on every computer |
+
+Someone is there when they open a page, move the mouse, type or tap, in any part of OpenPrintHQ, a desktop included.
+Pages also ask for things by themselves all day; that does not count.
+
+A page that is open when the sign-in ends empties itself, closes its cameras and desktops, and goes to the sign-in
+page. Signing in again comes back to it. A line at the bottom warns two minutes before being away ends it, and a few
+minutes before the 12 hours are over. Pictures, statuses and rights that pages keep in the browser go with it, and
+pages are never stored by the browser, so the Back button shows nothing either.
+
+Phones, TVs, the browser add-on, the OrcaSlicer add-on, desktop slicers and anything else with an API key are not
+sign-ins. They go on until their key ends or someone disconnects them.
+
+## Steps that ask for the password again
+
+These hand out access that outlives a sign-in, so the password must have been typed in the last 10 minutes. Otherwise
+the page asks for it and comes back:
+
+- adding a phone or a TV, making a key for the browser add-on, a phone or anything else
+- letting an app in through OAuth (the MCP endpoint)
+- inviting someone, adding someone to the hub, changing someone's role, permissions or printers, and making a
+  password link for someone
+- on the farm: making any key (API, browser extension, desktop slicer, OrcaSlicer add-on, the read-only token), and
+  changing the engine's own keys and accounts
+
+The server refuses the step: 403, `{"detail": "Sign in again to add a phone."}` and the header `Sign-In-Again: 1`. A
+request with an API key is judged by the key's permissions alone, as before.
+
+## How it works
+
+The sign-in service is Authelia, which the OpenPrintHQ installer sets up under the hub's name at `/authelia`. The proxy
+asks it about every request to the farm, the desktops, the model library, Laser Crafting and `/manage`. The hub asks it
+too, itself, about every request that comes with a browser session (`HUB_SIGNIN_URL`, `backend/app/services/signin.py`),
+because the hub also serves things that need no sign-in: phones with their keys, shops' webhooks, one-time links.
+
+- The hub sends Authelia the `artisanhub_session` cookie, which the browser sends to the hub because they share a name,
+  and asks about the path `/auth/session`. Authelia needs one rule for that path: anyone signed in.
+- The hub's own cookie, `ahub`, only remembers which person that is. Alone it opens nothing, and it stops counting
+  when Authelia names someone else.
+- An answer is used for 3 seconds. When Authelia does not answer, the hub says so (503) and lets nobody in, and nobody
+  is signed out by it.
+- OpenPrintHQ's build of Authelia (`norjms/openprinthq-auth-portal`) keeps both limits wherever a session is used, says
+  in its answers when the session began and ends (`Remote-Session-Since`, `-Idle`, `-Ends`, Unix time), and counts only
+  a page someone opened, or a request with `X-OpenPrintHQ-Activity: 1`, as activity.
+
+### In the page
+
+Every page loads `/session-guard.js` first. It asks `GET /auth/session`, which does not renew anything:
+
+```json
+{"signed_in": true, "who": "6b86b273ff34", "idle_in": 7112, "ends_in": 43112}
+```
+
+`idle_in` and `ends_in` are seconds from now (`idle_in` is null with "Keep me signed in"), and `who` changes when
+someone else signs in. When someone is there it sends `POST /auth/activity`, at most once a minute. Only the hub's own
+pages may. An app served under the hub's name needs just this in its page:
+
+```html
+<script src="/session-guard.js"></script>
+```
+
+It gives the page `ophqSession.over()`, for an answer that says 401, and `ophqSession.ask("Sign in again to …")`, for a
+403 with `Sign-In-Again: 1`.
+
+### Another provider
+
+Without `HUB_SIGNIN_URL`, as with a hub that signs in at another OpenID Connect provider, the hub keeps the same limits
+itself, in its own cookie: `HUB_SESSION_IDLE_MINUTES` (120) and `HUB_SESSION_HOURS` (12). Signing out then sends people
+to `HUB_OIDC_LOGOUT_URL`, or to the provider's end-session page.
+
+## Replacing the hub's secrets
+
+`HUB_SESSION_SECRET` may be replaced at any time: everyone signs in once more. The hub also makes the key that locks
+stored passwords and tokens of connected services from it, unless `HUB_CONNECTION_KEY` is set. So give the old key along
+once, as `HUB_CONNECTION_KEY_OLD`: `hub-connections:` followed by the old session secret, or the old
+`HUB_CONNECTION_KEY`. The hub locks everything again with the new key when it starts, and the old one can then go.
+
+After the December 2026 fix (the changelog's security entry), replace what the hub's container was given:
+`HUB_SESSION_SECRET` as above, `HUB_SETUP_TOKEN`, `HUB_OIDC_CLIENT_SECRET`, the database's password, and the passwords for
+LLDAP and mail. The OpenPrintHQ installer does this by itself with its next update, all but the mail password, which is
+yours to change at your mail provider.

@@ -200,6 +200,7 @@ def test_sensitive_steps_ask_for_the_password_again(service, james):
                                ("post", "/api/mobile/v1/tv/approve", {"code": "ABCD-EFGH"}),
                                ("post", "/api/team/invites", {"email": "a@hub.test"}),
                                ("patch", "/api/team/members/1", {"role": "owner"}),
+                               ("put", "/api/team/members/1/printers", {"printers": "all"}),
                                ("post", "/api/platform/people", {"email": "a@hub.test"})):
         r = getattr(james, method)(path, json=body)
         assert r.status_code == 403 and r.headers.get("sign-in-again") == "1", (path, r.status_code, r.text)

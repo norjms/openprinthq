@@ -18,7 +18,8 @@ Never commit a filled-in env file. Settings marked *secret* below hold credentia
 | `HUB_PUBLIC_URL` | `http://localhost:8080` | The address people and services use to reach the hub. Used in links, OAuth and webhooks. |
 | `HUB_DATABASE_URL` | `postgresql+psycopg://hub:hub@db:5432/hub` | SQLAlchemy database URL. PostgreSQL 16 is what the hub is tested with. |
 | `HUB_SESSION_SECRET` | `change-me` | *Secret.* Signs sign-in sessions. Set a long random value before first start. |
-| `HUB_CONNECTION_KEY` | empty | *Secret.* Encrypts stored connection secrets. Derived from `HUB_SESSION_SECRET` when empty. Changing either later makes stored secrets unreadable. |
+| `HUB_CONNECTION_KEY` | empty | *Secret.* Encrypts stored connection secrets. Derived from `HUB_SESSION_SECRET` when empty. To change either, give the old key along once as `HUB_CONNECTION_KEY_OLD`. |
+| `HUB_CONNECTION_KEY_OLD` | empty | *Secret.* The key before this one. At start the hub encrypts what it locked again with the new key (`docs/sign-in.md`). |
 | `HUB_DATA_DIR` | `/data` | Photos, rendered sizes, slices and other files the hub stores. Mount a volume here. |
 | `HUB_LIBRARY_ROOT` | `/srv/library` | Model library folder, shared with Manyfold when Manyfold is used. |
 | `HUB_WORKER_THREADS` | `3` | Threads in the background worker. |
@@ -62,6 +63,10 @@ People sign in through an OpenID Connect provider such as Authentik. Without it,
 | `HUB_ORCASLICER_OUTBOX` | empty | When the installation runs OrcaSlicer in the browser: the folder in the worker where the desktop's "Send to hub" folder is mounted. Every 30 seconds the worker takes each finished 3MF, STL, STEP, OBJ or G-code file (up to 500 MB) into the library as a new draft model with its licence unknown, credited to "OrcaSlicer in the browser" (`shared/`) or to the person whose desktop sent it (`people/<username>/`). Anything else moves to `Not sent` in the same folder with a note saying why. Empty means off. |
 | `HUB_ORCASLICER_DESKTOPS` | empty | `per-person` when the installation gives each person an OrcaSlicer desktop of their own. People (Whole hub) then lists each desktop's files, from the installation at `/apps/orcaslicer/_desktop/homes`, for the owner to remove once its person has left. Empty means everyone shares one desktop and People lists none. With `per-person`, the shared folders the owner keeps on People (Whole hub) are opened in each person's desktop by the installation; with one shared desktop none is. |
 | `HUB_OIDC_LOGOUT_URL` | empty | Where signing out sends people, for a provider without an end-session page at the issuer. |
+| `HUB_SIGNIN_URL` | empty | Authelia as the hub reaches it, such as `http://authelia:9091/authelia`, when it signs people in to the whole installation. It then decides about every request with a sign-in, and signing out ends everything (`docs/sign-in.md`). |
+| `HUB_SIGNIN_COOKIE` | `artisanhub_session` | The name of its cookie. |
+| `HUB_SESSION_IDLE_MINUTES` | `120` | Without `HUB_SIGNIN_URL`: a sign-in ends after this long with nobody there. |
+| `HUB_SESSION_HOURS` | `12` | Without `HUB_SIGNIN_URL`: a sign-in ends after this long in all. |
 
 ## WooCommerce
 

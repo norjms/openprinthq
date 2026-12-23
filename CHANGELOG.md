@@ -7,6 +7,15 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Security: a specially made address could read files of the hub's own container without signing in, its settings
   included. The hub now serves only the files of its own front end. Update at once, and then change what the hub keeps
   in its settings.
+- One sign-in for everything (`docs/sign-in.md`): the hub, the farm, the desktops, the model library and Laser Crafting
+  open and close together, after 2 hours without anyone there, 12 hours in all, or 30 days with "Keep me signed in".
+  Before, the hub stayed open for two weeks while the farm had long asked to sign in again. Without a sign-in nobody
+  sees anything, a page left open empties itself in every tab, signing out signs out everywhere, and signing in comes
+  back to the same page. Phones, add-ons and API keys are not affected. Everyone signs in once after this update.
+- Adding a phone or a TV, making a key, inviting people and changing what someone may do ask for the password again
+  unless it was typed in the last 10 minutes.
+- The list of API calls (`/api/docs`) and the sidebar's contents are for people who are signed in. A password someone
+  changes signs them out on every computer.
 - People: someone new starts with no printers until an owner picks theirs in the Printers column, which says None yet.
   Until then they see no printers and can send nothing, in the hub, the farm, OrcaSlicer and the phone app, and each
   page says why. People already on the team keep the printers they had, and so do owners. An invite sent before this
