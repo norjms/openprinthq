@@ -191,7 +191,6 @@ async def logout(request: Request, next: str = "/"):
             pass                           # its own sign-out page then does it
     r = RedirectResponse(target)
     r.headers["Cache-Control"] = "no-store"
-    r.headers["Clear-Site-Data"] = '"cache"'
     if signin.one_sign_in():
         r.delete_cookie(s.signin_cookie, path="/", domain=urlsplit(s.public_url).hostname, secure=True, httponly=True)
         for name, path in APP_COOKIES:

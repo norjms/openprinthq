@@ -186,10 +186,37 @@ def test_signing_out_ends_it_at_the_sign_in_service_and_clears_the_browser(servi
     r = james.get("/auth/logout")
     assert service.sessions == {}
     assert r.headers["location"] == f"{HUB}/authelia/?rd=https%3A%2F%2Fhub.test%2F"
-    assert r.headers["clear-site-data"] == '"cache"' and r.headers["cache-control"] == "no-store"
+    assert r.headers["cache-control"] == "no-store"
     cleared = r.headers.get_list("set-cookie")
     for name in ("ahub", "artisanhub_session", "pv_token"):
         assert any(c.startswith(name + "=") and ("Max-Age=0" in c or "1970" in c) for c in cleared), (name, cleared)
+
+
+def test_a_kept_picture_is_asked_for_again_every_time(service, james):
+    from pathlib import Path
+
+    from app import tenant
+    from app.config import settings
+    from app.db import session_scope
+    from app.models import Image, Model
+    path = Path(settings().data_dir) / "kept" / "a.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"a picture")
+    with session_scope() as db:
+        tenant.bind_session(db, None, True)
+        m = Model(name="Kept", code=f"KEPT-{time.monotonic_ns()}", slug=f"kept-{time.monotonic_ns()}", team_id=1)
+        db.add(m)
+        db.flush()
+        img = Image(model_id=m.id, team_id=1, sha256="kept-a", filename="a.png", role="gallery", store_rel="kept/a.png")
+        db.add(img)
+        db.flush()
+        url = f"/media/{img.id}/original"
+    r = james.get(url)
+    assert r.status_code == 200 and r.content == b"a picture" and r.headers["cache-control"] == "private, no-cache"
+    again = james.get(url, headers={"If-None-Match": r.headers["etag"]})
+    assert again.status_code == 304 and again.content == b"" and "content-length" not in again.headers
+    service.sessions.clear()
+    assert james.get(url, headers={"If-None-Match": r.headers["etag"]}).status_code == 401
 
 
 def test_sensitive_steps_ask_for_the_password_again(service, james):

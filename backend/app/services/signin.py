@@ -244,9 +244,10 @@ class OneSignIn:
 
 
 class NoStore:
-    """Nothing the hub answers a signed-in person with stays in the browser: the Back button, a reload or the next
-    person at the computer must get it from the hub again. Answers that say how long they may be kept are as they
-    were when anyone may have them; a private one is still kept only while it is signed in (Clear-Site-Data)."""
+    """Nothing the hub answers a signed-in person with is shown again without asking the hub: not by the Back button, a
+    reload or the next person at the computer. A picture the browser may keep for one person is kept, but the hub is
+    asked every time whether it may still be seen (304 when it did not change). Files for everyone stay as they are,
+    and so does what a phone or a program with a key gets."""
 
     def __init__(self, app):
         self.app = app
@@ -254,13 +255,29 @@ class NoStore:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        asked = HTTPConnection(scope).headers
+        a_page = "authorization" not in asked and "x-api-key" not in asked
+        unchanged = False
 
         async def wrapped(message):
+            nonlocal unchanged
             if message["type"] == "http.response.start":
-                names = {k.lower(): v for k, v in message.get("headers", [])}
+                headers = [(k.lower(), v) for k, v in message.get("headers", [])]
+                names = dict(headers)
                 kind = names.get(b"content-type", b"").split(b";")[0].strip()
                 if b"cache-control" not in names and kind in (b"application/json", b"text/html"):
-                    message["headers"] = [*message.get("headers", []), (b"cache-control", b"no-store")]
+                    headers.append((b"cache-control", b"no-store"))
+                elif a_page and names.get(b"cache-control", b"").startswith(b"private"):
+                    headers = [h for h in headers if h[0] != b"cache-control"]
+                    headers.append((b"cache-control", b"private, no-cache"))
+                    tag = names.get(b"etag", b"").decode("latin-1")
+                    if message["status"] == 200 and tag and tag == asked.get("if-none-match"):
+                        unchanged = True
+                        message["status"] = 304
+                        headers = [h for h in headers if h[0] not in (b"content-length", b"content-type")]
+                message["headers"] = headers
+            elif unchanged and message["type"] == "http.response.body":
+                message = {**message, "body": b""}
             await send(message)
         await self.app(scope, receive, wrapped)
 
