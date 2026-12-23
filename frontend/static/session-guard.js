@@ -3,7 +3,8 @@
    already open agree with it.
 
    - The page asks GET /auth/session how long the sign-in lasts. Asking does not make it last longer.
-   - When someone moves, types or taps, it says so (POST /auth/activity), and only then the idle time starts over.
+   - When someone moves, types or taps, it says so (POST /auth/activity, at most once a minute), and only then the idle
+     time starts over.
    - When the sign-in is over, the page empties itself at once, drops what it kept about printers and people, tells
      the other tabs, and goes to sign in, which comes back to this page.
    - A page shown again from the browser's memory (Back) stays hidden until the server says it may be seen.
@@ -23,7 +24,7 @@
   var OPEN = /^\/(invite\/|setup$|pair|account\/password|get-app|authelia)/.test(location.pathname);
   var html = document.documentElement;
   var known = null;            // the last answer: { who, idleAt, endsAt } in this computer's own time
-  var done = false, asking = null, asked = 0, renewed = 0, moved = false, timer = null, bar = null;
+  var done = false, asking = null, asked = 0, renewed = 0, timer = null, bar = null;
   var waitingOut = false;      // another tab is signing out
   var nobodyHere = false;      // no hub answers on this address (the public demo, a page on its own): do nothing
 
@@ -93,7 +94,7 @@
     return asking;
   }
   function check() { return call('GET', '/auth/session'); }
-  function renew() { moved = false; renewed = Date.now(); return call('POST', '/auth/activity'); }
+  function renew() { renewed = Date.now(); return call('POST', '/auth/activity'); }
 
   function endAt() {
     if (!known) return null;
@@ -110,7 +111,6 @@
   }
   function tick() {
     if (known && Date.now() >= endAt()) hide();                // over by this computer's clock: ask, and show nothing
-    if (moved && Date.now() - renewed >= RENEW) return renew();
     if (Date.now() - asked < EVERY - 5000 && known && Date.now() < endAt() && !waitingOut) return plan();
     check();
   }
@@ -182,7 +182,6 @@
   function someone(e) {
     if (done || (e && e.isTrusted === false)) return;
     if (known && Date.now() >= endAt()) { hide(); check(); return; }      // too late: the server decides
-    moved = true;
     var idle = known && known.idleAt != null ? known.idleAt - Date.now() : Infinity;
     if (known && Date.now() - renewed >= (idle < WARN * 1000 ? 5000 : RENEW)) renew();
   }
