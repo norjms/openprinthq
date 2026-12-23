@@ -26,7 +26,7 @@ import time
 
 import httpx
 
-from . import connections as conns
+from . import connections as conns, safe_fetch
 from .vision import GEMINI_URL, ProviderError, _raise_for, ask, parse_json
 
 log = logging.getLogger("hub.product_search")
@@ -116,10 +116,10 @@ def resolve_links(urls: list[str]) -> dict:
 
     def one(u: str):
         try:
-            r = httpx.get(u, follow_redirects=False, timeout=6)
+            r = safe_fetch.send("GET", u, timeout=6)
             loc = r.headers.get("location") or ""
             return u, loc if loc.startswith(("http://", "https://")) else None
-        except httpx.HTTPError:
+        except (httpx.HTTPError, safe_fetch.FetchError):
             return u, None
 
     out = {}

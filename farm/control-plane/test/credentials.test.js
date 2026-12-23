@@ -38,6 +38,7 @@ test('a credential inside a longer text goes too, and other text stays', () => {
 
 const DB = process.env.OPHQ_TEST_DATABASE_URL;
 const CODE = 'zqcode77';           // the access code no viewer may see, in any form
+const GATEWAY = 'made-up-gateway-secret';   // what the proxy adds beside who somebody is
 const SRC = fileURLToPath(new URL('../src/server.js', import.meta.url));
 const OWNER = 'owner@shop.test', ALL = 'all@shop.test', ONE = 'one@shop.test';
 
@@ -50,7 +51,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     serial_number: `SN${id}`, access_code: CODE, external_camera_url: `rtsp://cam:${CODE}@192.0.2.9${id}/live`,
     external_camera_snapshot_url: `http://192.0.2.9${id}/snap?user=cam&password=${CODE}` });
 
-  const as = (who) => (who?.startsWith('ophqk_') ? { authorization: `Bearer ${who}` } : { 'x-authentik-email': who });
+  const as = (who) => (who?.startsWith('ophqk_') ? { authorization: `Bearer ${who}` } : { 'x-authentik-email': who, 'x-ophq-gateway': GATEWAY });
   const ask = (who, path, opts = {}) => fetch(base + path, { ...opts,
     headers: { ...as(who), ...(opts.body ? { 'content-type': 'application/json' } : {}) }, signal: AbortSignal.timeout(20000) });
 
@@ -84,7 +85,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     const port = 20000 + Math.floor(Math.random() * 20000);
     base = `http://127.0.0.1:${port}`;
     child = spawn(process.execPath, [SRC], { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, PORT: String(port), DATABASE_URL: DB,
-      SESSION_SECRET: 'x'.repeat(40), OPHQ_TEAM_MODE: '1', OPHQ_ENGINE_URL: engineUrl, OPHQ_GO2RTC_URL: go2rtcUrl, OPHQ_PUBLIC_URL: base } });
+      SESSION_SECRET: 'x'.repeat(40), OPHQ_GATEWAY_SECRET: GATEWAY, OPHQ_TEAM_MODE: '1', OPHQ_ENGINE_URL: engineUrl, OPHQ_GO2RTC_URL: go2rtcUrl, OPHQ_PUBLIC_URL: base } });
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log += d; });
     for (let i = 0; ; i++) {
       if (await fetch(base + '/api/me').then(() => true).catch(() => false)) break;

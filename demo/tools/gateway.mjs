@@ -33,7 +33,7 @@ export function gateway({ hub, farm, hubBuild, farmBuild, cookie, record }) {
   };
   return http.createServer((req, res) => {
     const url = req.url, path = url.split('?')[0];
-    if (path.startsWith('/apps/farm/api/')) return pass(req, res, farm, url.slice('/apps/farm'.length), { 'x-authentik-email': 'visitor@pebblefork.example', 'x-authentik-groups': 'owners', 'x-authentik-name': 'Demo visitor' });
+    if (path.startsWith('/apps/farm/api/')) return pass(req, res, farm, url.slice('/apps/farm'.length), { 'x-authentik-email': 'visitor@pebblefork.example', 'x-authentik-groups': 'owners', 'x-authentik-name': 'Demo visitor', 'x-ophq-gateway': process.env.OPHQ_GATEWAY_SECRET || '' });
     if (path === '/apps/farm' || path.startsWith('/apps/farm/')) return sendStatic(res, farmBuild, path.slice('/apps/farm'.length) || '/');
     if (/^\/(api|media|public|auth|account|\.well-known|pair|get-app|healthz)(\/|$)/.test(path)) return pass(req, res, hub, url, { cookie: `ahub=${cookie}` });
     return sendStatic(res, hubBuild, path);

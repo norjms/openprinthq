@@ -11,6 +11,7 @@ import Fastify from 'fastify';
 import { NO_PRINTERS, RIGHTS, parseRights, rightsFor, noPrinters, whyNot, engineNeeds, farmNeeds, covers, mayMakeKey } from '../src/rights.js';
 import { engineReads, parseAccessMap } from '../src/team.js';
 
+const GATEWAY = 'made-up-gateway-secret';   // what the proxy adds beside who somebody is
 const SRC = fileURLToPath(new URL('../src/server.js', import.meta.url));
 
 test('rights come with the list; without them people watch, and strangers do nothing', () => {
@@ -113,7 +114,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
   const PEOPLE = { [VIEWER]: 'all', [SENDER]: 'all', [RUNNER]: 'all', [STOCK]: 'all', [OLD]: 'all', [GONE]: 'all' };
   const GIVEN = { [VIEWER]: ['watch'], [SENDER]: ['watch', 'queue'], [RUNNER]: ['watch', 'queue', 'control'], [STOCK]: ['watch', 'inventory'], [GONE]: ['watch', 'queue', 'control'] };
 
-  const as = (who) => (/^ophq/.test(who) ? { authorization: `Bearer ${who}`, 'x-api-key': who } : { 'x-authentik-email': who });
+  const as = (who) => (/^ophq/.test(who) ? { authorization: `Bearer ${who}`, 'x-api-key': who } : { 'x-authentik-email': who, 'x-ophq-gateway': GATEWAY });
   const ask = (who, method, path, body) => fetch(base + path, { method,
     headers: { ...as(who), ...(body !== undefined && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}) },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body), signal: AbortSignal.timeout(20000) });
@@ -174,7 +175,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     const port = 20000 + Math.floor(Math.random() * 20000);
     base = `http://127.0.0.1:${port}`;
     child = spawn(process.execPath, [SRC], { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, PORT: String(port), DATABASE_URL: url,
-      SESSION_SECRET: 'x'.repeat(40), OPHQ_TEAM_MODE: '1', OPHQ_ENGINE_URL: engineUrl, OPHQ_GO2RTC_URL: 'http://127.0.0.1:9', OPHQ_PUBLIC_URL: base } });
+      SESSION_SECRET: 'x'.repeat(40), OPHQ_GATEWAY_SECRET: GATEWAY, OPHQ_TEAM_MODE: '1', OPHQ_ENGINE_URL: engineUrl, OPHQ_GO2RTC_URL: 'http://127.0.0.1:9', OPHQ_PUBLIC_URL: base } });
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log += d; });
     for (let i = 0; ; i++) {
       if (await fetch(base + '/api/health').then((r) => r.ok).catch(() => false)) break;

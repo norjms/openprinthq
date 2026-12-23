@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { getInstanceForUser, getAutomation, setRouteDirect, listActiveRoutes, setPlugRoute } from './db.js';
 import { openTcpRelay, closeRelay, connectorOnline, RELAY_HOST, relayPort, proxyViaConnector, onConnectorOnline } from './connector.js';
 import { dbg } from './debuglog.js';
+import { framePass } from './gateway.js';
 import { singleTenant, engineBaseOf } from './tenancy.js';
 
 const ENGINE_PORT = 8000;
@@ -182,12 +183,10 @@ async function setupCameraRelay(userId, printerId, printer, directHost, connecto
   }
   // Point the engine at our internal relay endpoint. RELAY_HOST is the
   // control-plane's docker hostname, reachable from the engine.
-  // Carry the gateway secret in the URL: the engine fetches this itself and
-  // cannot attach a header. Without it every frame fetch came back 403 while
-  // registration looked perfectly successful.
-  const gw = process.env.OPHQ_GATEWAY_SECRET || '';
-  const relayUrl = `http://${RELAY_HOST}:${CP_PORT}/api/internal/camera-relay/${userId}/${printerId}/frame`
-    + (gw ? `?gw=${encodeURIComponent(gw)}` : '');
+  // The engine fetches this itself and cannot attach a header, so the address
+  // carries a pass for this one printer's frames. Without it every frame fetch
+  // came back 403 while registration looked perfectly successful.
+  const relayUrl = `http://${RELAY_HOST}:${CP_PORT}/api/internal/camera-relay/${userId}/${printerId}/frame?pass=${framePass(userId, printerId)}`;
   await eng(base, `/api/v1/printers/${printerId}`, {
     method: 'PATCH',
     body: JSON.stringify({
@@ -309,6 +308,9 @@ export async function reconcileSmartPlugs(userId, connectorId, base) {
   return n;
 }
 
+// Addresses made before the pass carried the gateway secret itself, and no longer work: they are made again.
+export const oldRelayAddress = (url) => /\/api\/internal\/camera-relay\/.*[?&]gw=/.test(url || '');
+
 onConnectorOnline(async (connectorId, userId) => {
   let rows = [];
   try { rows = await listActiveRoutes(); } catch { return; }
@@ -321,7 +323,7 @@ onConnectorOnline(async (connectorId, userId) => {
     if (r.connector_id !== connectorId || !r.direct_host) continue;
     let printer = null;
     try { printer = await eng(base, `/api/v1/printers/${r.printer_id}`); } catch { continue; }
-    if (!printer || printer.external_camera_enabled) continue;
+    if (!printer || (printer.external_camera_enabled && !oldRelayAddress(printer.external_camera_url))) continue;
     try {
       await setupCameraRelay(userId, r.printer_id, printer, r.direct_host, connectorId, base);
       // setupCameraRelay returns normally when the connector refuses, so don't

@@ -61,7 +61,7 @@ turned away there. Let these through to the router without forward-auth, and the
   header starting with `ophqk_`.
 
 The bypass rule must still remove any `X-authentik-*` headers the client sent, exactly as forward-auth does, and
-`OPHQ_GATEWAY_SECRET` should be set so the control plane only believes identity headers from the gateway. A request
+`OPHQ_GATEWAY_SECRET` must be set: the control plane believes identity headers only beside it, and none without it. A request
 that carries a key is judged by the key alone (the control plane ignores identity headers next to it on the routes
 that take keys), but every other route still reads those headers, so a bypassed request must never be able to
 supply them.

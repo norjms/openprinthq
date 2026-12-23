@@ -211,14 +211,14 @@ def test_alert_rules_and_quiet_hours(env, monkeypatch):
     class R:
         def raise_for_status(self):
             pass
-    monkeypatch.setattr(alerts.httpx, "post", lambda url, **kw: sent.append(("post", url, kw.get("headers"))) or R())
-    monkeypatch.setattr(alerts.httpx, "put", lambda url, **kw: sent.append(("put", url, kw.get("headers"))) or R())
+    monkeypatch.setattr(alerts.safe_fetch, "send", lambda method, url, **kw: sent.append((method, url, kw.get("headers"), kw.get("inside"))) or R())
     monkeypatch.setattr(alerts, "_conn", lambda: {"ntfy_url": "https://ntfy.example/farm", "ntfy_token": "tk",
                                                   "slack_webhook_url": "https://hooks.example/x"})
     with session_scope() as db:
         out = alerts.deliver(db, {"title": "H2D failed", "message": "spaghetti", "channels": ["ntfy", "slack"], "urgent": True})
     assert out == {"ntfy": "sent", "slack": "sent"}
     assert sent[0][2]["Priority"] == "high" and sent[0][2]["Authorization"] == "Bearer tk"
+    assert [x[3] for x in sent] == [True, None]      # one's own ntfy may be on the home network; Slack is not
 
 
 def test_orders_routed_cancelled_and_printed(env, farm_fake, monkeypatch):

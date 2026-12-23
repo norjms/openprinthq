@@ -42,7 +42,7 @@ services:
       - PORT=8080
       - DATABASE_URL=postgresql://ophq:${OPHQ_DB_PASSWORD}@postgres:5432/ophq_control
       - SESSION_SECRET=${SESSION_SECRET}
-      - OPHQ_GATEWAY_SECRET=${OPHQ_GATEWAY_SECRET}
+      - OPHQ_GATEWAY_SECRET=${OPHQ_GATEWAY_SECRET:?set it in .env, and in the proxy}
       - OPHQ_PUBLIC_URL=${OPHQ_PUBLIC_URL:-}
       # Single-tenant mode: these two replace the per-tenant containers.
       - OPHQ_ENGINE_URL=http://engine:8000

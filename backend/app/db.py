@@ -172,6 +172,11 @@ FARM_DROPPED_JOBS = ("spools.sync", "spoolman.import_legacy_farm", "spoolman.imp
 OLD = "old:"     # prefix for ids that belonged to the farm an installation moved away from
 
 
+def _name(c, name: str) -> str:
+    """A table's or column's name for SQL text, quoted by the database's own rules: names cannot be bound like values."""
+    return c.dialect.identifier_preparer.quote_identifier(name)
+
+
 def migrate_farm_names(c) -> None:
     """Rename the old farm-named columns, drop the ones only that farm used, and neutral values for the rows that
     named it. Runs the same on Postgres and SQLite; columns already renamed (or never there) are skipped."""
@@ -184,16 +189,16 @@ def migrate_farm_names(c) -> None:
     for t, old, new in FARM_RENAMES:
         have = cols(t)
         if old in have and new not in have:
-            c.execute(text(f"ALTER TABLE {t} RENAME COLUMN {old} TO {new}"))
+            c.execute(text(f"ALTER TABLE {_name(c, t)} RENAME COLUMN {_name(c, old)} TO {_name(c, new)}"))
     for t, col in FARM_DROPS:
         if col in cols(t):
-            c.execute(text(f"ALTER TABLE {t} DROP COLUMN {col}"))
+            c.execute(text(f"ALTER TABLE {_name(c, t)} DROP COLUMN {_name(c, col)}"))
     if "spool_link" in tables:
         c.execute(text("DROP TABLE spool_link"))
     insp = inspect(c)
     for t, col, old, new in FARM_VALUES:
         if col in cols(t):
-            c.execute(text(f"UPDATE {t} SET {col} = :new WHERE {col} = :old"), {"new": new, "old": old})
+            c.execute(text(f"UPDATE {_name(c, t)} SET {_name(c, col)} = :new WHERE {_name(c, col)} = :old"), {"new": new, "old": old})
     if "kind" in cols("job"):
         for k in FARM_DROPPED_JOBS:
             c.execute(text("DELETE FROM job WHERE kind = :k AND state = 'queued'"), {"k": k})
@@ -248,20 +253,22 @@ def move_farm_data(c) -> None:
     o = OLD
     c.execute(text("UPDATE farm_job SET status = 'cancelled', error = 'The print farm was changed: send it again.' "
                    "WHERE status NOT IN ('completed', 'failed', 'cancelled')"))
-    c.execute(text(f"UPDATE farm_job SET external_id = '{o}' || external_id WHERE external_id NOT LIKE '{o}%'"))
-    c.execute(text(f"UPDATE print_record SET external_id = '{o}' || external_id "
-                   f"WHERE source = 'farm' AND external_id IS NOT NULL AND external_id NOT LIKE '{o}%'"))
-    for col in ("external_job_id", "reprint_job_id"):
-        c.execute(text(f"UPDATE plate_check SET {col} = '{o}' || {col} WHERE {col} IS NOT NULL AND {col} NOT LIKE '{o}%'"))
+    mark = {"o": o, "own": f"{o}%"}
+    c.execute(text("UPDATE farm_job SET external_id = CAST(:o AS VARCHAR) || external_id WHERE external_id NOT LIKE :own"), mark)
+    c.execute(text("UPDATE print_record SET external_id = CAST(:o AS VARCHAR) || external_id "
+                   "WHERE source = 'farm' AND external_id IS NOT NULL AND external_id NOT LIKE :own"), mark)
+    for col in (_name(c, x) for x in ("external_job_id", "reprint_job_id")):
+        c.execute(text(f"UPDATE plate_check SET {col} = CAST(:o AS VARCHAR) || {col} "
+                       f"WHERE {col} IS NOT NULL AND {col} NOT LIKE :own"), mark)
     c.execute(text("UPDATE maint_plan SET farm_schedule_id = NULL, farm_status = NULL, farm_hours_since = NULL"))
     c.execute(text("UPDATE quote SET farm_file_ref = NULL"))
     c.execute(text("UPDATE product SET farm_error = NULL"))
-    for table in ("shop_order_line", "quote"):
+    val = "CAST(:v AS JSON)" if c.dialect.name == "postgresql" else ":v"
+    for table in (_name(c, x) for x in ("shop_order_line", "quote")):
         for rid, ids in c.execute(text(f"SELECT id, farm_job_ids FROM {table}")).all():
             ids = json.loads(ids) if isinstance(ids, str) else (ids or [])
             new = [x if str(x).startswith(o) else f"{o}{x}" for x in ids]
             if new != ids:
-                val = "CAST(:v AS JSON)" if c.dialect.name == "postgresql" else ":v"
                 c.execute(text(f"UPDATE {table} SET farm_job_ids = {val} WHERE id = :id"), {"v": json.dumps(new), "id": rid})
     c.execute(text("UPDATE installation SET farm = 'openprinthq', farm_source = 'moved' WHERE id = 1"))
 

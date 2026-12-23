@@ -38,7 +38,7 @@ services:
       - OPHQ_ENGINE_IMAGE=${OPHQ_ENGINE_IMAGE}
       - OPHQ_BASE_PORT=${OPHQ_BASE_PORT}
       - OIDC_ISSUER=${OIDC_ISSUER}
-      - OPHQ_GATEWAY_SECRET=${OPHQ_GATEWAY_SECRET:-}
+      - OPHQ_GATEWAY_SECRET=${OPHQ_GATEWAY_SECRET:?set it in .env, and in the proxy}
       - OPHQ_ALLOW_DEV_LOGIN=${OPHQ_ALLOW_DEV_LOGIN:-}
       - OPHQ_ENGINE_HOST=${OPHQ_ENGINE_HOST:-127.0.0.1}
       # Optional DNS servers for tenant engines (see control-plane/src/engine-dns.js).
