@@ -52,8 +52,9 @@
   const common = LICENSE_CHOICES.map(([k]) => k);
   function switchTo(p) { platform = p; if (![...common, ...LICS[p].map(([k]) => k)].includes(lic)) lic = 'sellable'; picked = null; items = []; search(); }
   onMount(() => {
-    api.get('/api/sources/status').then((s) => (accts = s)).catch(() => {});
-    search();
+    // start: the site this page opens on when the address names none (the demo's, the one it can really search).
+    const known = api.get('/api/sources/status').then((s) => { accts = s; if (!sp.get('platform') && LICS[s.start]) platform = s.start; }).catch(() => {});
+    if (sp.get('platform')) search(); else known.then(() => search());
     const io = new IntersectionObserver((e) => { if (e[0].isIntersecting && items.length && !done) search(false); }, { rootMargin: '600px' });
     if (sentinel) io.observe(sentinel);
     return () => io.disconnect();

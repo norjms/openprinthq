@@ -87,4 +87,5 @@ test('Find models follows the license choice, and says that these are examples',
   const { get } = fresh(), ask = (l, p = 'makerworld') => JSON.parse(get(`/api/sources/search?platform=${p}&q=&licenses=${l}`).body);
   assert.ok(ask('sellable').items.length > 3 && ask('sellable').items.every((x) => x.sellable)); assert.ok(ask('personal').items.length > 2 && ask('personal').items.every((x) => !x.sellable));
   assert.equal(ask('any').items.length, ask('sellable').items.length + ask('personal').items.length); assert.match(ask('any').note, /doesn't search MakerWorld/);
+  assert.equal(JSON.parse(get('/api/sources/status').body).start, 'thingiverse');
 });
