@@ -69,6 +69,7 @@
   const allows = (p, c) => !p.commands || p.commands.includes(c);
   // Printer errors hidden as nuisances: never shown as errors (also hidden from the phone app).
   let hiddenCodes = $state([]);
+  const named = (code) => !/\d/.test(code);      // hidden by its words: the printer sends no code
   async function loadHidden() { try { hiddenCodes = (await api.get('/api/farm/hidden-errors')).hidden; } catch { hiddenCodes = []; } }
   async function hideCode(p, everywhere) {
     await attempt(() => api.post('/api/farm/hidden-errors', { code: p.reported_code, printer: everywhere ? null : p.name }),
@@ -237,7 +238,7 @@
   {/if}
   {#if hiddenCodes.length}
     <details class="mb-4 text-sm"><summary class="muted cursor-pointer">{hiddenCodes.length} printer error{hiddenCodes.length === 1 ? '' : 's'} hidden as nuisances</summary>
-      <ul class="mt-2 space-y-1">{#each hiddenCodes as c (c.code)}<li class="flex items-center gap-2"><span class="flex-1">{c.message || 'Unknown error'} <span class="muted">({c.printer || 'every printer'}, by {c.by}{/\d/.test(c.code) ? `, code ${c.code}` : ''})</span></span>{#if can('farm_control')}<button class="btn sm" onclick={() => unhideCode(c)}>Show again</button>{/if}</li>{/each}</ul>
+      <ul class="mt-2 space-y-1">{#each hiddenCodes as c (c.code)}<li class="flex items-center gap-2"><span class="flex-1">{c.message || 'Unknown error'} <span class="muted">({c.printer || 'every printer'}, by {c.by}{named(c.code) ? '' : `, code ${c.code}`})</span></span>{#if can('farm_control')}<button class="btn sm" onclick={() => unhideCode(c)}>Show again</button>{/if}</li>{/each}</ul>
     </details>
   {/if}
   {#each d.printers.filter((x) => x.name === sel) as p (p.name)}
