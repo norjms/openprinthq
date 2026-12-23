@@ -56,6 +56,7 @@
     clearTimeout(timer);
     hide();
     forget();
+    remember(here());
     tell({ over: true });
     window.onbeforeunload = null;
     try { window.stop(); } catch (e) { /* */ }
@@ -68,8 +69,15 @@
     location.replace('/auth/login?next=' + encodeURIComponent(here()));
   }
 
+  // The page this tab was on, for the sign-in page: signing in in another tab brings this one back too.
+  function remember(page) {
+    try { if (page) window.sessionStorage.setItem('ophq-back', page); else window.sessionStorage.removeItem('ophq-back'); }
+    catch (e) { /* storage off */ }
+  }
+
   function take(d, at) {
     if (!d.signed_in) { over(); return; }
+    remember(null);
     if (known && known.who !== d.who) { known = null; tell({ who: d.who }); location.reload(); return; }
     known = { who: d.who, idleAt: d.idle_in == null ? null : at + d.idle_in * 1000,
               endsAt: d.ends_in == null ? null : at + d.ends_in * 1000 };
