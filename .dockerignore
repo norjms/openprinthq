@@ -1,7 +1,8 @@
 # Keep the build context to what the Dockerfile copies (frontend/, ui/, backend/requirements.txt, backend/app).
-# The farm and laser have their own Dockerfiles and ignore files.
+# The farm, laser and caddy have their own Dockerfiles and ignore files.
 farm
 laser
+caddy
 ui/gallery
 ui/test
 ui/node_modules

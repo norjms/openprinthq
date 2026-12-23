@@ -15,6 +15,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   server and printers at home work as before. A Slack address must be public.
 - Security: `POST /api/v1/ingest` fetches `image_urls` and `file_urls` from public sites only, like an import by link. To
   add files from your own network, send them with the request.
+- Security: the web server in front of an installation (Caddy) is built here now, with the current Go and libraries. The
+  ready-made image was compiled in the month of its release and kept the flaws found since (`caddy/README.md`).
 - Security: a specially made address could read files of the hub's own container without signing in, its settings
   included. The hub now serves only the files of its own front end. Update at once, and then change what the hub keeps
   in its settings.
