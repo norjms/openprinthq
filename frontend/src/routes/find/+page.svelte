@@ -105,7 +105,8 @@
         {@const lc = licenseChip(it.license)}
         <button class="panel overflow-hidden text-left hover:shadow-lg transition {picked?.id === it.id ? 'ring-2 ring-ah-accent' : ''}" onclick={() => pick(it)}>
           <div class="aspect-[3/4] bg-ah-panel relative">
-            {#if it.cover}<img src={it.cover} alt="" loading="lazy" class="w-full h-full object-cover" referrerpolicy="no-referrer" />{/if}
+            {#if it.cover && !it.refused}<img src={it.cover} alt="" loading="lazy" class="w-full h-full object-cover" referrerpolicy="no-referrer" onerror={() => (it.refused = true)} />
+            {:else}<div class="w-full h-full grid place-content-center justify-items-center gap-2 text-xs muted"><Glyph name="cube" size={36} />No picture</div>{/if}
             {#if it.imported_model_id}<span class="chip live absolute top-2 left-2">In hub</span>{/if}
             {#if it.needs_parts}<span class="chip absolute top-2 right-2">Needs hardware</span>{/if}
             {#if it.paid}<span class="chip warn absolute top-2 right-2">Paid</span>{/if}

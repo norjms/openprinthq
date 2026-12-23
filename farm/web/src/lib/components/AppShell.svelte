@@ -6,7 +6,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { base as basePath } from '$app/paths';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Icon from '$lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
   import { api } from '$lib/api';
@@ -122,6 +122,16 @@
   const signOut = $derived(nav.fromHub ? '/auth/logout' : basePath + '/logout');
 
   $effect(() => { void path; menuOpen = false; accountOpen = false; bellOpen = false; });
+  // A long menu on a low window: the page someone is on shows in it.
+  $effect(() => {
+    void here; void groups;
+    tick().then(() => {
+      const a = document.querySelector('.ah-sidebar__nav a[aria-current="page"]'), nav = a?.closest('.ah-sidebar__nav');
+      if (!nav || nav.scrollHeight <= nav.clientHeight) return;
+      const r = a.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      if (r.top < n.top || r.bottom > n.bottom) nav.scrollTop += r.top - n.top - n.height / 2;
+    });
+  });
 </script>
 
 <div class="ah-root ah-page ah-shell ophq-shell" class:menu-open={menuOpen} class:on-feed={$liveFeed}>
