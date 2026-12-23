@@ -84,9 +84,12 @@ def _box(raw: str) -> Fernet:
 
 def _fernet() -> MultiFernet:
     """Locks with the key in use; opens what the key before it (HUB_CONNECTION_KEY_OLD) locked too."""
-    raw = settings().connection_key or ("hub-connections:" + settings().session_secret)
     old = settings().connection_key_old
-    return MultiFernet([_box(raw), *([_box(old)] if old and old != raw else [])])
+    return MultiFernet([_box(_key()), *([_box(old)] if old and old != _key() else [])])
+
+
+def _key() -> str:
+    return settings().connection_key or ("hub-connections:" + settings().session_secret)
 
 
 def renew_keys(c) -> int:
@@ -96,7 +99,7 @@ def renew_keys(c) -> int:
         return 0
     from sqlalchemy import text
     from .stores import ETSY_TOKENS
-    new, both, done = _fernet()._fernets[0], _fernet(), 0
+    new, both, done = _box(_key()), _fernet(), 0
 
     def renewed(tok):
         try:

@@ -350,6 +350,42 @@ def test_signing_in_never_leads_off_the_hub(service, openid, bad):
     assert c.get("/auth/callback", params={"state": openid.asked["state"]}).headers["location"] == "/"
 
 
+def test_not_typing_the_password_again_goes_back_to_the_page(service, openid, james):
+    from authlib.integrations.base_client import OAuthError
+    james.get("/auth/login", params={"next": "/devices?add=phone&days=30#phone", "again": 1})
+
+    async def cancel(_request):
+        raise OAuthError("access_denied")
+    openid.authorize_access_token = cancel
+    r = james.get("/auth/callback", params={"state": openid.asked["state"], "error": "access_denied"})
+    assert r.headers["location"] == "/devices", "the page, without asking again"
+    assert james.get("/api/me").status_code == 200
+
+
+def test_new_passwords_keep_what_the_hub_locked(env, monkeypatch):
+    """The installer changes the hub's session secret, which locks the connected services, and passes the old key."""
+    from sqlalchemy import text
+    from app.config import settings
+    from app.db import engine, session_scope
+    from app.models import Connection
+    from app.services import connections as c
+    old = "hub-connections:" + settings().session_secret
+    locked = c.encrypt({"token": "kept"})
+    with session_scope() as db:
+        db.query(Connection).filter_by(team_id=1, kind="inventree").delete()
+        db.add(Connection(team_id=1, kind="inventree", config={}, secrets_enc=locked))
+    monkeypatch.setattr(settings(), "session_secret", "another-secret")
+    assert c.decrypt(locked) == {}, "the new key alone does not open it"
+    monkeypatch.setattr(settings(), "connection_key_old", old)
+    assert c.decrypt(locked) == {"token": "kept"}
+    with engine().begin() as con:
+        assert c.renew_keys(con) == 1 and c.renew_keys(con) == 0
+        now = con.execute(text("SELECT secrets_enc FROM connection WHERE kind = 'inventree'")).scalar()
+        con.execute(text("DELETE FROM connection WHERE kind = 'inventree'"))
+    monkeypatch.setattr(settings(), "connection_key_old", "")
+    assert c.decrypt(now) == {"token": "kept"}, "and the old key is needed no more"
+
+
 def test_a_sensitive_step_asks_for_the_password(service, openid):
     client().get("/auth/login", params={"next": "/devices", "again": 1})
     assert openid.asked["max_age"] == 1 and "prompt" not in openid.asked, "the password, and no page asking to allow it"

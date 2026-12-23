@@ -104,7 +104,9 @@ async def callback(request: Request):
     nxt, retried = _back_to(request)
     try:
         token = await _client().authorize_access_token(request)
-    except OAuthError:                     # another tab signed in first, or this was started long ago
+    except OAuthError as e:                # another tab signed in first, or this was started long ago
+        if e.error == "access_denied" and request.session.get("uid"):       # Cancel, where the password is asked again
+            return RedirectResponse(nxt.split("?")[0].split("#")[0])
         if request.session.get("uid") or not retried:
             return RedirectResponse(nxt if request.session.get("uid") else f"/auth/login?retry=1&next={quote(nxt, safe='')}")
         raise HTTPException(400, "Signing in did not work. Check that this browser accepts cookies, then open "
