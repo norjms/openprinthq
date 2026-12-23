@@ -169,3 +169,4 @@ def test_an_alarm_row_reads_as_words_and_keeps_its_code(db):
                   "message": "!! Extrude below minimum temp\nSee the 'min_extrude_temp' config option for details", "fault_model": "Voron 2.4"}, db)
     assert a["code"] == "print_error" and a["error_code"] is None and "fault_model" not in a
     assert "too cold" in a["message"].lower() and a["raw_message"].startswith("!!")
+    assert et.alarms([{"source": "bambu", "code": "0500_0006", "full_code": "0500060000020006", "message": "HMS 0500_0006"}], db) == []

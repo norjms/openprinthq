@@ -36,7 +36,7 @@ test('the hub is asked first, then the engine, and no answer is no alarms', asyn
   const asked = [], real = globalThis.fetch;
   const answer = (map) => { globalThis.fetch = async (u) => { asked.push(u); return u in map ? { ok: true, json: async () => map[u] } : { ok: false, status: 404 }; }; };
   try {
-    answer({ '/api/farm/alarms?state=active': { alarms: [{ id: 1, printer_id: 2, title: 'A', severity: 'warning' }, { id: 2, printer_id: 2, title: 'B', severity: 'serious', first_seen: '1' }, { id: 3, printer_id: 4, title: 'C', internal: true }] } });
+    answer({ '/api/farm/alarms?state=active': { alarms: [{ id: 1, printer_id: 2, title: 'A', severity: 'warning' }, { id: 2, printer_id: 2, title: 'B', severity: 'serious', first_seen: '1' }] } });
     assert.deepEqual(Object.entries(await printerAlarms('/apps/farm')).map(([k, v]) => [k, v.map((x) => x.title)]), [['2', ['B', 'A']]]);
     answer({ '/apps/farm/api/engine/api/v1/alarms?state=active': [{ id: 9, printer_id: 1, code: '0500_809C', message: 'HMS 0500_809C' }] });
     assert.equal((await printerAlarms('/apps/farm'))[1][0].title, 'Unknown error (code 0500_809C)');

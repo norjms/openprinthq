@@ -54,7 +54,7 @@ export async function printerAlarms(basePath = '') {
     try { rows = await get(basePath + '/api/engine/api/v1/alarms?state=active'); } catch { rows = []; }
   }
   const out = {};
-  for (const a of Array.isArray(rows) ? rows : []) if (!a.internal) (out[a.printer_id] ||= []).push(fromAlarm(a));
+  for (const a of Array.isArray(rows) ? rows : []) (out[a.printer_id] ||= []).push(fromAlarm(a));
   for (const k of Object.keys(out)) out[k] = ordered(out[k]);
   return out;
 }

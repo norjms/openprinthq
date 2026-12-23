@@ -370,6 +370,11 @@ def alarm(row: dict, db: Session | None = None) -> dict:
     return out
 
 
+def alarms(rows, db: Session | None = None) -> list[dict]:
+    """The farm's alarms in plain words, without the codes their maker lists with no text."""
+    return [a for a in (alarm(r, db) for r in rows or []) if not a["internal"]]
+
+
 # ---------------------------------------------------------------- codes nobody has described yet
 
 _noted: dict[tuple, float] = {}

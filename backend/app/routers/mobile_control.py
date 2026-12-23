@@ -1308,8 +1308,8 @@ def alarms(state: str = "active", printer: str | None = None, unacknowledged: bo
     printer_access.require(db, p, printer)
     from ..services import error_texts
     try:
-        return {"alarms": [error_texts.alarm(a, db) for a in printer_access.visible_items(
-            db, p, _farm().alarms(state=state, printer=printer, unacknowledged=unacknowledged)) or []]}
+        return {"alarms": error_texts.alarms(printer_access.visible_items(
+            db, p, _farm().alarms(state=state, printer=printer, unacknowledged=unacknowledged)), db)}
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, str(getattr(e, "message", e))[:300])
 

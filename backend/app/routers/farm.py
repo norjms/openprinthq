@@ -726,8 +726,8 @@ def farm_alarms(state: str = "active", printer: str | None = None, unacknowledge
         raise HTTPException(400, "state is active, cleared or all")
     printer_access.require(db, p, printer)
     from ..services import error_texts
-    return {"alarms": [error_texts.alarm(a, db) for a in printer_access.visible_items(db, p, _alarm_call(
-        lambda: farm._client().alarms(state=state, printer=printer, unacknowledged=unacknowledged))) or []]}
+    return {"alarms": error_texts.alarms(printer_access.visible_items(db, p, _alarm_call(
+        lambda: farm._client().alarms(state=state, printer=printer, unacknowledged=unacknowledged))), db)}
 
 
 @router.get("/api/farm/alarms/summary")
