@@ -143,7 +143,7 @@ def test_one_file_its_plates_and_where_it_can_be_queued(c):
     d = c.get(f"{L}/files/3").json()
     assert d["filaments"] == [{"slot_id": 1, "type": "PLA", "color": "#FFFFFF", "grams": 9.6}, {"slot_id": 3, "type": "PETG", "color": "#101010", "grams": None}]
     assert "Big one" in [p["name"] for p in d["queue_printers"]] and "MK4S" not in [p["name"] for p in d["queue_printers"]]
-    assert "Gone" not in [p["name"] for p in d["queue_printers"]]
+    assert not {"Gone", "P3C"} & {p["name"] for p in d["queue_printers"]}, "not a switched-off printer, nor one of another make"
     assert c.get(f"{L}/files/999").status_code == 404
     assert c.get(f"{L}/files/2/picture?plate=2").headers["content-type"] == "image/png"
 
@@ -257,7 +257,10 @@ def test_the_farm_not_answering(c, fake, monkeypatch):
 @pytest.mark.parametrize("sliced,printer,want", [
     ("H2D", {"name": "x", "model": "O1D", "family": "bambu"}, True), ("Bambu Lab H2D", {"name": "x", "model": "H2D", "family": "bambu"}, True),
     ("H2D", {"name": "MK4S", "model": None, "family": "prusalink"}, False), ("MK4S", {"name": "MK4S", "family": "prusalink"}, True),
-    (None, {"name": "x", "model": "O1D", "family": "bambu"}, None), ("H2D", {"name": "Odd", "model": "Thing", "family": "klipper"}, None)])
+    (None, {"name": "x", "model": "O1D", "family": "bambu"}, None), ("H2D", {"name": "Odd", "model": "Thing", "family": "klipper"}, False),
+    # Printers OrcaSlicer has no profile for: only a file that names their own model.
+    ("H2D", {"name": "P3C", "model": "N11", "family": "bambu"}, False), ("P3C", {"name": "P3C", "model": "N11", "family": "bambu"}, True),
+    ("X2D", {"name": "MK4S", "family": "prusalink"}, False), ("X2D", {"name": "Left", "model": "Bambu Lab X2D", "family": "bambu"}, True)])
 def test_runs_on(sliced, printer, want):
     from app.services.phone_slicing import runs_on
     assert runs_on(sliced, printer) is want
