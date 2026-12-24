@@ -69,7 +69,8 @@ export function systemPrinterFor(farmPrinter, presets, nozzle) {
 
 /**
  * The printer profiles that fit a farm printer, best first: the person's own printer for it (named after the farm
- * printer), then their other printers saved from the same OrcaSlicer printer, then OrcaSlicer's own.
+ * printer), then their other printers saved from the same OrcaSlicer printer, then OrcaSlicer's own. Their own is left
+ * out while it is for another nozzle than the printer reports.
  */
 export function printerProfiles(farmPrinter, presets, systemName) {
   const list = presets?.printer || [];
@@ -77,7 +78,7 @@ export function printerProfiles(farmPrinter, presets, systemName) {
   const others = [];
   let system = null;
   for (const p of list) {
-    if (p.user && farmPrinter?.preset && p.name === farmPrinter.preset) own.push(p);
+    if (p.user && farmPrinter?.preset && p.name === farmPrinter.preset && (!p.inherits || !systemName || p.inherits === systemName)) own.push(p);
     else if (p.user && systemName && p.inherits === systemName) others.push(p);
     else if (!p.user && systemName && p.name === systemName) system = p;
   }

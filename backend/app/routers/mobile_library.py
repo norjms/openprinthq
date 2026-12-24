@@ -1,0 +1,308 @@
+"""Mobile API v1, the library and slicing (docs/mobile-api.md, Library and slicing): the farm's files beside the
+models on the phone, putting an STL or 3MF there, slicing it for one of the farm's printers, and queueing the result.
+
+The files are the ones Loose files shows in the hub (routers/loose_files.py) and the engine does the slicing, as for the
+farm's own Slice dialog. Nothing is queued by slicing: that is a call of its own.
+
+Permissions: view to look, farm_queue to add a file or queue one, slice to slice. A printer outside the caller's list
+does not exist for them.
+"""
+import json
+import re
+import shutil
+import tempfile
+import time
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from ..auth import Principal, need
+from ..clients import farm as farm_client
+from ..clients.base import ApiError
+from ..config import settings
+from ..db import get_db
+from ..jobs import event
+from ..services import phone_slicing, printer_access
+from ..services.connections import NotConnected
+from .loose_files import MAX_UPLOAD, _known, _title
+
+router = APIRouter(prefix="/api/mobile/v1/library", tags=["mobile"])
+UPLOAD_EXT = (".3mf", ".stl")
+SLICED = re.compile(r"\.(gcode\.3mf|gcode|gco|bgcode)$", re.I)
+LISTING_AGE = 120.0        # seconds: thousands of presets, asked for again with every printer or plate picked
+_listing: dict = {"at": 0.0, "for": None, "presets": None}
+
+
+def _said(e: ApiError) -> str:
+    """The farm's own words in an error, out of the JSON it answers with."""
+    try:
+        d = json.loads(e.message)
+        d = d.get("detail") or d.get("error") or d
+        if isinstance(d, dict):
+            why = [x.get("error") for x in d.get("errors") or [] if isinstance(x, dict) and x.get("error")]
+            d = "; ".join(why) or d.get("message") or json.dumps(d)
+        return str(d)[:400]
+    except (ValueError, AttributeError, TypeError):
+        return str(e.message)[:400]
+
+
+def _farm():
+    try:
+        f = farm_client()
+    except NotConnected as e:
+        raise HTTPException(409, str(e) or "the farm is not connected")
+    if f.kind != "openprinthq":
+        raise HTTPException(400, "this needs the farm as the team's farm")
+    return f
+
+
+def _ask(call, *a, **k):
+    """One call to the farm, with its refusals passed on and its failures as 502."""
+    try:
+        return call(*a, **k)
+    except NotConnected as e:
+        raise HTTPException(409, str(e) or "the farm is not connected")
+    except ApiError as e:
+        raise HTTPException(e.status if e.status in (400, 404, 409, 413, 422) else 502, _said(e))
+
+
+def _is_sliced(f: dict) -> bool:
+    """Holds G-code: by its name, or a 3MF exported with its plates sliced, which says how long they print."""
+    return bool(SLICED.search(f.get("filename") or "")) or bool(f.get("print_time_seconds"))
+
+
+def _utc(at: str | None) -> str | None:
+    """The engine's times are UTC but do not say so; a phone would take one for its own time."""
+    return f"{at}Z" if at and "T" in at and not re.search(r"(Z|[+-]\d\d:?\d\d)$", at) else at
+
+
+def _shape(f: dict, known: dict | None = None) -> dict:
+    name = f.get("filename") or ""
+    sliced = _is_sliced(f)
+    ext = "gcode" if SLICED.search(name) else name.lower().rpartition(".")[2]
+    return {"id": f.get("id"), "filename": name, "title": _title(SLICED.sub("", name)), "kind": ext, "sliced": sliced,
+            "can_slice": ext in ("stl", "3mf"), "size": f.get("file_size"), "created_at": _utc(f.get("created_at")),
+            "has_picture": bool(f.get("thumbnail_path")), "sliced_for": f.get("sliced_for_model") if sliced else None,
+            "time_s": f.get("print_time_seconds"), "grams": f.get("filament_used_grams"),
+            "in_model": (known or {}).get(str(f.get("id")))}
+
+
+def _may(p: Principal) -> dict:
+    perms = p.get("perms") or []
+    return {"upload": "farm_queue" in perms, "slice": "slice" in perms, "queue": "farm_queue" in perms}
+
+
+def _files() -> list[dict]:
+    return _ask(_farm().e, "GET", "/library/files", retries=1) or []
+
+
+def _file(fid: int) -> dict:
+    f = next((x for x in _files() if x.get("id") == fid), None)
+    if not f:
+        raise HTTPException(404, "That file is not in the library any more")
+    return f
+
+
+def _printers(db: Session, p: Principal) -> list[dict]:
+    raw = _ask(_farm()._printers_raw)
+    return printer_access.visible(db, p, [
+        {"id": x.get("id"), "name": x.get("name"), "model": x.get("model"), "family": x.get("connection_type")}
+        for x in raw if x.get("is_active", True)])
+
+
+def _printer(db: Session, p: Principal, pid: int) -> dict:
+    x = next((x for x in _printers(db, p) if x["id"] == pid), None)
+    if not x:
+        raise HTTPException(404, "printer not found")
+    return x
+
+
+@router.get("/files")
+def files(all: bool = False, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """The library's files, newest first, without the ones that belong to a model unless all=true."""
+    known = _known(db)
+    rows = [_shape(f, known) for f in _files()]
+    rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
+    return {"files": [r for r in rows if all or not r["in_model"]], "may": _may(p)}
+
+
+@router.post("/files")
+def upload(file: UploadFile = File(...), db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Put an STL or 3MF in the library. A file it already has is answered with reused: true, and not kept twice."""
+    name = Path((file.filename or "").replace("\\", "/")).name
+    if not name.lower().endswith(UPLOAD_EXT):
+        raise HTTPException(400, "Use a 3MF or STL file")
+    farm = _farm()
+    with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
+        dst = Path(td) / "file"
+        with open(dst, "wb") as out:
+            shutil.copyfileobj(file.file, out)
+        size = dst.stat().st_size
+        if not size:
+            raise HTTPException(400, "That file is empty")
+        if size > MAX_UPLOAD:
+            raise HTTPException(413, "That file is over 800 MB")
+        r = _ask(farm.add_library_file, str(dst), name)
+    if not r["reused"]:
+        event(db, "farm:library", f"{r['filename']} added to the library from a phone", actor=p.actor)
+        db.commit()
+    return r
+
+
+@router.get("/files/{fid}")
+def one(fid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """One file, its plates, and for G-code the filament it uses and the printers it can be queued for."""
+    f = _file(fid)
+    out = {**_shape(f, _known(db)), "plates": [], "filaments": [], "queue_printers": [], "may": _may(p)}
+    if out["kind"] == "3mf":
+        d = _ask(_farm().e, "GET", f"/library/files/{fid}/plates", retries=1) or {}
+        out["plates"] = _plates(d)
+    if out["sliced"]:
+        out["filaments"] = [{"slot_id": x.get("slot_id"), "type": x.get("type"), "color": phone_slicing.hex_color(x.get("color")),
+                             "grams": x.get("used_grams")} for x in _filaments(fid) if x.get("used_in_plate") is not False]
+        out["queue_printers"] = [{"id": x["id"], "name": x["name"]} for x in _printers(db, p)
+                                 if phone_slicing.runs_on(out["sliced_for"], x) is not False]
+    return out
+
+
+def _filaments(fid: int, **params) -> list[dict]:
+    """The filaments a file asks for; none for an STL, or a 3MF that says nothing about them."""
+    try:
+        return (_farm().e("GET", f"/library/files/{fid}/filament-requirements", params=params or None, retries=1) or {}).get("filaments") or []
+    except ApiError:
+        return []
+
+
+def _plates(d: dict) -> list[dict]:
+    return [{"index": x.get("index"), "name": x.get("name"), "has_picture": bool(x.get("has_thumbnail"))} for x in d.get("plates") or []]
+
+
+@router.get("/files/{fid}/picture")
+def picture(fid: int, plate: int | None = None, _: Principal = Depends(need("view"))):
+    from ..clients.openprinthq_api import API
+    path = f"plate-thumbnail/{plate}" if plate else "thumbnail"
+    r = _ask(_farm().request, "GET", f"{API}/library/files/{fid}/{path}", retries=1, expect_json=False)
+    kind = r.headers.get("content-type") or ""
+    if not kind.startswith("image/") or "svg" in kind:
+        raise HTTPException(404, "no picture")
+    return Response(r.content, media_type=kind, headers={"Cache-Control": "private, max-age=300"})
+
+
+# ---------------------------------------------------------------- slicing
+
+def _presets(farm, team: int) -> dict:
+    now = time.monotonic()
+    if _listing["presets"] is None or _listing["for"] != team or now - _listing["at"] > LISTING_AGE:
+        _listing.update(presets=_ask(farm.e, "GET", "/slicer/presets", retries=1) or {}, at=now)
+        _listing["for"] = team
+    return _listing["presets"]
+
+
+def _choices(p: Principal, f: dict, printer: dict, plate: int | None, pick: dict | None = None):
+    farm, fid = _farm(), f["id"]
+    d = _ask(farm.e, "GET", f"/library/files/{fid}/plates", retries=1) or {} if _shape(f)["kind"] == "3mf" else {}
+    plates = _plates(d)
+    if plate and plates and plate not in [x["index"] for x in plates]:
+        raise HTTPException(400, f"That file has no plate {plate}")
+    plate = (plate or plates[0]["index"]) if len(plates) > 1 else None
+    fil = _filaments(fid, full_slots="true", **({"plate_id": plate} if plate else {}))
+    loaded = _ask(farm.e, "GET", "/slicer/loaded-spools", retries=1) or {}
+    entry = next((x for x in loaded.get("printers") or [] if x.get("id") == printer["id"]), None)
+    st = farm._status(printer["id"])
+    nozzle = ((st.get("nozzles") or [{}])[0] or {}).get("nozzle_diameter") or st.get("nozzle_diameter")
+    try:
+        c = phone_slicing.Choices(printer, nozzle, _presets(farm, p.team_id), entry, fil, d.get("embedded_process"), pick)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return c, plates, plate, nozzle
+
+
+@router.get("/files/{fid}/slice-options")
+def slice_options(fid: int, printer_id: int | None = None, plate: int | None = None, db: Session = Depends(get_db),
+                  p: Principal = Depends(need("slice"))):
+    """What to choose from for one printer and plate, with the best starting choice for each. Without printer_id, the
+    first printer OrcaSlicer has a profile for."""
+    f = _file(fid)
+    if not _shape(f)["can_slice"]:
+        raise HTTPException(400, "Only an STL or 3MF model can be sliced")
+    printers = _printers(db, p)
+    out = {"file": _shape(f), "printers": [{"id": x["id"], "name": x["name"], "can_slice": bool(phone_slicing.orca_printer(x))} for x in printers],
+           "may": _may(p)}
+    if printer_id is None:
+        printer_id = next((x["id"] for x in out["printers"] if x["can_slice"]), None)
+        if printer_id is None:
+            return {**out, "printer": None, "plates": [], "plate": None, "problem": "No printers to slice for yet"}
+    printer = _printer(db, p, printer_id)
+    c, plates, plate, nozzle = _choices(p, f, printer, plate)
+    return {**out, "printer": {"id": printer["id"], "name": printer["name"], "nozzle": nozzle}, "plates": plates, "plate": plate, **c.answer()}
+
+
+class FilamentPick(BaseModel):
+    slot_id: int
+    slot: str | None = Field(default=None, max_length=40)
+    preset: str | None = Field(default=None, max_length=300)
+
+
+class SliceIn(BaseModel):
+    printer_id: int
+    plate: int | None = None
+    profile: str | None = Field(default=None, max_length=300)
+    process: str | None = Field(default=None, max_length=300)
+    filaments: list[FilamentPick] = Field(default_factory=list, max_length=64)
+
+
+@router.post("/files/{fid}/slice")
+def slice_file(fid: int, body: SliceIn, db: Session = Depends(get_db), p: Principal = Depends(need("slice"))):
+    """Start slicing. The result lands in the library beside the model; nothing is queued."""
+    f = _file(fid)
+    if not _shape(f)["can_slice"]:
+        raise HTTPException(400, "Only an STL or 3MF model can be sliced")
+    printer = _printer(db, p, body.printer_id)
+    c, _, plate, _ = _choices(p, f, printer, body.plate, body.model_dump())
+    try:
+        req = c.request(plate)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    r = _ask(_farm().e, "POST", f"/library/files/{fid}/slice", json=req, retries=1) or {}
+    event(db, "farm:library", f"{f.get('filename')} is being sliced for {printer['name']} from a phone", actor=p.actor)
+    db.commit()
+    return {"job_id": r.get("job_id"), "status": r.get("status"), "printer": {"id": printer["id"], "name": printer["name"]}}
+
+
+@router.get("/slice-jobs/{job_id}")
+def slice_job(job_id: int, _: Principal = Depends(need("slice"))):
+    """How a slice stands: status queued, running, completed or failed, progress in percent, and the sliced file."""
+    j = _ask(_farm().e, "GET", f"/slice-jobs/{job_id}", retries=1) or {}
+    now = j.get("progress") or {}          # {"stage", "total_percent", ...}, from a slicing service that reports it
+    pct = now.get("total_percent")
+    r = j.get("result") or {}
+    done = j.get("status") == "completed"
+    return {"job_id": job_id, "status": j.get("status"), "stage": now.get("stage"),
+            "progress": max(0, min(100, round(pct))) if isinstance(pct, (int, float)) else None,
+            "error": (j.get("error_detail") or "The slicer could not slice this") if j.get("status") == "failed" else None,
+            "file": {"id": r.get("library_file_id"), "title": _title(SLICED.sub("", r.get("name") or "")),
+                     "time_s": r.get("print_time_seconds"), "grams": r.get("filament_used_g")} if done else None}
+
+
+class QueueIn(BaseModel):
+    printer_id: int
+
+
+@router.post("/files/{fid}/queue")
+def queue_file(fid: int, body: QueueIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Add a sliced file to one printer's queue. The farm starts it when that printer is free and its plate is clear."""
+    f = _file(fid)
+    if not _is_sliced(f):
+        raise HTTPException(400, "Slice it first: only a sliced file can be printed")
+    printer = _printer(db, p, body.printer_id)
+    if phone_slicing.runs_on(f.get("sliced_for_model"), printer) is False:
+        raise HTTPException(409, f"This was sliced for {f['sliced_for_model']}, not for {printer['name']}")
+    r = _ask(_farm().e, "POST", "/library/files/add-to-queue", json={"file_ids": [fid], "printer_id": printer["id"]}, retries=1) or {}
+    if not r.get("added"):
+        why = "; ".join(str(x.get("error")) for x in r.get("errors") or []) or "the farm did not take it"
+        raise HTTPException(409, why)
+    event(db, "farm:queue", f"{f.get('filename')} queued for {printer['name']} from a phone", actor=p.actor)
+    db.commit()
+    return {"queued": True, "queue_item_id": r["added"][0].get("queue_item_id"), "printer": {"id": printer["id"], "name": printer["name"]}}

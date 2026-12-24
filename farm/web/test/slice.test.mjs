@@ -53,6 +53,12 @@ test('a farm printer offers its own OrcaSlicer printer first, then its other one
   assert.ok(!names.includes('Sidewinder X4 Plus 0.4 nozzle'));
 });
 
+test('a person\'s own printer for another nozzle is not offered', () => {
+  const p = flattenPresets(cats);
+  const farm = { id: 1, name: 'H2D', preset: 'H2D - OpenPrintHQ Farm', inherits: H2D };
+  assert.deepEqual(printerProfiles(farm, p, 'Bambu Lab H2D 0.6 nozzle').map((x) => x.name), ['Bambu Lab H2D 0.6 nozzle']);
+});
+
 test('the printer\'s nozzle picks the matching OrcaSlicer printer when there is one', () => {
   const p = flattenPresets(cats);
   const farm = { inherits: H2D };
