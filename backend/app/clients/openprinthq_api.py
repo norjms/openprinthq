@@ -420,6 +420,14 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         fid = r.get("duplicate_of") or r.get("id")
         return {"uuid": str(fid), "id": fid, "filename": r.get("filename"), "metadata": r.get("metadata")}
 
+    def add_library_file(self, path, filename: str) -> dict:
+        """Put a model in the library with its picture, as the Files page does. The same content is not kept twice: the
+        file that is there already is answered, with reused true."""
+        with open(path, "rb") as fh:
+            r = self.e("POST", "/library/files?generate_stl_thumbnails=true&reuse_duplicate=true",
+                       files={"file": (filename, fh, "application/octet-stream")}, retries=1) or {}
+        return {"id": r.get("id"), "filename": r.get("filename") or filename, "reused": bool(r.get("reused"))}
+
     def delete_library_file(self, file_id):
         return self.e("DELETE", f"/library/files/{int(file_id)}")
 

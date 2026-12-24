@@ -53,6 +53,7 @@ Make keys in the hub (Settings, API keys) or with `POST /keys`:
 | Spools | `GET /spools`, `GET/PATCH/DELETE /spools/{id}`, `POST /spools`, `/use`, `/move`, `/assign`, `/unassign` (below) |
 | Filaments | `GET /filaments`, `GET /filaments/lookup`, `POST /filaments/barcodes`, `POST /filaments/identify` |
 | Locations, scanning, labels | `GET/POST /locations`, `PATCH/DELETE /locations/{id}`, `POST /locations/sync-printers`, `GET /scan/{code}`, `POST /labels`, `GET /labels/file`, `GET/POST /labels/printers` |
+| Library | `GET/POST /library/files`, `GET /library/files/{id}`, `/picture`, `/slice-options`, `POST /library/files/{id}/slice`, `/queue`, `GET /library/slice-jobs/{id}` (below) |
 | Parts | `GET /parts`, `POST /parts/{id}/adjust` |
 | Orders | `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/prioritise`, `POST /orders/{id}/status` |
 | Products | `GET /products`, `GET/PATCH /products/{id}`, `POST /products/{id}/push`, `POST /products/{id}/live` |
@@ -134,6 +135,35 @@ The same features as the web, over the same services, so the app and the web nev
 Printer names match the farm's without case (`voron01` and `Voron01`). The web uses the spool routes above
 (`/spools`, `/spools/{id}/assign`, `/printers/{name}/loaded`) for the Farm page's Filament tab, and
 `/printers/{name}/nozzles` for the tool display (a `rack` means a tool switcher).
+
+## Library and slicing
+
+The farm's files beside the models, the ones Loose files shows in the hub (`docs/files.md`): put an STL or 3MF there,
+slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `backend/app/services/phone_slicing.py`.
+
+| Endpoint | Permission | What it does |
+|---|---|---|
+| `GET /library/files?all=` | view | `{"files": [file], "may": {"upload", "slice", "queue"}}`, newest first. Files that belong to a model are left out unless `all=true` |
+| `POST /library/files` | farm_queue | multipart `file`, an STL or 3MF up to 800 MB: `{"id", "filename", "reused"}`. `reused` is true when the library had the same content already; it is not kept twice |
+| `GET /library/files/{id}` | view | The file with its `plates` and, when it is sliced, `filaments` (`slot_id`, `type`, `color`, `grams`) and `queue_printers`: the printers its G-code runs on |
+| `GET /library/files/{id}/picture?plate=` | view | Its picture, or one plate's; 404 without one |
+| `GET /library/files/{id}/slice-options?printer_id=&plate=` | slice | What to choose from (below). Without `printer_id`, for the first printer that can be sliced for |
+| `POST /library/files/{id}/slice` | slice | `{"printer_id", "plate", "profile", "process", "filaments": [{"slot_id", "slot", "preset"}]}`: `{"job_id", "status", "printer"}`. Only `printer_id` is needed; what is left out gets the choice the options started on. 409 for a choice that does not fit |
+| `GET /library/slice-jobs/{job_id}` | slice | `status` (`pending`, `running`, `completed`, `failed`), `stage`, `progress` (percent, or null), `error`, and `file` (`id`, `title`, `time_s`, `grams`) once it is sliced |
+| `POST /library/files/{id}/queue` `{"printer_id"}` | farm_queue | Add a sliced file to that printer's queue. 409 when it was sliced for another model |
+
+A file: `{id, filename, title, kind: "stl" | "3mf" | "gcode" | ..., sliced, can_slice, size, created_at, has_picture,
+sliced_for, time_s, grams, in_model}`.
+
+Slice options: `printers` (`can_slice` is false for a model OrcaSlicer has no profile for), `printer` with the `nozzle`
+it reports, `plates` and `plate` (only when there is more than one), `profiles`, `processes`, `presets` (filament) and
+`slots` (what the printer has loaded), each with a `key`, and the starting choices `profile`, `process` and
+`filaments`: per filament of the plate its `slot` and `preset`, and `matches`, false when what is loaded is another
+material. `problem` says why it cannot be sliced for this printer. `slots` is empty for a printer that does not say what
+it has loaded (a Prusa, a Klipper printer): pick a preset per filament there. Changing the printer or the plate asks for
+the options again.
+
+Slicing never queues anything. The farm starts a queued job when that printer is free and its plate is clear.
 
 ## For the phone app
 

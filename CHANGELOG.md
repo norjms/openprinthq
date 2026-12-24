@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Phone app: the library and slicing. The app can put an STL or 3MF file in the library, slice it for one of the farm's
+  printers with the filament that printer has loaded, and add the result to its queue. The hub works out the choices
+  (`docs/mobile-api.md`, Library and slicing), and slicing by itself never queues anything.
+- Farm: the Slice dialog no longer starts on your own OrcaSlicer printer when that one is for another nozzle than the
+  printer reports. It sliced for a 0.4 nozzle on a printer with a 0.8 one.
 - Find models: the license menu has "Any license" and "Personal use only" on all four sites, beside the licenses that
   allow selling, which stay the default. A result that can't be sold says "Personal use" on its picture, and the choice
   stays when you change sites. `GET /api/sources/search` takes `licenses=any` and `licenses=personal`, and
