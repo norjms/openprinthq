@@ -7,6 +7,7 @@ frontend/build/
 frontend/.svelte-kit/
 .env
 *.env
+!outside/upstream.env
 compose.yml
 compose.override.yml
 test-results/

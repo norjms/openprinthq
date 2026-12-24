@@ -64,6 +64,10 @@ updates:
       - "/demo"
       - "/demo/feed"
       - "/caddy"
+      - "/outside/postgres"
+      - "/outside/mariadb"
+      - "/outside/spoolman"
+      - "/outside/lldap"
     schedule:
       interval: weekly
       day: monday
@@ -84,7 +88,9 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: gomod
-    directory: /caddy
+    directories:
+      - "/caddy"
+      - "/outside/gosu"
     schedule:
       interval: weekly
       day: monday
