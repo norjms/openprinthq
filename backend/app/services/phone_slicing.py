@@ -317,8 +317,20 @@ class Choices:
                 "filament_presets": presets, "filament_colours": colors, **({"plate": plate} if plate else {})}
 
 
+def _plain(model) -> str:
+    """A model name to compare by: "Bambu Lab P3C" and "p3c" are the same."""
+    k = re.sub(r"[^A-Z0-9]", "", re.sub(r"^\s*BAMBU\s*LAB\s*", "", str(model or "").upper()))
+    return re.sub(r"[^A-Z0-9]", "", BAMBU_CODES.get(k, k))
+
+
 def runs_on(sliced_for: str | None, printer: dict) -> bool | None:
-    """Whether G-code sliced for a printer model runs on this printer; None when either is not known."""
-    a = orca_printer({"model": sliced_for, "family": "bambu"}) if sliced_for else None
-    b = orca_printer(printer)
-    return None if not a or not b else a == b
+    """Whether G-code sliced for a printer model runs on this printer; None when the file does not say what it is for.
+    A printer OrcaSlicer has no profile for only gets files that name its own model: G-code for another machine can
+    drive the head into something."""
+    if not sliced_for:
+        return None
+    a, b = orca_printer({"model": sliced_for, "family": "bambu"}), orca_printer(printer)
+    if a and b:
+        return a == b
+    want = _plain(sliced_for)
+    return bool(want) and want in (_plain(printer.get("model")), _plain(printer.get("name")))
