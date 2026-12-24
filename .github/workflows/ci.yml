@@ -276,6 +276,20 @@ jobs:
       - name: Build and try the web server
         run: docker build -t ophq-caddy:ci caddy && caddy/test/smoke.sh ophq-caddy:ci
 
+  # Each takes its makers' own image's place on the same volume.
+  outside:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [postgres, mariadb, spoolman, lldap]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build and try it
+        run: |
+          docker build -t ophq-outside:ci -f outside/${{ matrix.image }}/Dockerfile outside
+          outside/test/smoke.sh ${{ matrix.image }} ophq-outside:ci
+
   hub-image:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,6 @@
+github.com/moby/sys/user v0.5.1 h1:IMM/21OvpU2icUZczWBwLMf8iBEx1bOoiCQqcy1eKu0=
+github.com/moby/sys/user v0.5.1/go.mod h1:4mQzP5aTmaLjDLp/dc870oNkik6E9vjRtWYwI05gvow=
+github.com/tianon/gosu v0.0.0-20261201073459-ac5dd1d74ca5 h1:GEgLMjJi3wfQy1q7hUIRjFIxXIzmDqZEZ69hunmI9iU=
+github.com/tianon/gosu v0.0.0-20261201073459-ac5dd1d74ca5/go.mod h1:qhSq4lQUHixsrEUdDELVut2bDulrl360vkDJwY9iaSM=
+golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
+golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=

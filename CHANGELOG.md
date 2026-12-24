@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Security: PostgreSQL, the store's MariaDB, Spoolman and LLDAP now come from images of our own (`outside/`): their makers' images at the
+  same versions, with the system's updates and a start helper compiled with the current Go. Their makers had not built theirs again
+  since the critical flaws in those were fixed.
 - Phone app: the library and slicing. The app can put an STL or 3MF file in the library, slice it for one of the farm's
   printers with the filament that printer has loaded, and add the result to its queue. The hub works out the choices
   (`docs/mobile-api.md`, Library and slicing), and slicing by itself never queues anything.
