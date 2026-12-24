@@ -24,6 +24,12 @@ export const adminPool = new Pool({
   max: 2
 });
 
+// PostgreSQL closing an idle connection (a restart, an update) reaches the pool as an 'error' event. Without a listener
+// Node ends the process; with one the pool drops that connection and the next query opens a new one.
+for (const p of [pool, adminPool]) {
+  p.on('error', (e) => console.warn(`[db] idle connection closed: ${e.message}`));
+}
+
 export async function migrate() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
