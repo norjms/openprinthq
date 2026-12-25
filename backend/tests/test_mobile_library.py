@@ -65,6 +65,8 @@ class FakeFarm:
         self.calls.append((method, path, kw.get("json"), kw.get("params")))
         if path == "/library/files":
             return self.files
+        if path == "/library/tags":
+            return []
         if path == "/library/files/2/plates":
             return {"plates": [{"index": 1, "name": "Left", "has_thumbnail": True}, {"index": 2, "name": "Right"}], "embedded_process": "0.08mm Extra Fine @BBL H2D"}
         if path.endswith("/filament-requirements"):
@@ -120,7 +122,7 @@ def _as(monkeypatch, *perms):
 
 def test_the_list_is_newest_first_and_says_what_can_be_done(c):
     d = c.get(f"{L}/files").json()
-    assert [f["id"] for f in d["files"]] == [3, 2, 1] and d["may"] == {"upload": True, "slice": True, "queue": True}
+    assert [f["id"] for f in d["files"]] == [3, 2, 1] and d["may"] == {"upload": True, "slice": True, "queue": True, "remove": True}
     sliced, two, hook = d["files"]
     assert sliced["sliced"] and not sliced["can_slice"] and sliced["kind"] == "gcode" and sliced["title"] == "two color" and sliced["time_s"] == 3600
     assert two["can_slice"] and not two["sliced"] and two["title"] == "two color" and not two["has_picture"]
@@ -230,7 +232,7 @@ def test_queueing(c, fake):
 
 def test_permissions(c, fake, monkeypatch):
     _as(monkeypatch, "view")
-    assert c.get(f"{L}/files").json()["may"] == {"upload": False, "slice": False, "queue": False}
+    assert c.get(f"{L}/files").json()["may"] == {"upload": False, "slice": False, "queue": False, "remove": False}
     assert c.post(f"{L}/files", files={"file": ("a.stl", b"x")}).status_code == 403
     assert c.post(f"{L}/files/2/slice", json={"printer_id": 11}).status_code == 403
     assert c.post(f"{L}/files/3/queue", json={"printer_id": 11}).status_code == 403

@@ -72,7 +72,13 @@ def me(request: Request, db: Session = Depends(get_db), p: Principal = Depends(n
             "key": {"id": key.id, "name": key.name, "scopes": key.scopes, "expires_at": _iso(key.expires_at),
                     "instance_bound": bool(key.instance_id)} if key else None,
             "connected": {k: is_connected(k, p.team_id) for k in KINDS if k not in ("slicer",)},
-            "relay": _relay_allowed_apps(p), "farm": _farm_info()}
+            "relay": _relay_allowed_apps(p), "farm": _farm_info(), "features": _features()}
+
+
+def _features() -> list[str]:
+    """What the app may show beyond what every hub had: it hides a screen an older hub has no answer for."""
+    from .mobile_farm import features
+    return features()
 
 
 def _farm_info() -> dict | None:
@@ -367,8 +373,16 @@ def queue(include_done: bool = False, db: Session = Depends(get_db), p: Principa
     statuses = farm.ACTIVE + (farm.DONE if include_done else ())
     rows = db.execute(select(FarmJob).where(FarmJob.status.in_(statuses))
                       .order_by(FarmJob.priority.desc().nullslast(), FarmJob.created_ext)).scalars()
-    return {"jobs": printer_access.visible_items(db, p, [farm.job_dict(j, {}) for j in list(rows)[:300]],
-                                                 name_fields=("printer",))}
+    jobs = printer_access.visible_items(db, p, [farm.job_dict(j, {}) for j in list(rows)[:300]], name_fields=("printer",))
+    try:
+        from . import mobile_farm
+        places = mobile_farm.queue_places() if _farm().kind == "openprinthq" else {}
+    except Exception:  # noqa: BLE001  (the order as the hub knows it will do)
+        places = {}
+    if places:             # the farm's own order: a job's place changes without the job itself changing
+        jobs = [{**j, **places.get(str(j["external_id"]), {"position": None, "held": False})} for j in jobs]
+        jobs.sort(key=lambda j: j["position"] or 0)
+    return {"jobs": jobs}
 
 
 class PriorityIn(BaseModel):

@@ -54,6 +54,7 @@ Make keys in the hub (Settings, API keys) or with `POST /keys`:
 | Filaments | `GET /filaments`, `GET /filaments/lookup`, `POST /filaments/barcodes`, `POST /filaments/identify` |
 | Locations, scanning, labels | `GET/POST /locations`, `PATCH/DELETE /locations/{id}`, `POST /locations/sync-printers`, `GET /scan/{code}`, `POST /labels`, `GET /labels/file`, `GET/POST /labels/printers` |
 | Library | `GET/POST /library/files`, `GET /library/files/{id}`, `/picture`, `/slice-options`, `POST /library/files/{id}/slice`, `/queue`, `GET /library/slice-jobs/{id}` (below) |
+| Running the farm | `/printers/{name}/controls`, `/temperature`, `/speed`, `/fan`, `/air`, `/objects`, `/filament`, `/drying`, `/move`, `/extrude`, `/home`, `/calibrate`, `/power`, `/drying`, `/queue/order`, `/projects`, `/library/collections`, `/library/remove`, `/timelapses`, `/history`, `/bulk` (below) |
 | Parts | `GET /parts`, `POST /parts/{id}/adjust` |
 | Orders | `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/prioritise`, `POST /orders/{id}/status` |
 | Products | `GET /products`, `GET/PATCH /products/{id}`, `POST /products/{id}/push`, `POST /products/{id}/live` |
@@ -143,7 +144,7 @@ slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `
 
 | Endpoint | Permission | What it does |
 |---|---|---|
-| `GET /library/files?all=` | view | `{"files": [file], "may": {"upload", "slice", "queue"}}`, newest first. Files that belong to a model are left out unless `all=true` |
+| `GET /library/files?all=` | view | `{"files": [file], "collections": [{"id", "name", "count"}], "may": {"upload", "slice", "queue", "remove"}}`, newest first. Files that belong to a model are left out unless `all=true` |
 | `POST /library/files` | farm_queue | multipart `file`, an STL or 3MF up to 800 MB: `{"id", "filename", "reused"}`. `reused` is true when the library had the same content already; it is not kept twice |
 | `GET /library/files/{id}` | view | The file with its `plates` and, when it is sliced, `filaments` (`slot_id`, `type`, `color`, `grams`) and `queue_printers`: the printers its G-code runs on |
 | `GET /library/files/{id}/picture?plate=` | view | Its picture, or one plate's; 404 without one |
@@ -153,7 +154,7 @@ slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `
 | `POST /library/files/{id}/queue` `{"printer_id"}` | farm_queue | Add a sliced file to that printer's queue. 409 when it was sliced for another model |
 
 A file: `{id, filename, title, kind: "stl" | "3mf" | "gcode" | ..., sliced, can_slice, size, created_at, has_picture,
-sliced_for, time_s, grams, in_model}`.
+sliced_for, time_s, grams, in_model, collections}`; `collections` is the ids of the ones it is in.
 
 Slice options: `printers` (`can_slice` is false for a model OrcaSlicer has no profile for), `printer` with the `nozzle`
 it reports, `plates` and `plate` (only when there is more than one), `profiles`, `processes`, `presets` (filament) and
@@ -164,6 +165,55 @@ it has loaded (a Prusa, a Klipper printer): pick a preset per filament there. Ch
 the options again.
 
 Slicing never queues anything. The farm starts a queued job when that printer is free and its plate is clear.
+
+## Running the farm
+
+What the farm's own pages do with a printer, for an OpenPrintHQ farm. `GET /me` answers `features`, the names of what this
+hub has, and an app hides the screens whose name is not in it: `bulk`, `controls`, `objects`, `load`, `drying`, `power`,
+`motion`, `queue_order`, `projects`, `collections`, `remove_files`, `timelapses`, `history`. Code:
+`backend/app/routers/mobile_farm.py`, `backend/app/services/phone_controls.py`.
+
+The hub looks at the printer's live state before every command, so a stale screen cannot get past these: nothing loads,
+unloads, moves, extrudes, homes or calibrates while a job is on the printer, paused ones included (409); filament moves only
+through a nozzle of 170 C or more; and what can end or spoil a print answers 409 with the reason until it is sent again
+with `confirm: true`.
+
+| Endpoint | Permission | What it does |
+|---|---|---|
+| `GET /printers/{name}/controls` | view | Everything a printer page can set, and how it stands (below) |
+| `POST /printers/{name}/temperature` `{"key", "target", "confirm"}` | farm_control | One heater; 0 is off. `confirm` while a job is on the printer |
+| `POST /printers/{name}/speed` `{"level"}`, `/fan` `{"fan", "percent"}`, `/air` `{"mode": "cooling" \| "heating"}` | farm_control | Print speed (1 to 4, only while it prints), one fan, the chamber's air flap |
+| `GET /printers/{name}/objects?reload=` | view | `{"objects": [{"id", "name", "x", "y", "skipped"}], "ratio", "printing"}`: the running print's objects; `x` and `y` go from 0 to 1, left to right and front to back |
+| `POST /printers/{name}/objects/skip` `{"ids"}` | farm_control | Leave them out of the rest of the print, for good. Never the last one |
+| `POST /printers/{name}/filament/load` `{"tray"}`, `/filament/unload` `{"tray"}` | farm_control | The printer's motors feed a slot's filament to the nozzle, or pull it back. This is not what the hub has written down for a slot: that is `/loaded` (below) |
+| `POST /printers/{name}/drying/start` `{"unit", "temp", "hours", "filament"}`, `/drying/stop` `{"unit"}` | farm_control | Drying in one AMS |
+| `GET /drying`, `PUT /drying` | view, farm_control | Automatic drying for the whole farm: `between_prints`, `wait_for_it`, `when_idle`, `while_printing` |
+| `POST /printers/{name}/move` `{"axis", "mm"}`, `/extrude` `{"mm", "side"}` | farm_control | One step, of the sizes in `motion`. For z, more is further from the nozzle |
+| `POST /printers/{name}/home` `{"hotend"}` | farm_control | `{"ok": true}`, or `{"ok": false, "needs_hotend": true, "hotends"}` when a printer with a hotend rack needs to be told which one to pick up. Nothing has moved then |
+| `POST /printers/{name}/calibrate` `{"routines"}` | farm_control | Run some of `motion.calibrate` |
+| `POST /printers/{name}/power` `{"on", "confirm"}` | farm_control | The printer's plug. Off takes `confirm` while a job is on it or the nozzle is hot |
+| `PUT /queue/order` `{"ids", "moved"}` | farm_queue | The waiting jobs in their new order. The farm takes a higher priority first, so a job moved past one of another priority takes that priority (`priority`, `changed_priority`) |
+| `POST /queue/{id}/next` | farm_queue | To the front. It starts when a printer it can run on is free and its plate is clear |
+| `POST /queue/{id}/release` `{"anyway"}` | farm_queue | Let a held job go; 409 when the loaded filament falls short, `anyway` releases it all the same |
+| `GET /projects`, `/projects/{id}`, `/projects/{id}/versions/{version}` | view | Projects, one with its `versions` (sliced files, their plates and the `printers` they run on), `parts` and waiting `jobs`. Only the three newest versions carry plates; ask for an older one by itself |
+| `POST /projects/{id}/queue` `{"plates": [{"file_id", "plate"}], "printer_id", "copies", "hold"}` | farm_queue | One job a plate. Without a printer, the first free one of the model it was sliced for |
+| `PATCH /projects/{id}/parts/{item}` `{"have"}` | farm_queue | How many of a part are there |
+| `POST /library/collections` `{"name"}`, `DELETE /library/collections/{id}`, `POST /library/collections/{id}/files` `{"ids", "put_in"}` | farm_queue | Collections are the farm library's tags: a file stays where it is and can be in several |
+| `POST /library/remove` `{"ids"}` | farm_control | To the farm's trash: `{"removed": [id], "kept": [{"id", "title", "why"}]}`. A file of a model, or one a queued job needs, stays |
+| `GET /timelapses`, `/timelapses/{id}/video` | view | Recordings, and one as video. The video answers byte ranges, which phone players need |
+| `GET /history?printer=&days=` | view | `prints` (the newest 300), and `total`, `printers` and `materials` over those days; `days=0` is everything |
+| `GET /prints/{id}/picture`, `/prints/{id}/photos/{name}` | view | A print's picture, and the photo taken when it ended |
+| `POST /bulk/alerts/dismiss` `{"ids"}`, `/bulk/alarms` `{"ids", "action": "ack" \| "dismiss"}`, `/bulk/maintenance` `{"ids", "action": "done" \| "dismiss", "notes"}` | as for one | Several at once: `{"done": [id], "failed": [{"id", "why"}]}` |
+
+`GET /queue` gives each waiting job its `position` in the farm's order, and `held` when it waits for Release.
+
+Controls: `online`, `printing`, `paused`, `job`, `note` (why the printer ignores commands, or null), `may.control`,
+`temps` (`key`, `label`, `now`, `target`, `max`, `can_set`), `speed` (`level`, `levels`) and `air`, null when they do not
+apply, `fans` (`key`, `label`, `percent`), `objects` (how many there are to skip), `power` (`name`, `on`, `reachable`,
+`watts`, `kwh_today`, `warning`), `filament` and `motion`. `filament.units` is the AMS units with their `slots` (`tray`,
+the number to load it by, `label`, `material`, `color`, `percent`, `loaded`) and `dry` (`on`, `minutes_left`, `blocked`,
+the reason it cannot dry now, `suggest`, `min`, `max`); `filament.outside` is the spool holders. `motion` says what the
+printer can do: `home`, `move`, `extrude`, the step sizes, `sides` for two nozzles, and `calibrate`.
 
 ## For the phone app
 
