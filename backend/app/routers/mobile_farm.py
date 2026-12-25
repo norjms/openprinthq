@@ -9,6 +9,7 @@ homes or calibrates while a job is on the printer, paused ones included, and wha
 Permissions: view to look, farm_queue for the queue, projects and collections, farm_control for the printers and for
 removing files. A printer outside the caller's list does not exist for them.
 """
+import hashlib
 import json
 import re
 import threading
@@ -797,11 +798,12 @@ def timelapse_video(aid: int, db: Session = Depends(get_db), p: Principal = Depe
     a = _archive(db, p, aid)
     if not a.get("timelapse_path"):
         raise HTTPException(404, "That print has no timelapse")
-    ext = str(a["timelapse_path"]).lower().rpartition(".")[2]
-    ext = ext if ext in ("mp4", "avi", "mkv") else "mp4"
+    said = str(a["timelapse_path"]).lower()
+    ext = "avi" if said.endswith(".avi") else "mkv" if said.endswith(".mkv") else "mp4"
     keep = Path(settings().data_dir) / "timelapses"
     keep.mkdir(parents=True, exist_ok=True)
-    dst = keep / f"{aid}-{re.sub(r'[^a-z0-9]+', '-', str(a['timelapse_path']).lower())[-60:]}.{ext}"
+    # Named by a hash, so nothing the farm or a caller says becomes a path; another recording of the print is another name.
+    dst = keep / f"{hashlib.sha256(f'{aid} {said}'.encode()).hexdigest()}.{ext}"
     with _fetching:
         if not dst.exists():
             part = dst.with_suffix(".part")
