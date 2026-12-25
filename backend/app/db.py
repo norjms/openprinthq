@@ -138,6 +138,8 @@ MIGRATIONS: list[tuple[int, str]] = [
          "ALTER TABLE desktop_computer ADD COLUMN IF NOT EXISTS ticket_hash varchar(64); "
          "ALTER TABLE desktop_computer ADD COLUMN IF NOT EXISTS ticket_until timestamptz; "
          "UPDATE api_key SET expires_at = NULL WHERE id IN (SELECT key_id FROM desktop_computer)"),
+    # the computer's key alone opens them, so nothing else is kept
+    (29, "ALTER TABLE desktop_signin DROP COLUMN IF EXISTS grant_enc; ALTER TABLE desktop_computer DROP COLUMN IF EXISTS grant_enc"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

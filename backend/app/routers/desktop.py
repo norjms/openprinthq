@@ -6,10 +6,11 @@ a sign-in, the person's own browser opens /connect, and there they allow this co
 every two seconds, collects its key once. The key is tied to that installation of the app and never holds more than the
 person may do. The app proves with a secret of its own that it is the one that started (only its hash is sent first).
 
-The hub's pages in the app. When somebody allows a computer, the hub also gets a grant for it from the sign-in service
-(services/signin.py) and keeps it, locked. The app asks for a one-time address with its key, opens it in its own window,
-and is signed in there as that person. So a connected computer never asks for a password again, whatever ends in between,
-until somebody disconnects it, changes the password, or leaves. Steps that ask for the password again still do.
+The hub's pages in the app. The key stands for the person who allowed the computer, here too: the app asks for a one-time
+address with it, opens that in its own window, and is signed in there as them, because the hub tells the sign-in service
+who it is (services/signin.py). So connecting is done once: a connected computer never asks for a password again, whatever
+is updated, restarted or ends in between, until somebody disconnects it or leaves. Steps that ask for the password again
+still do.
 
 Permissions: view to look and open, farm_queue to save files and queue them. Setup codes take api_keys, as phones do.
 """
@@ -236,8 +237,7 @@ def signin_poll(body: PollIn, request: Request, db: Session = Depends(get_db)):
         out = _make_key(db, KeyBody(name=f"{s.computer} (desktop app)", scopes=SCOPES, expires_in_days=None, instance_id=s.instance_id,
                                     bind_instance=False, note="desktop app"), s.team_id, s.user_id, SCOPES)
         db.add(DesktopComputer(team_id=s.team_id, user_id=s.user_id, key_id=out["id"], instance_id=s.instance_id, name=s.computer,
-                               system=s.system, version=s.version, grant_enc=s.grant_enc))
-        s.grant_enc = None
+                               system=s.system, version=s.version))
         event(db, "api", f"{s.computer} connected (desktop app)", actor=_person(db, s.user_id) or "api")
     team = db.get(Team, s.team_id)
     person = _person(db, s.user_id)
@@ -259,7 +259,7 @@ class AnswerIn(BaseModel):
 
 
 @router.post("/signin/{ident}")
-def signin_answer(ident: str, body: AnswerIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(need("view")),
+def signin_answer(ident: str, body: AnswerIn, db: Session = Depends(get_db), p: Principal = Depends(need("view")),
                   _: None = Depends(signin.recent("connect a computer"))):
     """The person's answer on /connect. Only somebody signed in in a browser can give it: a key can't make another."""
     if p.get("kind") != "user" or not p.get("user_id"):
@@ -276,9 +276,6 @@ def signin_answer(ident: str, body: AnswerIn, request: Request, db: Session = De
                          .values(used_at=now(), computer=s.computer)).rowcount
         if not won:
             raise HTTPException(410, "that setup code was just used or canceled; ask for a new one")
-    grant = signin.computer_grant(request.cookies.get(settings().signin_cookie)) if body.allow else None
-    if grant:
-        s.grant_enc = connections.encrypt({"grant": grant})
     s.answer, s.team_id, s.user_id = ("allow" if body.allow else "refuse"), p.team_id, p["user_id"]
     # The app collects its key within a moment; what is left of the ten minutes stays.
     db.commit()
@@ -290,8 +287,7 @@ def signin_answer(ident: str, body: AnswerIn, request: Request, db: Session = De
 @router.get("")
 def about(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """What the app may show, for the person whose key this is."""
-    c = _computer(db, p)
-    return {"api": VERSION, "hub": _hub(), "name": p.get("team_name"), "person": _person(db, p.get("user_id")), "pages": bool(c and _may_open(db, c)),
+    return {"api": VERSION, "hub": _hub(), "name": p.get("team_name"), "person": _person(db, p.get("user_id")), "pages": bool(_computer(db, p)),
             "may": {"save": "farm_queue" in (p.get("perms") or []), "queue": "farm_queue" in (p.get("perms") or [])}}
 
 
@@ -315,14 +311,6 @@ def _computer(db: Session, p: Principal) -> DesktopComputer | None:
     return db.execute(select(DesktopComputer).where(DesktopComputer.key_id == p["key_id"])).scalar() if p.get("key_id") else None
 
 
-def _may_open(db: Session, c: DesktopComputer) -> bool:
-    """Whether this computer may show the hub's pages: it was allowed since they can, and no new password came after."""
-    u = db.get(User, c.user_id) if c.user_id else None
-    if not u or (signin.one_sign_in() and not c.grant_enc):
-        return False
-    return u.signed_out_at is None or _aware(c.created_at) > _aware(u.signed_out_at)
-
-
 def _end_session(c: DesktopComputer):
     signin.end_computer_session(connections.decrypt(c.session_enc).get("cookie"))
     c.session_enc = None
@@ -332,19 +320,15 @@ def end_web(db: Session, key_id: int):
     """This key was revoked: the hub's pages on that computer close with it."""
     for c in db.execute(select(DesktopComputer).where(DesktopComputer.key_id == key_id)).scalars():
         _end_session(c)
-        c.grant_enc = c.ticket_hash = None
-
-
-AGAIN = "Connect this computer to your hub once more, and its pages open here without signing in."
+        c.ticket_hash = None
 
 
 @router.post("/web")
 def web(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
-    """An address that opens the hub's pages in the app's window, signed in. It works once, within a minute. 409 when this
-    computer has to be connected again first."""
+    """An address that opens the hub's pages in the app's window, signed in. It works once, within a minute."""
     c = _computer(db, p)
-    if not c or not _may_open(db, c):
-        raise HTTPException(409, AGAIN)
+    if not c:                                     # a phone's key: its link signs in to the phone's API alone
+        raise HTTPException(409, "Connect this computer to your hub, and its pages open here without signing in.")
     ticket = secrets.token_urlsafe(32)
     c.ticket_hash, c.ticket_until = _hash(ticket), now() + timedelta(seconds=TICKET_SECONDS)
     db.commit()
@@ -365,18 +349,20 @@ def open_pages(request: Request, ticket: str = "", next: str = "/", db: Session 
     won = c and _aware(c.ticket_until) > now() and db.execute(
         update(DesktopComputer).where(DesktopComputer.id == c.id, DesktopComputer.ticket_hash == _hash(ticket)).values(ticket_hash=None)).rowcount
     key = db.get(ApiKey, c.key_id) if won and c.key_id else None
-    if not key or key.revoked or not _may_open(db, c) or not db.execute(
+    u = db.get(User, c.user_id) if key and c.user_id else None
+    if not u or key.revoked or not db.execute(
             select(Membership.id).where(Membership.team_id == c.team_id, Membership.user_id == c.user_id)).first():
         db.commit()
         return out
+    # A new password ends every sign-in from before it, but a computer is connected by its key, as a phone is.
+    since = max(int(_aware(t).timestamp()) for t in (c.created_at, u.signed_out_at) if t)
     if signin.one_sign_in():
         try:
-            made = signin.computer_session(connections.decrypt(c.grant_enc).get("grant") or "")
+            made = signin.computer_session(u.username, since)
         except signin.Unavailable:
             db.commit()
             return signin.unavailable(request)
-        if not made:                              # the sign-in service has new secrets, or no such person any more
-            c.grant_enc = None
+        if not made:                              # no such person there any more
             db.commit()
             return out
         _end_session(c)
@@ -384,7 +370,8 @@ def open_pages(request: Request, ticket: str = "", next: str = "/", db: Session 
         go.headers.append("set-cookie", made[1])
     request.session.clear()
     request.session.update({"uid": c.user_id, "team_id": c.team_id})
-    signin.started(request.session, db.get(User, c.user_id).username)
+    signin.started(request.session, u.username)
+    request.session["computer"] = since if signin.one_sign_in() else request.session["since"]
     db.commit()
     return go
 

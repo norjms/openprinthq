@@ -9,8 +9,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   after Refresh, and to OpenPrintHQ for the desktop as a system filament. Import reads the profiles, slicer files and data
   sheets that makers publish, or finds a filament in three open collections (`docs/farm.md`, Filaments).
 - Desktop app: connecting a computer covers the hub's pages in the app too. The Hub tab needs no sign-in of its own, and
-  nothing runs out until somebody disconnects the computer under Devices, which ends it at once. A computer connected before
-  this has to be connected once more. Its key has no end date any more.
+  nothing runs out until somebody disconnects the computer under Devices, which ends it at once. The key made when it was
+  connected is all it needs, through updates of the app and the hub and through a new password. It has no end date any more.
 - The pages for connecting a computer, an invitation and the first setup show the OpenPrintHQ mark, as the hub does.
 - Maintenance: a plan that is off is no longer marked due, in the hub, the phone app and the Watchtower feed. Nothing opens a
   task for such a plan, so its due mark could not be cleared. The phone app lists only the plans that are on.
