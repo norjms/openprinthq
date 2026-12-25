@@ -103,7 +103,7 @@
           {#if form.to_bambu && row(p.model)?.text}<p class="why">{row(p.model).text}</p>{/if}
         {/each}
       </div>
-      <div class="row top"><span>OpenPrintHQ's OrcaSlicer</span><span class="chip ok">System filament</span></div>
+      <div class="row top"><span>OpenPrintHQ for the desktop</span><span class="chip ok">System filament</span></div>
       <p class="hint">Listed with the slicer's own filaments for {info.printers.filter((p) => p.sliced).map((p) => short(p.model)).join(', ') || 'your printers'}.</p>
     </section>
   </div>

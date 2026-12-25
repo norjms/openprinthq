@@ -67,7 +67,7 @@
       <button data-needs="control" class="btn btn-primary" onclick={() => { edit = { form: newForm(), saved: null }; }}><Icon name="plus" size={16} />New filament</button>
     {/if}
   {/snippet}
-  {edit ? 'Print settings once, for every printer and the slicer.' : 'What your printers and slicer know. Add one here and it is on the printer screens and in OrcaSlicer.'}
+  {edit ? 'Print settings once, for every printer and the slicer.' : 'What your printers and slicer know. Add one here and it is on the printer screens and in the desktop app.'}
 </PageHead>
 
 {#if !edit}<FilamentTabs at="library" />{/if}
@@ -99,7 +99,7 @@
       <div class="tools"><input class="input" type="search" placeholder="Search filaments" aria-label="Search filaments" bind:value={q} />
         <span class="muted">{shown.length} {shown.length === 1 ? 'filament' : 'filaments'}</span></div>
       <table>
-        <thead><tr><th>Filament</th><th>Material</th><th class="r">Nozzle</th><th class="r">Bed</th><th class="r">Max flow</th><th>Printer screens</th><th>OrcaSlicer</th></tr></thead>
+        <thead><tr><th>Filament</th><th>Material</th><th class="r">Nozzle</th><th class="r">Bed</th><th class="r">Max flow</th><th>Printer screens</th><th>Desktop app</th></tr></thead>
         <tbody>
           {#each shown as f (f.id)}
             {@const s = onScreens(f, bambu, info.bambu.signed_in)}
@@ -127,7 +127,7 @@
 
 {#if gone}
   <ModalShell title="Delete {fullName(gone.vendor, gone.name)}?" width="440px" busy={goneBusy} onclose={() => (gone = null)}>
-    <p class="muted">It goes from the hub, from OpenPrintHQ's OrcaSlicer and from the Bambu profiles the hub made for it. Filaments you made yourself in Bambu Studio stay.</p>
+    <p class="muted">It goes from the hub, from OpenPrintHQ for the desktop and from the Bambu profiles the hub made for it. Filaments you made yourself in Bambu Studio stay.</p>
     {#snippet footer()}<button class="btn" onclick={() => (gone = null)} disabled={goneBusy}>Cancel</button><button class="btn btn-danger" onclick={remove} disabled={goneBusy}>{goneBusy ? 'Deleting' : 'Delete'}</button>{/snippet}
   </ModalShell>
 {/if}
