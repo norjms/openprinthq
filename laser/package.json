@@ -10,8 +10,8 @@
     "test:samples": "node test/run.js"
   },
   "dependencies": {
-    "@fontsource/manrope": "^5.3.0",
-    "@fontsource/sora": "^5.3.0",
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/sora": "^5.3.1",
     "jszip": "^3.10.1"
   },
   "devDependencies": {
