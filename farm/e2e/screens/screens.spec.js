@@ -21,7 +21,7 @@ const SHOTS = process.env.SHOTS_DIR || '';
 export const ROUTES = [
   '/app', '/app/printers', '/app/printers/1', '/app/printers/2', '/app/printers/3', '/app/printers/4', '/app/printers/add',
   '/app/printers/groups', '/app/printers/1/camera', '/app/printers/2/camera', '/app/timelapses',
-  '/app/queue', '/app/files', '/app/files/500', '/app/slicer', '/app/filament', '/app/projects',
+  '/app/queue', '/app/files', '/app/files/500', '/app/slicer', '/app/filament', '/app/filament/library', '/app/projects',
   '/app/statistics', '/app/reports', '/app/settings', '/app/genfilament', '/legal', '/t/ABC123'
 ];
 const SIZES = [[1920, 1080], [1280, 860]];

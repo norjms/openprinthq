@@ -156,3 +156,5 @@ export const hubAlarms = [
 export const alarms = [
   { id: 11, printer_id: 3, source: 'octoprint', code: 'printer_error', severity: 'serious', active: true, first_seen: iso(4 * 60e3), message: 'The printer reports an error' }
 ];
+
+export { filamentInfo, filamentDefaults, filamentsOnline, filamentFile } from '../../web/test/fixtures/filaments.mjs';

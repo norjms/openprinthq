@@ -72,6 +72,10 @@ function route(method, p, q) {
   if (p === '/library/categories') return F.categories;
   if (p === '/library/tags') return [{ id: 1, name: 'PLA' }, { id: 2, name: 'PETG' }];
   if (p.startsWith('/library/')) return [];
+  if (p === '/filaments') return F.filamentInfo();
+  if (p === '/filaments/defaults') return F.filamentDefaults(q.get('type'));
+  if (p === '/filaments/online') return F.filamentsOnline;
+  if (p.startsWith('/filaments/online/')) return F.filamentFile;
   if (p === '/filament-backend') return { mode: 'builtin' };
   if (p === '/batch/active') return [];
   if (p === '/admin/summary') return { users: 3, instances: 3, invites: 2 };

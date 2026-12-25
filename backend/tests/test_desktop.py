@@ -147,6 +147,10 @@ class Farm:
         return {"id": 9, "filename": name}
 
     def request(self, method, path, **kw):
+        if path == "/api/filaments/orca":
+            self.calls.append((method, path, kw.get("params")))
+            return {"vendor": "OpenPrintHQ", "version": "01.00.00.02", "current": bool(kw.get("params"))}
+
         class R:
             content = b"PK3mf"
         return R()
@@ -188,6 +192,12 @@ def c(farm):
     from fastapi.testclient import TestClient
     from app.main import app
     return TestClient(app)
+
+
+def test_the_filaments_come_as_a_vendor_of_the_slicer(c, farm):
+    assert c.get(f"{D}/filaments").json() == {"vendor": "OpenPrintHQ", "version": "01.00.00.02", "current": False}
+    assert c.get(f"{D}/filaments?have=01.00.00.02").json()["current"] is True
+    assert farm.calls == [("GET", "/api/filaments/orca", None), ("GET", "/api/filaments/orca", {"have": "01.00.00.02"})]
 
 
 def test_projects_and_their_versions(c):

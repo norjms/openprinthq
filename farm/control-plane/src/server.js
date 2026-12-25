@@ -7,7 +7,7 @@ import websocket from '@fastify/websocket';
 import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { randomBytes, createPublicKey, createHmac, timingSafeEqual } from 'node:crypto';
-import { migrate, upsertUser, getUserByEmail, getUserById, getInstanceForUser as getInstanceForUserRaw, getCompatiblePresets,
+import { pool, migrate, upsertUser, getUserByEmail, getUserById, getInstanceForUser as getInstanceForUserRaw, getCompatiblePresets,
   getCircuits, setCircuit, getAutomation, setAutomation,
   createConnector, listConnectors, deleteConnector, setConnectorClientKey,
   getModelName, learnModelName, listModelNames, upsertModelNameForce, setModelNameLock, deleteModelName,
@@ -36,6 +36,8 @@ import { fromGateway, vouched, framePassFits, gatewayConfigured } from './gatewa
 import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope, withoutSecrets } from './apikeys.js';
 import { holdsCredentials, keepHidden } from './credentials.js';
 import { registerGenFilamentRoutes } from './genfilament.js';
+import { registerFilamentRoutes, migrateFilaments } from './filament-routes.js';
+import { filamentLibrary } from './filament-library.js';
 import { registerTagPageRoutes, spoolCode } from './tagpage.js';
 import { vaultUserHeaders } from './vault-auth.js';
 import { startBatch, activeBatchForUser, advanceBatch, cancelBatch, startOrchestrator } from './batch.js';
@@ -47,9 +49,9 @@ import { dbg } from './debuglog.js';
 import { fetchLinkPrinters, linkConfigured } from './link.js';
 import { desktopSettings, inboxFor, inboxName, sendToInbox } from './desktop.js';
 import { readAddon, addonFor, addonVersion, ADDON_FILE_NAME, desktopPrinters, writeConnection, desktopConnection,
-  dropPendingConnection, DESKTOP_KEY_LABEL, ADDON_KEY_LABEL } from './orcaslicer.js';
+  dropPendingConnection, orcaPrinterPreset, DESKTOP_KEY_LABEL, ADDON_KEY_LABEL } from './orcaslicer.js';
 import { engineBaseOf, singleTenant, engineUrl } from './tenancy.js';
-import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwner, allows, onlyPrinter, isAll,
+import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwner, allows, onlyPrinter, isAll, ALL,
   checkEngineRequest, mustLookUp, foundElsewhere, engineReads, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
 import { RIGHTS, rightsFor, noPrinters, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
 import {
@@ -892,6 +894,19 @@ registerTagPageRoutes(app, {
 registerGenFilamentRoutes(app, {
   requireUser: accessKeyUser(resolvePrintHostToken, keyMayDo),
   baseUrl: GENFILAMENT_ORIGIN
+});
+
+// ---- the farm's own filaments: the Filaments page, Bambu's cloud and the slicer (filament-routes.js) ----
+const filaments = registerFilamentRoutes(app, {
+  pool,
+  requireUser,
+  actorName: (user) => actorOf(user)?.email || null,
+  engineOf: async (userId) => engineBase(await getInstanceForUser(userId)),
+  printersOf: (userId) => farmPrinterList(userId, ALL),
+  presetOf: orcaPrinterPreset,
+  slicerUrl: SLICER_URL,
+  library: filamentLibrary({ log: (m) => app.log.warn(m) }),
+  log: app.log
 });
 
 // ---- tenant object storage ----------------------------------------------
@@ -3024,6 +3039,7 @@ app.get('/api/library-integrity', async (req, reply) => {
 try {
   await migrate();
   await migrateCameras();
+  await migrateFilaments(pool);
   // Wrap console FIRST: the restore below logs its own result, and installing
   // the wrapper afterwards meant those lines were the one thing that never
   // shipped -- the log claimed nothing about shipping while shipping worked.
@@ -3063,6 +3079,8 @@ try {
   }
   // Single-tenant: register every printer camera with go2rtc now, and keep them healthy.
   startCameraSync({ engine: singleTenantEngine, log: app.log });
+  // Filaments that changed, failed, or have a new kind of printer to go to.
+  filaments.start();
   // Resume + drive any running temperature-staggered batches.
   startOrchestrator(8000);
   await app.listen({ host: '0.0.0.0', port: PORT });

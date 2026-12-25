@@ -6,6 +6,7 @@
   import EngineError from '$lib/components/EngineError.svelte';
   import PageTitle from '$lib/components/PageTitle.svelte';
   import PageHead from '$lib/components/PageHead.svelte';
+  import FilamentTabs from '$lib/components/FilamentTabs.svelte';
   import { branding } from '$lib/stores/appearance';
   import { spoolSlotLabel, spoolSlotOptions } from '$lib/spoolSlots.js';
 
@@ -253,6 +254,7 @@
   {/snippet}
   Spool inventory, usage and cost.{#if backend?.mode === 'spoolman'} <span class="chip live" title="Inventory is stored in your own Spoolman">Spoolman</span>{/if}
 </PageHead>
+<FilamentTabs at="spools" />
 
 {#if toast}<div class="toast {toast.kind}">{toast.text}</div>{/if}
 

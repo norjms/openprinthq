@@ -30,7 +30,7 @@ export function teamMode() {
 
 export const ACCESS_SETTING = 'team_printer_access';
 
-const ALL = 'all';
+export const ALL = 'all';
 
 const normEmail = (e) => String(e || '').trim().toLowerCase();
 

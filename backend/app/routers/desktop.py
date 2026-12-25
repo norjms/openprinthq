@@ -16,7 +16,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
@@ -438,6 +438,15 @@ def save(file: UploadFile = File(...), project_id: int | None = Form(default=Non
     db.commit()
     return {"file_id": fid, "project_id": project_id, "project_name": title, "version_id": version["id"] if version else None,
             "version_name": version["name"] if version else None, "conflict": conflict}
+
+
+# ---------------------------------------------------------------- filaments
+
+@router.get("/filaments")
+def filaments(have: str | None = Query(default=None, max_length=20), _: Principal = Depends(need("view"))):
+    """The filaments of the Filament page as the slicer's own kind of vendor: {vendor, version, current, index, files}. With
+    `have` the version the app holds, only {version, current: true} when nothing changed."""
+    return ml._ask(ml._farm().request, "GET", "/api/filaments/orca", params={"have": have} if have else None, retries=1, timeout=90)
 
 
 # ---------------------------------------------------------------- queueing

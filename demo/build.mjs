@@ -8,6 +8,7 @@ import { extname, join, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { REFUSALS } from './src/sim.js';
 import { findPrivate } from './tools/private.mjs';
+import { demoAnswers } from '../farm/web/test/fixtures/filaments.mjs';
 
 const here = new URL('.', import.meta.url).pathname, repo = join(here, '..'), preview = process.argv.includes('--preview');
 const at = process.argv.indexOf('--out'), dist = at > 0 ? resolve(process.argv[at + 1]) : join(here, preview ? 'dist-preview' : 'dist'), worker = join(here, 'dist-worker');
@@ -27,6 +28,8 @@ for (const n of readdirSync(join(dist, '_app/immutable/nodes'))) {
 }
 if (!said) { console.error('The Cameras page no longer says "refreshed every 2 seconds": see build.mjs.'); process.exit(1); }
 let data = gunzipSync(readFileSync(join(here, 'snapshot/data.json.gz')));
+// The Filaments page shows its own samples: a recorded farm has no Bambu account to send any to.
+{ const d = JSON.parse(data); Object.assign(d.answers, Object.fromEntries(Object.entries(demoAnswers('/apps/farm/api')).map(([k, json]) => [k, { json }]))); data = Buffer.from(JSON.stringify(d)); }
 // Timelapses are not in the repository: publish.sh passes the folder with the ones the owner chose (docs/demo.md).
 const tl = process.argv.indexOf('--timelapses'), films = tl > 0 ? resolve(process.argv[tl + 1]) : '';
 if (films && existsSync(join(films, 'timelapses.json'))) {
