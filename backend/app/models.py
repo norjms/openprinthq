@@ -1065,6 +1065,57 @@ class TvLink(Base):
     key_id: Mapped[int | None] = mapped_column(ForeignKey("api_key.id", ondelete="SET NULL"))
 
 
+class DesktopCode(Base):
+    """A setup code for the desktop app (2026-12-25): the hub's address and a one-time secret in one word. Only the
+    secret's hash is kept. It signs nobody in; it is used up when somebody allows a computer that brought it."""
+    __tablename__ = "desktop_code"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("hub_user.id", ondelete="SET NULL"))
+    made_by: Mapped[str | None] = mapped_column(String(200))
+    label: Mapped[str | None] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    computer: Mapped[str | None] = mapped_column(String(60))
+
+
+class DesktopSignin(Base):
+    """A desktop app signing in (2026-12-25): somebody allows it on /connect, in their own browser, and the app collects
+    its key once. No key is stored, and of the app's two secrets only the hashes."""
+    __tablename__ = "desktop_signin"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    challenge: Mapped[str] = mapped_column(String(64))
+    instance_id: Mapped[str] = mapped_column(String(120))
+    code_id: Mapped[int | None] = mapped_column(ForeignKey("desktop_code.id", ondelete="CASCADE"))
+    computer: Mapped[str] = mapped_column(String(60))
+    system: Mapped[str] = mapped_column(String(120), default="")
+    version: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    answer: Mapped[str | None] = mapped_column(String(10))                  # allow | refuse
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("team.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("hub_user.id", ondelete="CASCADE"))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DesktopComputer(Base):
+    """A computer with the desktop app that somebody signed in on (2026-12-25), and the key it uses."""
+    __tablename__ = "desktop_computer"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("hub_user.id", ondelete="CASCADE"))
+    key_id: Mapped[int | None] = mapped_column(ForeignKey("api_key.id", ondelete="CASCADE"))
+    instance_id: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(60))
+    system: Mapped[str] = mapped_column(String(120), default="")
+    version: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class FilamentBarcode(TenantMixin, Base):
     """A product barcode (UPC/EAN) on a filament box or spool, learned when someone confirms what it is (2026-10-23).
     filament_id is the filament in the team's spool library (the farm's Spoolman when OpenPrintHQ is the farm)."""

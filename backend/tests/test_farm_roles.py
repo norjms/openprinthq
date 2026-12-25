@@ -23,6 +23,7 @@ QUEUE = {
     "/api/mobile/v1/queue/order", "/api/mobile/v1/queue/{job_id}/next", "/api/mobile/v1/queue/{job_id}/release",
     "/api/mobile/v1/projects/{pid}/queue", "/api/mobile/v1/projects/{pid}/parts/{item}", "/api/mobile/v1/library/collections",
     "/api/mobile/v1/library/collections/{cid}", "/api/mobile/v1/library/collections/{cid}/files",
+    "/api/mobile/v1/desktop/files", "/api/mobile/v1/desktop/jobs",
 }
 
 

@@ -1,0 +1,229 @@
+"""The desktop app: setup codes, signing in through the person's own browser, projects and queueing (routers/desktop.py)."""
+import hashlib
+import secrets
+
+import pytest
+
+from tests.test_mobile_api import H
+from tests.test_signin import client, james, service  # noqa: F401  (fixtures)
+
+D = "/api/mobile/v1/desktop"
+
+
+def _app(name="Studio Mac"):
+    """An installation of the app: its id, its own secret, and the start of a sign-in."""
+    c = client()
+    c.headers["X-Hub-Instance"] = "app-" + secrets.token_hex(12)
+    c.verifier = secrets.token_hex(32)
+    c.start = lambda **kw: c.post(f"{D}/signin/start", json={"computer": name, "system": "macOS", "version": "0.1.0",
+                                                             "challenge": hashlib.sha256(c.verifier.encode()).hexdigest(), **kw})
+    c.poll = lambda ident: c.post(f"{D}/signin/poll", json={"request": ident, "verifier": c.verifier})
+    return c
+
+
+def _connect(james, app=None, **kw):  # noqa: F811
+    app = app or _app()
+    ident = app.start(**kw).json()["request"]
+    r = james.post(f"{D}/signin/{ident}", json={"allow": True})
+    assert r.status_code == 200, r.text
+    r = app.poll(ident)
+    assert r.status_code == 200 and r.json()["state"] == "ready", r.text
+    app.headers["Authorization"] = f"Bearer {r.json()['key']}"
+    return app
+
+
+def test_the_code_reads_as_the_app_writes_it():
+    from app.routers.desktop import crc16, setup_code
+    assert crc16(b"123456789") == 0x29B1
+    text = setup_code("https://hub.artisanprints.us", bytes(range(10)))
+    assert text.startswith("OPHQ1") and text.isalnum() and text.upper() == text and not set(text[5:]) & set("ILOU")
+    assert len(setup_code("http://192.168.1.20:8080", bytes(10))) == 5 + -(-(1 + 10 + 2 + 12 + 2) * 8 // 5)
+    with pytest.raises(ValueError):
+        setup_code("https://hub.test/below", bytes(10))
+
+
+def test_a_computer_signs_in_through_the_browser(james):  # noqa: F811
+    app = _app()
+    r = app.start().json()
+    ident = r["request"]
+    assert r["page"] == f"/connect?request={ident}" and app.poll(ident).json() == {"state": "pending"}
+    look = james.get(f"{D}/signin/{ident}").json()
+    assert look["computer"] == "Studio Mac" and look["person"] == james.login and look["answer"] is None
+    assert client().get(f"{D}/signin/{ident}").status_code == 401
+    assert james.post(f"{D}/signin/{ident}", json={"allow": True}).status_code == 200
+    assert james.post(f"{D}/signin/{ident}", json={"allow": False}).status_code == 409
+    other = _app()
+    assert other.poll(ident).status_code == 403, "somebody who saw the address can't collect the key"
+    r = app.poll(ident).json()
+    assert r["state"] == "ready" and r["person"] == james.login
+    assert app.poll(ident).status_code == 410, "collected once"
+    app.headers["Authorization"] = f"Bearer {r['key']}"
+    me = app.get(D).json()
+    assert me["person"] == james.login and me["may"] == {"save": True, "queue": True}
+    assert client().get(D, headers=H(r["key"], "another-installation-x")).status_code == 401, "tied to that installation"
+    mine = [c for c in james.get(f"{D}/computers").json()["computers"] if c["name"] == "Studio Mac" and c["person"] == james.login]
+    assert len(mine) == 1 and mine[0]["system"] == "macOS"
+    assert james.delete(f"{D}/computers/{mine[0]['id']}").status_code == 200
+    assert app.get(D).status_code == 401
+
+
+def test_a_key_cannot_allow_a_computer(james):  # noqa: F811
+    app = _connect(james)
+    ident = _app().start().json()["request"]
+    assert app.post(f"{D}/signin/{ident}", json={"allow": True}).status_code == 403
+
+
+def test_allowing_a_computer_asks_for_the_password_again_later(service, james):  # noqa: F811
+    ident = _app().start().json()["request"]
+    service.now += 11 * 60
+    r = james.post(f"{D}/signin/{ident}", json={"allow": True})
+    assert r.status_code == 403 and r.headers["Sign-In-Again"] == "1"
+
+
+def test_refusing(james):  # noqa: F811
+    app = _app()
+    ident = app.start().json()["request"]
+    james.post(f"{D}/signin/{ident}", json={"allow": False})
+    assert app.poll(ident).status_code == 403
+
+
+def test_signing_in_again_replaces_the_key_and_signing_out_ends_it(james):  # noqa: F811
+    app = _connect(james)
+    old = app.headers["Authorization"]
+    _connect(james, app)
+    assert app.headers["Authorization"] != old and app.get(D).status_code == 200
+    assert app.get(D, headers={"Authorization": old}).status_code == 401
+    assert app.post(f"{D}/signout").status_code == 200 and app.get(D).status_code == 401
+
+
+def _secret(text):
+    from app.routers.desktop import DIGITS
+    bits = "".join(f"{DIGITS.index(x):05b}" for x in text[5:])
+    raw = bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits) - 7, 8))
+    return raw[1:11].hex()
+
+
+def test_a_setup_code_works_for_one_computer(james):  # noqa: F811
+    r = james.post(f"{D}/codes", json={"hours": 24}).json()
+    assert r["state"] == "waiting" and r["link"].endswith(r["code"])
+    secret = _secret(r["code"])
+    first, second = _app("One"), _app("Two")
+    a, b = first.start(code=secret).json()["request"], second.start(code=secret).json()["request"]
+    assert james.get(f"{D}/signin/{a}").json()["code_by"] == james.login
+    assert james.post(f"{D}/signin/{a}", json={"allow": True}).status_code == 200
+    assert james.post(f"{D}/signin/{b}", json={"allow": True}).status_code == 410
+    assert "already used" in _app().start(code=secret).json()["detail"]
+    row = next(c for c in james.get(f"{D}/codes").json()["codes"] if c["id"] == r["id"])
+    assert row["state"] == "used" and row["computer"] == "One" and "code" not in row
+
+
+def test_a_canceled_or_unknown_code(james):  # noqa: F811
+    r = james.post(f"{D}/codes", json={}).json()
+    assert james.delete(f"{D}/codes/{r['id']}").status_code == 200
+    assert _app().start(code=_secret(r["code"])).status_code == 410
+    assert _app().start(code="00" * 10).status_code == 400
+
+
+class Farm:
+    """The engine, as far as projects go."""
+    kind = "openprinthq"
+
+    def __init__(self):
+        self.calls, self.deleted, self.next = [], [], 100
+        self.versions = [{"folder_id": 21, "version": 2, "name": "v2 · Dec 20", "is_version": True, "created_at": "2026-12-20T10:00:00",
+                          "files": [{"id": 5, "filename": "Bracket.3mf", "file_size": 10},
+                                    {"id": 6, "filename": "Bracket.gcode.3mf", "sliced": True, "sliced_for_model": "H2D"}]},
+                         {"folder_id": 20, "version": 1, "name": "v1 · Dec 1", "is_version": True, "created_at": "2026-12-01T10:00:00",
+                          "files": [{"id": 4, "filename": "Bracket.stl"}]}]
+        self.printers = [{"id": 11, "name": "Big one", "model": "O1D", "connection_type": "bambu"}, {"id": 12, "name": "Small", "model": "N7", "connection_type": "bambu"}]
+
+    def _printers_raw(self):
+        return self.printers
+
+    def delete_library_file(self, fid):
+        self.deleted.append(fid)
+
+    def add_library_file(self, path, name):
+        return {"id": 9, "filename": name}
+
+    def request(self, method, path, **kw):
+        class R:
+            content = b"PK3mf"
+        return R()
+
+    def e(self, method, path, **kw):
+        self.calls.append((method, path, kw.get("json")))
+        if (method, path) == ("GET", "/projects/"):
+            return [{"id": 1, "name": "Bracket", "updated_at": "2026-12-20T10:00:00"}, {"id": 2, "name": "Old", "status": "archived"}]
+        if (method, path) == ("GET", "/projects/1"):
+            return {"id": 1, "name": "Bracket"}
+        if path == "/projects/1/versions" and method == "GET":
+            return {"versions": self.versions}
+        if path.endswith("/versions") and method == "POST":
+            return {"folder_id": 22, "version": 3, "name": "v3 · Dec 25"}
+        if (method, path) == ("POST", "/projects/"):
+            return {"id": 7, "name": kw["json"]["name"]}
+        if path == "/projects/7/versions":
+            return {"versions": []}
+        if path.startswith("/library/files?folder_id="):
+            self.next += 1
+            return {"id": self.next, "filename": kw["files"]["file"][0]}
+        if path.startswith("/library/files/"):
+            return {5: {"id": 5, "filename": "Bracket.3mf"}, 6: {"id": 6, "filename": "Bracket.gcode.3mf", "sliced": True, "sliced_for_model": "H2D"}}[int(path.rsplit("/", 1)[1])]
+        if (method, path) == ("POST", "/queue/"):
+            return {"id": 77}
+        raise AssertionError((method, path))
+
+
+@pytest.fixture
+def farm(env, monkeypatch):
+    from app.routers import mobile_library
+    f = Farm()
+    monkeypatch.setattr(mobile_library, "farm_client", lambda: f)
+    return f
+
+
+@pytest.fixture
+def c(farm):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    return TestClient(app)
+
+
+def test_projects_and_their_versions(c):
+    assert [p["name"] for p in c.get(f"{D}/projects").json()["projects"]] == ["Bracket"]
+    d = c.get(f"{D}/projects/1").json()
+    assert [v["name"] for v in d["versions"]] == ["v2 · Dec 20", "v1 · Dec 1"] and d["may"] == {"save": True}
+    assert [(f["title"], f["kind"]) for f in d["versions"][0]["files"]] == [("Bracket", "project"), ("Bracket", "plate")]
+    assert c.get(f"{D}/files/5/download").content == b"PK3mf"
+    assert c.get(f"{D}/files/6/download").status_code == 400
+
+
+def _save(c, **data):
+    return c.post(f"{D}/files", data=data, files={"file": ("Bracket.3mf", b"PK")})
+
+
+def test_saving_makes_a_version_and_keeps_both_when_someone_was_first(c, farm):
+    r = _save(c, project_id=1, base_version_id=21).json()
+    assert r["version_name"] == "v3 · Dec 25" and r["conflict"] is None and r["project_name"] == "Bracket"
+    assert _save(c, project_id=1, base_version_id=20).json()["conflict"] == "v2 · Dec 20"
+    # The next save of the same sitting goes into the version it made, in the older file's place.
+    r = _save(c, project_id=1, into_version_id=21).json()
+    assert r["version_id"] == 21 and farm.deleted == [5]
+
+
+def test_a_new_project_and_the_library(c, farm):
+    r = _save(c, project_name=" Lamp ").json()
+    assert r["project_id"] == 7 and r["project_name"] == "Lamp" and r["version_id"] == 22
+    assert _save(c).json() == {"file_id": 9, "project_id": None, "project_name": None, "version_id": None, "version_name": None, "conflict": None}
+    assert c.post(f"{D}/files", files={"file": ("a.gcode", b"x")}).status_code == 400
+
+
+def test_queueing(c, farm):
+    assert c.post(f"{D}/jobs", json={"file_id": 5}).status_code == 400
+    r = c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 11, "copies": 3, "hold": True, "now": True, "project_id": 1})
+    assert r.json() == {"job_id": 77, "printer": "Big one", "held": True}
+    assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 3, "project_id": 1, "manual_start": True, "printer_id": 11}
+    assert c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 12}).status_code == 409
+    c.post(f"{D}/jobs", json={"file_id": 6})
+    assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 1, "target_model": "H2D"}

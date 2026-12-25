@@ -64,13 +64,14 @@ const BAMBU = {
   H2S: 'Bambu Lab H2S 0.4 nozzle', X1C: 'Bambu Lab X1 Carbon 0.4 nozzle', 'X1 CARBON': 'Bambu Lab X1 Carbon 0.4 nozzle',
   X1E: 'Bambu Lab X1E 0.4 nozzle', X1: 'Bambu Lab X1 0.4 nozzle', P1S: 'Bambu Lab P1S 0.4 nozzle',
   P1P: 'Bambu Lab P1P 0.4 nozzle', P2S: 'Bambu Lab P2S 0.4 nozzle', A1: 'Bambu Lab A1 0.4 nozzle',
-  'A1 MINI': 'Bambu Lab A1 mini 0.4 nozzle', H3C: 'Bambu Lab H3C 0.4 nozzle'
+  'A1 MINI': 'Bambu Lab A1 mini 0.4 nozzle', H3C: 'Bambu Lab H3C 0.4 nozzle', X2D: 'Bambu Lab X2D 0.4 nozzle',
+  A2L: 'Bambu Lab A2L 0.4 nozzle'
 };
 // Bambu printers often report their internal model code rather than the name (models.js in the web app keeps the
 // same table for display). The P3C (N11) is missing on purpose: OrcaSlicer ships no profile for it yet.
 const BAMBU_CODES = {
-  O1D: 'H2D', O1E: 'H2D PRO', O2D: 'H2D PRO', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S', C11: 'X1C', C12: 'X1', C13: 'X1E',
-  N10: 'H3C', A11: 'A1', A12: 'A1 MINI', N1: 'A1 MINI', N2S: 'A1', A04: 'A1 MINI'
+  O1D: 'H2D', O1E: 'H2D PRO', O2D: 'H2D PRO', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S', C11: 'P1P', C12: 'P1S', C13: 'X1E',
+  'BL-P001': 'X1C', 'BL-P002': 'X1', N6: 'X2D', N7: 'P2S', N9: 'A2L', N10: 'H3C', A11: 'A1', A12: 'A1 MINI', N1: 'A1 MINI', N2S: 'A1', A04: 'A1 MINI'
 };
 const OTHERS = [
   [/\bMK4S\b/i, 'Prusa MK4S 0.4 nozzle'],

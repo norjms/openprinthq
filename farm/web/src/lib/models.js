@@ -10,8 +10,8 @@
 // Internal device/model-id codes → common short name.
 const CODE_MAP = {
   O1D: 'H2D', O1E: 'H2D Pro', O2D: 'H2D Pro', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S',
-  C11: 'X1C', C12: 'X1', C13: 'X1E',
-  P1P: 'P1P', P1S: 'P1S', P2S: 'P2S',
+  C11: 'P1P', C12: 'P1S', C13: 'X1E', 'BL-P001': 'X1C', 'BL-P002': 'X1',
+  P1P: 'P1P', P1S: 'P1S', P2S: 'P2S', N7: 'P2S',
   N6: 'X2D', N9: 'A2L', N10: 'H3C',
   A11: 'A1', A12: 'A1 Mini', N1: 'A1 Mini', N2S: 'A1', A04: 'A1 Mini'
 };

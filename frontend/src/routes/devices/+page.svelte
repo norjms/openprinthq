@@ -1,5 +1,5 @@
 <script>
-  // Devices: the browser add-on, TVs and phones that reach this hub, and the keys they use. Brings together what
+  // Devices: the browser add-on, the desktop app, TVs and phones that reach this hub, and the keys they use. Brings together what
   // were the Browser add-on and Connect a TV pages and the phone part of Settings (old addresses redirect here).
   import { onMount } from 'svelte';
   import { Icon } from 'openprinthq-ui';
@@ -22,11 +22,41 @@
     try { clipKeys = (await api.get('/api/clip/v1/keys')).keys; clipErr = ''; } catch (e) { clipKeys = []; clipErr = e.message || String(e); }
     try { sites = (await api.get('/api/clip/v1/sites')).sites; } catch { sites = []; }
     try { keys = (await api.get('/api/mobile/v1/keys')).keys; } catch { keys = []; }
+    try { computers = (await api.get('/api/mobile/v1/desktop/computers')).computers; } catch { computers = []; }
+    if (can('api_keys')) { try { codes = (await api.get('/api/mobile/v1/desktop/codes')).codes; } catch { codes = []; } }
   }
   async function makeClip() { const r = await attempt(() => api.post('/api/clip/v1/keys', { name: clipName || 'Browser add-on' })); clipCreated = r.key; load(); }
   async function revokeClip(k) { if (confirm(`Disconnect ${k.name}? The add-on using its key stops working.`)) { await api.del(`/api/clip/v1/keys/${k.id}`); load(); } }
   async function revokeKey(k) { if (confirm(`Disconnect ${k.name}? It stops working until it is connected again.`)) { await api.del(`/api/keys/${k.id}`); load(); } }
   async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch { toast('Select it and copy it'); } }
+
+  // The desktop app: a setup code tells it which hub this is; whoever uses it then signs in as themselves.
+  let computers = $state([]);
+  let codes = $state([]);
+  let codeHours = $state('1');
+  let code = $state(null);
+  async function makeCode() {
+    comeBackTo(`/devices?add=computer&hours=${codeHours}#desktop`);     // if the password is asked first
+    try { code = await attempt(() => api.post('/api/mobile/v1/desktop/codes', { hours: Number(codeHours) })); } catch { return; }
+    load();
+  }
+  async function cancelCode(c) {
+    try { await attempt(() => api.del(`/api/mobile/v1/desktop/codes/${c.id}`), 'Code canceled'); } catch { return; }
+    if (code?.id === c.id) code = null;
+    load();
+  }
+  async function disconnect(c) {
+    if (!confirm(`Disconnect ${c.name}? OpenPrintHQ on it is signed out until someone connects it again.`)) return;
+    try { await attempt(() => api.del(`/api/mobile/v1/desktop/computers/${c.id}`), `${c.name} is disconnected`); } catch { return; }
+    load();
+  }
+  function setupFile() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([`OpenPrintHQ setup file for ${origin}\nIn the app, choose "Use a setup file" and pick this file.\n\n${code.code}\n`], { type: 'text/plain' }));
+    a.download = 'OpenPrintHQ setup.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
 
   // Connect a TV: the TV app shows a short code; approving it gives that TV a view-only key.
   let tvCode = $state('');
@@ -91,18 +121,24 @@
       document.getElementById('phone')?.scrollIntoView();
       startPair();
     }
+    if (q.get('add') === 'computer' && can('api_keys')) {
+      if (['1', '24', '168'].includes(q.get('hours'))) codeHours = q.get('hours');
+      history.replaceState(history.state, '', '/devices#desktop');
+      document.getElementById('desktop')?.scrollIntoView();
+      makeCode();
+    }
     load();
   });
 
   const kindOf = (k) => (k.name || '').startsWith('TV: ') ? 'TV, view only' : 'Phone app';
   const devices = $derived([
-    ...keys.filter((k) => !k.revoked && (k.name || '').startsWith('TV: ') || (!k.revoked && k.instance !== 'any'))
+    ...keys.filter((k) => k.note !== 'desktop app').filter((k) => !k.revoked && (k.name || '').startsWith('TV: ') || (!k.revoked && k.instance !== 'any'))
       .map((k) => ({ key: k, name: (k.name || '').replace(/^TV: /, ''), kind: kindOf(k), seen: k.last_used_at, revoke: () => revokeKey(k) })),
     ...clipKeys.map((k) => ({ key: k, name: k.name, kind: 'Browser add-on', seen: k.last_used_at, revoke: () => revokeClip(k) }))
   ]);
 </script>
 
-<Page title="Devices" description="The browser add-on, TVs and phones that reach this hub, and the keys they use.">
+<Page title="Devices" description="The browser add-on, the desktop app, TVs and phones that reach this hub, and the keys they use.">
   <div class="grid gap-[14px]" style="grid-template-columns:repeat(2,minmax(0,1fr));flex:none">
     <section class="ah-glass ah-card" id="add-on">
       <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="puzzle" /></div>
@@ -144,6 +180,41 @@
       {:else}<p class="ah-muted">Connecting a TV needs the permission to create API keys.</p>{/if}
     </section>
   </div>
+
+  <section class="ah-glass ah-card" id="desktop" style="flex:none">
+    <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="layers" /></div>
+      <div style="flex:1;min-width:0"><h2 class="ah-card-title">Desktop app</h2><div class="ah-muted">Slice on your own computer and send the plates to this hub</div></div>
+      {#if computers.length}<span class="chip ok">{computers.length} connected</span>{/if}</div>
+    {#if can('api_keys')}
+      <p class="ah-secondary">A setup code tells the app which hub this is. It signs nobody in: whoever uses it then signs in as themselves, in their own browser. It works for one computer.</p>
+      <div class="flex flex-wrap gap-3 items-center">
+        <span class="ah-muted">The code works for</span>
+        <div class="ah-seg" role="group" aria-label="How long the code works">{#each [['1', '1 hour'], ['24', '1 day'], ['168', '7 days']] as [val, label]}<button type="button" aria-pressed={codeHours === val} onclick={() => (codeHours = val)}>{label}</button>{/each}</div>
+        <button class="btn primary" onclick={makeCode}>Make a setup code</button>
+      </div>
+      {#if code}
+        <div class="ah-banner ah-banner--live" style="flex-wrap:wrap"><b>Copy it now, it is shown once:</b>
+          <code style="width:100%;word-break:break-all;user-select:all">{code.code}</code>
+          <button class="btn sm" onclick={() => copy(code.code)}>Copy</button>
+          <a class="btn sm" href={code.link}>Open in OpenPrintHQ</a>
+          <button class="btn sm" onclick={setupFile}>Download setup file</button>
+          <button class="btn sm ghost" onclick={() => cancelCode(code)}>Cancel code</button>
+          <span>Until {new Date(code.expires_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
+      {/if}
+      {#each codes.filter((c) => c.state === 'waiting' && c.id !== code?.id) as c (c.id)}
+        <div class="flex gap-3 items-center"><span class="ah-muted" style="flex:1">A code from {c.made_by || 'someone'} waits for a computer, until {new Date(c.expires_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+          <button class="btn sm" onclick={() => cancelCode(c)}>Cancel code</button></div>
+      {/each}
+    {:else}<p class="ah-secondary">In the app, choose Connect to your hub and type this hub's address: <b>{origin}</b></p>{/if}
+    {#if computers.length}
+      <table class="grid"><thead><tr><th>Computer</th><th>Signed in</th><th>App</th><th>Last seen</th><th></th></tr></thead><tbody>
+        {#each computers as c (c.id)}
+          <tr><td style="font-weight:600">{c.name}<div class="ah-muted" style="font-weight:400">{c.system}</div></td><td>{c.person}</td><td class="ah-muted">{c.version}</td><td class="ah-muted">{c.last_seen ? ago(c.last_seen) : 'Not yet'}</td>
+            <td style="text-align:right"><button class="btn sm danger" onclick={() => disconnect(c)}>Disconnect</button></td></tr>
+        {/each}
+      </tbody></table>
+    {/if}
+  </section>
 
   <section class="ah-glass ah-card" id="phone" style="flex:none">
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="scan" /></div>

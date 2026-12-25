@@ -423,6 +423,7 @@ def test_every_route_with_anything_in_it_needs_someone(service):
         "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/openid-configuration/mcp", "/.well-known/oauth-authorization-server",
         "/.well-known/oauth-authorization-server/mcp", "/api/mobile/v1/tv/start", "/api/mobile/v1/tv/poll",
+        "/api/mobile/v1/desktop/hello", "/api/mobile/v1/desktop/signin/start", "/api/mobile/v1/desktop/signin/poll",
         "/api/mobile/v1/pair/{code}", "/api/mobile/v1/pair/{code}/claim", "/pair", "/l/{code}", "/get-app",
         "/get-app/openprinthq.apk", "/get-app/artisan-hub.apk", "/.well-known/assetlinks.json",
         "/.well-known/apple-app-site-association", "/api/invites/{token}",
