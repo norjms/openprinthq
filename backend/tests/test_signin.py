@@ -43,7 +43,7 @@ class SignInService:
         return s, idle, ends
 
     def _computer_session(self, request):
-        assert request.headers["authorization"] == "Basic " + base64.b64encode(b"artisanhub:the client secret").decode()
+        assert request.headers["authorization"] == "Basic " + base64.b64encode(b"the-hub:the client secret").decode()
         login, since = (json.loads(request.content)[k] for k in ("username", "since"))
         if self.people is not None and login not in self.people or since > self.now + 1:
             return httpx.Response(403)
@@ -82,7 +82,7 @@ def service(env, monkeypatch):
     monkeypatch.setattr(settings(), "signin_url", "http://authelia:9091/authelia")
     monkeypatch.setattr(settings(), "dev_auth_bypass", False)
     monkeypatch.setattr(settings(), "oidc_issuer", HUB + "/authelia")
-    monkeypatch.setattr(settings(), "oidc_client_id", "artisanhub")
+    monkeypatch.setattr(settings(), "oidc_client_id", "the-hub")
     monkeypatch.setattr(settings(), "oidc_client_secret", "the client secret")
     monkeypatch.setattr(settings(), "public_url", HUB)
     monkeypatch.setattr(signin, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(svc)))
