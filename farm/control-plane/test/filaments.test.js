@@ -327,7 +327,7 @@ test('the collections answer from their own lists and nothing else', async () =>
     asked.push(url);
     if (url.endsWith('index.json')) return { ok: true, json: async () => index };
     if (url.includes('openprinttag')) return { ok: true, json: async () => ({ tree: [{ path: 'maker/maker-tough-pla-black.yaml' }, { path: 'maker' }] }) };
-    if (url.includes('api.github.com')) return { ok: false, status: 403 };
+    if (new URL(url).hostname === 'api.github.com') return { ok: false, status: 403 };
     return { ok: true, text: async () => '{}' };
   } });
   const hits = await lib.search('tough pla');

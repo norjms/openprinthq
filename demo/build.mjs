@@ -68,11 +68,13 @@ for (const f of ['relay.mjs', 'find.mjs', 'worker.mjs']) cpSync(join(here, 'rela
 // Look through everything that would be public.
 const ALLOW = JSON.parse(readFileSync(join(here, 'tools/private-allow.json')));
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+// pdf.js is somebody else's published library, and its packed character tables look like addresses.
+const LIBRARY = /\/pdf\.worker\.min\.[\w-]+\.mjs$/;
 const problems = [], all = walk(dist);
 for (const p of all) {
   const name = relative(dist, p);
   if (/\.map$/.test(name) || /(^|\/)\.env/.test(name)) problems.push(`${name}: must not be published`);
-  if (['.js', '.mjs', '.css', '.html', '.json', '.txt', '.svg', '.csv', '.md', ''].includes(extname(p))) for (const x of findPrivate(readFileSync(p, 'utf8'), ALLOW)) problems.push(`${name}: ${x}`);
+  if (['.js', '.mjs', '.css', '.html', '.json', '.txt', '.svg', '.csv', '.md', ''].includes(extname(p)) && !LIBRARY.test(name)) for (const x of findPrivate(readFileSync(p, 'utf8'), ALLOW)) problems.push(`${name}: ${x}`);
   if (statSync(p).size > 25e6) problems.push(`${name}: larger than Cloudflare takes in one file (25 MB)`);
   if (/\.jpe?g$/.test(name) && /Exif|http:\/\/ns\.adobe\.com/.test(readFileSync(p).subarray(0, 4000).toString('latin1'))) problems.push(`${name}: the picture has metadata`);
 }
