@@ -261,6 +261,14 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.deepEqual(seen, []);
   });
 
+  test("the filaments take a key too: the hub reads them for the desktop app", async () => {
+    // There is no slicing service here, so a list that got past the door ends in an error of its own.
+    for (const who of [hubKey, keys[SENDER], RUNNER]) assert.ok(![401, 403, 404].includes((await ask(who, 'GET', '/api/filaments/orca')).status));
+    assert.equal((await ask('ophqk_wrong', 'GET', '/api/filaments/orca')).status, 401);
+    assert.equal((await ask(hubKey, 'DELETE', '/api/filaments/9')).status, 404);
+    assert.equal((await ask(keys[SENDER], 'DELETE', '/api/filaments/9')).status, 403);
+  });
+
   test('no printers, no work: until an owner picks one, and then only that one', async () => {
     const mine = (printers) => push(GIVEN, { ...PEOPLE, [RUNNER]: printers });
     await mine([]);
