@@ -106,6 +106,32 @@ def test_maintenance_plans_alarms_and_parts(env, monkeypatch):
     assert c.post(f"/api/maintenance/tasks/{t['id']}/done", json={}).status_code == 400
 
 
+def test_a_plan_that_is_off_is_never_due(env):
+    """Its hours run on, but no task opens for it, so a due mark would be one nobody can clear."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.db import session_scope
+    from app.services import maintenance
+    from app.models import FarmJob, MaintPlan
+    c = TestClient(app)
+    old = (datetime.now(timezone.utc) - timedelta(days=1)).replace(tzinfo=None).isoformat()
+    for title in ("On", "Off"):
+        assert c.post("/api/maintenance/plans", json={"printer": "MK3S", "title": title, "every_hours": 10,
+                                                      "last_done_at": old}).status_code == 200
+    now = datetime.now(timezone.utc)
+    with session_scope() as db:
+        db.query(MaintPlan).filter_by(title="Off").one().active = False
+        db.add(FarmJob(external_id="off1", name="long", status="completed", printer_name="MK3S",
+                       started_at=now - timedelta(hours=12), completed_at=now - timedelta(hours=1)))
+        db.flush()
+        assert len(maintenance.check_plans(db)["opened"]) == 1
+    plans = {p["title"]: p for p in c.get("/api/maintenance").json()["plans"]}
+    assert plans["On"]["due"] is True and plans["Off"]["due"] is False and plans["Off"]["hours_since"] >= 10
+    assert [p["title"] for p in c.get("/api/mobile/v1/maintenance").json()["plans"] if p["printer"] == "MK3S"] == ["On"]
+    due = [p for p in c.get("/api/maintenance").json()["plans"] if p["due"]]
+    assert c.get("/api/mobile/v1/tiles").json()["maintenance"]["due"] == len(due)
+
+
 def test_maintenance_linked_with_the_farm(env, monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app

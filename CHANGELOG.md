@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Maintenance: a plan that is off is no longer marked due, in the hub, the phone app and the Watchtower feed. Nothing opens a
+  task for such a plan, so its due mark could not be cleared. The phone app lists only the plans that are on.
 - Desktop app: the hub's side of OpenPrintHQ for the desktop, a slicer of its own that sends its plates to the hub's queue
   (`docs/desktop-app.md`). Devices > Desktop app makes setup codes and lists the connected computers. Whoever connects one
   signs in as themselves in their own browser, and the app opens and saves projects on the hub with their versions.
