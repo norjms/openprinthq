@@ -191,7 +191,8 @@ def test_the_window_only_goes_on_to_the_hubs_own_pages(service, james):  # noqa:
         assert window.go(app, page).headers["location"] == "/", page
 
 
-def test_a_new_password_ends_it_until_connected_again(service, james):  # noqa: F811
+def test_a_new_password_leaves_the_computer_connected(service, james):  # noqa: F811
+    """As a phone: the key stands for the person. Every sign-in from before ends, and the next address opens a new one."""
     from app.db import session_scope
     from app.services import signin
     from app.tenant import bind_session
@@ -200,15 +201,30 @@ def test_a_new_password_ends_it_until_connected_again(service, james):  # noqa: 
     with session_scope() as db:
         bind_session(db, None, True)
         signin.sign_out_everywhere(db, james.login)
-    assert app.post(f"{D}/web").status_code == 409 and app.get(D).json()["pages"] is False
+    service.now += 2
+    assert app.get(D).json()["pages"] is True
+    assert window.go(app).headers["location"] == "/devices" and window.get("/api/me").status_code == 200
+    r = window.post(f"{D}/codes", json={"hours": 1})
+    assert r.status_code == 403 and r.headers["Sign-In-Again"] == "1", "nobody typed the new password here"
 
 
-def test_a_sign_in_service_from_before_this(service, james):  # noqa: F811
-    service.computers = False
-    app = _connect(james)
-    assert app.get(D).json()["pages"] is False
-    r = app.post(f"{D}/web")
-    assert r.status_code == 409 and "once more" in r.json()["detail"]
+def test_somebody_the_sign_in_service_no_longer_knows(service, james):  # noqa: F811
+    app, window = _connect(james), _window()
+    service.people = set()
+    assert window.go(app).headers["location"].startswith("/auth/login") and window.get("/api/me").status_code == 401
+
+
+def test_a_computer_connected_before_its_key_opened_the_pages(service, james):  # noqa: F811
+    """What is kept of a computer is its key and whose it is, from the first version on: nothing to connect again."""
+    from app.db import session_scope
+    from app.models import DesktopComputer
+    from app.tenant import bind_session
+    app, window = _connect(james), _window()
+    with session_scope() as db:
+        bind_session(db, None, True)
+        for c in db.query(DesktopComputer):
+            c.session_enc = c.ticket_hash = c.ticket_until = None
+    assert window.go(app).headers["location"] == "/devices" and window.get("/api/me").status_code == 200
 
 
 def test_a_phones_key_opens_no_pages(service, james):  # noqa: F811

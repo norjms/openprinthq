@@ -142,38 +142,23 @@ def _sync() -> httpx.Client:
     return httpx.Client(timeout=httpx.Timeout(5, connect=2), follow_redirects=False)
 
 
-def _post(path: str, cookie: str | None = None, body: dict | None = None) -> httpx.Response:
-    headers = _headers(cookie or "")
-    if not cookie:
-        del headers["Cookie"]
-    with _sync() as c:
-        return c.post(settings().signin_url.rstrip("/") + path, json=body or {}, headers=headers)
-
-
-def computer_grant(cookie: str | None) -> str | None:
-    """What signs a computer in later, from the session of the person who allows it and has just typed their password.
-    None when the sign-in service can't: one from before this, or it does not answer."""
-    if not cookie or not one_sign_in():
-        return None
+def computer_session(login: str, since: int) -> tuple[str, str] | None:
+    """A new session for the person a connected computer's key stands for: (the cookie's value, the Set-Cookie line). The
+    hub asks as itself, with the client secret it signs people in with. since: when the session counts as signed in from.
+    None when the sign-in service does not let that person in."""
+    s = settings()
+    headers = _headers("")
+    del headers["Cookie"]
     try:
-        r = _post("/api/openprinthq/computer", cookie)
-        if r.status_code == 200:
-            return (r.json().get("data") or {}).get("grant") or None
-        log.warning("a grant for a computer answered %s", r.status_code)
-    except (httpx.HTTPError, ValueError) as e:
-        log.warning("a grant for a computer: %s", type(e).__name__)
-    return None
-
-
-def computer_session(grant: str) -> tuple[str, str] | None:
-    """A new session from a grant: (the cookie's value, the Set-Cookie line). None when the grant opens nothing any more."""
-    try:
-        r = _post("/api/openprinthq/computer/session", body={"grant": grant})
+        with _sync() as c:
+            r = c.post(s.signin_url.rstrip("/") + "/api/openprinthq/computer/session", json={"username": login, "since": since},
+                       headers=headers, auth=(s.oidc_client_id, s.oidc_client_secret))
     except httpx.HTTPError as e:
         raise Unavailable from e
-    if r.status_code == 403:
+    if r.status_code in (403, 404):
+        log.warning("a computer's session for %s answered %s", login, r.status_code)
         return None
-    name = settings().signin_cookie + "="
+    name = s.signin_cookie + "="
     line = next((c for c in r.headers.get_list("set-cookie") if c.startswith(name)), None)
     if r.status_code != 200 or not line:
         log.warning("a computer's session answered %s", r.status_code)
@@ -187,7 +172,8 @@ def end_computer_session(cookie: str | None) -> None:
         return
     forget(cookie)
     try:
-        _post("/api/logout", cookie)
+        with _sync() as c:
+            c.post(settings().signin_url.rstrip("/") + "/api/logout", json={}, headers=_headers(cookie))
     except httpx.HTTPError as e:
         log.warning("ending a computer's session: %s", type(e).__name__)
 
@@ -376,7 +362,8 @@ async def typed_lately(request: Request) -> bool:
         raise HTTPException(503, WAIT) from None
     if live is None:
         raise HTTPException(401, "sign in required")
-    return live.since >= time.time() - FRESH_MINUTES * 60
+    # A connected computer's window: its key opened it, and nobody typed a password there until the session is a later one.
+    return live.since > int(request.session.get("computer") or 0) and live.since >= time.time() - FRESH_MINUTES * 60
 
 
 def as_json(live: Live | None) -> str:

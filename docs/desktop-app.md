@@ -19,19 +19,17 @@ Devices lists the computers, with Disconnect. Signing out in the app does the sa
 
 ### The hub's pages in the app
 
-The app's Hub tab shows the hub itself, and connecting the computer covers that too: nobody signs in there again, and
-nothing runs out. When somebody presses **Allow**, having just typed their password, the hub asks the sign-in service for a
-grant for that computer and keeps it, locked with `HUB_CONNECTION_KEY`. The app never sees it. When its window needs a
-sign-in, the app asks for a one-time address with its key (`POST /web`) and opens it in the window. The hub trades the grant
-for a session there, ends the one that computer had before, and goes on to the page.
+The app's Hub tab shows the hub itself, and connecting the computer covers that too. The key made then stands for the person
+who allowed it, and it is all the app ever needs: nobody signs in there again, nothing runs out, and updates of the app or
+the hub change nothing. When its window needs a sign-in, the app asks for a one-time address with its key (`POST /web`) and
+opens it in the window. The hub asks the sign-in service for a session for that person, as itself, ends the one that computer
+had before, and goes on to the page.
 
-- **A lost computer:** Disconnect under Devices ends its key, its grant and its open session at once.
-- A new password ends the pages in the app, as it ends every sign-in. The app then asks to connect once more; its key goes
-  on, like a phone's.
+- **A lost computer:** Disconnect under Devices ends its key and its open session at once.
+- A new password leaves connected computers connected, as it leaves phones. Every window opened before it ends, and the app
+  opens the next one by itself.
 - Somebody who leaves the team, or is removed, is not signed in any more.
-- Steps that ask for the password again (`docs/sign-in.md`) ask for it in the app too. The computer's session counts from
-  when the password was typed to connect it.
-- A computer connected before the hub could do this has to be connected once more (409).
+- Steps that ask for the password again (`docs/sign-in.md`) ask for it in the app too, however short ago it was connected.
 
 ## Calls
 
@@ -45,7 +43,7 @@ Everything else the app uses (printers, what they have loaded, the library) is t
 | `POST /signin/poll` | `{request, verifier}` gives `{state: "pending"}`, or once `{state: "ready", key, person, team, expires_at}`. |
 | `GET`, `POST /signin/{request}` | For the `/connect` page: what asks, and the answer `{allow}`. Only for someone signed in in a browser. |
 | `POST /signout` | The key that calls stops working, and the hub's pages in that app close. |
-| `POST /web` | `{path}`: opens the hub's pages in the app's own window, signed in. Works once, within a minute; add `&next=` and a page. 409 when the computer has to be connected again first. |
+| `POST /web` | `{path}`: opens the hub's pages in the app's own window, signed in. Works once, within a minute; add `&next=` and a page. 409 for a key that is not a computer's. |
 | `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | Setup codes, for those who may make keys. |
 | `GET /computers`, `DELETE /computers/{id}` | Everyone's for those who may make keys, else one's own. |
 | `GET` (no path) | The hub, the person, whether they may save and queue, and whether this computer may show the hub's pages (`pages`). |

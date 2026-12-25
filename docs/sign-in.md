@@ -52,9 +52,9 @@ because the hub also serves things that need no sign-in: phones with their keys,
   and asks about the path `/auth/session`. Authelia needs one rule for that path: anyone signed in.
 - The hub's own cookie, `ahub`, only remembers which person that is. Alone it opens nothing, and it stops counting
   when Authelia names someone else.
-- A connected computer's window gets its session from a grant that the hub keeps (`POST /api/openprinthq/computer` and
-  `/computer/session` of OpenPrintHQ's build of Authelia). Both answer only the hub, over the installation's own network:
-  what comes through the proxy is refused.
+- A connected computer's window gets its session because of its key: the hub asks for one for the person the key stands for
+  (`POST /api/openprinthq/computer/session` of OpenPrintHQ's build of Authelia), with the client secret it signs people in
+  with, over the installation's own network. What comes through the proxy is refused.
 - An answer is used for 3 seconds. When Authelia does not answer, the hub says so (503) and lets nobody in, and nobody
   is signed out by it.
 - OpenPrintHQ's build of Authelia (`norjms/openprinthq-auth-portal`) keeps both limits wherever a session is used, says
