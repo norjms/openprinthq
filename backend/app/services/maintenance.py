@@ -226,11 +226,14 @@ def task_dict(t: MaintTask) -> dict:
 
 
 def plan_dict(db: Session, p: MaintPlan) -> dict:
+    """A plan that is off is never due: nothing opens a task for it, so there would be nothing to mark done."""
+    status = plan_status(db, p)
+    status["due"] = status["due"] and bool(p.active)
     return {"id": p.id, "printer": p.printer_name, "title": p.title, "every_hours": p.every_hours,
             "every_days": p.every_days, "parts": p.parts or [], "notes": p.notes, "active": p.active,
             "last_done_at": p.last_done_at.isoformat() if p.last_done_at and _aware(p.last_done_at) > EPOCH else None,
             "linked": bool(p.farm_schedule_id), "farm_status": p.farm_status, "category": p.category,
-            **plan_status(db, p)}
+            **status}
 
 
 def overview(db: Session) -> dict:

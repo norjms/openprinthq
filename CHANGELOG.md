@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Maintenance: a plan that is off is no longer marked due, in the hub, the phone app and the Watchtower feed. Nothing opens a
+  task for such a plan, so its due mark could not be cleared. The phone app lists only the plans that are on.
 - Security: PostgreSQL, the store's MariaDB, Spoolman and LLDAP now come from images of our own (`outside/`): their makers' images at the
   same versions, with the system's updates and a start helper compiled with the current Go. Their makers had not built theirs again
   since the critical flaws in those were fixed.
