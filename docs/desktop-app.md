@@ -1,0 +1,45 @@
+# The desktop app
+
+OpenPrintHQ for the desktop is a slicer of its own, made from OrcaSlicer (AGPL-3.0), that works with one hub. It slices on
+the person's computer and sends the plates to the hub's queue. It never talks to a printer itself. Its source is in its
+own repository; this page is the hub's side of it (`backend/app/routers/desktop.py`).
+
+## Connecting a computer
+
+1. The app needs the hub's address. Somebody types it, or uses a **setup code** from Devices > Desktop app. The code
+   holds the address and a one-time secret in one word. It signs nobody in, works for one computer and for 1 hour, 1 day
+   or 7 days, and is shown once.
+2. The app opens `/connect` in the person's own browser. They sign in to the hub as they always do and see which computer
+   asks, as whom it will be signed in and what it will be able to do. **Allow** needs a password typed in the last 10 minutes,
+   like adding a phone.
+3. The app collects its key once. The key works for a year, only in that installation of the app, and never for more than
+   the person may do. Signing in again on the same installation replaces it.
+
+Devices lists the computers, with Disconnect. Signing out in the app does the same.
+
+## Calls
+
+Under `/api/mobile/v1/desktop`, with the key as `Authorization: Bearer` and the installation's id as `X-Hub-Instance`.
+Everything else the app uses (printers, what they have loaded, the library) is the phone's API (`docs/mobile-api.md`).
+
+| Call | What it does |
+|---|---|
+| `GET /hello` | No sign-in: `{hub, api}`. A hub from before the desktop app answers 404. |
+| `POST /signin/start` | No sign-in: `{computer, system, version, challenge, code?}` gives `{request, page, expires_in, interval}`. `challenge` is the SHA-256 (hex) of a secret the app keeps; `code` is a setup code's secret. |
+| `POST /signin/poll` | `{request, verifier}` gives `{state: "pending"}`, or once `{state: "ready", key, person, team, expires_at}`. |
+| `GET`, `POST /signin/{request}` | For the `/connect` page: what asks, and the answer `{allow}`. Only for someone signed in in a browser. |
+| `POST /signout` | The key that calls stops working. |
+| `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | Setup codes, for those who may make keys. |
+| `GET /computers`, `DELETE /computers/{id}` | Everyone's for those who may make keys, else one's own. |
+| `GET` (no path) | The hub, the person, and whether they may save and queue. |
+| `GET /projects`, `GET /projects/{id}` | Projects, and one project's versions with their files (`project`, `plate` or `model`). |
+| `GET /files/{id}/download` | A project or model file. |
+| `POST /files` | Save a file: into a new version of `project_id`, into the version this sitting made (`into_version_id`), into a new project (`project_name`), or in the library. With `base_version_id` older than the newest, both are kept and `conflict` names the other. |
+| `POST /jobs` | Queue a sliced file: `{file_id, plate?, printer_id?, project_id?, copies, hold, now}`. With no printer it goes to the first free one of its model. A file sliced for another model is refused. |
+
+## The setup code
+
+`OPHQ1`, then Crockford base 32 (no I, L, O or U) of: a byte of flags (1: a port follows, 2: a certificate fingerprint
+follows, 4: http instead of https), the 10-byte secret, the port (2 bytes, big endian), the first 16 bytes of the
+certificate's SHA-256, the host name, and CRC-16/CCITT-FALSE of all that (big endian). The app reads it from a whole email too.
+The hub keeps only the secret's hash.

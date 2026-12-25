@@ -13,7 +13,7 @@
 
   let { children } = $props();
   const me = $derived(session.me);
-  const bare = $derived(page.url.pathname.startsWith('/invite/') || page.url.pathname === '/setup');
+  const bare = $derived(page.url.pathname.startsWith('/invite/') || page.url.pathname === '/setup' || page.url.pathname === '/connect');
   // A desktop app in a window of its own (/open/<app>?window=1): the app and nothing around it.
   const alone = $derived(page.url.pathname.startsWith('/open/') && page.url.searchParams.get('window') === '1');
   let stats = $state(null);

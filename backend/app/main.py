@@ -12,7 +12,7 @@ from .config import settings
 from .db import init_db
 from . import auth
 from .services import installation, signin
-from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, apps, brand, shares, filament_mapping, updates, loose_files, mobile_library, mobile_farm
+from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, apps, brand, shares, filament_mapping, updates, loose_files, mobile_library, mobile_farm, desktop
 from .routers import push as push_router
 from .routers import alerts as alerts_router
 
@@ -51,6 +51,7 @@ app.include_router(mobile.router)
 app.include_router(mobile_control.router)
 app.include_router(mobile_library.router)
 app.include_router(mobile_farm.router)
+app.include_router(desktop.router)       # the desktop app (docs/desktop-app.md)
 app.include_router(clipper.router)        # browser add-on: add a model by URL, send files
 app.include_router(nav.router)            # the sidebar as data, shared with the farm
 app.include_router(crafts.router)         # crafts the installation shows tools for (docs/crafts.md)

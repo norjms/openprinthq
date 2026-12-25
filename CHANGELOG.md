@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Desktop app: the hub's side of OpenPrintHQ for the desktop, a slicer of its own that sends its plates to the hub's queue
+  (`docs/desktop-app.md`). Devices > Desktop app makes setup codes and lists the connected computers. Whoever connects one
+  signs in as themselves in their own browser, and the app opens and saves projects on the hub with their versions.
+- Farm: a Bambu P1P, P1S or P2S that gives its model as a code (C11, C12, N7) is shown as what it is, and sliced with its own
+  profile. The first two were taken for an X1C and an X1.
 - Security: PostgreSQL, the store's MariaDB, Spoolman and LLDAP now come from images of our own (`outside/`): their makers' images at the
   same versions, with the system's updates and a start helper compiled with the current Go. Their makers had not built theirs again
   since the critical flaws in those were fixed.

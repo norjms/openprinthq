@@ -44,6 +44,9 @@ test('farm printers become OrcaSlicer printers where OrcaSlicer has one', () => 
   // Bambu model codes, as the printers report them (H3C is N10), and the Snapmaker U1.
   assert.equal(orcaPrinterPreset({ name: 'H3C', model: 'N10', connection_type: 'bambu' }), 'Bambu Lab H3C 0.4 nozzle');
   assert.equal(orcaPrinterPreset({ name: 'left', model: 'O1D', connection_type: 'bambu' }), 'Bambu Lab H2D 0.4 nozzle');
+  for (const [code, model] of [['C11', 'P1P'], ['C12', 'P1S'], ['BL-P001', 'X1 Carbon'], ['N7', 'P2S'], ['N6', 'X2D'], ['N9', 'A2L']]) {
+    assert.equal(orcaPrinterPreset({ name: 'left', model: code, connection_type: 'bambu' }), `Bambu Lab ${model} 0.4 nozzle`);
+  }
   assert.equal(orcaPrinterPreset({ name: 'P3C', model: 'N11', connection_type: 'bambu' }), null);
   assert.equal(orcaPrinterPreset({ name: 'u1.lan', model: 'Snapmaker U1', connection_type: 'klipper' }), 'Snapmaker U1 (0.4 nozzle)');
   assert.equal(orcaPrinterPreset({ name: 'Ender', model: 'Ender 3', connection_type: 'octoprint' }), null);

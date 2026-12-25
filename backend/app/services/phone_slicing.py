@@ -20,9 +20,9 @@ PRESET_SUFFIX = " - OpenPrintHQ Farm"       # the person's own OrcaSlicer printe
 BAMBU = {"H2D": "Bambu Lab H2D", "H2D PRO": "Bambu Lab H2D Pro", "H2C": "Bambu Lab H2C", "H2S": "Bambu Lab H2S",
          "X1C": "Bambu Lab X1 Carbon", "X1 CARBON": "Bambu Lab X1 Carbon", "X1E": "Bambu Lab X1E", "X1": "Bambu Lab X1",
          "P1S": "Bambu Lab P1S", "P1P": "Bambu Lab P1P", "P2S": "Bambu Lab P2S", "A1": "Bambu Lab A1",
-         "A1 MINI": "Bambu Lab A1 mini", "H3C": "Bambu Lab H3C"}
-BAMBU_CODES = {"O1D": "H2D", "O1E": "H2D PRO", "O2D": "H2D PRO", "O1C": "H2C", "O1C2": "H2C", "O1S": "H2S", "C11": "X1C",
-               "C12": "X1", "C13": "X1E", "N10": "H3C", "A11": "A1", "A12": "A1 MINI", "N1": "A1 MINI", "N2S": "A1",
+         "A1 MINI": "Bambu Lab A1 mini", "H3C": "Bambu Lab H3C", "X2D": "Bambu Lab X2D", "A2L": "Bambu Lab A2L"}
+BAMBU_CODES = {"O1D": "H2D", "O1E": "H2D PRO", "O2D": "H2D PRO", "O1C": "H2C", "O1C2": "H2C", "O1S": "H2S", "C11": "P1P",
+               "C12": "P1S", "C13": "X1E", "BL-P001": "X1C", "BL-P002": "X1", "N6": "X2D", "N7": "P2S", "N9": "A2L", "N10": "H3C", "A11": "A1", "A12": "A1 MINI", "N1": "A1 MINI", "N2S": "A1",
                "A04": "A1 MINI"}
 OTHERS = ((r"\bMK4S\b", "Prusa MK4S 0.4 nozzle"), (r"\bMK4\b", "Prusa MK4 0.4 nozzle"),
           (r"\bMK3\.5\b", "Prusa MK3.5 0.4 nozzle"), (r"\bMK3S\+?(?![\w.])", "Prusa MK3S 0.4 nozzle"),
