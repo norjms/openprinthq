@@ -6,7 +6,7 @@
 // that came since. Reading needs a person of the farm, changing needs control (rights.js).
 import { FIELDS, GROUPS, TYPES, FIELD } from './filament-fields.js';
 import {
-  VENDOR, checkFilament, fullName, filamentId, basesOf, defaultBase, fits, presetParts, orcaProfiles, orcaVendor, cloudPreset, knownId, syncOne
+  VENDOR, checkFilament, fullName, filamentId, basesOf, defaultBase, fits, presetParts, orcaProfiles, orcaVendor, cloudPreset, knownId, syncOne, withIncludes, isHighFlow
 } from './filaments.js';
 import { createHash } from 'node:crypto';
 
@@ -92,9 +92,11 @@ export function registerFilamentRoutes(app, deps) {
     }
     return bundledNow;
   }
-  function resolve(name) {
+  // `plain`: one of the templates the profiles include, which includes nothing itself.
+  function resolve(name, plain = false) {
     if (!resolved.has(name)) {
-      const p = slicer('/profiles/resolve', { category: 'filament', profile: { name: 'OpenPrintHQ', inherits: name, from: 'User' } }).then((d) => d.profile || d.resolved || d);
+      const asked = slicer('/profiles/resolve', { category: 'filament', profile: { name: 'OpenPrintHQ', inherits: name, from: 'User' } }).then((d) => d.profile || d.resolved || d);
+      const p = plain ? asked : asked.then((d) => withIncludes(d, (n) => resolve(n, true)));
       p.catch(() => resolved.delete(name));
       resolved.set(name, p);
     }
@@ -106,9 +108,9 @@ export function registerFilamentRoutes(app, deps) {
     const b = await bundled();
     const types = printerTypes(await printersOf(userId), presetOf, b);
     for (const t of types) {
-      const g = fits(b, 'Generic PLA', t.model)[0];
-      const p = g && (await resolve(g.profile).catch(() => null));
-      t.high_flow = Array.isArray(p?.filament_max_volumetric_speed) && p.filament_max_volumetric_speed.length > 1;
+      const all = fits(b, 'Generic PLA', t.model);
+      const p = all.length ? await resolve(all[0].profile).catch(() => null) : null;
+      t.high_flow = all.some(isHighFlow) || (Array.isArray(p?.filament_max_volumetric_speed) && p.filament_max_volumetric_speed.length > 1);
     }
     return types;
   }
@@ -206,12 +208,13 @@ export function registerFilamentRoutes(app, deps) {
     const b = await bundled(), type = String(req.query?.type || ''), base = String(req.query?.base || '') || defaultBase(b, TYPES.includes(type) ? type : 'PLA');
     const models = {};
     for (const t of await typesOf(user.id)) {
-      const g = fits(b, base, t.model)[0];
-      const p = await resolve(g?.profile || `${base} @System`).catch(() => null);
+      const sets = fits(b, base, t.model), fast = sets.find(isHighFlow);
+      const p = await resolve(sets[0]?.profile || `${base} @System`).catch(() => null);
       if (!p) continue;
+      const q = fast && (await resolve(fast.profile).catch(() => null));
       const settings = { hf: {} };
       for (const [k, f] of FIELD) {
-        const v = [p[k] ?? (k === 'chamber_temperature' ? p.chamber_temperatures : undefined)].flat();
+        const v = q ? [[p[k]].flat()[0], [q[k]].flat()[0]] : [p[k] ?? (k === 'chamber_temperature' ? p.chamber_temperatures : undefined)].flat();
         const show = (x) => (x === undefined || x === null || x === 'nil' ? undefined : f.kind === 'code' ? String(x) : String(x).replace(/%$/, ''));
         if (k === 'pressure_advance' && String([p.enable_pressure_advance].flat()[0]) !== '1') continue;
         if (show(v[0]) !== undefined) settings[k] = show(v[0]);

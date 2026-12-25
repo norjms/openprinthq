@@ -115,6 +115,24 @@ export function fits(bundled, base, model) {
   return [...groups.values()].sort((a, b) => at(a) - at(b) || size(a.nozzles[0]) - size(b.nozzles[0]));
 }
 
+/**
+ * A profile with the templates it includes. Bambu Lab's profiles take what they have per kind of nozzle ("Direct Drive
+ * Standard", "Direct Drive High Flow", ...) from a template they name in `include`, which the slicing service leaves out
+ * when it follows a profile's parents. In OrcaSlicer a template stands above the parents and below the profile itself. A
+ * template's lists have a value per kind of nozzle, so one that is shorter in the profile came from a parent.
+ */
+export async function withIncludes(profile, get) {
+  const out = { ...profile };
+  for (const name of [profile.include ?? []].flat()) {
+    for (const [k, v] of Object.entries((await get(name)) || {})) {
+      if (HEAD.has(k)) continue;
+      if (out[k] === undefined || (Array.isArray(v) && v.length > [out[k]].flat().length)) out[k] = v;
+    }
+  }
+  delete out.include;
+  return out;
+}
+
 // ---------- a filament's settings on top of a profile ----------
 
 // Keys that say what a profile is, not how to print.
@@ -133,9 +151,14 @@ export function settingsFor(f, model) {
   return { all: out, hf: { ...hf, ...(own.hf || {}) } };
 }
 
+/** Is this one of fits() for high-flow nozzles only? */
+export const isHighFlow = (g) => g.nozzles.every((n) => n.startsWith('HF'));
+
 /** A complete set of print settings: the profile's, with the filament's in place of its own. */
-export function settle(f, model, profile) {
+export function settle(f, model, profile, highFlow = false) {
   const { all, hf } = settingsFor(f, model);
+  // A profile for high-flow nozzles alone, as Prusa has them: their values are its only ones.
+  if (highFlow) Object.assign(all, hf);
   const out = {};
   for (const [k, v] of Object.entries(profile)) if (!HEAD.has(k)) out[k] = Array.isArray(v) ? v.map(String) : String(v);
   const long = (k) => (Array.isArray(out[k]) && out[k].length ? out[k].length : 1);
@@ -150,6 +173,7 @@ export function settle(f, model, profile) {
   const high = (i) => (kinds.length ? /high flow/i.test(kinds[i % kinds.length]) : i % 2 === 1);
   for (const [k, v] of Object.entries(hf)) if (long(k) > 1) out[k] = out[k].map((x, i) => (high(i) ? v : x));
   if (all.pressure_advance !== undefined) out.enable_pressure_advance = ['1'];
+  if (Number(all.chamber_temperature) > 0) out.activate_chamber_temp_control = ['1'];
   // The range has to hold the temperatures it is about.
   const temps = ['nozzle_temperature', 'nozzle_temperature_initial_layer'].flatMap((k) => out[k] || []).map(Number).filter((v) => v > 0);
   if (temps.length) {
@@ -175,7 +199,7 @@ export async function orcaProfiles(f, models, bundled, resolve) {
   for (const model of models) {
     for (const g of fits(bundled, base, model)) {
       const name = `${title} @${model}${suffix(g)}`;
-      const settled = settle(f, model, await resolve(g.profile));
+      const settled = settle(f, model, await resolve(g.profile), isHighFlow(g));
       // OrcaSlicer's own name for the chamber's temperature.
       if (settled.chamber_temperatures && !settled.chamber_temperature) settled.chamber_temperature = settled.chamber_temperatures;
       delete settled.chamber_temperatures;

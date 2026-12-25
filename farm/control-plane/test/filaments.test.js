@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { FIELD, FIELDS, GROUPS, checkValue, checkSettings } from '../src/filament-fields.js';
 import {
-  fullName, filamentId, checkFilament, presetParts, basesOf, defaultBase, fits, settle, orcaProfiles, orcaVendor, cloudPreset, written, syncOne, cloudWhy, knownId
+  fullName, filamentId, checkFilament, presetParts, basesOf, defaultBase, fits, settle, orcaProfiles, orcaVendor, cloudPreset, written, syncOne, cloudWhy, knownId, withIncludes
 } from '../src/filaments.js';
 import { printerTypes, registerFilamentRoutes } from '../src/filament-routes.js';
 import { filamentLibrary, polymakerEntries, filesFor } from '../src/filament-library.js';
@@ -88,6 +88,17 @@ test('the filament\'s values replace the profile\'s, nozzle by nozzle', () => {
   assert.equal(s.filament_id, undefined);
   const wide = settle(pla({ settings: { nozzle_temperature: '260' } }), 'x', PROFILES['Generic PLA @BBL H2C']);
   assert.deepEqual(wide.nozzle_temperature_range_high, ['260']);
+});
+
+test('a profile takes its nozzles\' values from the template it includes, and keeps its own', async () => {
+  const p = await withIncludes({ include: ['dual'], filament_flow_ratio: ['0.99', '0.98'], filament_z_hop: ['nil'], filament_extruder_variant: ['Direct Drive Standard'], name: 'x' },
+    async () => ({ name: 'dual', filament_flow_ratio: ['0.95', '0.95'], filament_z_hop: ['0.4', '0.4'], filament_extruder_variant: ['Direct Drive Standard', 'Direct Drive High Flow'], min_temperature_when_ec: ['1'] }));
+  assert.deepEqual(p, { name: 'x', filament_flow_ratio: ['0.99', '0.98'], filament_z_hop: ['0.4', '0.4'], filament_extruder_variant: ['Direct Drive Standard', 'Direct Drive High Flow'], min_temperature_when_ec: ['1'] });
+});
+
+test('a profile for high-flow nozzles alone gets their values', () => {
+  const s = settle(pla(), 'Prusa MK4S', { filament_max_volumetric_speed: ['11.5'] }, true);
+  assert.deepEqual(s.filament_max_volumetric_speed, ['30']);
 });
 
 test('OrcaSlicer gets a vendor of complete system profiles', async () => {
