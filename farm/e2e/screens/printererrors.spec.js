@@ -33,3 +33,16 @@ test('without the hub the engine is asked', async ({ page }) => {
   await page.goto(at('/app/printers/3', false));
   await expect(page.getByTestId('printer-error')).toContainText('The printer reports an error');
 });
+
+test('clearing takes the alerts off the list though the printer still reports them', async ({ page }) => {
+  // The printer keeps reporting the warning (the fixture never changes); only the dismissal takes it off the list.
+  const sent = [];
+  let gone = false;
+  await page.route('**/engine/api/v1/printers/1/hms/clear', (r) => { sent.push('clear'); return r.fulfill({ json: { success: true } }); });
+  await page.route('**/engine/api/v1/alarms/12/dismiss', (r) => { sent.push('dismiss'); gone = true; return r.fulfill({ json: { dismissed: 1 } }); });
+  await page.route('**/api/farm/alarms?state=active', (r) => (gone ? r.fulfill({ json: { alarms: [] } }) : r.continue()));
+  await page.goto(at('/app/printers/1'));
+  await page.getByTestId('printer-error').getByRole('button', { name: 'Clear alerts' }).click();
+  await expect(page.getByTestId('printer-error')).toHaveCount(0);
+  expect(sent).toEqual(['clear', 'dismiss']);
+});
