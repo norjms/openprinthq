@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fromAlarm, errorOf, ordered, printerAlarms, readable } from '../src/lib/printerErrors.js';
+import { clearAlarms, fromAlarm, errorOf, ordered, printerAlarms, readable } from '../src/lib/printerErrors.js';
 
 test('the hub\'s words are shown, with the code small and only when there is one', () => {
   const a = fromAlarm({ id: 1, printer_id: 5, source: 'bambu', severity: 'serious', title: 'AMS C slot 1 feed resistance is too high', detail: null,
@@ -49,4 +49,18 @@ test('no page decodes codes by itself', () => {
   const page = readFileSync(new URL('../src/routes/app/printers/[id]/+page.svelte', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /hms_errors|hmsDescriptions/);
   assert.match(page, /printerAlarms/);
+});
+
+test('clearing takes every shown alert off the list, also when the printer does not take the clear', async () => {
+  for (const answers of [true, false]) {
+    const calls = [];
+    const api = {
+      hmsClear: async (id) => { calls.push('clear ' + id); if (!answers) throw new Error('printer offline'); },
+      alarmDismiss: async (id) => { calls.push('dismiss ' + id); }
+    };
+    await clearAlarms(api, 10, [{ id: 380 }, { id: 381 }, { id: undefined }]);
+    assert.deepEqual(calls, ['clear 10', 'dismiss 380', 'dismiss 381']);
+  }
+  const api = { hmsClear: async () => {}, alarmDismiss: async () => { throw new Error('not allowed'); } };
+  await assert.rejects(clearAlarms(api, 10, [{ id: 1 }]), /not allowed/);   // the page says so
 });

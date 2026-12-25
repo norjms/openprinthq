@@ -494,6 +494,8 @@ export const api = {
   compatiblePresets: (printer) => req('/slicer/compatible?printer=' + encodeURIComponent(printer)),
   // Clear/acknowledge a printer's HMS flags (like dismissing on the printer screen).
   hmsClear: (id) => req('/engine/api/v1/printers/' + id + '/hms/clear', { method: 'POST' }),
+  // Take one alarm off the farm's list while the printer still reports it. It is back only as a new report.
+  alarmDismiss: (alarmId) => req('/engine/api/v1/alarms/' + alarmId + '/dismiss', { method: 'POST' }),
   // Acknowledge the build plate is cleared after a finished/failed/stopped print
   // (resets the printer to "Ready to print"; lets the queue start the next job).
   clearPlate: (id) => req('/engine/api/v1/printers/' + id + '/clear-plate', { method: 'POST' }),

@@ -14,7 +14,7 @@
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { api } from '$lib/api';
-  import { printerAlarms } from '$lib/printerErrors.js';
+  import { clearAlarms, printerAlarms } from '$lib/printerErrors.js';
 
   import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
   import PrinterCameras from '$lib/components/PrinterCameras.svelte';
@@ -215,7 +215,7 @@
   async function clearHms() {
     clearingHms = true;
     try {
-      await api.hmsClear(id);
+      await clearAlarms(api, id, alerts);
       await api.printerAction(id, 'refresh-status').catch(() => {});
       await loadStatus(false);
       await loadAlarms();

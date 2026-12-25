@@ -58,3 +58,11 @@ export async function printerAlarms(basePath = '') {
   for (const k of Object.keys(out)) out[k] = ordered(out[k]);
   return out;
 }
+
+/** Clear a printer's alerts: tell the printer, then take each alert that was shown off the farm's list. A Bambu Lab
+ *  printer accepts the clear and reports a standing warning again within seconds, so the first step alone brought them
+ *  straight back. If the printer does not answer, its alerts still leave the list. */
+export async function clearAlarms(api, printerId, list) {
+  await api.hmsClear(printerId).catch(() => {});
+  await Promise.all((list || []).filter((a) => a.id != null).map((a) => api.alarmDismiss(a.id)));
+}

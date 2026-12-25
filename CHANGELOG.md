@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Farm: Clear alerts on a printer's page takes the alerts off the list even while the printer still reports them. A Bambu Lab
+  printer accepts the clear and then repeats a standing warning, which brought it back within seconds. A cleared alert is
+  shown again only when the printer stops reporting it for more than 5 minutes and then reports it once more.
 - Filament: a Filaments tab keeps each filament with its print settings, once for every printer. A filament added there goes to
   the farm's Bambu Lab account for every kind of Bambu printer on the farm, so it can be picked on the printers' own screens
   after Refresh, and to OpenPrintHQ for the desktop as a system filament. Import reads the profiles, slicer files and data
