@@ -603,8 +603,11 @@ def quote_refuse(qid: int, body: RefuseBody, db: Session = Depends(get_db), p: P
 
 @router.get("/maintenance")
 def maintenance(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """What is to be done, what was done, and the plans that are on. Plans that are off are kept in the hub's own page."""
     from . import farm as fr
-    return fr.maint_overview(db, p)
+    out = fr.maint_overview(db, p)
+    out["plans"] = [x for x in out["plans"] if x.get("active")]
+    return out
 
 
 class DoneBody(BaseModel):
