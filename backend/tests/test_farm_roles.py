@@ -20,6 +20,9 @@ QUEUE = {
     "/api/mobile/v1/quotes/{qid}/approve", "/api/mobile/v1/quotes/{qid}/refuse", "/api/mobile/v1/products/{product_id}/print",
     "/api/mobile/v1/farm/jobs/{job_id}/move", "/api/mobile/v1/farm/jobs/{job_id}/filament", "/api/mobile/v1/farm/jobs/{job_id}/match-level",
     "/api/farm/files", "/api/mobile/v1/library/files", "/api/mobile/v1/library/files/{fid}/queue",
+    "/api/mobile/v1/queue/order", "/api/mobile/v1/queue/{job_id}/next", "/api/mobile/v1/queue/{job_id}/release",
+    "/api/mobile/v1/projects/{pid}/queue", "/api/mobile/v1/projects/{pid}/parts/{item}", "/api/mobile/v1/library/collections",
+    "/api/mobile/v1/library/collections/{cid}", "/api/mobile/v1/library/collections/{cid}/files",
 }
 
 

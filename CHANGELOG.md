@@ -8,6 +8,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   same versions, with the system's updates and a start helper compiled with the current Go. Their makers had not built theirs again
   since the critical flaws in those were fixed.
 - Farm: the control-plane stays up when PostgreSQL restarts, for example during an update. It used to stop and be started again.
+- Phone app: running the farm. The app can set temperatures, speed and fans, skip one object of a running print, load and
+  unload the AMS, start and stop drying and set automatic drying, switch a printer's plug, move, home, extrude and
+  calibrate, order the queue and release held jobs, queue a project's plates, sort the library into collections and
+  remove files, play timelapses, show print history and statistics, and close several alerts, alarms or maintenance tasks
+  at once (`docs/mobile-api.md`, Running the farm). Nothing moves, loads, homes or calibrates while a print is on the
+  printer, and what would end a print asks first.
 - Phone app: the library and slicing. The app can put an STL or 3MF file in the library, slice it for one of the farm's
   printers with the filament that printer has loaded, and add the result to its queue. The hub works out the choices
   (`docs/mobile-api.md`, Library and slicing), and slicing by itself never queues anything.

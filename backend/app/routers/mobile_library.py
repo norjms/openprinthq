@@ -86,12 +86,13 @@ def _shape(f: dict, known: dict | None = None) -> dict:
             "can_slice": ext in ("stl", "3mf"), "size": f.get("file_size"), "created_at": _utc(f.get("created_at")),
             "has_picture": bool(f.get("thumbnail_path")), "sliced_for": f.get("sliced_for_model") if sliced else None,
             "time_s": f.get("print_time_seconds"), "grams": f.get("filament_used_grams"),
-            "in_model": (known or {}).get(str(f.get("id")))}
+            "in_model": (known or {}).get(str(f.get("id"))), "collections": [t.get("id") for t in f.get("tags") or []]}
 
 
 def _may(p: Principal) -> dict:
     perms = p.get("perms") or []
-    return {"upload": "farm_queue" in perms, "slice": "slice" in perms, "queue": "farm_queue" in perms}
+    return {"upload": "farm_queue" in perms, "slice": "slice" in perms, "queue": "farm_queue" in perms,
+            "remove": "farm_control" in perms}
 
 
 def _files() -> list[dict]:
@@ -125,7 +126,8 @@ def files(all: bool = False, db: Session = Depends(get_db), p: Principal = Depen
     known = _known(db)
     rows = [_shape(f, known) for f in _files()]
     rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
-    return {"files": [r for r in rows if all or not r["in_model"]], "may": _may(p)}
+    from .mobile_farm import collections
+    return {"files": [r for r in rows if all or not r["in_model"]], "collections": collections(), "may": _may(p)}
 
 
 @router.post("/files")
