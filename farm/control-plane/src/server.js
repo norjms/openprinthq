@@ -897,9 +897,10 @@ registerGenFilamentRoutes(app, {
 });
 
 // ---- the farm's own filaments: the Filaments page, Bambu's cloud and the slicer (filament-routes.js) ----
+// The hub reads them with its API key, for the desktop app.
 const filaments = registerFilamentRoutes(app, {
   pool,
-  requireUser,
+  requireUser: (req, reply) => callerFor(req, reply, req.method === 'GET' ? 'read' : 'control'),
   actorName: (user) => actorOf(user)?.email || null,
   engineOf: async (userId) => engineBase(await getInstanceForUser(userId)),
   printersOf: (userId) => farmPrinterList(userId, ALL),
