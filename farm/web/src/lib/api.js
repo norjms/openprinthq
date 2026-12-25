@@ -115,6 +115,17 @@ export const api = {
   setInstanceQuota: (id, quotaMb) => req('/admin/instances/' + id + '/quota', { method: 'PUT', body: JSON.stringify({ quotaMb }) }),
   // Proxy straight to the logged-in user's engine (frontend-first model).
   engine: (path, opts) => req('/engine' + path, opts),
+  // The farm's own filaments: on printer screens through the Bambu account, in the slicer as system filaments.
+  filaments: () => req('/filaments'),
+  filamentDefaults: (type, base) => req('/filaments/defaults?type=' + encodeURIComponent(type) + '&base=' + encodeURIComponent(base || '')),
+  addFilament: (body) => req('/filaments', { method: 'POST', body: JSON.stringify(body) }),
+  addFilaments: (filaments) => req('/filaments/several', { method: 'POST', body: JSON.stringify({ filaments }) }),
+  saveFilament: (id, body) => req('/filaments/' + id, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteFilament: (id) => req('/filaments/' + id, { method: 'DELETE' }),
+  sendFilaments: () => req('/filaments/send', { method: 'POST' }),
+  filamentsOnline: (q) => req('/filaments/online?q=' + encodeURIComponent(q)),
+  filamentOnlineFiles: (source, id) => req('/filaments/online/' + encodeURIComponent(source) + '?id=' + encodeURIComponent(id)),
+
   printers: () => req('/engine/api/v1/printers/'),
   // Bambu discovery (Docker path = per-host unicast SSDP subnet scan).
   discoverScan: (subnet, timeout = 1.5) =>

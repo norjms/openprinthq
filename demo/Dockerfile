@@ -28,6 +28,10 @@ COPY demo demo
 COPY --from=timelapses / /timelapses/
 COPY --from=hub /src/frontend/build frontend/build
 COPY --from=farm /src/farm/web/build-demo farm/web/build-demo
+# The Filaments page's samples, and the list of settings they are made of.
+COPY farm/web/test/fixtures/filaments.mjs farm/web/test/fixtures/
+COPY farm/control-plane/src/filament-fields.js farm/control-plane/src/
+COPY farm/control-plane/package.json farm/control-plane/
 
 COPY --from=laser /src/laser/dist laser/dist
 

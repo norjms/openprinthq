@@ -30,6 +30,29 @@ The connection lives in the hub's database, per team.
 A feature the connected engine does not have yet is hidden rather than failing; `GET /api/mobile/v1/me` lists the
 farm's capabilities.
 
+## Filaments: printer screens and the slicer
+
+Filament > Filaments keeps each filament once: its maker, name, material and the print settings that differ from
+OrcaSlicer's own for that material, with a tab per kind of printer for what is different there. When one is added or changed:
+
+- **Bambu Lab printer screens.** The farm puts one profile per kind of Bambu printer in the Bambu account it is signed in to
+  (Farm settings). Printers fetch their owner's filaments from there; nothing can put one on a printer over the network.
+  Pressing **Refresh** in the filament list on the printer's screen fetches them at once. What Bambu Lab refuses is said on
+  the page and tried again every ten minutes. Profiles somebody made in Bambu Studio are never changed or removed; one of the
+  same name stays, and the hub's filament takes over its id.
+- **OpenPrintHQ for the desktop** gets them as system filaments of a vendor of their own (`docs/desktop-app.md`).
+
+Both use the same filament id, so a slot set to the filament on a printer's screen is that filament in the slicer. A printer
+OrcaSlicer has no profiles for (the P3C) still gets the filament on its screen.
+
+Import reads what makers publish, in the browser: profiles of Bambu Studio, OrcaSlicer and the slicers made from it (`.json`,
+`.bbsflmt`, `.orca_filament`, `.zip`), projects (`.3mf`), PrusaSlicer (`.ini`, a preset or a bundle), Cura (`.xml.fdm_material`),
+OpenPrintTag (`.yaml`) and the numbers in a data sheet's text (`.pdf`). Find online searches three collections that anyone may
+use (MIT): Polymaker's and colorFabb's own profiles and the OpenPrintTag database. The farm asks GitHub for them only when
+someone searches.
+
+Everyone on the farm sees the page; adding, changing and deleting needs the permission Print farm: Control.
+
 ## Moving from another farm
 
 Earlier versions could also run on another farm app. This version starts only on the farm. An installation

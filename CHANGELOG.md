@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Filament: a Filaments tab keeps each filament with its print settings, once for every printer. A filament added there goes to
+  the farm's Bambu Lab account for every kind of Bambu printer on the farm, so it can be picked on the printers' own screens
+  after Refresh, and to OpenPrintHQ for the desktop as a system filament. Import reads the profiles, slicer files and data
+  sheets that makers publish, or finds a filament in three open collections (`docs/farm.md`, Filaments).
 - Maintenance: a plan that is off is no longer marked due, in the hub, the phone app and the Watchtower feed. Nothing opens a
   task for such a plan, so its due mark could not be cleared. The phone app lists only the plans that are on.
 - Desktop app: the hub's side of OpenPrintHQ for the desktop, a slicer of its own that sends its plates to the hub's queue

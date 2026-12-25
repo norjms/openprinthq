@@ -34,6 +34,7 @@ Everything else the app uses (printers, what they have loaded, the library) is t
 | `GET` (no path) | The hub, the person, and whether they may save and queue. |
 | `GET /projects`, `GET /projects/{id}` | Projects, and one project's versions with their files (`project`, `plate` or `model`). |
 | `GET /files/{id}/download` | A project or model file. |
+| `GET /filaments` | The filaments of the Filament page as a vendor the slicer loads like its own: `{vendor, version, index, files: [{sub_path, profile}]}`. `?have=VERSION` answers only `{version, current: true}` when nothing changed. |
 | `POST /files` | Save a file: into a new version of `project_id`, into the version this sitting made (`into_version_id`), into a new project (`project_name`), or in the library. With `base_version_id` older than the newest, both are kept and `conflict` names the other. |
 | `POST /jobs` | Queue a sliced file: `{file_id, plate?, printer_id?, project_id?, copies, hold, now}`. With no printer it goes to the first free one of its model. A file sliced for another model is refused. |
 
