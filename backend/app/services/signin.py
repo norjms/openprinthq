@@ -136,6 +136,62 @@ async def end(cookie: str | None) -> None:
         forget(cookie)
 
 
+# ---------- a connected computer (routers/desktop.py): signed in until somebody disconnects it ----------
+
+def _sync() -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(5, connect=2), follow_redirects=False)
+
+
+def _post(path: str, cookie: str | None = None, body: dict | None = None) -> httpx.Response:
+    headers = _headers(cookie or "")
+    if not cookie:
+        del headers["Cookie"]
+    with _sync() as c:
+        return c.post(settings().signin_url.rstrip("/") + path, json=body or {}, headers=headers)
+
+
+def computer_grant(cookie: str | None) -> str | None:
+    """What signs a computer in later, from the session of the person who allows it and has just typed their password.
+    None when the sign-in service can't: one from before this, or it does not answer."""
+    if not cookie or not one_sign_in():
+        return None
+    try:
+        r = _post("/api/openprinthq/computer", cookie)
+        if r.status_code == 200:
+            return (r.json().get("data") or {}).get("grant") or None
+        log.warning("a grant for a computer answered %s", r.status_code)
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("a grant for a computer: %s", type(e).__name__)
+    return None
+
+
+def computer_session(grant: str) -> tuple[str, str] | None:
+    """A new session from a grant: (the cookie's value, the Set-Cookie line). None when the grant opens nothing any more."""
+    try:
+        r = _post("/api/openprinthq/computer/session", body={"grant": grant})
+    except httpx.HTTPError as e:
+        raise Unavailable from e
+    if r.status_code == 403:
+        return None
+    name = settings().signin_cookie + "="
+    line = next((c for c in r.headers.get_list("set-cookie") if c.startswith(name)), None)
+    if r.status_code != 200 or not line:
+        log.warning("a computer's session answered %s", r.status_code)
+        raise Unavailable
+    return line[len(name):].split(";", 1)[0], line
+
+
+def end_computer_session(cookie: str | None) -> None:
+    """Best effort: without an answer the session ends by itself within its 30 days, and the hub refuses it before."""
+    if not cookie or not one_sign_in():
+        return
+    forget(cookie)
+    try:
+        _post("/api/logout", cookie)
+    except httpx.HTTPError as e:
+        log.warning("ending a computer's session: %s", type(e).__name__)
+
+
 # ---------- without the sign-in service: the same limits, in the hub's own cookie ----------
 
 def _own(session: dict) -> Live | None:

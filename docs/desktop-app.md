@@ -12,10 +12,26 @@ own repository; this page is the hub's side of it (`backend/app/routers/desktop.
 2. The app opens `/connect` in the person's own browser. They sign in to the hub as they always do and see which computer
    asks, as whom it will be signed in and what it will be able to do. **Allow** needs a password typed in the last 10 minutes,
    like adding a phone.
-3. The app collects its key once. The key works for a year, only in that installation of the app, and never for more than
-   the person may do. Signing in again on the same installation replaces it.
+3. The app collects its key once. The key works only in that installation of the app, never for more than the person may
+   do, and until the computer is disconnected. Signing in again on the same installation replaces it.
 
 Devices lists the computers, with Disconnect. Signing out in the app does the same.
+
+### The hub's pages in the app
+
+The app's Hub tab shows the hub itself, and connecting the computer covers that too: nobody signs in there again, and
+nothing runs out. When somebody presses **Allow**, having just typed their password, the hub asks the sign-in service for a
+grant for that computer and keeps it, locked with `HUB_CONNECTION_KEY`. The app never sees it. When its window needs a
+sign-in, the app asks for a one-time address with its key (`POST /web`) and opens it in the window. The hub trades the grant
+for a session there, ends the one that computer had before, and goes on to the page.
+
+- **A lost computer:** Disconnect under Devices ends its key, its grant and its open session at once.
+- A new password ends the pages in the app, as it ends every sign-in. The app then asks to connect once more; its key goes
+  on, like a phone's.
+- Somebody who leaves the team, or is removed, is not signed in any more.
+- Steps that ask for the password again (`docs/sign-in.md`) ask for it in the app too. The computer's session counts from
+  when the password was typed to connect it.
+- A computer connected before the hub could do this has to be connected once more (409).
 
 ## Calls
 
@@ -28,10 +44,11 @@ Everything else the app uses (printers, what they have loaded, the library) is t
 | `POST /signin/start` | No sign-in: `{computer, system, version, challenge, code?}` gives `{request, page, expires_in, interval}`. `challenge` is the SHA-256 (hex) of a secret the app keeps; `code` is a setup code's secret. |
 | `POST /signin/poll` | `{request, verifier}` gives `{state: "pending"}`, or once `{state: "ready", key, person, team, expires_at}`. |
 | `GET`, `POST /signin/{request}` | For the `/connect` page: what asks, and the answer `{allow}`. Only for someone signed in in a browser. |
-| `POST /signout` | The key that calls stops working. |
+| `POST /signout` | The key that calls stops working, and the hub's pages in that app close. |
+| `POST /web` | `{path}`: opens the hub's pages in the app's own window, signed in. Works once, within a minute; add `&next=` and a page. 409 when the computer has to be connected again first. |
 | `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | Setup codes, for those who may make keys. |
 | `GET /computers`, `DELETE /computers/{id}` | Everyone's for those who may make keys, else one's own. |
-| `GET` (no path) | The hub, the person, and whether they may save and queue. |
+| `GET` (no path) | The hub, the person, whether they may save and queue, and whether this computer may show the hub's pages (`pages`). |
 | `GET /projects`, `GET /projects/{id}` | Projects, and one project's versions with their files (`project`, `plate` or `model`). |
 | `GET /files/{id}/download` | A project or model file. |
 | `GET /filaments` | The filaments of the Filament page as a vendor the slicer loads like its own: `{vendor, version, index, files: [{sub_path, profile}]}`. `?have=VERSION` answers only `{version, current: true}` when nothing changed. |

@@ -12,6 +12,7 @@ are all open while it lasts and all closed when it ends, at the same moment, in 
 | With "Keep me signed in" | after 30 days, with no limit for being away |
 | Signing out, anywhere | at once, everywhere in that browser |
 | A new password | at once, on every computer |
+| In the desktop app | when somebody disconnects the computer (`docs/desktop-app.md`) |
 
 Someone is there when they open a page, move the mouse, type or tap, in any part of OpenPrintHQ, a desktop included.
 Pages also ask for things by themselves all day; that does not count.
@@ -51,6 +52,9 @@ because the hub also serves things that need no sign-in: phones with their keys,
   and asks about the path `/auth/session`. Authelia needs one rule for that path: anyone signed in.
 - The hub's own cookie, `ahub`, only remembers which person that is. Alone it opens nothing, and it stops counting
   when Authelia names someone else.
+- A connected computer's window gets its session from a grant that the hub keeps (`POST /api/openprinthq/computer` and
+  `/computer/session` of OpenPrintHQ's build of Authelia). Both answer only the hub, over the installation's own network:
+  what comes through the proxy is refused.
 - An answer is used for 3 seconds. When Authelia does not answer, the hub says so (503) and lets nobody in, and nobody
   is signed out by it.
 - OpenPrintHQ's build of Authelia (`norjms/openprinthq-auth-portal`) keeps both limits wherever a session is used, says

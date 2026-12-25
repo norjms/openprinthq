@@ -52,6 +52,7 @@ app.include_router(mobile_control.router)
 app.include_router(mobile_library.router)
 app.include_router(mobile_farm.router)
 app.include_router(desktop.router)       # the desktop app (docs/desktop-app.md)
+app.include_router(desktop.pages)        # /auth/computer: the hub's pages in the desktop app
 app.include_router(clipper.router)        # browser add-on: add a model by URL, send files
 app.include_router(nav.router)            # the sidebar as data, shared with the farm
 app.include_router(crafts.router)         # crafts the installation shows tools for (docs/crafts.md)
