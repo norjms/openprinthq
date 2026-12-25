@@ -1,5 +1,5 @@
 <script>
-  import { Icon } from 'openprinthq-ui';
+  import { Mark } from 'openprinthq-ui';
   // First-run setup: the hub's own front end over /api/setup/v1, so the hub is complete without the
   // installer (invariants 3 and 4). The installer drives the same API from outside.
   import { onMount } from 'svelte';
@@ -54,7 +54,7 @@
 <svelte:head><title>Set up OpenPrintHQ</title></svelte:head>
 
 <div style="width:min(520px,100%)">
-  <div class="flex items-center justify-center gap-[10px]" style="margin-bottom:18px"><span class="ah-icon-tile" style="background:var(--ah-accent);color:var(--ah-on-accent)"><Icon name="cube" /></span><span class="ah-sidebar__brand" style="padding:0">OpenPrintHQ</span></div>
+  <div class="flex items-center justify-center gap-[10px]" style="margin-bottom:18px"><span class="ah-sidebar__brand" style="padding:0"><Mark name="OpenPrintHQ" /></span></div>
   <section class="ah-glass ah-card" style="padding:28px;gap:16px">
     
     {#if done}

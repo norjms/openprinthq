@@ -1100,10 +1100,13 @@ class DesktopSignin(Base):
     team_id: Mapped[int | None] = mapped_column(ForeignKey("team.id", ondelete="CASCADE"))
     user_id: Mapped[int | None] = mapped_column(ForeignKey("hub_user.id", ondelete="CASCADE"))
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    grant_enc: Mapped[str | None] = mapped_column(Text)                     # until the computer takes it over
 
 
 class DesktopComputer(Base):
-    """A computer with the desktop app that somebody signed in on (2026-12-25), and the key it uses."""
+    """A computer with the desktop app that somebody signed in on (2026-12-25), and the key it uses. For the hub's pages
+    in the app: the sign-in service's grant, the browser session made from it last (both locked with the hub's key), and
+    the hash of the one-time ticket that opens the next one."""
     __tablename__ = "desktop_computer"
     id: Mapped[int] = mapped_column(primary_key=True)
     team_id: Mapped[int] = mapped_column(ForeignKey("team.id", ondelete="CASCADE"), index=True)
@@ -1114,6 +1117,10 @@ class DesktopComputer(Base):
     system: Mapped[str] = mapped_column(String(120), default="")
     version: Mapped[str] = mapped_column(String(40), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    grant_enc: Mapped[str | None] = mapped_column(Text)
+    session_enc: Mapped[str | None] = mapped_column(Text)
+    ticket_hash: Mapped[str | None] = mapped_column(String(64))
+    ticket_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class FilamentBarcode(TenantMixin, Base):

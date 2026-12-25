@@ -131,6 +131,13 @@ MIGRATIONS: list[tuple[int, str]] = [
          "ADD COLUMN IF NOT EXISTS auto_update boolean, ADD COLUMN IF NOT EXISTS update_request json, "
          "ADD COLUMN IF NOT EXISTS update_status json, ADD COLUMN IF NOT EXISTS update_status_at timestamptz"),
     (27, "ALTER TABLE hub_user ADD COLUMN IF NOT EXISTS signed_out_at timestamptz"),
+    # connected computers show the hub's pages too, and stay connected until somebody disconnects them
+    (28, "ALTER TABLE desktop_signin ADD COLUMN IF NOT EXISTS grant_enc text; "
+         "ALTER TABLE desktop_computer ADD COLUMN IF NOT EXISTS grant_enc text; "
+         "ALTER TABLE desktop_computer ADD COLUMN IF NOT EXISTS session_enc text; "
+         "ALTER TABLE desktop_computer ADD COLUMN IF NOT EXISTS ticket_hash varchar(64); "
+         "ALTER TABLE desktop_computer ADD COLUMN IF NOT EXISTS ticket_until timestamptz; "
+         "UPDATE api_key SET expires_at = NULL WHERE id IN (SELECT key_id FROM desktop_computer)"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

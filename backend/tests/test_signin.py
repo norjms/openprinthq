@@ -23,6 +23,7 @@ class SignInService:
 
     def __init__(self):
         self.now, self.sessions, self.down, self.asked = int(time.time()), {}, False, []
+        self.grants, self.computers = {}, True         # computers: this sign-in service knows connected computers
 
     def sign_in(self, cookie, login, keep=False):
         self.sessions[cookie] = {"login": login, "since": self.now, "seen": self.now, "keep": keep}
@@ -33,14 +34,26 @@ class SignInService:
             return None
         ends = s["since"] + (self.KEPT if s["keep"] else self.TOTAL)
         idle = 0 if s["keep"] else s["seen"] + self.IDLE
+        if s.get("computer"):
+            ends = s["computer"] + self.KEPT
         if self.now >= ends or (idle and self.now >= idle):
             del self.sessions[cookie]
             return None
         return s, idle, ends
 
+    def _computer_session(self, grant):
+        if grant not in self.grants:
+            return httpx.Response(403)
+        login, since = self.grants[grant]
+        cookie = f"computer-{len(self.sessions) + 1}-{time.monotonic_ns()}"
+        self.sessions[cookie] = {"login": login, "since": since, "seen": self.now, "keep": True, "computer": self.now}
+        return httpx.Response(200, headers={"set-cookie": f"artisanhub_session={cookie}; Domain=hub.test; Path=/; HttpOnly; Secure; SameSite=Lax"})
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.down:
             raise httpx.ConnectError("down")
+        if request.url.path.endswith("/api/openprinthq/computer/session"):
+            return self._computer_session(json.loads(request.content)["grant"])
         cookie = re.search(r"artisanhub_session=([^;]*)", request.headers["cookie"])[1]
         self.asked.append(request.url.path)
         assert request.headers["x-forwarded-uri"] == "/auth/session"
@@ -50,6 +63,12 @@ class SignInService:
         live = self._live(cookie)
         if not live:
             return httpx.Response(401)
+        if request.url.path.endswith("/api/openprinthq/computer"):
+            if not self.computers:
+                return httpx.Response(404)
+            grant = f"grant-{len(self.grants) + 1}"
+            self.grants[grant] = (live[0]["login"], live[0]["since"])
+            return httpx.Response(200, json={"status": "OK", "data": {"grant": grant}})
         if request.headers.get("x-openprinthq-activity") == "1":
             live[0]["seen"] = self.now
             live = self._live(cookie)
@@ -69,6 +88,7 @@ def service(env, monkeypatch):
     monkeypatch.setattr(settings(), "oidc_issuer", HUB + "/authelia")
     monkeypatch.setattr(settings(), "public_url", HUB)
     monkeypatch.setattr(signin, "_http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(svc)))
+    monkeypatch.setattr(signin, "_sync", lambda: httpx.Client(transport=httpx.MockTransport(svc)))
     monkeypatch.setattr(signin.time, "time", lambda: svc.now)
     monkeypatch.setattr(signin, "_cache", {})
     monkeypatch.setattr(signin, "_cutoffs", (0.0, {}))
@@ -410,6 +430,7 @@ def test_every_route_with_anything_in_it_needs_someone(service):
             public.add(r.path)
     assert public == {
         "/auth/login", "/auth/callback", "/auth/logout", "/auth/session", "/auth/activity",
+        "/auth/computer",       # opens with a connected computer's one-time ticket (docs/desktop-app.md)
         # a password, by a link or the current one
         "/account/password", "/account/password/change", "/account/password/{token}",
         # first run and its checks

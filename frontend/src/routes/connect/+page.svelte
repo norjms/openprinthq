@@ -1,7 +1,7 @@
 <script>
   // Connect this computer (docs/desktop-app.md): the desktop app opened this page in the person's own browser. Allowing
   // it gives the app on that computer a key of its own, as the person signed in here.
-  import { Icon } from 'openprinthq-ui';
+  import { Mark } from 'openprinthq-ui';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { api, comeBackTo } from '$lib/api.js';
@@ -29,6 +29,7 @@
     busy = false;
   }
   const can = $derived(info ? [
+    "Show this hub's pages, signed in as you",
     'See your printers, projects and files',
     ...(info.perms.includes('farm_queue') ? ['Save projects and send jobs to the queue'] : []),
     ...(info.perms.includes('farm_control') ? ['Pause, stop and control printers'] : [])
@@ -38,7 +39,7 @@
 <svelte:head><title>Connect this computer - OpenPrintHQ</title></svelte:head>
 
 <div style="width:min(520px,100%)">
-  <div class="flex items-center justify-center gap-[10px]" style="margin-bottom:18px"><span class="ah-icon-tile" style="background:var(--ah-accent);color:var(--ah-on-accent)"><Icon name="cube" /></span><span class="ah-sidebar__brand" style="padding:0">OpenPrintHQ</span></div>
+  <div class="flex items-center justify-center gap-[10px]" style="margin-bottom:18px"><span class="ah-sidebar__brand" style="padding:0"><Mark name="OpenPrintHQ" /></span></div>
   <section class="ah-glass ah-card" style="padding:28px;gap:16px">
     {#if err}
       <h1 class="ah-title" style="font-size:30px">Can't connect this computer</h1>
@@ -56,7 +57,7 @@
         {#if info.code_by}<div class="ah-muted">With a setup code from {info.code_by}</div>{/if}</div>
       <div><p class="ah-secondary">It will be signed in as <b>{info.person}</b>{info.team ? `, in ${info.team}` : ''}, and can:</p>
         <ul class="ah-secondary" style="margin:8px 0 0;padding-left:20px;list-style:disc">{#each can as c}<li>{c}</li>{/each}</ul></div>
-      <p class="ah-muted">Only allow it if you just pressed sign in on that computer. You can disconnect it at any time under Devices.</p>
+      <p class="ah-muted">Only allow it if you just pressed sign in on that computer. It stays signed in until somebody disconnects it under Devices.</p>
       <div class="flex gap-2 justify-end"><button class="btn" disabled={busy} onclick={() => answer(false)}>Not now</button>
         <button class="btn primary" disabled={busy} onclick={() => answer(true)}>{busy ? 'Connecting...' : 'Allow'}</button></div>
     {:else}

@@ -958,6 +958,8 @@ def revoke_key(key_id: int, db: Session = Depends(get_db), p: Principal = Depend
     if not k or k.team_id != p.team_id:
         raise HTTPException(404)
     k.revoked = True
+    from .desktop import end_web
+    end_web(db, k.id)
     event(db, "api", f"API key '{k.name}' revoked", actor=_actor(p))
     db.commit()
     return {"ok": True}

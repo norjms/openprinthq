@@ -10,6 +10,14 @@ from tests.test_signin import client, james, service  # noqa: F401  (fixtures)
 D = "/api/mobile/v1/desktop"
 
 
+@pytest.fixture(autouse=True)
+def nobody_tried_before():
+    from app.routers import mobile
+    mobile._pair_hits.clear()
+    yield
+    mobile._pair_hits.clear()
+
+
 def _app(name="Studio Mac"):
     """An installation of the app: its id, its own secret, and the start of a sign-in."""
     c = client()
@@ -101,6 +109,111 @@ def _secret(text):
     bits = "".join(f"{DIGITS.index(x):05b}" for x in text[5:])
     raw = bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits) - 7, 8))
     return raw[1:11].hex()
+
+
+def _window():
+    """The app's own window: a browser with nothing in it."""
+    c = client()
+    c.go = lambda app, page="/devices": c.get(app.post(f"{D}/web").json()["path"] + f"&next={page}")
+    return c
+
+
+def test_the_apps_window_is_signed_in_and_stays_so(service, james):  # noqa: F811
+    app, window = _connect(james), _window()
+    assert app.get(D).json()["pages"] is True
+    r = window.go(app)
+    assert r.status_code == 307 and r.headers["location"] == "/devices" and r.headers["cache-control"] == "no-store"
+    assert window.get("/api/me").status_code == 200
+    # The person's own browser signs out; the computer is a sign-in of its own.
+    service.sessions.pop("cookie-1")
+    assert window.get("/api/me").status_code == 200
+    # Its session ends after 30 days, and the next address opens another one, as long as it is connected.
+    for _ in range(14):
+        service.now += 30 * 24 * 3600
+        assert window.get("/api/me").status_code == 401
+        assert window.go(app).headers["location"] == "/devices"
+        assert window.get("/api/me").status_code == 200
+    assert len([s for s in service.sessions.values() if s.get("computer")]) == 1, "the one before it is signed out"
+
+
+def test_a_key_for_a_computer_has_no_end(james):  # noqa: F811
+    _connect(james)
+    assert [c["expires_at"] for c in james.get(f"{D}/computers").json()["computers"] if c["person"] == james.login] == [None]
+
+
+def test_steps_that_need_the_password_still_ask_for_it_in_the_window(service, james):  # noqa: F811
+    app, window = _connect(james), _window()
+    service.now += 11 * 60
+    window.go(app)
+    r = window.post(f"{D}/codes", json={"hours": 1})
+    assert r.status_code == 403 and r.headers["Sign-In-Again"] == "1"
+
+
+def test_disconnecting_closes_the_window(service, james):  # noqa: F811
+    app, window = _connect(james), _window()
+    window.go(app)
+    late = app.post(f"{D}/web").json()["path"]
+    mine = next(c for c in james.get(f"{D}/computers").json()["computers"] if c["person"] == james.login)
+    james.delete(f"{D}/computers/{mine['id']}")
+    assert window.get("/api/me").status_code == 401
+    assert not [s for s in service.sessions.values() if s.get("computer")]
+    assert _window().get(late).headers["location"].startswith("/auth/login")
+    assert app.post(f"{D}/web").status_code == 401
+
+
+def test_revoking_the_key_closes_the_window_too(service, james):  # noqa: F811
+    app, window = _connect(james), _window()
+    window.go(app)
+    prefix = app.headers["Authorization"].split("_")[1]
+    key = next(k for k in james.get("/api/mobile/v1/keys").json()["keys"] if k["prefix"] == prefix)
+    assert james.delete(f"/api/mobile/v1/keys/{key['id']}").status_code == 200
+    assert window.get("/api/me").status_code == 401
+
+
+def test_the_address_works_once_and_for_a_minute(service, james, monkeypatch):  # noqa: F811
+    from datetime import timedelta
+
+    from app.routers import desktop
+    app = _connect(james)
+    path = app.post(f"{D}/web").json()["path"]
+    assert _window().get(path).headers["location"] == "/"
+    assert _window().get(path).headers["location"].startswith("/auth/login"), "used"
+    assert _window().get("/auth/computer?ticket=").headers["location"].startswith("/auth/login")
+    path = app.post(f"{D}/web").json()["path"]
+    real = desktop.now
+    monkeypatch.setattr(desktop, "now", lambda: real() + timedelta(seconds=61))
+    assert _window().get(path).headers["location"].startswith("/auth/login"), "too late"
+
+
+def test_the_window_only_goes_on_to_the_hubs_own_pages(service, james):  # noqa: F811
+    app, window = _connect(james), _window()
+    for page in ("https://elsewhere.test/", "//elsewhere.test", "/%5Celsewhere.test"):
+        assert window.go(app, page).headers["location"] == "/", page
+
+
+def test_a_new_password_ends_it_until_connected_again(service, james):  # noqa: F811
+    from app.db import session_scope
+    from app.services import signin
+    from app.tenant import bind_session
+    app, window = _connect(james), _window()
+    window.go(app)
+    with session_scope() as db:
+        bind_session(db, None, True)
+        signin.sign_out_everywhere(db, james.login)
+    assert app.post(f"{D}/web").status_code == 409 and app.get(D).json()["pages"] is False
+
+
+def test_a_sign_in_service_from_before_this(service, james):  # noqa: F811
+    service.computers = False
+    app = _connect(james)
+    assert app.get(D).json()["pages"] is False
+    r = app.post(f"{D}/web")
+    assert r.status_code == 409 and "once more" in r.json()["detail"]
+
+
+def test_a_phones_key_opens_no_pages(service, james):  # noqa: F811
+    key = james.post("/api/mobile/v1/keys", json={"name": "a phone", "scopes": ["read"], "bind_instance": False}).json()["key"]
+    assert client().post(f"{D}/web", headers={"Authorization": f"Bearer {key}"}).status_code == 409
 
 
 def test_a_setup_code_works_for_one_computer(james):  # noqa: F811
