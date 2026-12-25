@@ -23,7 +23,7 @@
     "@fontsource/jetbrains-mono": "^5.1.1",
     "fflate": "^0.8.3",
     "openprinthq-ui": "file:../../ui",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "three": "^0.180.0"
   },
   "overrides": {
