@@ -6,17 +6,19 @@ import { ImportError, fromRanges, kindIn } from './filamentImport.js';
 const MAX_PAGES = 12;
 
 export async function readSheet(name, bytes) {
-  const pdf = await import('pdfjs-dist');
-  if (typeof window !== 'undefined') pdf.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  // The build that also runs in browsers a few years old.
+  const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  if (typeof window !== 'undefined') pdf.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
+  const task = pdf.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true });
   let doc;
-  try { doc = await pdf.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true }).promise; }
+  try { doc = await task.promise; }
   catch { throw new ImportError(`${name} is a PDF the hub can't open.`); }
   const lines = [];
   for (let i = 1; i <= Math.min(doc.numPages, MAX_PAGES); i += 1) {
     const { items } = await (await doc.getPage(i)).getTextContent();
     lines.push(...rows(items));
   }
-  await doc.destroy();
+  await task.destroy();
   if (!lines.join('').trim()) throw new ImportError(`${name} is a scan without text in it, so nothing can be read from it.`);
   return { profiles: [fromSheet(lines, name)], notes: [] };
 }
@@ -77,9 +79,9 @@ export function fromSheet(lines, from) {
   const dry = lines.find((l) => /dry/i.test(l) && /°|℃|ºC/.test(l));
   const dt = dry && /(\d{2,3})\s*(?:[-–~]\s*\d{2,3}\s*)?(?:°|℃|º)/.exec(dry), dh = dry && /(\d{1,2})(?:\s*[-–~]\s*\d{1,2})?\s*(?:h\b|hrs?\b|hours?)/i.exec(dry);
   if (!got.nozzle) throw new ImportError(`${from}: no nozzle temperature was found in its text. Type the numbers in by hand.`);
-  const title = lines.slice(0, 12).find((l) => kindIn(l) && l.length < 60 && l.split(' ').length <= 6) || '';
+  const title = lines.slice(0, 12).find((l) => kindIn(l) && l.length < 60 && l.split(' ').length <= 6 && /^[A-Z0-9™]/.test(l) && !/[.,;:—–-]$/.test(l)) || '';
   const name = title.replace(/technical\s*data\s*sheet|\bTDS\b|\bdata\s*sheet\b|\bV\d+(\.\d+)*\b|[™®©]/gi, '').replace(/\s+/g, ' ').trim();
-  const p = fromRanges({ name: name || from.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '), type: kindIn(name) || kindIn(from.replace(/[_-]+/g, ' ')), nozzle: got.nozzle, bed: got.bed || [], chamber: got.chamber?.[0],
+  const p = fromRanges({ name: name || from.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '), type: kindIn(name) || kindIn(from.replace(/[_-]+/g, ' ')) || kindIn(lines.slice(0, 12).find((l) => kindIn(l)) || ''), nozzle: got.nozzle, bed: got.bed || [], chamber: got.chamber?.[0],
     density, dry: dt?.[1], dryHours: dh?.[1], notes: ['Read from a data sheet: compare the numbers with it before you save.'] }, from);
   if (got.volumetric) p.settings.filament_max_volumetric_speed = String(got.volumetric.at(-1));
   if (got.flow) p.settings.filament_flow_ratio = String(got.flow[0]);

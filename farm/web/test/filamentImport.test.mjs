@@ -92,3 +92,18 @@ test('a data sheet: numbers in its text, not in its test methods', () => {
   assert.deepEqual([p.settings.nozzle_temperature_range_low, p.settings.nozzle_temperature_range_high], ['200', '230']);
   assert.equal(p.settings.filament_dev_ams_drying_temperature, '55');
 });
+
+test('a data sheet that is a real PDF', async () => {
+  const text = ['Everyday PLA', 'Density 1.24 g/cm3', 'Nozzle temperature 200-230 °C', 'Bed temperature 50-60 °C'];
+  const page = 'BT /F1 12 Tf 50 700 Td ' + text.map((t) => `(${t.replace('°', '\\260')}) Tj 0 -20 Td`).join(' ') + ' ET';
+  const parts = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${page.length} >>\nstream\n${page}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+  let pdf = '%PDF-1.4\n';
+  const at = parts.map((p, i) => { const n = pdf.length; pdf += `${i + 1} 0 obj\n${p}\nendobj\n`; return n; });
+  const xref = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const { profiles: [p] } = await go('Everyday PLA TDS.pdf', pdf);
+  assert.equal(p.settings.filament_density, '1.24');
+  assert.equal(p.settings.nozzle_temperature_range_high, '230');
+  await assert.rejects(go('broken.pdf', '%PDF-1.4 nothing'), /can't open/);
+});
