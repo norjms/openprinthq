@@ -54,9 +54,25 @@ test('statuses are cleared where they show', async ({ page }, info) => {
   await menu.getByRole('button', { name: 'Back in service' }).click();
   await expect(chip('P3C')).toHaveCount(0);
 
+  // A paused print: clearing its error asks whether to go on, with the printer's own step for it.
+  Object.assign(by('H2D'), { state: 'pause', error: FEED.title, alerts: [FEED] });
+  await page.route('**/api/farm/printers/H2D/paused', (r) => r.fulfill({ json: { paused: true, why: [{ title: FEED.title, more: FEED.action, code: FEED.code, cleared: false }],
+    steps: [{ action: 'CONTINUE', error: '07028028', label: 'Try again and go on' }] } }));
+  await page.route('**/api/farm/printers/H2D/go-on', (r) => { const b = r.request().postDataJSON(); sent.push(`H2D ${b.action} ${b.error} ${b.clear}`);
+    Object.assign(by('H2D'), { state: 'running', error: null, alerts: [] }); return r.fulfill({ json: { ok: true } }); });
+  await page.reload();
+  await chip('H2D').click();
+  await expect(menu.getByRole('button', { name: 'Try again and go on' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Clear alert' }).click();
+  await expect(menu).toContainText('Should it go on too?');
+  await expect(menu.getByRole('button', { name: 'Only clear it, stay paused' })).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/printer-status-menu-paused-${info.project.name}.png` });
+  await menu.getByRole('button', { name: 'Try again and go on' }).click();
+  await expect(menu).toHaveCount(0);
+
   await chip('H2D').click();
   await menu.getByRole('button', { name: 'Cancel print' }).click();
   await expect(menu).toContainText('Stop Blast gate?');
   await menu.getByRole('button', { name: 'Keep printing' }).click();
-  expect(sent).toEqual(['H2C set_ready', 'dismiss 380', 'MK4S reconnect', 'P3C back']);
+  expect(sent).toEqual(['H2C set_ready', 'dismiss 380', 'MK4S reconnect', 'P3C back', 'H2D CONTINUE 07028028 true']);
 });

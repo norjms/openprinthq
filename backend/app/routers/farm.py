@@ -648,6 +648,49 @@ def farm_printer_command(name: str, body: FarmCommandIn, db: Session = Depends(g
     return {"ok": True, "result": out}
 
 
+@router.get("/api/farm/printers/{name}/paused")
+def farm_printer_paused(name: str, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Whether its print is paused, why, and the steps that let it go on (services/paused.py)."""
+    printer_access.require(db, p, name)
+    from ..services import paused
+    try:
+        return paused.look(db, farm._client(), name)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, (getattr(e, "message", None) or str(e))[:300])
+
+
+class GoOnIn(BaseModel):
+    action: str | None = None
+    error: str | None = None
+    clear: bool = False       # take the printer's other alerts off the list too
+
+
+@router.post("/api/farm/printers/{name}/go-on")
+def farm_printer_go_on(name: str, body: GoOnIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
+    """Let a paused print go on, with the step the printer has for its error or a plain resume."""
+    printer_access.require(db, p, name)
+    from ..jobs import event
+    from ..services import error_texts, paused
+    c = farm._client()
+    try:
+        did = paused.go_on(c, name, body.action, body.error)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, (getattr(e, "message", None) or str(e))[:300])
+    if body.clear:
+        # Not the error that was just tried again: if it comes back, its alert has to show at once.
+        try:
+            for a in c.alarms(state="active", printer=name):
+                if error_texts.norm(a.get("full_code") or a.get("code")) != error_texts.norm(body.error):
+                    c.dismiss_alarm(int(a["id"]), _actor(p))
+        except Exception:  # noqa: BLE001 - the print goes on, which is what was asked
+            pass
+    event(db, "farm", f"{name}: {did} (its paused print)", actor=_actor(p))
+    db.commit()
+    return {"ok": True, "did": did}
+
+
 class FarmServiceIn(BaseModel):
     down: bool
     reason: str | None = None

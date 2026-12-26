@@ -18,6 +18,10 @@ and otherwise reads "Unknown error (code 0C00-0100-0002-0099)".
 `backend/app/services/printer_status.py` goes by the farm's alarm feed: what each printer is reporting at this moment.
 A printer can keep its last code for weeks; once it stops reporting it, the hub stops showing it.
 
+- A paused print goes on with the step its printer has for the error (`services/paused.py`, `GET .../paused` and `POST .../go-on`
+  under `/api/farm/printers/{name}`). A Bambu Lab printer names the buttons its own window would show, and each has its own
+  command, as in OrcaSlicer's error window; without such an error it is a plain resume. The error that was tried again keeps its
+  alert, so it shows at once if it comes back.
 - A paused printer shows whatever it reports, a failed or idle one what is serious, and a printing one only what is
   fatal. When there are several, the newest one that is not only a warning comes first. The others are listed under it.
 - Codes that Bambu lists without any text are internal. Bambu Studio does not show them, and neither does the hub, with one

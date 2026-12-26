@@ -13,7 +13,9 @@
     // this panel is the most visible thing on the page.
     online = true,
     onpause = () => {}, onresume = () => {}, onstop = () => {},
-    onclearplate = () => {}, refresh = () => {}
+    onclearplate = () => {}, refresh = () => {},
+    // Why it is paused, and what the resume button does about it (paused.svelte.js).
+    why = [], goOn = ''
   } = $props();
 
   const st = $derived(status || {});
@@ -67,6 +69,7 @@
       </div>
 
       <div class="state {tone}">{headline}</div>
+      {#if isPaused && why?.length}<div class="why" data-testid="paused-why">{why[0].title}.{#if why[0].more}{' '}{why[0].more}{/if}</div>{/if}
 
       <div class="bar" role="progressbar" aria-valuenow={Math.round(progress)}
            aria-valuemin="0" aria-valuemax="100" aria-label="Print progress">
@@ -105,8 +108,8 @@
 
       <button class="jc" type="button" onclick={isPaused ? onresume : onpause}
               disabled={!hasJob || !!acting}
-              data-tip={isPaused ? 'Resume the print' : 'Pause the print'}
-              aria-label={isPaused ? 'Resume the print' : 'Pause the print'}>
+              data-tip={isPaused ? goOn || 'Resume the print' : 'Pause the print'}
+              aria-label={isPaused ? goOn || 'Resume the print' : 'Pause the print'}>
         {#if isPaused}
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5l11 7-11 7z" /></svg>
         {:else}
@@ -153,6 +156,7 @@
   .jobname { font-size: 0.95rem; color: var(--ophq-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .meta { font-size: 0.8rem; color: var(--ophq-muted); white-space: nowrap; }
   .state { font-weight: 700; font-size: 1.05rem; }
+  .why { font-size: 0.85rem; color: var(--ophq-text-2); }
   .state.ok { color: var(--ophq-success); }
   .state.primary { color: var(--ophq-primary-2); }
   .state.accent { color: var(--ophq-accent); }

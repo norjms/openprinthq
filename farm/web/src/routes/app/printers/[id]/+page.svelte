@@ -15,6 +15,8 @@
   import { get } from 'svelte/store';
   import { api } from '$lib/api';
   import { clearAlarms, printerAlarms } from '$lib/printerErrors.js';
+  import { againSteps, watchPaused } from '$lib/paused.svelte.js';
+  import ClearAlertsDialog from '$lib/components/ClearAlertsDialog.svelte';
   import PrinterStatus from '$lib/components/PrinterStatus.svelte';
 
   import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
@@ -193,6 +195,18 @@
     return () => clearInterval(t);
   });
   const alerts = $derived(alarms[id] || []);
+
+  // A paused print keeps saying why, and goes on with the step the printer has for its error.
+  const pause = watchPaused(() => ({ name: st?.name || meta?.name, live: st, alerts }));
+  const refreshed = async () => { await api.printerAction(id, 'refresh-status').catch(() => {}); await loadStatus(false); await loadAlarms(); };
+  const again = $derived(againSteps(st?.name || meta?.name, pause.info, refreshed));
+  let askClear = $state(false);
+  const clearOrAsk = () => (/pause/i.test(st?.state || '') ? (askClear = true) : clearHms());
+  async function resume() {
+    if (!again.length) return control('print/resume', 'resume');
+    acting = 'resume';
+    try { await again[0].run(false); } catch (e) { error = e.message || 'resume failed'; } finally { acting = null; }
+  }
 
   let clearingHms = $state(false);
   async function clearHms() {
@@ -387,7 +401,7 @@
   {:else if s.key === 'progress'}
     <PrinterProgressPanel printerId={id} status={st} isBambu={isBambu} acting={acting} online={online}
                           onpause={() => control('print/pause', 'pause')}
-                          onresume={() => control('print/resume', 'resume')}
+                          onresume={resume} why={pause.info?.why} goOn={again[0]?.label}
                           onstop={() => control('print/stop', 'stop')}
                           onclearplate={clearPlate}
                           refresh={() => loadStatus(false)} />
@@ -459,7 +473,7 @@
             {#if a.more}<span class="amore">{a.more}</span>{/if}
             {#if a.code}<span class="acode">Code {a.code}</span>{/if}
           </span>
-          {#if a.id != null}<button data-needs="control" class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>{/if}
+          {#if a.id != null}<button data-needs="control" class="btn btn-sm" onclick={clearOrAsk} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>{/if}
         </div>
       {/each}
     </div>
@@ -484,6 +498,11 @@
     </div>
   {/if}
   {#if error}<div class="ah-banner ah-banner--bad" role="alert">{error}</div>{/if}
+
+  {#if askClear}
+    <ClearAlertsDialog name={st?.name || meta?.name} why={pause.info?.why} onclose={() => (askClear = false)}
+      act={{ again, resume: () => control('print/resume', 'resume'), clearAlerts: clearHms }} />
+  {/if}
 
   <div class="pv-head">
     <div class="pv-title">
