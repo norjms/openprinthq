@@ -50,6 +50,17 @@ export function printerLabel(connectionType, model) {
   return [mfr, m].filter(Boolean).join(' ').trim();
 }
 
+/**
+ * The title of a printer's own page: its make and model. The picker under it has the printer's name.
+ * A connection that doesn't tell the model (PrusaLink) leaves the name to say which one it is: "Prusa MK4S".
+ */
+export function printerTitle(connectionType, model, name) {
+  if (model) return printerLabel(connectionType, model);
+  const mfr = MANUFACTURER[String(connectionType || '').toLowerCase()] || '';
+  if (!name) return mfr || 'Printer';
+  return mfr && !name.toLowerCase().startsWith(mfr.toLowerCase()) ? `${mfr} ${name}` : name;
+}
+
 // ---- OrcaSlicer printer-preset filtering by connected printers ----------------
 // The slice dialog should offer profiles only for the printers a user has added,
 // not OrcaSlicer's full ~hundreds-entry catalogue. We match a connected printer's
