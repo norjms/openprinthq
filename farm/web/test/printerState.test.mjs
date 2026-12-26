@@ -13,7 +13,18 @@ test('a failed print asks for the plate, and is not an error for good once that 
   assert.equal(key({ state: 'FAILED', awaiting_plate_clear: false }), 'ready');
   assert.equal(key({ state: 'FINISH', awaiting_plate_clear: true }), 'clear');
   assert.equal(key({ state: 'FINISH', awaiting_plate_clear: false }), 'ready');
-  assert.equal(key({ state: 'FAILED', hms_errors: [{}] }), 'error');
+  assert.equal(key({ state: 'FAILED', hms_errors: [{}] }), 'ready');   // a code alone, or one somebody cleared: the alarms decide
   assert.equal(key({ state: 'ERROR' }), 'error');
   assert.equal(displayState(1, { connected: false }).key, 'offline');
+});
+
+test('an alarm that explains why a printer does not print makes the label Error until it is cleared', async () => {
+  const { statusOf } = await import('../src/lib/printerErrors.js');
+  const of = (live, list) => statusOf(displayState(1, { connected: true, ...live }), { connected: true, ...live }, list).key;
+  const silent = [{ id: 1, severity: 'serious', title: 'The printer ended the print and did not say why' }];
+  assert.equal(of({ state: 'FAILED', hms_errors: [{}] }, silent), 'error');
+  assert.equal(of({ state: 'FAILED', hms_errors: [{}] }, []), 'ready');
+  assert.equal(of({ state: 'FAILED', awaiting_plate_clear: true }, silent), 'clear');
+  assert.equal(of({ state: 'RUNNING' }, silent), 'printing');
+  assert.equal(of({ state: 'IDLE' }, [{ severity: 'warning' }]), 'ready');
 });

@@ -30,6 +30,12 @@ test('an error says what it is and what can be done, and a paused print goes on 
   assert.deepEqual(labels(printerMenu({ status: 'error', needsPlate: true, problems: [FEED, FEED] }, all())), ['Plate is clear', 'Clear alerts', 'Never show this error again on this printer']);
 });
 
+test('an error is never an empty menu, and a print that did not start leads to the queue', () => {
+  assert.match(printerMenu({ status: 'error' }, all()).lines[0].text, /^It doesn't say which one/);
+  const m = printerMenu({ status: 'error', problems: [{ title: 'The printer did not start the print it was sent' }] }, { ...all(), openQueue: () => {} });
+  assert.deepEqual(labels(m), ['Open the print queue', 'Clear alert', 'Never show this error again on this printer']);
+});
+
 test('offline, out of service, printing and ready', () => {
   assert.deepEqual(labels(printerMenu({ status: 'offline' }, all())), ['Try again']);
   const s = printerMenu({ status: 'service', reason: 'New nozzle' }, all());

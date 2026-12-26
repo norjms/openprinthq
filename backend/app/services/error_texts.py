@@ -54,7 +54,7 @@ LISTS = {
 }
 # Codes that only say "something is wrong": the printer's own words, if it sent any, say more.
 GENERIC = {"PRINTER_ERROR", "PRINT_ERROR", "ATTENTION", "KLIPPY_SHUTDOWN", "KLIPPY_ERROR", "KLIPPY_DISCONNECTED", "HEATER_FAULT",
-           "MESSAGE_BOX", "PRINTER_HALTED"}
+           "MESSAGE_BOX", "PRINTER_HALTED", "UNEXPLAINED", "PRINT_NOT_STARTED"}
 # The engine's own stand-ins for those codes, which add nothing to the table's wording.
 STAND_INS = re.compile(r"^(the printer reports an error|the printer needs attention|klipper reports \w+: the firmware)", re.I)
 
@@ -323,9 +323,10 @@ def explain(source: str | None, code=None, text: str | None = None, model: str |
     row, index, groups = None, None, ()
     if c and c not in GENERIC:
         row, index = _by_code(tables, lists, c, model)
-    internal = bool(row and row["internal"])
-    if row and internal:
+    silent = bool(row and row["internal"])
+    if silent:
         row = None
+    internal = silent and given != "UNEXPLAINED"      # the farm's alert about a failed print with only such a code: to be shown
     own = readable(words)
     if row is None and words and not internal:
         for s in lists:

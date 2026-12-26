@@ -22,7 +22,7 @@ test('its page has the details, and the code is small', async ({ page }) => {
   const e = page.getByTestId('printer-error');
   await expect(e).toContainText('The printer is out of filament');
   await expect(e).toContainText('Load filament, then resume the print.');
-  await expect(e.getByRole('button', { name: 'Clear alerts' })).toHaveCount(0);                      // only Bambu has it
+  await expect(e.getByRole('button', { name: 'Clear alerts' })).toBeVisible();
   await page.goto(at('/app/printers/1'));
   await expect(page.getByTestId('printer-error').locator('b')).toHaveText('Nozzle Camera is malfunctioning');
   await expect(page.getByTestId('printer-error').locator('.acode')).toHaveText('Code 0C00-0100-0002-0014');

@@ -20,7 +20,11 @@ A printer can keep its last code for weeks; once it stops reporting it, the hub 
 
 - A paused printer shows whatever it reports, a failed or idle one what is serious, and a printing one only what is
   fatal. When there are several, the newest one that is not only a warning comes first. The others are listed under it.
-- Codes that Bambu lists without any text are internal. Bambu Studio does not show them, and neither does the hub.
+- Codes that Bambu lists without any text are internal. Bambu Studio does not show them, and neither does the hub, with one
+  exception: when a print fails and the printer shows nothing else, the farm raises an alert that says so and names the code
+  (`unexplained`). It does not call the code the reason: a printer can show one for weeks, through prints that go well.
+- A print that the queue sent and the printer has not started after 90 seconds is an alert (`print_not_started`) until the
+  printer starts one.
 - An error someone hid, and a maintenance reminder, is not an error.
 
 ## The tables
