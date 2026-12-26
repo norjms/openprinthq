@@ -186,6 +186,13 @@ export function settle(f, model, profile, highFlow = false) {
 
 // ---------- OrcaSlicer: the vendor "OpenPrintHQ" ----------
 
+/**
+ * A filament that builds on one of its maker's profiles the slicer already has ("SUNLU PLA+") rather than on a plain one
+ * ("Generic PLA"): that profile's name, else null.
+ */
+export const makersOwn = (f) => (f.base && !f.base.startsWith('Generic ') ? f.base : null);
+const unchanged = (f, model) => { const { all, hf } = settingsFor(f, model); return !Object.keys(all).length && !Object.keys(hf).length; };
+
 const fileName = (s) => s.replace(/[^\w .+()-]+/g, '_');
 const suffix = (g) => (g.nozzles.includes('0.4 nozzle') ? '' : ' ' + [...g.nozzles].sort((a, b) => size(a) - size(b))[0]);
 
@@ -195,11 +202,19 @@ const suffix = (g) => (g.nozzles.includes('0.4 nozzle') ? '' : ' ' + [...g.nozzl
  */
 export async function orcaProfiles(f, models, bundled, resolve) {
   const out = [];
-  const title = fullName(f), base = f.base || defaultBase(bundled, f.type);
+  const base = f.base || defaultBase(bundled, f.type), own = makersOwn(f);
   for (const model of models) {
+    // The slicer has this very filament for the printer already. Only Bambu Lab's printers name what is loaded by the farm's id.
+    if (own && !model.startsWith('Bambu Lab ') && unchanged(f, model)) continue;
     for (const g of fits(bundled, base, model)) {
+      // The slicer hides its profile for any printer behind one of the same name for this printer, so the filament stays in the
+      // list once. A profile it has for just this printer isn't hidden, and the farm's then goes by its full name.
+      const title = own && / @System$/.test(g.profile) ? own : fullName(f);
       const name = `${title} @${model}${suffix(g)}`;
-      const settled = settle(f, model, await resolve(g.profile), isHighFlow(g));
+      const profile = await resolve(g.profile);
+      const settled = settle(f, model, profile, isHighFlow(g));
+      // The slicer tells more materials apart (PCTG-CF) than Bambu's cloud, which the filament's own type is for.
+      const kind = own ? [profile.filament_type ?? []].flat()[0] : null;
       // OrcaSlicer's own name for the chamber's temperature.
       if (settled.chamber_temperatures && !settled.chamber_temperature) settled.chamber_temperature = settled.chamber_temperatures;
       delete settled.chamber_temperatures;
@@ -207,7 +222,7 @@ export async function orcaProfiles(f, models, bundled, resolve) {
         name, sub_path: `filament/${fileName(name)}.json`,
         profile: {
           type: 'filament', name, from: 'system', instantiation: 'true', setting_id: 'O' + createHash('md5').update(name).digest('hex').slice(0, 9),
-          filament_id: f.filament_id, ...settled, filament_vendor: [f.vendor], filament_type: [f.type], filament_is_support: [f.support ? '1' : '0'],
+          filament_id: f.filament_id, ...settled, filament_vendor: [f.vendor], filament_type: [kind?.startsWith(f.type) ? kind : f.type], filament_is_support: [f.support ? '1' : '0'],
           compatible_printers: g.presets
         }
       });
