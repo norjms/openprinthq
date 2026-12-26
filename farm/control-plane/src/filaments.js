@@ -133,6 +133,41 @@ export async function withIncludes(profile, get) {
   return out;
 }
 
+// ---------- what a printer's slot can be set to ----------
+
+/** A profile's name without its printer ("Push Plastic PETG @BBL H2C 0.4 nozzle"). */
+const titleOf = (name) => String(name).replace(/\s*@.*$/, '').trim();
+
+/**
+ * Every filament the slicer has for one printer, once, whatever nozzle is fitted right now: [{ title, vendor, type, profile }].
+ * What is in a slot doesn't change with the nozzle, so a filament with a profile for one size only is there too. A printer
+ * the slicer doesn't know gets the ones for any printer, and the ones it has for Bambu Lab's others. Prusament has profiles
+ * for Prusa's printers alone, and is loaded in all of them.
+ */
+export function slotFilaments(bundled, model) {
+  const known = !!model && (bundled.printer || []).some((p) => presetParts(p.name)?.model === model);
+  const by = new Map();
+  for (const f of bundled.filament || []) {
+    const title = titleOf(f.name);
+    if (!title || !f.filament_type) continue;
+    const mine = (f.compatible_printers || []).map(presetParts).filter((p) => p && p.model === model);
+    const rank = mine.length ? (mine.some((p) => p.nozzle === '0.4 nozzle') ? 0 : 1) : / @System$/.test(f.name) ? 2 : !known && / @BBL /.test(f.name) ? 3 : /^Prusament /.test(title) ? 4 : null;
+    if (rank === null || (by.has(title) && by.get(title).rank <= rank)) continue;
+    by.set(title, { rank, title, vendor: /^Prusament /.test(title) ? 'Prusament' : [f.filament_vendor ?? []].flat()[0] || 'Generic', type: f.filament_type, profile: f.name });
+  }
+  return [...by.values()].map(({ rank, ...f }) => f);
+}
+
+/** The list for the slot window: the farm's own filaments take the place of the slicer's of the same name. */
+export function slotList(slicers, own) {
+  const mine = own.map((f) => ({ id: f.filament_id, title: fullName(f), vendor: f.vendor, type: f.type, low: f.low, high: f.high, own: true }));
+  const names = new Set(mine.map((f) => f.title.toLowerCase()));
+  for (const f of own) if (makersOwn(f)) names.add(f.base.toLowerCase());
+  const first = (v) => (v === 'Generic' ? 0 : 1);
+  return [...slicers.filter((f) => f.id && !names.has(f.title.toLowerCase())), ...mine]
+    .sort((a, b) => first(a.vendor) - first(b.vendor) || a.vendor.localeCompare(b.vendor, 'en', { sensitivity: 'base' }) || a.title.localeCompare(b.title, 'en', { sensitivity: 'base', numeric: true }));
+}
+
 // ---------- a filament's settings on top of a profile ----------
 
 // Keys that say what a profile is, not how to print.

@@ -6,9 +6,15 @@
 // that came since. Reading needs a person of the farm, changing needs control (rights.js).
 import { FIELDS, GROUPS, TYPES, FIELD } from './filament-fields.js';
 import {
-  VENDOR, checkFilament, fullName, filamentId, basesOf, defaultBase, fits, presetParts, orcaProfiles, orcaVendor, cloudPreset, knownId, syncOne, withIncludes, isHighFlow
+  VENDOR, checkFilament, fullName, filamentId, basesOf, defaultBase, fits, presetParts, orcaProfiles, orcaVendor, cloudPreset, knownId, syncOne, withIncludes, isHighFlow,
+  slotFilaments, slotList, settle
 } from './filaments.js';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// OrcaSlicer's own filament ids, and the ones Bambu Lab's printers know the same filaments by (OrcaSlicer's
+// resources/printers/bambu_filament_ids.json). An id that isn't in it goes to the printer as it is, as OrcaSlicer sends it.
+const BAMBU_IDS = JSON.parse(readFileSync(new URL('./data/bambu-filament-ids.json', import.meta.url), 'utf8'));
 
 const EVERY = 10 * 60 * 1000;
 const SEVERAL = 200;
@@ -203,6 +209,47 @@ export function registerFilamentRoutes(app, deps) {
     return { fields: FIELDS, groups: GROUPS, types: TYPES, bases: basesOf(b), printers: types, bambu: { signed_in: !!cloud && types.some((t) => t.bambu) && (await cloud.signedIn()) }, filaments: list.map(pub) };
   });
 
+  // What a slot of one printer can be set to, by maker: the slicer's filaments and the farm's own, each with the id the
+  // printer keeps and its temperature range.
+  const slots = new Map();
+  async function slicersFor(b, model) {
+    const key = `${b.size} ${model}`;
+    if (!slots.has(key)) {
+      const made = (async () => {
+        const list = slotFilaments(b, model), out = new Array(list.length);
+        let next = 0;
+        await Promise.all(Array.from({ length: 8 }, async () => {
+          while (next < list.length) {
+            const i = next; next += 1;
+            const { profile, ...f } = list[i];
+            const p = await slicer('/profiles/resolve', { category: 'filament', profile: { name: 'OpenPrintHQ', inherits: profile, from: 'User' } }).then((d) => d.profile || d.resolved || d).catch(() => null);
+            const id = p?.filament_id && (BAMBU_IDS[p.filament_id] || p.filament_id);
+            out[i] = p && { id, ...f, low: Number([p.nozzle_temperature_range_low].flat()[0]) || null, high: Number([p.nozzle_temperature_range_high].flat()[0]) || null };
+          }
+        }));
+        const got = out.filter(Boolean);
+        // The slicing service went away in the middle: half a list isn't kept.
+        if (got.length < list.length) slots.delete(key);
+        return got;
+      })();
+      made.catch(() => slots.delete(key));
+      slots.set(key, made);
+    }
+    return slots.get(key);
+  }
+  route('get', '/api/filaments/slots', async (req, reply, user) => {
+    const printer = (await printersOf(user.id)).find((p) => String(p.id) === String(req.query?.printer || ''));
+    if (!printer) throw Object.assign(new Error('That printer is gone.'), { status: 404 });
+    const b = await bundled(), model = presetParts(presetOf(printer))?.model || null;
+    const own = [];
+    for (const f of await rows(user.id)) {
+      const set = fits(b, f.base || defaultBase(b, f.type), model)[0];
+      const p = settle(f, model, await resolve(set?.profile || `${f.base || defaultBase(b, f.type)} @System`).catch(() => ({})));
+      own.push({ ...f, low: Number(p.nozzle_temperature_range_low?.[0]) || null, high: Number(p.nozzle_temperature_range_high?.[0]) || null });
+    }
+    return { filaments: slotList(await slicersFor(b, model), own) };
+  });
+
   // What the slicer itself uses for a material on each printer: the page shows it in the empty boxes.
   route('get', '/api/filaments/defaults', async (req, reply, user) => {
     const b = await bundled(), type = String(req.query?.type || ''), base = String(req.query?.base || '') || defaultBase(b, TYPES.includes(type) ? type : 'PLA');
@@ -293,6 +340,12 @@ export function registerFilamentRoutes(app, deps) {
       const round = async () => { for (const { user_id: id } of (await pool.query('SELECT DISTINCT user_id FROM farm_filaments')).rows) await kick(id); };
       const go = () => round().catch((e) => log.warn(`filaments: ${e.message}`));
       setTimeout(go, 60 * 1000).unref();
+      // The slot windows' lists take a few seconds to put together the first time, so they are ready before anyone opens one.
+      const lists = async () => {
+        const b = await bundled();
+        for (const { id } of (await pool.query('SELECT id FROM users')).rows) for (const p of await printersOf(id).catch(() => [])) await slicersFor(b, presetParts(presetOf(p))?.model || null);
+      };
+      setTimeout(() => lists().catch((e) => log.warn(`filaments: ${e.message}`)), 90 * 1000).unref();
       setInterval(go, EVERY).unref();
     }
   };

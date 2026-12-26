@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { FIELD, FIELDS, GROUPS, checkValue, checkSettings } from '../src/filament-fields.js';
 import {
-  fullName, filamentId, checkFilament, presetParts, basesOf, defaultBase, fits, settle, orcaProfiles, orcaVendor, cloudPreset, written, syncOne, cloudWhy, knownId, withIncludes
+  fullName, filamentId, checkFilament, presetParts, basesOf, defaultBase, fits, settle, orcaProfiles, orcaVendor, cloudPreset, written, syncOne, cloudWhy, knownId, withIncludes, slotFilaments, slotList
 } from '../src/filaments.js';
 import { printerTypes, registerFilamentRoutes } from '../src/filament-routes.js';
 import { filamentLibrary, polymakerEntries, filesFor } from '../src/filament-library.js';
@@ -310,6 +310,12 @@ test('added on the page, a filament is in the Bambu account and in the slicer\'s
   assert.equal(d.models[H].settings.hf.filament_max_volumetric_speed, '20');
   assert.equal(d.models[H].settings.pressure_advance, undefined);
 
+  // The slot window's list has it under its maker, beside the slicer's own, which carry the ids Bambu Lab's printers know.
+  const slots = (await send('GET', '/api/filaments/slots?printer=1')).body.filaments;
+  assert.deepEqual(slots.filter((f) => f.own).map((f) => [f.vendor, f.title, f.id === added.body.filament_id, f.low, f.high]), [['North Shore', 'North Shore Matte PLA', true, 190, 240]]);
+  assert.ok(slots.some((f) => f.title === 'Generic PLA' && f.id === 'GFL99' && f.low === 190));
+  assert.equal((await send('GET', '/api/filaments/slots?printer=9')).code, 404);
+
   const v = (await send('GET', '/api/filaments/orca')).body;
   assert.equal(v.vendor, 'OpenPrintHQ');
   assert.equal(v.files.length, 2);
@@ -356,4 +362,28 @@ test('the collections answer from their own lists and nothing else', async () =>
   await assert.rejects(lib.files('polymaker', 'Evil', []), /not in the collection/);
   await assert.rejects(lib.files('elsewhere', 'x', []), /not in the collection/);
   assert.equal(filesFor(polymakerEntries(index)[0], ['Prusa MK4S']).length, 2);
+});
+
+test('a slot can be set to every filament the slicer has for the printer, whatever nozzle is fitted', async () => {
+  const b = {
+    printer: ['Bambu Lab H2C 0.4 nozzle', 'Bambu Lab H2C 0.6 nozzle', 'Bambu Lab H2D 0.4 nozzle'].map((name) => ({ name })),
+    filament: [
+      { name: 'Push Plastic PETG @BBL H2C 0.4 nozzle', filament_type: 'PETG', filament_vendor: 'Push Plastic', compatible_printers: ['Bambu Lab H2C 0.4 nozzle'] },
+      { name: 'Generic PETG @BBL H2C', filament_type: 'PETG', filament_vendor: 'Generic', compatible_printers: ['Bambu Lab H2C 0.6 nozzle'] },
+      { name: 'Generic PETG @BBL H2C 0.4 nozzle', filament_type: 'PETG', filament_vendor: 'Generic', compatible_printers: ['Bambu Lab H2C 0.4 nozzle'] },
+      { name: 'Generic PETG @System', filament_type: 'PETG', filament_vendor: 'Generic', compatible_printers: [] },
+      { name: 'eSUN PLA+ @System', filament_type: 'PLA', filament_vendor: 'eSUN', compatible_printers: [] },
+      { name: 'Prusament PLA @MK4S', filament_type: 'PLA', filament_vendor: 'Prusa Polymers', compatible_printers: ['Prusa MK4S 0.4 nozzle'] },
+      { name: 'Prusa PLA @MK4S', filament_type: 'PLA', filament_vendor: 'Made for Prusa', compatible_printers: ['Prusa MK4S 0.4 nozzle'] },
+      { name: 'Bambu PLA Basic @BBL H2D', filament_type: 'PLA', filament_vendor: 'Bambu Lab', compatible_printers: ['Bambu Lab H2D 0.4 nozzle'] }
+    ]
+  };
+  const list = slotFilaments(b, 'Bambu Lab H2C');
+  assert.deepEqual(list.map((f) => f.profile), ['Push Plastic PETG @BBL H2C 0.4 nozzle', 'Generic PETG @BBL H2C 0.4 nozzle', 'eSUN PLA+ @System', 'Prusament PLA @MK4S']);
+  assert.equal(list[3].vendor, 'Prusament');
+  // A printer the slicer has no profiles for (the P3C today) still gets every brand.
+  assert.deepEqual(slotFilaments(b, null).map((f) => f.title).sort(), ['Bambu PLA Basic', 'Generic PETG', 'Prusament PLA', 'Push Plastic PETG', 'eSUN PLA+']);
+  const own = [{ vendor: 'eSUN', name: 'PLA+', type: 'PLA', base: 'eSUN PLA+', filament_id: 'P0000001', low: 190, high: 230 }];
+  const all = slotList(list.map((f, i) => ({ ...f, id: 'OF' + i })), own);
+  assert.deepEqual(all.map((f) => [f.vendor, f.title, f.id]), [['Generic', 'Generic PETG', 'OF1'], ['eSUN', 'eSUN PLA+', 'P0000001'], ['Prusament', 'Prusament PLA', 'OF3'], ['Push Plastic', 'Push Plastic PETG', 'OF0']]);
 });
