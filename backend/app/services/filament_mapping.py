@@ -155,6 +155,36 @@ def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks:
     return mapping
 
 
+def nozzle_problem(name: str, needs: list[dict], hardware: dict, size: float | None = None) -> str | None:
+    """Why a printer can't print a file with the nozzles it holds, or None. Each filament's group says the nozzle it was
+    sliced for, and `size` the file's, which counts where there are no groups and the printer has one nozzle. A rack holds
+    more nozzles for its side, and every group takes one of its own. A nozzle the printer didn't report is not judged."""
+    sides = {n.get("extruder_index"): n for n in hardware.get("nozzles") or [] if n.get("source") != "default"}
+    rack = [n for n in hardware.get("rack") or [] if n.get("diameter_mm")]
+    taken, done = [], set()
+    for need in needs:
+        group, side = need.get("group") or {}, need.get("nozzle_id")
+        if side is None:                          # a plate that takes several nozzles off a rack doesn't name the side
+            side = 1 if group and not group.get("on_rack") else 0
+        if not group and (size is None or len(hardware.get("nozzles") or []) != 1):
+            continue
+        if side not in sides or (group and need.get("group_id") in done):
+            continue
+        done.add(need.get("group_id"))
+        want, flow = float(group.get("nozzle_diameter") or size or 0), (group.get("volume_type") or "").lower()
+        holds = [sides[side]] + (rack if group.get("on_rack") else [])
+        fits = [n for n in holds if abs((n.get("diameter_mm") or 0) - want) < 0.05 and not any(n is t for t in taken)
+                and (not flow or (n.get("volume_type") or "").lower() == flow)]
+        if want and not fits:
+            words = f"{want:g} mm" + (f" {flow}" if flow and flow != "standard" else "" if not flow else " standard flow")
+            where = "" if len(sides) < 2 else " on the left" if side == 1 else " on the right" + (" or in its rack" if rack else "")
+            free = "free " if any(abs((n.get("diameter_mm") or 0) - want) < 0.05 for n in taken) else ""
+            return f"{name} has no {free}{words} nozzle{where}, which the {need.get('type') or 'filament'} was sliced for"
+        if fits and group.get("on_rack"):
+            taken.append(fits[0])
+    return None
+
+
 def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: bool, actor: str) -> dict:
     """Map the job's filaments to a printer: start it, or reslice first when the mapping needs it."""
     from ..jobs import enqueue, event

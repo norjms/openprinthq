@@ -565,11 +565,19 @@ def queue(body: JobIn, db: Session = Depends(get_db), p: Principal = Depends(nee
             raise HTTPException(400, "Choose one of your printers")
         if not made_for:
             raise HTTPException(409, "The file does not say which printer it was sliced for: choose one")
-    mapping = None
+    mapping, needs = None, {}
+    if printer and (body.spools or body.now):
+        needs = _e("GET", f"/library/files/{body.file_id}/filament-requirements", params={"plate_id": body.plate} if body.plate else None) or {}
+    if printer and body.now and not body.hold:
+        # Asked to start now, on nozzles that don't fit it, a printer would take the plate and never start.
+        size = (f.get("file_metadata") or f.get("metadata") or {}).get("nozzle_diameter")
+        why = filament_mapping.nozzle_problem(printer["name"], needs.get("filaments") or [], _e("GET", f"/printers/{printer['id']}/nozzles") or {},
+                                              float(size) if isinstance(size, (int, float)) else None)
+        if why:
+            raise HTTPException(409, why)
     if body.spools:
         if not printer:
             raise HTTPException(400, "Choose a printer to pick its spools")
-        needs = _e("GET", f"/library/files/{body.file_id}/filament-requirements", params={"plate_id": body.plate} if body.plate else None) or {}
         try:
             mapping = filament_mapping.chosen(printer["name"], needs.get("filaments") or [], _e("GET", f"/printers/{printer['id']}/status") or {},
                                               (_e("GET", f"/printers/{printer['id']}/loaded") or {}).get("slots") or [],
