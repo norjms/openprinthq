@@ -33,6 +33,7 @@ test("a printer's own page is titled by make and model, with the status after it
   const { printerTitle } = await import(`data:text/javascript,${encodeURIComponent(src.replace(/^import .*$/gm, ''))}`);
   assert.equal(printerTitle('bambu', 'H2C', 'H2C'), 'Bambu Lab H2C');
   assert.equal(printerTitle('bambu', 'N10', 'Left one'), 'Bambu Lab H3C');
+  assert.equal(printerTitle('bambu', 'N11', 'P3C'), 'Bambu Lab P3C');
   assert.equal(printerTitle('klipper', 'Snapmaker U1', 'U1'), 'Snapmaker U1');
   assert.equal(printerTitle('prusalink', null, 'MK4S'), 'Prusa MK4S');
   assert.equal(printerTitle('prusalink', null, 'Prusa by the door'), 'Prusa by the door');
