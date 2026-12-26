@@ -143,10 +143,18 @@ def spools(status: dict) -> dict[tuple[int, int], dict]:
     return out
 
 
-def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks: list[dict]) -> list[int]:
-    """The engine's ams_mapping for the spools someone picked before queueing: one loaded spool for each filament the plate
-    uses, of the same material, that reaches the nozzle the filament was sliced for."""
+def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks: list[dict], tool_map: bool = False) -> list[int]:
+    """The engine's ams_mapping for the spools someone picked before queueing: a loaded spool for each filament the plate
+    uses, of the same material, that reaches the nozzle the filament was sliced for. Filaments may share a spool, as in
+    OrcaSlicer. On a printer with several toolheads (`tool_map` in /loaded) the numbers are toolheads."""
     have, reach = spools(status), {(s.get("ams_id"), s.get("tray_id")): s.get("extruders") or [] for s in slots}
+    heads = {(s["ams_id"], s["tray_id"]): s for s in slots if s.get("ams_type") == "Toolhead"}
+    for at, s in heads.items():
+        kind = (s.get("live") or {}).get("tray_type") or (None if s.get("live") else (s.get("assignment") or {}).get("material"))
+        reach.pop(at)                            # which toolhead prints it is what is being picked
+        have.pop(at, None)
+        if kind:
+            have[at] = {"gid": at[1], "type": kind}
     picked = {p["slot"]: (p["ams_id"], p["tray_id"]) for p in picks}
     needs = {int(n["slot_id"]): n for n in needs if n.get("slot_id")}
     if not needs:
@@ -154,8 +162,8 @@ def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks:
     missing = [n.get("type") or f"filament {sid}" for sid, n in needs.items() if sid not in picked]
     if missing:
         raise MappingError(400, f"Pick a loaded spool for the {missing[0]}")
-    if len({picked[sid] for sid in needs}) < len(needs):
-        raise MappingError(400, "Each loaded spool can print one of the plate's filaments")
+    if heads and not tool_map and any(picked[sid] in heads and picked[sid][1] != sid - 1 for sid in needs):
+        raise MappingError(409, f"{name} prints each filament on the toolhead it was sliced for")
     mapping = [-1] * max(needs)
     for sid, need in needs.items():
         spool = have.get(picked[sid])

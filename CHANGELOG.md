@@ -9,6 +9,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   pauses a print in its first 20 minutes, OpenPrintHQ clears it and the print goes on, at most three times in a print. If anything
   else is wrong the print stays paused. Alerts about heat, doors, motion, the nozzle, the first layer or filament always wait for a person.
   The printer's page says what was cleared, or why it was left.
+- Desktop app: a job takes what the slicer asks when it sends a print: timelapse, bed leveling, flow dynamics and nozzle offset
+  calibration, the place in an H2C's rack for each filament, and one spool for several filaments. On a printer with several
+  toolheads, like the Snapmaker U1, each filament goes to the toolhead that was picked for it. A reprint keeps all of it.
 - Filament: a printer with a Filament Track Switch prints from its AMS units only. Its external spool is no longer picked, offered
   or counted as loaded: the printer refuses it while the switch is connected, yet goes on reporting the filament last set there.
 - Print queue: a completed job has Reprint, and Another printer. It is matched to the spools and nozzles its printer has now, and

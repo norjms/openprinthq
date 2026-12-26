@@ -21,6 +21,7 @@ import shutil
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -289,6 +290,7 @@ def about(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """What the app may show, for the person whose key this is."""
     return {"api": VERSION, "hub": _hub(), "name": p.get("team_name"), "person": _person(db, p.get("user_id")), "pages": bool(_computer(db, p)),
             "spools": True,                      # /jobs takes the loaded spools someone picked
+            "settings": True,                    # and hotends, settings, and one spool for several filaments
             "may": {"save": "farm_queue" in (p.get("perms") or []), "queue": "farm_queue" in (p.get("perms") or [])}}
 
 
@@ -538,6 +540,19 @@ class Spool(BaseModel):
     tray_id: int = Field(ge=0, le=15)
 
 
+class PrintSettings(BaseModel):
+    """What the slicer asks when it sends a print. Left out: the farm's own default. The engine drops what a printer can't do."""
+    timelapse: Literal["on", "off"] | None = None
+    bed_leveling: Literal["auto", "on", "off"] | None = None
+    flow_cali: Literal["auto", "on", "off"] | None = None
+    nozzle_offset_cali: Literal["auto", "on", "off"] | None = None
+
+    def job(self) -> dict:
+        out = {k: v for k, v in (("bed_levelling", self.bed_leveling), ("flow_cali", self.flow_cali),
+                                 ("nozzle_offset_cali", self.nozzle_offset_cali)) if v}
+        return {**out, **({"timelapse": self.timelapse == "on"} if self.timelapse else {})}
+
+
 class JobIn(BaseModel):
     file_id: int
     plate: int | None = Field(default=None, ge=1, le=500)
@@ -547,6 +562,9 @@ class JobIn(BaseModel):
     hold: bool = False
     now: bool = False                            # ahead of that printer's other jobs
     spools: list[Spool] = Field(default=[], max_length=64)   # what each filament prints from; none: the farm matches them itself
+    settled: bool = True                         # false: the spools are what fits now, and are matched again at the job's turn
+    hotends: dict[int, int] = Field(default={}, max_length=16)   # H2C: the place in the rack (1 to 6) for a filament group
+    settings: PrintSettings = PrintSettings()
 
 
 @router.post("/jobs")
@@ -578,15 +596,17 @@ def queue(body: JobIn, db: Session = Depends(get_db), p: Principal = Depends(nee
     if body.spools:
         if not printer:
             raise HTTPException(400, "Choose a printer to pick its spools")
+        loaded = _e("GET", f"/printers/{printer['id']}/loaded") or {}
         try:
             mapping = filament_mapping.chosen(printer["name"], needs.get("filaments") or [], _e("GET", f"/printers/{printer['id']}/status") or {},
-                                              (_e("GET", f"/printers/{printer['id']}/loaded") or {}).get("slots") or [],
-                                              [s.model_dump() for s in body.spools])
+                                              loaded.get("slots") or [], [s.model_dump() for s in body.spools], bool(loaded.get("tool_map")))
         except filament_mapping.MappingError as e:
             raise HTTPException(e.status, e.detail)
     job = {"library_file_id": body.file_id, "quantity": body.copies, **({"plate_id": body.plate} if body.plate else {}),
            **({"project_id": body.project_id} if body.project_id else {}), **({"manual_start": True} if body.hold else {}),
            **({"insert_at_top": True} if body.now and not body.hold else {}), **({"ams_mapping": mapping} if mapping else {}),
+           **({"filament_confirmed": False} if mapping and not body.settled else {}),
+           **({"nozzle_rack_choice": body.hotends} if body.hotends and printer else {}), **body.settings.job(),
            **({"printer_id": printer["id"]} if printer else {"target_model": made_for})}
     made = _e("POST", "/queue/", json=job) or {}
     event(db, "farm:queue", f"{f.get('filename')} queued for {printer['name'] if printer else 'any ' + str(made_for)}"

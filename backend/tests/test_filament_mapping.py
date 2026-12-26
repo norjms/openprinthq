@@ -254,3 +254,28 @@ def test_the_external_holder_is_out_while_a_track_switch_is_connected(monkeypatc
     for switch in (None, {"installed": False}):     # any other printer prints from its holder as before
         st = {**status, "fila_switch": switch}
         assert pick(st, 255) == [254] and units(st) == [128, "external"]
+
+
+def test_picking_the_toolhead_for_each_filament():
+    """A Snapmaker U1: four toolheads with a spool each. The numbers the engine gets are toolheads, and two filaments may share one."""
+    head = lambda i, kind, live=True: {"ams_id": 255, "tray_id": i, "ams_type": "Toolhead", "extruders": [i],  # noqa: E731
+                                       "live": {"tray_type": kind} if live else None, "assignment": {"material": kind}}
+    slots = [head(0, "PLA"), head(1, "PETG"), head(2, "PLA"), head(3, None)]
+    needs = [{"slot_id": 1, "type": "PLA", "nozzle_id": 0}, {"slot_id": 2, "type": "PLA", "nozzle_id": 1}, {"slot_id": 4, "type": "PETG", "nozzle_id": 3}]
+    pick = lambda heads, tool_map=True, s=slots: fm.chosen("U1", needs, {}, s, [{"slot": n["slot_id"], "ams_id": 255, "tray_id": h}  # noqa: E731
+                                                                              for n, h in zip(needs, heads)], tool_map)
+    assert pick([2, 0, 1]) == [2, 0, -1, 1] and pick([2, 2, 1]) == [2, 2, -1, 1]
+    for heads, said in (([1, 0, 1], "can't print from"), ([3, 0, 1], "no longer has")):
+        with pytest.raises(fm.MappingError, match=said):
+            pick(heads)
+    # One that takes no map prints each on its own toolhead. It reports no filament either, so the spools the hub has there count.
+    own = [head(0, "PLA", False), head(1, "PLA", False), head(2, "PLA", False), head(3, "PETG", False)]
+    assert pick([0, 1, 3], False, own) == [0, 1, -1, 3]
+    with pytest.raises(fm.MappingError, match="the toolhead it was sliced for"):
+        pick([1, 0, 3], False, own)
+
+
+def test_filaments_may_share_a_spool():
+    status = {"ams": [{"id": 0, "ams_type": 1, "tray": [{"id": 0, "tray_type": "PLA"}]}], "vt_tray": []}
+    needs = [{"slot_id": 1, "type": "PLA"}, {"slot_id": 2, "type": "PLA"}]
+    assert fm.chosen("P2S", needs, status, [], [{"slot": i, "ams_id": 0, "tray_id": 0} for i in (1, 2)]) == [0, 0]

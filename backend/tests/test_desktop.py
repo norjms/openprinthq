@@ -388,12 +388,26 @@ def test_queueing_with_the_spools_someone_picked(c, farm):
     assert send((1, 2, 1), (3, 0, 0)).status_code == 200
     assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 1, "insert_at_top": True, "ams_mapping": [9, -1, 0], "printer_id": 11}
     assert send((1, 128, 0), (3, 0, 0)).status_code == 200 and farm.calls[-1][2]["ams_mapping"] == [128, -1, 0]
-    # Every filament needs a spool of its own that is loaded, is the same material and reaches its nozzle.
-    for spools, said in [([(1, 2, 1)], "Pick a loaded spool for the PLA"), ([(1, 2, 1), (3, 2, 1)], "Each loaded spool"), ([(1, 2, 1), (3, 0, 1)], "no longer has"),
+    # Every filament needs a spool that is loaded, is the same material and reaches its nozzle.
+    for spools, said in [([(1, 2, 1)], "Pick a loaded spool for the PLA"), ([(1, 2, 1), (3, 2, 1)], "can't print from"), ([(1, 2, 1), (3, 0, 1)], "no longer has"),
                          ([(1, 0, 0), (3, 2, 1)], "can't print from"), ([(1, 255, 0), (3, 0, 0)], "doesn't reach the nozzle")]:
         r = send(*spools)
         assert r.status_code in (400, 409) and said in r.json()["detail"]
     assert send((1, 2, 1), (3, 0, 0), printer_id=None).status_code == 400
+
+
+def test_queueing_with_the_settings_of_the_send_window(c, farm):
+    assert c.get(D).json()["settings"] is True
+    ask = {"timelapse": "on", "bed_leveling": "auto", "flow_cali": "off", "nozzle_offset_cali": "on"}
+    spools = [{"slot": 1, "ams_id": 2, "tray_id": 1}, {"slot": 3, "ams_id": 0, "tray_id": 0}]
+    r = c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 11, "spools": spools, "settled": False, "hotends": {"0": 4, "2": 1}, "settings": ask})
+    assert r.status_code == 200 and farm.calls[-1][2] == {
+        "library_file_id": 6, "quantity": 1, "ams_mapping": [9, -1, 0], "filament_confirmed": False, "nozzle_rack_choice": {0: 4, 2: 1},
+        "bed_levelling": "auto", "flow_cali": "off", "nozzle_offset_cali": "on", "timelapse": True, "printer_id": 11}
+    # What isn't asked stays the farm's own default, and any printer of the model takes the settings but no hotends.
+    c.post(f"{D}/jobs", json={"file_id": 6, "hotends": {"0": 4}, "settings": {"timelapse": "off"}})
+    assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 1, "timelapse": False, "target_model": "H2D"}
+    assert c.post(f"{D}/jobs", json={"file_id": 6, "settings": {"timelapse": "auto"}}).status_code == 422
 
 
 def _nozzle(size, flow="Standard", **more):
