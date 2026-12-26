@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: a printer's own page is titled by its make and model, with the status label right after it. The name is in the picker
+  below, and the line above the title that said both once more is gone.
 - Desktop app: Print now checks the printer's nozzles, a nozzle rack's too. A plate sliced for a size or flow type the printer
   doesn't hold is refused with the reason, where the printer used to take it and never start.
 - Printers: the status label on a printer's own page opens the same menu as on the lists, with what is wrong and the steps that

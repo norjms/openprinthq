@@ -14,8 +14,7 @@
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { api } from '$lib/api';
-  import { clearAlarms, printerAlarms, statusOf } from '$lib/printerErrors.js';
-  import { displayState } from '$lib/printerState.js';
+  import { clearAlarms, printerAlarms } from '$lib/printerErrors.js';
   import PrinterStatus from '$lib/components/PrinterStatus.svelte';
 
   import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
@@ -46,7 +45,7 @@
   import { liveFeed } from '$lib/stores/feed';
   import { setCrumb } from '$lib/stores/crumb';
 
-  import { printerLabel, printerImage } from '$lib/models.js';
+  import { printerLabel, printerImage, printerTitle } from '$lib/models.js';
   import { markSeen, recentlyOnline } from '$lib/online.js';
   import { appearance, saveAppearance as persistAppearance } from '$lib/stores/appearance';
   import {
@@ -194,7 +193,6 @@
     return () => clearInterval(t);
   });
   const alerts = $derived(alarms[id] || []);
-  const status = $derived(statusOf(displayState(id, st), st, alerts));
 
   let clearingHms = $state(false);
   async function clearHms() {
@@ -489,8 +487,9 @@
 
   <div class="pv-head">
     <div class="pv-title">
-      <div class="eyebrow">{brandLabel || 'Printer'} · {status.label}</div>
-      <h1>{st?.name || meta?.name || 'Printer'}{#if brandLabel}{' '}<span class="dim">{brandLabel}</span>{/if}</h1>
+      <h1>{printerTitle(meta?.connection_type, meta?.model, st?.name || meta?.name)}</h1>
+      <PrinterStatus {id} name={st?.name || meta?.name || 'Printer'} live={st} alerts={alerts} link={false}
+        onchange={async () => { await loadStatus(false); await loadAlarms(); }} />
     </div>
     <div class="toolbar ah-glass" role="toolbar" aria-label="Printer actions">
       {#if isBambu || st?.chamber_light != null}
@@ -532,8 +531,6 @@
       {#if !fleet.length}<option value={String(id)}>{st?.name || meta?.name || 'Printer'}</option>{/if}
     </select>
     <button class="sw-step" onclick={() => stepPrinter(1)} disabled={fleet.length < 2} aria-label="Next printer"><Icon name="arrow" size={18} /></button>
-    <PrinterStatus {id} name={st?.name || meta?.name || 'Printer'} live={st} alerts={alerts} link={false}
-      onchange={async () => { await loadStatus(false); await loadAlarms(); }} />
     {#if fleet.length}<span class="ah-muted">{fleetIdx + 1} of {fleet.length} printers</span>{/if}
   </div>
 
@@ -622,9 +619,9 @@
 
   /* ---- title and actions ---- */
   .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; }
-  .pv-title { min-width: 0; }
-  .pv-title h1 { margin: 2px 0 0; font-size: clamp(26px, 2.4vw, 40px); }
-  .pv-title .dim { color: var(--ah-text-3); }
+  .pv-title { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; min-width: 0; }
+  .pv-title h1 { min-width: 0; margin: 0; font-size: clamp(26px, 2.4vw, 40px); overflow-wrap: anywhere; }
+  .pv-title :global(.ah-chip) { padding: 5px 13px; font-size: 14px; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border-radius: 20px; }
   .tb { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--ah-text); font: 600 13px var(--ah-font-sans); cursor: pointer; white-space: nowrap; }
   .tb:hover:not(:disabled) { background: var(--ah-segment); border-color: var(--ah-field-line); }

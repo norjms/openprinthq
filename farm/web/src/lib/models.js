@@ -12,7 +12,7 @@ const CODE_MAP = {
   O1D: 'H2D', O1E: 'H2D Pro', O2D: 'H2D Pro', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S',
   C11: 'P1P', C12: 'P1S', C13: 'X1E', 'BL-P001': 'X1C', 'BL-P002': 'X1',
   P1P: 'P1P', P1S: 'P1S', P2S: 'P2S', N7: 'P2S',
-  N6: 'X2D', N9: 'A2L', N10: 'H3C',
+  N6: 'X2D', N9: 'A2L', N10: 'H3C', N11: 'P3C',
   A11: 'A1', A12: 'A1 Mini', N1: 'A1 Mini', N2S: 'A1', A04: 'A1 Mini'
 };
 
@@ -22,7 +22,7 @@ const FULL_MAP = {
   'BAMBU LAB P1S': 'P1S', 'BAMBU LAB P1P': 'P1P', 'BAMBU LAB P2S': 'P2S',
   'BAMBU LAB A1': 'A1', 'BAMBU LAB A1 MINI': 'A1 Mini', 'BAMBU LAB A1M': 'A1 Mini',
   'BAMBU LAB H2D': 'H2D', 'BAMBU LAB H2D PRO': 'H2D Pro', 'BAMBU LAB H2C': 'H2C',
-  'BAMBU LAB H2S': 'H2S', 'BAMBU LAB X2D': 'X2D', 'BAMBU LAB A2L': 'A2L', 'BAMBU LAB H3C': 'H3C'
+  'BAMBU LAB H2S': 'H2S', 'BAMBU LAB X2D': 'X2D', 'BAMBU LAB A2L': 'A2L', 'BAMBU LAB H3C': 'H3C', 'BAMBU LAB P3C': 'P3C'
 };
 
 // Platform connection_type → manufacturer name, for platforms that ARE a single
@@ -48,6 +48,17 @@ export function printerLabel(connectionType, model) {
   // "Prusa MK4S", not "MK4S", so prepending would read "Prusa Prusa MK4S".
   if (mfr && m.toLowerCase().startsWith(mfr.toLowerCase())) return m;
   return [mfr, m].filter(Boolean).join(' ').trim();
+}
+
+/**
+ * The title of a printer's own page: its make and model. The picker under it has the printer's name.
+ * A connection that doesn't tell the model (PrusaLink) leaves the name to say which one it is: "Prusa MK4S".
+ */
+export function printerTitle(connectionType, model, name) {
+  if (model) return printerLabel(connectionType, model);
+  const mfr = MANUFACTURER[String(connectionType || '').toLowerCase()] || '';
+  if (!name) return mfr || 'Printer';
+  return mfr && !name.toLowerCase().startsWith(mfr.toLowerCase()) ? `${mfr} ${name}` : name;
 }
 
 // ---- OrcaSlicer printer-preset filtering by connected printers ----------------
