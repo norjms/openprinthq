@@ -48,6 +48,20 @@
 .ah-chip--bad { background: linear-gradient(var(--ah-chip-bad-bg), var(--ah-chip-bad-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }
 .ah-chip--live { background: linear-gradient(var(--ah-chip-live-bg), var(--ah-chip-live-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-live-line); color: var(--ah-chip-live-text); }
 
+/* A status label that opens a menu (StatusMenu). The menu is in the top layer, so it sets its own place and text color. */
+.ah-status { cursor: pointer; font-family: var(--ah-font-sans); font-weight: inherit; gap: 4px; }
+.ah-status:hover, .ah-status[aria-expanded='true'] { border-color: currentColor; }
+.ah-status-menu { position: fixed; inset: auto; margin: 0; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 14px; border: 1px solid var(--ah-glass-line); border-radius: var(--ah-radius-choice); background: var(--ah-solid-panel); color: var(--ah-text); font: 13px/1.45 var(--ah-font-sans); text-align: left; white-space: normal; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+.ah-status-menu:popover-open { display: flex; flex-direction: column; gap: 10px; }
+.ah-status-menu > b { font-size: 14px; font-weight: 600; }
+.ah-status-menu__line { display: flex; flex-direction: column; gap: 2px; color: var(--ah-text-2); }
+.ah-status-menu__line strong { color: var(--ah-text); font-weight: 600; }
+.ah-status-menu__line small { color: var(--ah-text-3); font-size: 11px; }
+.ah-status-menu__items { display: flex; flex-direction: column; gap: 6px; }
+.ah-status-menu__items .ah-btn { width: 100%; height: auto; min-height: 34px; padding: 6px 12px; white-space: normal; }
+.ah-status-menu > a { color: var(--ah-text-2); font-size: 12px; }
+.ah-status-menu__failed { color: var(--ah-chip-bad-text); }
+
 /* Segmented control and tabs */
 .ah-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--ah-radius-pill); background: var(--ah-segment); border: 1px solid var(--ah-panel-line); }
 .ah-seg button { border: 0; background: transparent; color: var(--ah-text-2); font: 13px var(--ah-font-sans); padding: 5px 12px; border-radius: var(--ah-radius-pill); cursor: pointer; }

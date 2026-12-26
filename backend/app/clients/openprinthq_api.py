@@ -44,7 +44,7 @@ EVENT_FLAGS = ("on_print_start", "on_print_complete", "on_print_failed", "on_pri
                "on_maintenance_due", "on_queue_job_added", "on_queue_job_assigned", "on_queue_job_started",
                "on_queue_job_waiting", "on_queue_job_skipped", "on_queue_job_failed", "on_queue_completed")
 COMMANDS = {"set_ready": "clear-plate", "clear_plate": "clear-plate", "pause": "print/pause",
-            "resume": "print/resume", "stop": "print/stop", "cancel": "print/stop"}
+            "resume": "print/resume", "stop": "print/stop", "cancel": "print/stop", "reconnect": "connect"}
 # Commands that take query parameters on the engine: command -> (route, params from args)
 PREHEAT = {"PLA": (215, 60), "PETG": (240, 70), "ABS": (250, 100), "ASA": (255, 100), "TPU": (225, 45), "PC": (270, 110)}
 
@@ -227,6 +227,14 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             return None
 
     @staticmethod
+    def _plate_waits(s: dict, state: str) -> bool:
+        """Whether the last print is still on the plate. The engine says so itself: a Bambu printer reports FINISH (or
+        FAILED) until its next print, also after the plate was marked clear, so the state alone would never let it be
+        ready again. An engine that doesn't say is judged by the state."""
+        waits = s.get("awaiting_plate_clear")
+        return bool(waits) if waits is not None else state in ("FINISH", "FAILED")
+
+    @staticmethod
     def _shape(p: dict, s: dict, alarms: dict | None = None) -> dict:
         state = str(s.get("state") or "").upper()
         online = bool(s.get("connected"))
@@ -238,7 +246,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
                 "state": (state.lower() or None) if online else "offline", "online": online, "busy": busy and online,
                 "nozzle_count": int(p.get("nozzle_count") or 1),
                 "commands": OpenPrintHQClient._commands(p),
-                "ready": online and not busy and not s.get("awaiting_plate_clear") and state not in ("FINISH", "FAILED"),
+                "ready": online and not busy and not OpenPrintHQClient._plate_waits(s, state),
                 "progress": s.get("progress"), "eta_minutes": int(rem) if isinstance(rem, (int, float)) else None,
                 "file": s.get("subtask_name") or s.get("gcode_file"), "job": s.get("subtask_name") or s.get("current_print"),
                 "layer": s.get("layer_num"), "total_layers": s.get("total_layers"), "temps": temps,
@@ -295,6 +303,11 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         if not printer_allows({"commands": self._commands(p)}, command) and command in ALL_COMMANDS:
             raise ApiError(self.service, 400, f"{printer} cannot {command.replace('_', ' ')} over the network")
         route = COMMANDS.get(command)
+        if command == "reconnect":
+            out = self.e("POST", f"/printers/{pid}/{route}", retries=1) or {}
+            if not out.get("connected"):
+                raise ApiError(self.service, 502, f"{printer} still doesn't answer")
+            return out
         if route:
             return self.e("POST", f"/printers/{pid}/{route}", json=args, retries=1) or {"ok": True}
         if command in ("light_on", "light_off"):

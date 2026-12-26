@@ -11,6 +11,7 @@
   import SourceImport from '$lib/SourceImport.svelte';
   import { Icon } from 'openprinthq-ui';
   import Glyph from '$lib/Glyph.svelte';
+  import PrinterStatus from '$lib/farm/PrinterStatus.svelte';
   let byLink = $state(false);
 
   let items = $state([]);
@@ -83,11 +84,13 @@
   let farm = $state(null);
   let farmErr = $state('');
   let orders = $state(null);
-  async function loadSide() {
+  async function loadFarm() {
     try { farm = await api.get('/api/farm'); farmErr = ''; } catch (e) { farm = null; farmErr = e.message || 'Not connected'; }
+  }
+  async function loadSide() {
+    await loadFarm();
     try { orders = (await api.get('/api/orders')).filter((o) => !['completed', 'cancelled', 'refunded', 'failed'].includes(o.status)); } catch { orders = []; }
   }
-  const pState = (p) => (p.out_of_service ? ['bad', 'Out of service'] : !p.online ? ['', 'Offline'] : p.error ? ['bad', 'Error'] : p.busy ? ['live', 'Printing'] : p.ready ? ['ok', 'Ready'] : ['warn', 'Needs the plate cleared']);
   onMount(() => {
     loadSide();
     load(true);
@@ -96,7 +99,8 @@
     api.get('/api/farm/files').then((d) => (loose = d)).catch(() => {});
     const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) load(); }, { rootMargin: '800px' });
     io.observe(sentinel);
-    return () => io.disconnect();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') loadFarm(); }, 20000);
+    return () => { io.disconnect(); clearInterval(t); };
   });
   $effect(() => { try { localStorage.setItem('hub.size', String(size)); } catch {} });
 
@@ -158,11 +162,10 @@
     {#if farm}
       <div class="flex flex-col gap-2">
         {#each farm.printers as p (p.name)}
-          {@const st = pState(p)}
           <div class="panel" style="padding:10px 12px">
-            <div class="flex items-center gap-[10px]"><span style="font-weight:600">{p.name}</span><span class="ah-muted">{p.model || ''}</span><span class="chip {st[0]}" style="margin-left:auto">{st[1]}</span></div>
-            <div class="flex items-center gap-[10px] ah-muted" style="margin:6px 0 4px"><span class="truncate">{p.job || (p.ready ? 'Ready for the next job' : '')}</span><span class="ah-num" style="margin-left:auto">{p.eta_minutes != null && p.busy ? `${Math.floor(p.eta_minutes / 60)}h ${p.eta_minutes % 60}m left` : ''}</span></div>
-            <div class="ah-progress{st[0] === 'warn' ? ' ah-progress--attention' : ''}" role="progressbar" aria-label="Progress on {p.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p.progress || 0)}><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
+            <div class="flex items-center gap-[10px]"><span style="font-weight:600">{p.name}</span><span class="ah-muted">{p.model || ''}</span><span style="margin-left:auto"><PrinterStatus {p} checks={farm.checks} reasons={farm.reasons} capabilities={farm.capabilities} onchange={loadFarm} /></span></div>
+            <div class="flex items-center gap-[10px] ah-muted" style="margin:6px 0 4px"><span class="truncate">{p.ready ? 'Ready for the next job' : p.job || ''}</span><span class="ah-num" style="margin-left:auto">{p.eta_minutes != null && p.busy ? `${Math.floor(p.eta_minutes / 60)}h ${p.eta_minutes % 60}m left` : ''}</span></div>
+            <div class="ah-progress{p.online && !p.busy && !p.ready ? ' ah-progress--attention' : ''}" role="progressbar" aria-label="Progress on {p.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p.progress || 0)}><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
           </div>
         {:else}<p class="ah-muted">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</p>{/each}
       </div>
