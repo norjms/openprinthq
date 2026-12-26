@@ -46,12 +46,12 @@ Everything else the app uses (printers, what they have loaded, the library) is t
 | `POST /web` | `{path}`: opens the hub's pages in the app's own window, signed in. Works once, within a minute; add `&next=` and a page. 409 for a key that is not a computer's. |
 | `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | Setup codes, for those who may make keys. |
 | `GET /computers`, `DELETE /computers/{id}` | Everyone's for those who may make keys, else one's own. |
-| `GET` (no path) | The hub, the person, whether they may save and queue, and whether this computer may show the hub's pages (`pages`). |
+| `GET` (no path) | The hub, the person, whether they may save and queue, and whether this computer may show the hub's pages (`pages`). `spools: true`: `/jobs` takes `spools`. |
 | `GET /projects`, `GET /projects/{id}` | Projects, and one project's versions with their files (`project`, `plate` or `model`). |
 | `GET /files/{id}/download` | A project or model file. |
 | `GET /filaments` | The filaments of the Filament page as a vendor the slicer loads like its own: `{vendor, version, index, files: [{sub_path, profile}]}`. `?have=VERSION` answers only `{version, current: true}` when nothing changed. |
 | `POST /files` | Save a file: into a new version of `project_id`, into the version this sitting made (`into_version_id`), into a new project (`project_name`), or in the library. With `base_version_id` older than the newest, both are kept and `conflict` names the other. |
-| `POST /jobs` | Queue a sliced file: `{file_id, plate?, printer_id?, project_id?, copies, hold, now}`. With no printer it goes to the first free one of its model. A file sliced for another model is refused. |
+| `POST /jobs` | Queue a sliced file: `{file_id, plate?, printer_id?, project_id?, copies, hold, now, spools?}`. With no printer it goes to the first free one of its model. A file sliced for another model is refused. `spools`, `[{slot, ams_id, tray_id}]`, says which loaded slot each filament prints from; without it the farm matches material and color itself. |
 
 ## The setup code
 

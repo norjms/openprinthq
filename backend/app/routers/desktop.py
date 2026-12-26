@@ -37,7 +37,7 @@ from ..config import settings
 from ..db import get_db
 from ..jobs import event
 from ..models import ApiKey, DesktopCode, DesktopComputer, DesktopSignin, Membership, Team, User
-from ..services import connections, phone_slicing, printer_access, signin
+from ..services import connections, filament_mapping, phone_slicing, printer_access, signin
 from . import mobile_library as ml
 from .loose_files import MAX_UPLOAD, _title
 from .mobile import KeyBody, _aware, _iso, _make_key, _pair_limit
@@ -288,6 +288,7 @@ def signin_answer(ident: str, body: AnswerIn, db: Session = Depends(get_db), p: 
 def about(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """What the app may show, for the person whose key this is."""
     return {"api": VERSION, "hub": _hub(), "name": p.get("team_name"), "person": _person(db, p.get("user_id")), "pages": bool(_computer(db, p)),
+            "spools": True,                      # /jobs takes the loaded spools someone picked
             "may": {"save": "farm_queue" in (p.get("perms") or []), "queue": "farm_queue" in (p.get("perms") or [])}}
 
 
@@ -531,6 +532,12 @@ def filaments(have: str | None = Query(default=None, max_length=20), _: Principa
 
 # ---------------------------------------------------------------- queueing
 
+class Spool(BaseModel):
+    slot: int = Field(ge=1, le=64)               # the plate's filament
+    ams_id: int = Field(ge=0, le=255)            # the loaded slot, as /printers/{name}/loaded names it
+    tray_id: int = Field(ge=0, le=15)
+
+
 class JobIn(BaseModel):
     file_id: int
     plate: int | None = Field(default=None, ge=1, le=500)
@@ -539,12 +546,13 @@ class JobIn(BaseModel):
     copies: int = Field(default=1, ge=1, le=50)
     hold: bool = False
     now: bool = False                            # ahead of that printer's other jobs
+    spools: list[Spool] = Field(default=[], max_length=64)   # what each filament prints from; none: the farm matches them itself
 
 
 @router.post("/jobs")
 def queue(body: JobIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Queue one sliced plate. The farm starts it when a printer is free and its plate is clear; hold leaves it waiting
-    until someone releases it."""
+    until someone releases it. With spools it prints from those, whatever their color."""
     f = _e("GET", f"/library/files/{body.file_id}") or {}
     if not ml._is_sliced(f):
         raise HTTPException(400, "Slice it first: only a sliced file can be printed")
@@ -557,9 +565,20 @@ def queue(body: JobIn, db: Session = Depends(get_db), p: Principal = Depends(nee
             raise HTTPException(400, "Choose one of your printers")
         if not made_for:
             raise HTTPException(409, "The file does not say which printer it was sliced for: choose one")
+    mapping = None
+    if body.spools:
+        if not printer:
+            raise HTTPException(400, "Choose a printer to pick its spools")
+        needs = _e("GET", f"/library/files/{body.file_id}/filament-requirements", params={"plate_id": body.plate} if body.plate else None) or {}
+        try:
+            mapping = filament_mapping.chosen(printer["name"], needs.get("filaments") or [], _e("GET", f"/printers/{printer['id']}/status") or {},
+                                              (_e("GET", f"/printers/{printer['id']}/loaded") or {}).get("slots") or [],
+                                              [s.model_dump() for s in body.spools])
+        except filament_mapping.MappingError as e:
+            raise HTTPException(e.status, e.detail)
     job = {"library_file_id": body.file_id, "quantity": body.copies, **({"plate_id": body.plate} if body.plate else {}),
            **({"project_id": body.project_id} if body.project_id else {}), **({"manual_start": True} if body.hold else {}),
-           **({"insert_at_top": True} if body.now and not body.hold else {}),
+           **({"insert_at_top": True} if body.now and not body.hold else {}), **({"ams_mapping": mapping} if mapping else {}),
            **({"printer_id": printer["id"]} if printer else {"target_model": made_for})}
     made = _e("POST", "/queue/", json=job) or {}
     event(db, "farm:queue", f"{f.get('filename')} queued for {printer['name'] if printer else 'any ' + str(made_for)}"
