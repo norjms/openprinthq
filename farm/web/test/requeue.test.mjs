@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canRequeue, checkBody, elsewhere, failure, notClear, requeueBody } from '../src/lib/requeue.js';
+import { canRequeue, checkBody, copyToPrint, elsewhere, failure, notClear, requeueBody, stopsNow } from '../src/lib/requeue.js';
 
 const FAILED = { id: 12, status: 'failed', printer_id: 10, library_file_id: 60, library_file_name: 'Test.gcode.3mf', archive_id: 120, sliced_for_model: 'H2C', nozzle_diameter: 0.6,
   bed_type: 'High Temp Plate', filament_type: 'PETG, PLA', plate_id: null, priority: 50, timelapse: false, use_ams: true, bed_levelling: 'auto', ams_mapping: [8, 1], filament_confirmed: false, error_message: null };
@@ -21,8 +21,8 @@ test('a job for any printer of a model stays one, and one that moves takes nothi
   assert.deepEqual([requeueBody(FAILED, null, true).manual_start, requeueBody(FAILED, null, true).insert_at_top], [true, undefined]);
 });
 
-test('only a job that ended without a good print can be queued again', () => {
-  assert.deepEqual(['failed', 'cancelled', 'completed', 'printing', 'pending'].map((status) => canRequeue({ ...FAILED, status })), [true, true, false, false, false]);
+test('a job that ended can be queued again, printed or not', () => {
+  assert.deepEqual(['failed', 'cancelled', 'completed', 'printing', 'pending'].map((status) => canRequeue({ ...FAILED, status })), [true, true, true, false, false]);
   assert.equal(canRequeue({ status: 'failed' }), false);
 });
 
@@ -54,4 +54,44 @@ test('a printer whose plate is not marked clear is asked about before a job goes
   assert.deepEqual(await names(FAILED, printers, statusOf, 4), []);
   assert.deepEqual(await names({ ...FAILED, printer_id: null, target_model: 'H2C' }, printers, statusOf), ['H2C']);
   assert.deepEqual(await names(FAILED, printers, statusOf, 1), ['H2D']);              // can't be read: it is asked, not assumed
+});
+
+test('a printed job goes behind the others, and its spools and hotends are matched anew even when somebody picked them', () => {
+  const b = requeueBody({ ...FAILED, status: 'completed', filament_confirmed: true, nozzle_rack_choice: { 1: 2 }, skip_filament_check: true });
+  assert.deepEqual([b.library_file_id, b.printer_id, b.insert_at_top, b.ams_mapping, b.nozzle_rack_choice, b.skip_filament_check], [60, 10, undefined, undefined, undefined, undefined]);
+});
+
+test('a file that is gone or has changed prints from the copy of the job on a Bambu Lab printer, and only from Files on others', async () => {
+  const gone = async () => { throw Object.assign(new Error('no'), { status: 404 }); };
+  const file = (file_hash) => async () => ({ file_hash }), kept = async () => ({ content_hash: 'a' });
+  const copy = (kind, f, k = kept, q = FAILED) => copyToPrint(q, kind, f, k);
+  assert.deepEqual(await copy('bambu', file('a')), { from: 'library', changed: false });
+  assert.deepEqual(await copy('bambu', file('b')), { from: 'archive', changed: false });
+  assert.deepEqual(await copy('bambu', gone), { from: 'archive', changed: false });
+  assert.deepEqual(await copy('bambu', gone, kept, { ...FAILED, archive_deleted: true }), { from: null, changed: false });
+  for (const kind of ['klipper', 'prusalink']) {
+    assert.deepEqual(await copy(kind, file('a')), { from: 'library', changed: false });
+    assert.deepEqual(await copy(kind, file('b')), { from: 'library', changed: true });
+    assert.deepEqual(await copy(kind, gone), { from: null, changed: false });
+  }
+  await assert.rejects(copy('bambu', async () => { throw Object.assign(new Error('down'), { status: 502 }); }));
+  assert.equal(requeueBody(FAILED, null, false, 'archive').archive_id, 120);
+  assert.equal(checkBody(FAILED, 'archive').library_file_id, undefined);
+});
+
+test('what changed on the printer since is said before it is queued', () => {
+  const row = (reasons, more = {}) => [{ printer_id: 4, name: 'Other', reasons: [] }, { printer_id: 10, name: 'H2C', model: 'H2C', reasons, ...more }];
+  assert.deepEqual(stopsNow(FAILED, row(['busy', 'plate not cleared'])), { why: [], hard: false });
+  assert.deepEqual(stopsNow(FAILED, row(['missing filament: PLA'])), { why: ['It has no PLA.'], hard: false });
+  assert.deepEqual(stopsNow(FAILED, row(['needs a 0.6mm nozzle (has 0.4mm)', 'missing filament: PLA'])), { why: ['It needs a 0.6 mm nozzle (has 0.4 mm).', 'It has no PLA.'], hard: true });
+  assert.deepEqual(stopsNow(FAILED, null), { why: [], hard: false });
+  assert.deepEqual(stopsNow({ ...FAILED, target_model: 'H2C' }, [...row(['missing filament: PLA']), { printer_id: 11, model: 'H2C', reasons: ['busy'] }]), { why: [], hard: false });
+});
+
+test('a printer that still prints, or has a job in line, will not have a clear plate', async () => {
+  const printers = [{ id: 10, name: 'H2C', model: 'H2C' }], on = (state) => async () => ({ state, awaiting_plate_clear: false });
+  assert.deepEqual(await notClear(FAILED, printers, on('RUNNING')), [{ id: 10, name: 'H2C', printing: true }]);
+  assert.deepEqual(await notClear(FAILED, printers, on('PAUSE')), [{ id: 10, name: 'H2C', printing: true }]);
+  assert.deepEqual(await notClear(FAILED, printers, on('FINISH')), []);
+  assert.deepEqual(await notClear(FAILED, printers, on('IDLE'), null, (id) => id === 10), [{ id: 10, name: 'H2C', printing: true }]);
 });

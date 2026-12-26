@@ -285,7 +285,8 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return out
 
     def filament_assignments(self):
-        """What each printer has loaded, slot by slot, from the AMS and external trays."""
+        """What each printer has loaded to print from, slot by slot, in its AMS units and on its external holder."""
+        from ..services.filament_mapping import external_trays
         out = {}
         for p in self._printers_raw():
             s = self._status(p["id"])
@@ -293,7 +294,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             for unit in s.get("ams") or []:
                 for t in unit.get("tray") or unit.get("trays") or []:
                     slots.append(self._slot(t, unit.get("id")))
-            for t in s.get("vt_tray") or []:
+            for t in external_trays(s):
                 slots.append(self._slot(t, "external"))
             out[p.get("id")] = {"assignments": [x for x in slots if x["material_type"]]}
         return {"printers": out}

@@ -13,7 +13,7 @@
   import ModalShell from '$lib/components/ModalShell.svelte';
   import PlateQuestion from '$lib/components/PlateQuestion.svelte';
   import RequeueDialog from '$lib/components/RequeueDialog.svelte';
-  import { canRequeue, failure, notClear, requeueBody } from '$lib/requeue.js';
+  import { canRequeue, checkBody, copyToPrint, failure, notClear, requeueBody, stopsNow, wasPrinted } from '$lib/requeue.js';
   import { queueCount } from '$lib/stores/queueCount';
 
   let loading = $state(true);
@@ -208,29 +208,57 @@
     return arr.map((p) => ({ id: p.id ?? p.printer_id, name: p.name ?? p.model ?? ('Printer ' + (p.id ?? '')), model: (p.model ?? '').toString(), kind: String(p.connection_type || '').toLowerCase() }));
   }
 
-  // ---- a failed job again: on its own printer, or on another one ----
-  let moving = $state(null);       // the row whose other printers are shown
+  // ---- a job again: on its own printer, or on another one ----
+  let moving = $state(null);       // { q, from }: the row whose other printers are shown
   const ended = (s) => /fail|cancel|skip|complete|done|finish/i.test(s) && !isPending(s);
-  const again = (q) => items.some((x) => x.id > q.id && x.raw.library_file_id && x.raw.library_file_id === q.raw.library_file_id && (isPending(x.status) || isActive(x.status)));
-  let plates = $state(null);       // { q, on }: a job to queue again, and the printers whose plate is not marked clear
+  const same = (a, b) => (a.library_file_id ? a.library_file_id === b.library_file_id : !!a.archive_id && a.archive_id === b.archive_id);
+  const again = (q) => items.some((x) => x.id > q.id && same(q.raw, x.raw) && (isPending(x.status) || isActive(x.status)));
+  // What is asked before a job is queued again: { q, from, why, hard, changed, plates }. First what stops it on its printer
+  // now, then the plate.
+  let ask = $state(null);
+  let waitsForPlate = null;        // the farm itself holds a job until the plate is marked clear
+  const lined = (id) => items.some((x) => x.printerId === id && !x.held && (isPending(x.status) || isActive(x.status)));
+  async function platesOf(job, printerId = null) {
+    waitsForPlate ??= await api.engineSettings().then((s) => String(s?.require_plate_clear) === 'true').catch(() => null);
+    return waitsForPlate ? [] : notClear(job, printers, api.printerStatus, printerId, lined);
+  }
+  async function copyOf(q) {
+    const copy = await copyToPrint(q.raw, printers.find((p) => p.id === q.printerId)?.kind, api.libraryFile, api.archive);
+    if (!copy.from) throw new Error(`"${q.name}" can't be printed again: its file isn't in Files anymore. Slice it and send it once more.`);
+    return copy;
+  }
   async function requeue(q) {
     busyId = q.id;
     try {
-      const on = await notClear(q.raw, printers, api.printerStatus);
-      if (on.length) plates = { q, on }; else await queueAgain(q);
+      const { from, changed } = await copyOf(q);
+      const rows = (await api.queueCheck(checkBody(q.raw, from)).catch(() => null))?.printers;
+      const next = { q, from, changed, ...stopsNow(q.raw, rows), plates: await platesOf(q.raw) };
+      if (next.why.length || changed || next.plates.length) ask = next; else await queueAgain(next);
     } catch (e) { showToast('err', e.message || 'It could not be queued again.'); }
     finally { busyId = null; }
   }
-  async function queueAgain(q, held = false) {
-    await api.queueAdd(requeueBody(q.raw, null, held));
-    showToast('ok', held ? 'Queued and held. Release it when the plate is clear.' : 'Queued again. It starts when its printer is ready.');
+  async function elsewhereFor(q) {
+    busyId = q.id;
+    try { moving = { q, from: (await copyOf(q)).from }; } catch (e) { showToast('err', e.message); }
+    finally { busyId = null; }
+  }
+  async function queueAgain({ q, from }, held = false) {
+    await api.queueAdd(requeueBody(q.raw, null, held, from));
+    ask = null;
+    showToast('ok', held ? 'Queued and held. Release it when the printer is ready for it.' : 'Queued again. It starts when its printer is ready.');
     await load(true);
   }
+  let asking = $state(false), askErr = $state('');
+  // 'go': queue it although something stops it now; the plate is still asked about.
+  async function answered(what) {
+    if (what === 'go' && ask.plates.length) { ask = { ...ask, why: [], changed: false }; return; }
+    asking = true; askErr = '';
+    try { await queueAgain(ask, what === 'hold'); } catch (e) { askErr = e.message || 'It could not be queued again.'; }
+    finally { asking = false; }
+  }
   async function platesAnswered(what) {
-    const { q, on } = plates;
-    if (what === 'clear') for (const p of on) await api.clearPlate(p.id);
-    await queueAgain(q, what === 'hold');
-    plates = null;
+    if (what === 'clear') for (const p of ask.plates) await api.clearPlate(p.id);
+    await queueAgain(ask, what === 'hold');
   }
   async function moved(p, held) {
     moving = null;
@@ -325,7 +353,10 @@
         for (const unit of (st?.ams || [])) for (const tray of (unit.tray || unit.trays || [])) {
           const m = String(tray.material || tray.tray_type || tray.type || '').toUpperCase(); if (m) materials.add(m);
         }
-        const vt = String(st?.vt_tray?.material || st?.vt_tray?.tray_type || '').toUpperCase(); if (vt) materials.add(vt);
+        // A printer can't print from its external holder while a Filament Track Switch is connected.
+        for (const tray of st?.fila_switch?.installed ? [] : [st?.vt_tray || []].flat()) {
+          const m = String(tray.material || tray.tray_type || '').toUpperCase(); if (m) materials.add(m);
+        }
         return { id: p.id, name: p.name, model: p.model, connected, busy, materials };
       }));
 
@@ -492,12 +523,24 @@
 {/if}
 
 {#if moving}
-  <RequeueDialog job={moving.raw} {printers} {fromHub} onclose={() => (moving = null)} onsent={moved} />
+  <RequeueDialog job={moving.q.raw} from={moving.from} {printers} {fromHub} {platesOf} onclose={() => (moving = null)} onsent={moved} />
 {/if}
 
-{#if plates}
-  <ModalShell title="Is the plate clear?" subtitle={plates.q.name} width="460px" onclose={() => (plates = null)}>
-    <PlateQuestion names={plates.on.map((p) => p.name)} onpick={platesAnswered} />
+{#if ask}
+  {@const first = ask.why.length > 0 || ask.changed}
+  <ModalShell title={first ? `Print it again on ${ask.q.printer || 'its printer'}?` : ask.plates.some((p) => p.printing) ? 'Will the plate be clear?' : 'Is the plate clear?'} subtitle={ask.q.name} width="460px" busy={asking} onclose={() => (ask = null)}>
+    {#if first}
+      {#if ask.why.length}<p class="now" data-testid="stops-now">{ask.q.printer || 'Its printer'} isn't ready for this print now. {ask.why.join(' ')}</p>{/if}
+      {#if ask.changed}<p class="now" data-testid="file-changed">The file in Files has changed since this print. The new version is what prints.</p>{/if}
+      <div class="again">
+        {#if !ask.hard}<button data-needs="queue" class="btn btn-primary" disabled={asking} onclick={() => answered('go')}>Queue it anyway</button>{/if}
+        <button data-needs="queue" class="btn" class:btn-primary={ask.hard} disabled={asking} onclick={() => answered('hold')}>Queue it, but hold it until I release it</button>
+        <button data-needs="queue" class="btn" disabled={asking} onclick={() => { moving = { q: ask.q, from: ask.from }; ask = null; }}>Print it on another printer</button>
+      </div>
+      {#if askErr}<p class="why" role="alert">{askErr}</p>{/if}
+    {:else}
+      <PlateQuestion plates={ask.plates} onpick={platesAnswered} />
+    {/if}
   </ModalShell>
 {/if}
 
@@ -538,8 +581,8 @@
             {#each failure(q.raw.error_message).slice(0, 2) as f}
               <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)}{' '}<span class="code">Code {f.code}</span>{/if}</span>
             {/each}
-            {#if again(q)}<span class="sub">It is in the queue again.</span>{/if}
           {/if}
+          {#if canRequeue(q.raw) && again(q)}<span class="sub">It is in the queue again.</span>{/if}
           {#if q.unmatched}
             <span class="fwarn">Filament doesn't match on {q.unmatched}.
               {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
@@ -568,8 +611,8 @@
             <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
           {/if}
           {#if canRequeue(q.raw) && confirmDel !== q.id && !again(q)}
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">Requeue</button>
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (moving = q)} disabled={busyId === q.id}>Another printer</button>
+            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">{wasPrinted(q.raw) ? 'Reprint' : 'Requeue'}</button>
+            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => elsewhereFor(q)} disabled={busyId === q.id}>Another printer</button>
           {/if}
           {#if confirmDel === q.id}
             <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>
@@ -611,6 +654,9 @@
   .ar { text-align: right; }
   .name { font-weight: 500; display: flex; flex-direction: column; gap: 0.15rem; }
   .name .sub { font-size: 12px; color: var(--ah-text-3); font-weight: 400; }
+  .now { margin: 0 0 0.9rem; font-size: 0.92rem; }
+  .again { display: flex; flex-direction: column; gap: 0.5rem; }
+  .again .btn { width: 100%; justify-content: center; }
   .why { font-size: 12px; font-weight: 400; color: var(--ah-chip-bad-text); }
   .why .code { opacity: 0.75; }
   .fwarn { font-size: 12px; font-weight: 400; color: var(--ophq-accent); }

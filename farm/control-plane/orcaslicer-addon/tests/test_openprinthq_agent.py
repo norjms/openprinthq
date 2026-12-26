@@ -1078,6 +1078,8 @@ class FarmTests(ServerCase):
     def test_external_spool_from_engine_status(self):
         st = dict(Eng.status[1], ams=[], vt_tray=[{"id": 254, "tray_type": "PLA", "tray_color": "FF0000FF"}])
         self.assertEqual(wt.ams_payload_from_status(st)["vt_tray"]["tray_type"], "PLA")
+        st["fila_switch"] = {"installed": True}                # with a track switch the printer can't print from it
+        self.assertNotIn("vt_tray", wt.ams_payload_from_status(st))
 
     def test_prusa_spool_becomes_external_tray(self):
         rows = wt.OpenPrintHQClient(self.base, KEY).assignments("MK4S")

@@ -286,6 +286,7 @@ export const api = {
   createIntegrationKey: (body) => req('/api-keys', { method: 'POST', body: JSON.stringify(body) }),
   revokeIntegrationKey: (id) => req('/api-keys/' + encodeURIComponent(id), { method: 'DELETE' }),
   // ---- archives / timelapses ----
+  archive: (id) => req('/engine/api/v1/archives/' + id),
   archives: (limit = 60) => req('/engine/api/v1/archives/?limit=' + limit),
   printCoverUrl: (status) => { const path = printCoverPath(status); return path && base + path; },
   archiveThumbUrl: (id) => base + '/engine/api/v1/archives/' + id + '/thumbnail',
@@ -442,6 +443,7 @@ export const api = {
   files: () => req('/engine/api/v1/library/files'),
   // ---- library file preview (#17): thumbnails, 3MF plates, raw g-code ----
   fileThumbUrl: (id) => base + '/engine/api/v1/library/files/' + id + '/thumbnail',
+  libraryFile: (id) => req('/engine/api/v1/library/files/' + id),
   filePlates: (id) => req('/engine/api/v1/library/files/' + id + '/plates'),
   filePlateThumbUrl: (id, idx) => base + '/engine/api/v1/library/files/' + id + '/plate-thumbnail/' + idx,
   fileGcode: (id) => req('/engine/api/v1/library/files/' + id + '/gcode'),
