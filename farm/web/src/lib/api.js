@@ -118,6 +118,8 @@ export const api = {
   // The farm's own filaments: on printer screens through the Bambu account, in the slicer as system filaments.
   filaments: () => req('/filaments'),
   filamentDefaults: (type, base) => req('/filaments/defaults?type=' + encodeURIComponent(type) + '&base=' + encodeURIComponent(base || '')),
+  // What a printer's slot can be set to, by maker: the slicer's filaments for it and the farm's own.
+  slotFilaments: (printerId) => req('/filaments/slots?printer=' + encodeURIComponent(printerId)),
   addFilament: (body) => req('/filaments', { method: 'POST', body: JSON.stringify(body) }),
   addFilaments: (filaments) => req('/filaments/several', { method: 'POST', body: JSON.stringify({ filaments }) }),
   saveFilament: (id, body) => req('/filaments/' + id, { method: 'PUT', body: JSON.stringify(body) }),
@@ -407,8 +409,6 @@ export const api = {
     req('/engine/api/v1/printers/' + id + '/calibration?' +
         Object.entries(flags).filter(([, v]) => v).map(([k]) => k + '=true').join('&'), { method: 'POST' }),
 
-  // Filament presets the printer knows about, feeds the slot editor.
-  availableFilaments: () => req('/engine/api/v1/printers/available-filaments'),
   // Write a slot's filament metadata (type, colour, temp window). Colour is
   // RRGGBBAA hex without the leading '#'.
   configureSlot: (id, amsId, trayId, cfg) =>

@@ -11,6 +11,7 @@
   import SlotEditModal from '$lib/components/SlotEditModal.svelte';
   import { nozzleType } from '$lib/models.js';
   import { filamentUnits, filamentExternals, filamentRack, isDarkColor } from '$lib/filamentSlots.js';
+  import { currentOf } from '$lib/slotPicker.js';
 
   let {
     printerId, status = null, isBambu = true, refresh = () => {}
@@ -29,6 +30,15 @@
   // A rack printer (the H3C) is drawn as OrcaSlicer draws it: one position per
   // hotend, its spool above and the hotend below, joined by the feed line.
   const rackView = $derived(filamentRack(st));
+
+  // What the filament in a slot is called ("Push Plastic PETG"), from the id the printer keeps for it. A plain material needs no name.
+  let known = $state([]);
+  $effect(() => {
+    if (!isBambu) return;
+    const id = printerId;
+    api.slotFilaments(id).then((r) => { if (id === printerId) known = r.filaments || []; }).catch(() => {});
+  });
+  const nameOf = (raw) => { const f = raw?.tray_type ? currentOf(known, raw) : null; return f && f.vendor !== 'Generic' ? f.title : ''; };
 
   const hasAnything = $derived(units.length > 0 || externals.length > 0 || !!rackView);
 
@@ -230,7 +240,8 @@
                           style={sp.color && !sp.empty ? `--sc:${sp.color}` : ''}
                           onclick={() => (picked = picked === sp.trayId ? null : sp.trayId)}
                           disabled={sp.empty} aria-pressed={picked === sp.trayId}
-                          aria-label={`Spool ${p.pos}${sp.ext ? ', external' : ''}: ${sp.empty ? 'empty' : sp.type}${sp.remain != null && !sp.empty ? `, ${sp.remain}% left` : ''}`}>
+                          title={nameOf(sp.raw) || undefined}
+                          aria-label={`Spool ${p.pos}${sp.ext ? ', external' : ''}: ${sp.empty ? 'empty' : nameOf(sp.raw) || sp.type}${sp.remain != null && !sp.empty ? `, ${sp.remain}% left` : ''}`}>
                     <span class="stype">{sp.empty ? 'Empty' : sp.type}</span>
                     {#if sp.remain != null && !sp.empty}<span class="srem mono">{sp.remain}%</span>{/if}
                     {#if sp.active}<span class="sactive" aria-hidden="true"></span>{/if}
@@ -295,6 +306,7 @@
 
               <div class="slots" style="--n:{u.slots.length}">
                 {#each u.slots as s (s.code)}
+                  {@const name = nameOf(s.raw)}
                   <div class="slotwrap">
                     <div class="sbar">
                       <span class="scode">{s.code}</span>
@@ -311,8 +323,10 @@
                             onclick={() => (picked = picked === s.trayId ? null : s.trayId)}
                             disabled={s.empty}
                             aria-pressed={picked === s.trayId}
-                            aria-label={`${s.code}: ${s.empty ? 'empty' : s.type}${s.remain != null ? `, ${s.remain}% left` : ''}`}>
+                            aria-label={`${s.code}: ${s.empty ? 'empty' : name || s.type}${s.remain != null ? `, ${s.remain}% left` : ''}`}
+                            title={name || undefined}>
                       <span class="stype">{s.empty ? 'Empty' : s.type}</span>
+                      {#if name}<span class="srem sname">{name}</span>{/if}
                       {#if s.remain != null && !s.empty}<span class="srem mono">{s.remain}%</span>{/if}
                       {#if s.active}<span class="sactive" aria-hidden="true"></span>{/if}
                     </button>
@@ -535,6 +549,7 @@
   .slot:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: 2px; }
   .stype { font-size: 0.8rem; font-weight: 700; text-align: center; word-break: break-word; line-height: 1.15; }
   .srem { font-size: 0.7rem; opacity: 0.85; }
+  .sname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.64rem; line-height: 1.2; }
   .sactive { position: absolute; top: 3px; right: 4px; font-size: 0.6rem; color: var(--ophq-success); }
 
   .foot {

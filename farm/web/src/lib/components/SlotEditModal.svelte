@@ -1,6 +1,6 @@
 <script>
-  // Tell the printer what's actually in an AMS slot: filament preset, colour and
-  // temperature window. This is the pencil on each slot.
+  // Tell the printer what's actually in an AMS slot: whose filament it is, which one,
+  // its color and temperature window. This is the pencil on each slot.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   //
   // The engine's configure route wants a full set of fields at once
@@ -9,6 +9,8 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
   import ModalShell from '$lib/components/ModalShell.svelte';
+  import PresetSelect from '$lib/components/PresetSelect.svelte';
+  import { PLAIN, makers, shortTitle, ofMaker, currentOf, firstOf } from '$lib/slotPicker.js';
 
   let {
     printerId, amsId, trayId, slotLabel = 'Slot',
@@ -16,39 +18,11 @@
     onclose = () => {}, onsaved = () => {}
   } = $props();
 
-  // Sensible fallbacks for a slot the printer knows nothing about. These match
-  // the common vendor presets closely enough to print with, and the user can
-  // override every one of them.
-  const FALLBACK = [
-    { tray_type: 'PLA',  tray_info_idx: 'GFL99', nozzle_temp_min: 190, nozzle_temp_max: 240 },
-    { tray_type: 'PETG', tray_info_idx: 'GFG99', nozzle_temp_min: 220, nozzle_temp_max: 270 },
-    { tray_type: 'ABS',  tray_info_idx: 'GFB99', nozzle_temp_min: 240, nozzle_temp_max: 280 },
-    { tray_type: 'ASA',  tray_info_idx: 'GFB98', nozzle_temp_min: 240, nozzle_temp_max: 280 },
-    { tray_type: 'TPU',  tray_info_idx: 'GFU99', nozzle_temp_min: 200, nozzle_temp_max: 250 },
-    { tray_type: 'PC',   tray_info_idx: 'GFC99', nozzle_temp_min: 260, nozzle_temp_max: 300 },
-    { tray_type: 'PA',   tray_info_idx: 'GFN99', nozzle_temp_min: 260, nozzle_temp_max: 300 },
-    { tray_type: 'PVA',  tray_info_idx: 'GFS99', nozzle_temp_min: 190, nozzle_temp_max: 250 }
-  ];
-
-  let presets = $state([]);
-  let loadingPresets = $state(true);
-
-  // The engine's available-filaments payload has changed shape across firmware
-  // revisions, so normalise whatever comes back rather than trusting one key.
-  function normalisePresets(raw) {
-    const list = Array.isArray(raw) ? raw : (raw?.filaments || raw?.items || []);
-    const out = list
-      .map((f) => ({
-        tray_info_idx: f.tray_info_idx || f.filament_id || f.id || '',
-        tray_type: f.tray_type || f.filament_type || f.type || '',
-        name: f.name || f.filament_name || `${f.vendor || ''} ${f.tray_type || f.filament_type || ''}`.trim(),
-        tray_sub_brands: f.tray_sub_brands || f.sub_brand || f.name || '',
-        nozzle_temp_min: Number(f.nozzle_temp_min ?? f.temp_min) || 0,
-        nozzle_temp_max: Number(f.nozzle_temp_max ?? f.temp_max) || 0
-      }))
-      .filter((f) => f.tray_info_idx && f.tray_type);
-    return out.length ? out : FALLBACK.map((f) => ({ ...f, name: f.tray_type, tray_sub_brands: f.tray_type }));
-  }
+  let list = $state([]);
+  let loading = $state(true);
+  let plain = $state(false);        // the farm's list could not be had
+  let vendor = $state('');
+  let title = $state('');
 
   let form = $state({
     tray_info_idx: current?.tray_info_idx || '',
@@ -66,31 +40,34 @@
   let err = $state(null);
 
   onMount(async () => {
-    try { presets = normalisePresets(await api.availableFilaments()); }
-    catch { presets = normalisePresets(null); }
-    finally {
-      loadingPresets = false;
-      // If the slot had no preset, adopt the first one matching its material so
-      // the temperature window isn't left at a guess.
-      if (!form.tray_info_idx) {
-        const m = presets.find((p) => p.tray_type === form.tray_type) || presets[0];
-        if (m) pickPreset(m.tray_info_idx);
-      }
-    }
+    try { list = (await api.slotFilaments(printerId)).filaments || []; } catch { list = []; }
+    if (!list.length) { list = PLAIN; plain = true; }
+    loading = false;
+    const now = currentOf(list, current);
+    if (now) { vendor = now.vendor; title = now.title; form.tray_sub_brands ||= now.title; }
+    // An empty slot starts on a plain filament, so its temperature window isn't left at a guess.
+    else if (!form.tray_info_idx) pickMaker('Generic');
   });
 
-  function pickPreset(idx) {
-    const p = presets.find((x) => x.tray_info_idx === idx);
-    if (!p) return;
+  function pickMaker(v) {
+    vendor = v;
+    pickFilament(firstOf(list, v, form.tray_type)?.title);
+  }
+  function pickFilament(t) {
+    const f = ofMaker(list, vendor).find((x) => x.title === t);
+    if (!f) return;
+    title = f.title;
     form = {
       ...form,
-      tray_info_idx: p.tray_info_idx,
-      tray_type: p.tray_type,
-      tray_sub_brands: p.tray_sub_brands || p.name || p.tray_type,
-      nozzle_temp_min: p.nozzle_temp_min || form.nozzle_temp_min,
-      nozzle_temp_max: p.nozzle_temp_max || form.nozzle_temp_max
+      tray_info_idx: f.id,
+      tray_type: f.type,
+      tray_sub_brands: f.title,
+      nozzle_temp_min: f.low || form.nozzle_temp_min,
+      nozzle_temp_max: f.high || form.nozzle_temp_max
     };
   }
+  const makerOptions = $derived(makers(list).map((v) => ({ value: v, label: v })));
+  const filamentOptions = $derived(ofMaker(list, vendor).map((f) => ({ value: f.title, label: shortTitle(f), sub: shortTitle(f).includes(f.type) ? undefined : f.type })));
 
   const tempsSane = $derived(
     form.nozzle_temp_min > 0 && form.nozzle_temp_max > form.nozzle_temp_min && form.nozzle_temp_max <= 350
@@ -129,17 +106,21 @@
 
 <ModalShell title="Edit {slotLabel}" subtitle="What's loaded in this slot" width="470px"
             busy={saving || clearing} {onclose}>
-  <label class="fld">
-    <span class="lb">Filament preset</span>
-    <select class="input" bind:value={form.tray_info_idx} disabled={loadingPresets || saving}
-            onchange={(e) => pickPreset(e.currentTarget.value)}>
-      {#if loadingPresets}<option>Loading</option>{/if}
-      {#each presets as p (p.tray_info_idx)}
-        <option value={p.tray_info_idx}>{p.name || p.tray_type}</option>
-      {/each}
-    </select>
-    <span class="muted tiny">Sets the material and its temperature window.</span>
-  </label>
+  <div class="two">
+    <div class="fld">
+      <label class="lb" for="slot-maker">Brand</label>
+      <PresetSelect id="slot-maker" options={makerOptions} value={vendor} onchange={pickMaker} disabled={loading || saving}
+                    placeholder={loading ? 'Loading' : 'Pick a brand'} />
+    </div>
+    <div class="fld">
+      <label class="lb" for="slot-filament">Filament</label>
+      <PresetSelect id="slot-filament" options={filamentOptions} value={title} onchange={pickFilament} disabled={loading || saving || !vendor}
+                    placeholder={loading ? 'Loading' : vendor ? 'Pick a filament' : 'Pick a brand first'} />
+    </div>
+  </div>
+  <p class="muted tiny hint">
+    {plain ? "The list of brands isn't available right now, so only plain filaments are here." : 'Sets the material and its temperature window.'}
+  </p>
 
   <div class="two">
     <label class="fld">
@@ -194,10 +175,11 @@
 <style>
   .fld { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; }
   .lb { font-size: 0.8rem; font-weight: 600; color: var(--ophq-text-2); }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8rem; }
   .colorrow { display: flex; gap: 0.45rem; align-items: center; }
   .swatch { width: 42px; height: 34px; padding: 2px; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-bg-2); cursor: pointer; flex: 0 0 auto; }
   .tiny { font-size: 0.78rem; }
+  .hint { margin: -0.5rem 0 0.9rem; }
   .warn { color: var(--ophq-warn); margin: 0 0 0.6rem; }
   .cq { margin: 0.4rem 0 0; font-size: 0.9rem; }
   .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0.6rem 0 0; }
