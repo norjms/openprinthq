@@ -16,7 +16,7 @@ anything left open after two weeks.
 | A print finished (`print_done`) | The print is good and the plate is clear (pass the plate check); something is wrong with the print (fail it with a reason, reprint if wanted) |
 | A print failed or stopped (`print_failed`) | Clear the plate and print it again; clear the plate without reprinting; look at the printer first |
 | The camera saw a failure (`failure_detected`) | It looks fine (a paused print resumes); pause it while I look (the alert stays open); stop the print |
-| Printer alarm (`alarm`) | I fixed it: resume the print; clear the alarm; stop alerts for this code on this printer; stop the print; open its maintenance task |
+| Printer alarm (`alarm`) | try again and go on with the print (the step the printer has for that error); clear the alarm; stop alerts for this code on this printer; stop the print; open its maintenance task |
 | Printer went offline mid-print (`printer_offline`) | Check again; take it out of service; send its waiting jobs to another printer. Closes by itself when the printer is back online |
 | Maintenance due (`maintenance_due`) | Done (with notes; parts come out of stock); not needed this time; take the printer out of service while I do it (back in service when marked done) |
 | Order couldn't go to the farm (`order_problem`) | Try again; open the order |

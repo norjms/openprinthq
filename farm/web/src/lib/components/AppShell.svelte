@@ -12,6 +12,7 @@
   import { api } from '$lib/api';
   import { branding } from '$lib/stores/appearance';
   import { crumbDetail } from '$lib/stores/crumb';
+  import { queueCount } from '$lib/stores/queueCount';
   import { withoutPrinters } from '$lib/rights.js';
   import { liveFeed } from '$lib/stores/feed';
   import { firstNav, hubPageOf, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '$lib/hubnav';
@@ -33,7 +34,11 @@
     loadHubNav().then((d) => (nav = d));
     api.myInstance().then((i) => { features = i?.features || {}; }).catch(() => {});
     api.me().then((m) => (me = m)).catch(() => {});
-    api.stats().then((s) => (stats = s)).catch(() => {});
+    // The counts follow the farm: read when the app opened and never again, the queue's stayed at an old number.
+    const counts = () => { if (!document.hidden) api.stats().then((s) => { stats = s; queueCount.set(s?.queued ?? null); }).catch(() => {}); };
+    counts();
+    const every = setInterval(counts, 30 * 1000);
+    document.addEventListener('visibilitychange', counts);
     fetch('/api/stats', { credentials: 'include', headers: { accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null)).then((s) => (hubStats = s)).catch(() => {});
     // Session keep-alive: every 15 min, re-run forward-auth in a hidden iframe so
@@ -60,7 +65,7 @@
       if (e.key === 'Escape') { accountOpen = false; bellOpen = false; }
     }
     window.addEventListener('keydown', onkey);
-    return () => { if (ka) clearInterval(ka); window.removeEventListener('keydown', onkey); };
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', counts); if (ka) clearInterval(ka); window.removeEventListener('keydown', onkey); };
   });
 
   // On phones the sidebar collapses to a top bar with a menu.
@@ -91,7 +96,7 @@
   }
   function badgeFor(it) {
     if (it.id === 'printers') return stats?.printersTotal || null;
-    if (it.id === 'queue') return stats?.queued || null;
+    if (it.id === 'queue') return $queueCount || null;
     return it.badge && count(it.badge) ? count(it.badge) : null;
   }
   // What needs someone's attention, for the bell: the hub's counts, with where to go.

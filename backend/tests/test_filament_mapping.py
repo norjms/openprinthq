@@ -19,6 +19,7 @@ class FakeFarm:
 
     def __init__(self):
         self.maps = []
+        self.released = []
         self.level = None
 
     def printers(self):
@@ -36,6 +37,12 @@ class FakeFarm:
     def filament_map(self, job_id, printer_id, slots, remember=True, file_ref=None, by=None):
         self.maps.append((int(job_id), printer_id, slots, remember, file_ref))
         return {"item_id": int(job_id), "confirmed": True}
+
+    def release_job(self, job_id):
+        self.released.append(int(job_id))
+
+    def job_mirror(self, job_id):
+        return {"id": job_id, "name": "Gear housing", "status": "held", "metadata": {"file_uuid": "60"}}
 
     def filament_unmatched(self):
         return [{"item_id": 7, "job_name": "Gear housing", "printers": [{"printer_id": 1, "printer_name": "H2D"}]},
@@ -93,6 +100,16 @@ def test_options_and_a_same_material_mapping_starts(fake, people, real_auth):
     assert fake.maps == [(7, 1, [{"slot_id": 1, "global_tray_id": 0}, {"slot_id": 2, "global_tray_id": 2}], True, None)]
     # the phone app has the same routes
     assert as_user(people["member"]).get("/api/mobile/v1/farm/jobs/7/filament").status_code == 200
+
+
+def test_a_failed_job_on_its_way_to_another_printer_is_known_at_once_and_starts_once_mapped(fake, people, real_auth):
+    """The Print queue makes a held copy of a failed job and opens this page: nothing waits for the next sync."""
+    c = as_user(people["owner"])
+    o = c.get("/api/farm/jobs/91/filament?all_printers=true").json()
+    assert o["reslice_unavailable"] and [p["name"] for p in o["printers"]] == ["H2D", "H2C"]
+    r = c.post("/api/farm/jobs/91/filament", json={"printer_id": 1, "slots": [{"slot_id": 1, "global_tray_id": 0}, {"slot_id": 2, "global_tray_id": 2}]})
+    assert r.status_code == 200, r.text
+    assert fake.released == [91]
 
 
 def test_mistakes_are_refused(fake, people, real_auth):

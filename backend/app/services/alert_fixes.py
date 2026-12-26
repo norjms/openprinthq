@@ -235,16 +235,25 @@ def _alarm(db: Session, a: Alert) -> dict:
     fj = _running(db, name)
     row = _alarm_row(name, s.get("alarm_code") or code)
     gone = None if row else "The printer no longer reports it."
+    from . import paused
     from .error_texts import explain
     e = explain((row or {}).get("source"), code, s.get("message") or a.message, (row or {}).get("fault_model"), db=db, printer=name)
+    again = "Resume"
+    if st == "paused":
+        try:
+            again = paused.steps(_client().status_of(name))[0]["label"]
+        except Exception:  # noqa: BLE001
+            pass
     return {"summary": [["Printer", name or ""], ["What it means", e["message"]], ["Now", st],
                         ["Print", (fj.name if fj else "") or ""], ["Code", e["code"] or ""]],
             "photos": [], "camera": name,
             "paths": [
-                _path("resume", "I fixed it: resume the print", "Clear the alarm and carry on printing.", "play",
-                      "Resume", off=None if st == "paused" else "The print isn't paused."),
+                _path("resume", "Try again and go on with the print",
+                      "The printer takes the step it has for this error. If it fails again, the alert comes back.", "play",
+                      again, off=None if st == "paused" else "The print isn't paused."),
                 _path("clear", "Clear the alarm",
-                      "Take it off the alarm list. If the printer reports it again, it comes back.", "clear",
+                      "Take it off the alarm list. " + ("The print stays paused." if st == "paused" else
+                                                        "If the printer reports it again, it comes back."), "clear",
                       "Clear it"),
                 _path("mute", f"Stop alerts for this error on {name}",
                       f"No alarm or notification for this on {name} again. Undo it under Farm > Alarms.",
@@ -275,9 +284,14 @@ def _alarm_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[st
         printer_status.alarm_cleared(db, name, code)
 
     if pid == "resume":
-        _command(name, "resume")
-        clear()
-        return "Resumed", "fixed on the printer; resumed"
+        from . import paused
+        try:
+            did = paused.go_on(c, name)
+        except Exception as e:  # noqa: BLE001
+            raise FixError(f"{name} didn't go on: {getattr(e, 'message', None) or e}"[:300]) from None
+        from . import printer_status
+        printer_status.alarm_cleared(db, name, code)      # not dismissed: the same error again has to show at once
+        return "It goes on", f"tried again ({did})"
     if pid == "clear":
         clear()
         return "Alarm cleared", "alarm cleared"

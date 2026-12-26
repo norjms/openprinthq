@@ -30,6 +30,26 @@ test('an error says what it is and what can be done, and a paused print goes on 
   assert.deepEqual(labels(printerMenu({ status: 'error', needsPlate: true, problems: [FEED, FEED] }, all())), ['Plate is clear', 'Clear alerts', 'Never show this error again on this printer']);
 });
 
+test('clearing the error of a paused print asks whether to go on, with the steps the printer has for it', () => {
+  const log = [], act = { ...all(log), again: [{ label: 'Try again and go on', run: (clear) => log.push(`again ${clear}`) }, { label: 'Ignore it and resume', run: () => {} }] };
+  const m = printerMenu({ status: 'error', paused: true, job: 'Lid', problems: [FEED] }, act);
+  assert.deepEqual(labels(m), ['Try again and go on', 'Ignore it and resume', 'Cancel print', 'Clear alert', 'Never show this error again on this printer']);
+  const clear = m.items[3].ask; assert.match(clear.question, /paused/);
+  assert.deepEqual(clear.choices.map((c) => c.label), ['Try again and go on', 'Ignore it and resume', 'Only clear it, stay paused']);
+  m.items[0].run(); clear.choices[0].run(); clear.choices[2].run();
+  assert.deepEqual(log, ['again false', 'again true', 'clearAlerts']);
+  // A printer that is not paused is not asked.
+  assert.equal(printerMenu({ status: 'error', problems: [FEED] }, act).items[0].ask, undefined);
+});
+
+test('a paused print says why after its alert was cleared, once', () => {
+  const why = [{ title: FEED.title, more: 'Reduce the feed resistance', code: FEED.code, cleared: true }];
+  const m = printerMenu({ status: 'paused', paused: true, job: 'Lid', why }, all());
+  assert.deepEqual([m.lines[1].title, m.lines[1].text], [FEED.title, 'Reduce the feed resistance. Its alert was cleared, but the print did not go on.']);
+  assert.deepEqual(labels(m), ['Resume', 'Cancel print']);
+  assert.equal(printerMenu({ status: 'paused', paused: true, problems: [FEED], why }, all()).lines.length, 1);
+});
+
 test('an error is never an empty menu, and a print that did not start leads to the queue', () => {
   assert.match(printerMenu({ status: 'error' }, all()).lines[0].text, /^It doesn't say which one/);
   const m = printerMenu({ status: 'error', problems: [{ title: 'The printer did not start the print it was sent' }] }, { ...all(), openQueue: () => {} });

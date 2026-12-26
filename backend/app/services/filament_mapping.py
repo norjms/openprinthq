@@ -49,6 +49,12 @@ def options(db: Session, c, ext_id, all_printers: bool = False) -> dict:
     a reslice for this job has got."""
     out = dict(c.filament_options(ext_id, all_printers=all_printers) or {})
     fj = farm_job(db, ext_id)
+    if fj is None:         # queued a moment ago: don't wait for the next sync to know its model
+        from . import farm
+        try:
+            fj, _ = farm.upsert(db, ext_id, farm.fields_private(c.job_mirror(ext_id)))
+        except Exception:  # noqa: BLE001 - it can still be mapped, only not resliced
+            fj = None
     model = db.get(Model, fj.model_id) if fj and fj.model_id else None
     can, why = False, "this job isn't linked to a model in the hub, so it can't be resliced"
     if model:
@@ -197,6 +203,7 @@ def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: 
     fj = farm_job(db, ext_id)
     if not p["reslice"]:
         c.filament_map(ext_id, printer_id, slots, remember=remember, by=actor)
+        _release(c, fj)
         if fj:
             fj.printer_name = pname
             fj.plate_reslice = {"state": "mapped", "kind": "filament", "at": _now(), "printer": pname}
@@ -222,6 +229,13 @@ def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: 
     return {"ok": True, "started": False, "reslice": True, "printer": pname, "why": p["why"]}
 
 
+def _release(c, fj: FarmJob | None) -> None:
+    """A held job starts once somebody has mapped it: that is what they asked for."""
+    if fj and fj.status in ("held", "waiting_filament"):       # a held job short of filament is mirrored as waiting for it
+        c.release_job(fj.external_id)
+        fj.status = "queued"
+
+
 def _key(bed: str | None, materials: list[dict]) -> str:
     sig = hashlib.sha256(repr([(m["material"], m["color"]) for m in materials]).encode()).hexdigest()[:10]
     return f"{(bed or 'std')[:28]}#{sig}"
@@ -238,7 +252,7 @@ def run_reslice(db: Session, payload: dict) -> dict:
     from .shop import ensure_farm_file
     fj = db.get(FarmJob, int(payload["farm_job_id"]))
     prof = db.get(PrinterProfile, int(payload["profile_id"]))
-    if not fj or not prof or fj.status not in ("queued", "assigned", "waiting_filament"):
+    if not fj or not prof or fj.status not in ("queued", "assigned", "waiting_filament", "held"):
         return {"skipped": "job no longer waiting"}
     model = db.get(Model, fj.model_id) if fj.model_id else None
     if not model:
@@ -283,6 +297,7 @@ def run_reslice(db: Session, payload: dict) -> dict:
     ref = ensure_farm_file(f)
     farm().filament_map(fj.external_id, int(payload["printer_id"]), payload.get("slots") or [],
                         remember=bool(payload.get("remember")), file_ref=ref, by=payload.get("actor"))
+    _release(farm(), fj)
     fj.file_ref = str(ref)
     fj.printer_name = printer
     fj.plate_reslice = {"state": "mapped", "kind": "filament", "at": _now(), "printer": printer,

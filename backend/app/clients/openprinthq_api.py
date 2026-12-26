@@ -173,6 +173,15 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         except ApiError:
             return {}
 
+    def status_of(self, name: str) -> dict:
+        """One printer's live state as the engine has it, with the errors it shows and the steps each offers."""
+        return self.e("GET", f"/printers/{int(self._by_name(name)['id'])}/status", retries=1) or {}
+
+    def error_step(self, name: str, error: str, action: str, job_id: str | None = None) -> dict:
+        """Press one of the buttons a Bambu Lab printer offers for an error (its own command for that error)."""
+        return self.e("POST", f"/printers/{int(self._by_name(name)['id'])}/hms/execute-action", retries=1, timeout=20,
+                      json={"print_error": error, "action": action, "job_id": job_id}) or {}
+
     def _by_name(self, name: str) -> dict:
         """A farm printer by name; an exact match wins, else one that differs only in case ("voron01" in a hub
         profile, "Voron01" on the farm)."""
@@ -575,6 +584,14 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return {"id": i.get("id"), "name": _name(i), "status": hub_status(i), "assigned_printer": i.get("printer_name"),
                 "priority": i.get("priority"), "progress": None, "error_message": i.get("error_message"),
                 "created_at": i.get("created_at"), "started_at": i.get("started_at"), "completed_at": i.get("completed_at")}
+
+    def job_mirror(self, job_id) -> dict:
+        """One queue item with everything the hub's mirror keeps of it (services.farm.fields_private)."""
+        return self._private(self.e("GET", f"/queue/{int(job_id)}") or {})
+
+    def release_job(self, job_id):
+        """Let a held queue item start when its printer is ready."""
+        return self.e("PATCH", f"/queue/{int(job_id)}", retries=1, json={"manual_start": False})
 
     def set_priority(self, job_id, priority: int):
         """The engine's 0-100 priority when it has one; otherwise urgent and high (75 and up) move to the front of

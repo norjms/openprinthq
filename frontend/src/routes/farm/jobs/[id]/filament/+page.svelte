@@ -27,8 +27,11 @@
   async function load() {
     err = '';
     try {
+      // ?printer= names the one to send it to: a failed job on its way to another printer (the farm's Print queue).
+      const to = Number(page.url.searchParams.get('printer')) || null;
+      if (to && pid == null) others = true;
       o = await api.get(`/api/farm/jobs/${id}/filament?all_printers=${others}`);
-      if (!o.printers.some((p) => p.printer_id === pid)) pick(o.printers[0]?.printer_id ?? null);
+      if (!o.printers.some((p) => p.printer_id === pid)) pick((o.printers.find((p) => p.printer_id === to) || o.printers[0])?.printer_id ?? null);
     } catch (e) { err = e.message || String(e); }
   }
   function pick(next) {

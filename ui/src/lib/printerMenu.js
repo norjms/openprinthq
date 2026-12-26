@@ -2,12 +2,22 @@
 //
 // s: { status, paused, printing, job, failed, progress, left, problems: [{title, more, code}], reason, needsPlate, check, reasons }
 //    status is clear, error, paused, printing, offline, service or ready; job is the print it is about; failed says
-//    that print did not finish; reasons is {key: label} for a failed plate check.
+//    that print did not finish; reasons is {key: label} for a failed plate check; why is what paused the print
+//    ([{title, more, code, cleared}]), also when its alert is off the list.
 // act: the steps this person may take here, each a function. One that is missing is not offered: clearPlate,
 //    passCheck, failCheck(reason), resume, pause, cancel, openQueue, clearAlerts, hideError, reconnect, backInService.
+//    again is [{label, run(clear)}], the printer's own steps for the error that paused it, in place of resume; clear
+//    takes its alerts off the list too.
 // Returns { title, lines, items } for StatusMenu, or null when there is nothing to say (a printer that is ready).
 
 const sentence = (t) => (t ? String(t).trim().replace(/([^.!?])$/, '$1.') : '');
+
+/** What clearing a paused printer's alerts asks: OrcaSlicer's error window goes on with the print, so this offers it too. */
+export function clearAsk(act) {
+  const steps = act.again?.length ? act.again : act.resume ? [{ label: 'Resume', run: act.resume }] : [];
+  return { question: 'The print is paused. Should it go on too?',
+    choices: [...steps.map((x, i) => ({ label: x.label, tone: i ? '' : 'primary', run: () => x.run(true) })), { label: 'Only clear it, stay paused', run: act.clearAlerts }] };
+}
 
 export function printerMenu(s, act = {}) {
   const lines = [], items = [];
@@ -41,8 +51,15 @@ export function printerMenu(s, act = {}) {
     title = s.status === 'paused' ? 'Paused' : 'The printer reports an error';
     if (s.job && (s.paused || s.printing)) lines.push({ text: `${s.job}${s.progress != null ? `, ${Math.round(s.progress)}% done` : ''}.` });
     tell(problems);
+    // Why it is paused stays here when its alert was cleared from the list.
+    const gone = s.paused ? (s.why || []).filter((w) => !problems.some((p) => p.title === w.title)) : [];
+    for (const w of gone) lines.push({ title: w.title, text: [sentence(w.more), w.cleared ? 'Its alert was cleared, but the print did not go on.' : ''].filter(Boolean).join(' '), code: w.code || '' });
     if (s.status === 'error' && !lines.length) lines.push({ text: "It doesn't say which one. Look at the printer's screen." });
-    if (s.paused) { offer(act.resume, 'Resume', main); stop(); } else if (s.printing) { offer(act.pause, 'Pause'); stop(); }
+    if (s.paused) {
+      if (act.again?.length) act.again.forEach((x, i) => offer(() => x.run(false), x.label, i ? {} : main));
+      else offer(act.resume, 'Resume', main);
+      stop();
+    } else if (s.printing) { offer(act.pause, 'Pause'); stop(); }
     if (s.needsPlate) plate(s.paused ? {} : main);
   } else if (s.status === 'printing') {
     title = 'Printing';
@@ -57,7 +74,9 @@ export function printerMenu(s, act = {}) {
   }
   if (problems.length) {
     offer(act.openQueue, 'Open the print queue');
-    offer(act.clearAlerts, problems.length > 1 ? 'Clear alerts' : 'Clear alert', items.length ? {} : main);
+    const clear = problems.length > 1 ? 'Clear alerts' : 'Clear alert';
+    if (act.clearAlerts && s.paused && (act.again?.length || act.resume)) items.push({ label: clear, ask: clearAsk(act) });
+    else offer(act.clearAlerts, clear, items.length ? {} : main);
     if (s.status === 'error' || s.status === 'paused') offer(act.hideError, 'Never show this error again on this printer');
   }
   return { title, lines, items };

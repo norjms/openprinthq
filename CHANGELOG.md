@@ -4,6 +4,13 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Print queue: a failed job says why it failed, and Requeue prints it again on its printer. Another printer shows which of the
+  others can take the file, and why one can't. A job of a model in the hub can be sliced again for a printer of another kind.
+- Print queue: the number beside it in the sidebar is the number of jobs in the list. It was read once when the app opened; it
+  and the list now refresh by themselves.
+- Printers: clearing the error of a paused print asks whether the print should go on too. A Bambu Lab printer has its own step
+  for each error, and that is the one it gets: a failed filament feed is tried again, a wrong plate is ignored. Cleared or not, the
+  printer's page and its status menu keep saying why it is paused.
 - Printers: a printer's own page is titled by its make and model, with the status label right after it. The name is in the picker
   below, and the line above the title that said both once more is gone.
 - Desktop app: Print now checks the printer's nozzles, a nozzle rack's too. A plate sliced for a size or flow type the printer

@@ -430,6 +430,8 @@ export const api = {
   // filament falls short; release anyway with skipFilamentCheck.
   queueRelease: (id, skipFilamentCheck = false) =>
     req('/engine/api/v1/queue/' + id + '/start' + (skipFilamentCheck ? '?skip_filament_check=true' : ''), { method: 'POST' }),
+  // Which printers could take a file, before it is queued: { library_file_id?, sliced_for_model?, nozzle_diameter?, ... }
+  queueCheck: (body) => req('/engine/api/v1/queue/preflight', { method: 'POST', body: JSON.stringify(body) }),
   queuePreflight: (id) => req('/engine/api/v1/queue/' + id + '/preflight'),
   // One job: { library_file_id, printer_id | target_model, plate_id?, project_id?, quantity, manual_start? }
   queueAdd: (body) => req('/engine/api/v1/queue/', { method: 'POST', body: JSON.stringify(body) }),
