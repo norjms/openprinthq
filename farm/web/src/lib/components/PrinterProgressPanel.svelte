@@ -40,7 +40,7 @@
     !online ? 'Offline' :
     isPrinting ? 'Printing' :
     isPaused ? 'Paused' :
-    awaitingClear ? 'Print finished' :
+    awaitingClear ? (/fail/i.test(stateStr) ? 'Print stopped' : 'Print finished') :
     'Ready'
   );
   const tone = $derived(
