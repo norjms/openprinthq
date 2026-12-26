@@ -347,7 +347,7 @@ class CommandIn(BaseModel):
 
 
 PRINTER_COMMANDS = {"set_ready", "clear_ready", "pause", "resume", "cancel", "stop", "home", "light_on", "light_off",
-                    "set_temperature", "preheat", "cooldown"}
+                    "set_temperature", "preheat", "cooldown", "reconnect"}
 
 
 @router.post("/printers/{name}/command")

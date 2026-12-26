@@ -30,6 +30,10 @@ class CtlFarm:
     def set_priority(self, job_id, priority):
         self.calls.append(("priority", str(job_id), priority))
 
+    def dismiss_alarm(self, alarm_id, by=None):
+        self.calls.append(("dismiss", alarm_id))
+        return {"dismissed": 1}
+
     def cancel_job(self, job_id):
         self.calls.append(("cancel_printing", str(job_id)))
 
@@ -65,6 +69,12 @@ def test_printer_commands_and_service(ctl):
     assert c.post("/api/farm/printers/Voron01/command", json={"command": "rm -rf"}).status_code == 400
     assert c.post("/api/farm/printers/H2D/service", json={"down": False}).status_code == 200
     assert ("down", "H2D", False, f.calls[-1][3]) == f.calls[-1]
+
+
+def test_an_alarm_is_cleared_from_the_status_menu(ctl):
+    c, f = ctl
+    r = c.post("/api/farm/alarms/7/dismiss")
+    assert r.status_code == 200 and r.json() == {"ok": True, "dismissed": 1} and f.calls[-1] == ("dismiss", 7)
 
 
 def test_job_priority_and_cancel(ctl):

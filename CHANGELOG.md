@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: a status label opens a menu that clears or fixes that status right there, on the Models page, the farm's Overview
+  and its Printers page: mark the plate clear, pass or fail a plate check, resume or cancel a print, clear alerts, look for a
+  printer that is offline, put one back in service. Canceling a print asks first. The Models page reads the printers again
+  every 20 seconds.
+- Printers: a Bambu Lab printer is Ready in the hub as soon as its plate is marked clear. It reports its last print as
+  finished until the next one, and the hub took that for a plate that still needs clearing.
 - Farm: Clear alerts on a printer's page takes the alerts off the list even while the printer still reports them. A Bambu Lab
   printer accepts the clear and then repeats a standing warning, which brought it back within seconds. A cleared alert is
   shown again only when the printer stops reporting it for more than 5 minutes and then reports it once more.

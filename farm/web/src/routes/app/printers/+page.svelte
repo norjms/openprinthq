@@ -9,6 +9,7 @@
   import { displayState } from '$lib/printerState.js';
   import { printerAlarms, errorOf } from '$lib/printerErrors.js';
   import CameraImg from '$lib/components/CameraImg.svelte';
+  import PrinterStatus from '$lib/components/PrinterStatus.svelte';
   import { cameraPresence } from '$lib/printerCameras.svelte.js';
   import DownloadClient from '$lib/components/DownloadClient.svelte';
   import { prettyModel, printerLabel } from '$lib/models.js';
@@ -320,7 +321,7 @@
                 </button>
                 <span class="chip warn" data-lacks="control">{d.label}</span>
               {:else}
-                <span class="chip {d.tone}">{d.label}</span>
+                <PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} onchange={async () => { await load(false); await loadAlarms(); }} />
               {/if}
             </div>
             <a class="cardlink body" href="{basePath}/app/printers/{p.id}">

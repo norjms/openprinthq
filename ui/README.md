@@ -16,7 +16,7 @@ One source, `tokens/tokens.json`, generates:
 | `dist/app-icon.svg` | phone and desktop app icons, full bleed on the page gradient |
 
 Plus `src/lib/base.css` (shared classes), `src/lib/fonts.css` (Manrope, Sora and JetBrains Mono, all SIL Open Font
-License) and Svelte 5 components: AppShell, Sidebar, GlassCard, WidgetCard, Button, Chip, Segmented, Toggle, Field,
+License) and Svelte 5 components: AppShell, Sidebar, GlassCard, WidgetCard, Button, Chip, StatusMenu, Segmented, Toggle, Field,
 GridTable, ProgressBar, Banner, Icon and Mark (the OpenPrintHQ mark beside the product name, used by the Sidebar).
 
 ## Use it

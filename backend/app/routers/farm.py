@@ -735,13 +735,28 @@ def farm_alarm_summary(db: Session = Depends(get_db), p: Principal = Depends(nee
     return printer_access.alarm_summary(db, p, _alarm_call(lambda: farm._client().alarm_summary()))
 
 
-@router.post("/api/farm/alarms/{alarm_id}/ack")
-def farm_alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
-    from ..jobs import event
+def _my_alarm(db: Session, p: Principal, alarm_id: int):
     if printer_access.allowed(db, p) is not None:
         a = _alarm_call(lambda: farm._client().alarm(alarm_id))
         if not a or not printer_access.visible_items(db, p, [a]):
             raise HTTPException(404, "no such alarm")
+
+
+@router.post("/api/farm/alarms/{alarm_id}/dismiss")
+def farm_alarm_dismiss(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
+    """Take an alarm off the list while the printer still reports it. It shows again when it stops and comes back."""
+    from ..jobs import event
+    _my_alarm(db, p, alarm_id)
+    out = _alarm_call(lambda: farm._client().dismiss_alarm(alarm_id, _actor(p)))
+    event(db, "farm", f"Alarm {alarm_id} cleared from a printer's status", actor=_actor(p))
+    db.commit()
+    return {"ok": True, **(out or {})}
+
+
+@router.post("/api/farm/alarms/{alarm_id}/ack")
+def farm_alarm_ack(alarm_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
+    from ..jobs import event
+    _my_alarm(db, p, alarm_id)
     out = _alarm_call(lambda: farm._client().ack_alarm(alarm_id, _actor(p)))
     event(db, "farm", f"Alarm {alarm_id} acknowledged from the Farm page", actor=_actor(p))
     db.commit()

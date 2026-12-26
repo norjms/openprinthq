@@ -442,3 +442,28 @@ def test_an_openprinthq_without_named_cameras_keeps_the_engine_snapshot(ophq):
     assert fake.cameras is None
     assert c.camera_sources("X1C") == []
     assert c.snapshot("X1C") == b"\xff\xd8jpeg"
+
+
+def test_a_plate_marked_clear_makes_a_bambu_printer_ready():
+    """A Bambu printer reports FINISH until its next print, also after the plate was marked clear."""
+    from app.clients.openprinthq_api import OpenPrintHQClient
+    p = {"id": 1, "name": "H2C", "connection_type": "bambu"}
+    def ready(**s):
+        return OpenPrintHQClient._shape(p, {"connected": True, **s})["ready"]
+    assert not ready(state="FINISH", awaiting_plate_clear=True) and not ready(state="IDLE", awaiting_plate_clear=True)
+    assert ready(state="FINISH", awaiting_plate_clear=False) and ready(state="FAILED", awaiting_plate_clear=False)
+    assert not ready(state="FINISH") and not ready(state="RUNNING", awaiting_plate_clear=False)
+
+
+def test_reconnect_says_when_the_printer_still_does_not_answer():
+    import pytest
+    from app.clients.base import ApiError
+    from app.clients.openprinthq_api import OpenPrintHQClient
+    c = OpenPrintHQClient.__new__(OpenPrintHQClient)
+    c._by_name = lambda name: {"id": 4, "name": name, "connection_type": "bambu"}
+    asked, answer = [], {"connected": True}
+    c.e = lambda m, path, **kw: (asked.append((m, path)), answer)[1]
+    assert c.command("H2C", "reconnect") == {"connected": True} and asked == [("POST", "/printers/4/connect")]
+    answer = {"connected": False}
+    with pytest.raises(ApiError):
+        c.command("H2C", "reconnect")

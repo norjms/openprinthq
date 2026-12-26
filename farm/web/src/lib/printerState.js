@@ -8,8 +8,9 @@ export function displayState(id, live) {
   if (!live && !online) return { key: 'checking', label: 'Checking', tone: 'neutral' };
   if (!online) return { key: 'offline', label: 'Offline', tone: 'bad' };
   const s = String(live?.state || '').toLowerCase();
-  if ((live?.hms_errors || []).length && /fail|error/.test(s)) return { key: 'error', label: 'Error', tone: 'bad' };
-  if (/fail|error/.test(s)) return { key: 'error', label: 'Error', tone: 'bad' };
+  // A failed print is about the job, not the printer: Bambu says FAILED until its next print, also after the plate was
+  // cleared. What the printer itself reports as wrong comes from the alarms (printerErrors.js).
+  if (/error/.test(s) || (/fail/.test(s) && !live?.awaiting_plate_clear && (live?.hms_errors || []).length)) return { key: 'error', label: 'Error', tone: 'bad' };
   if (/run|print/.test(s)) return { key: 'printing', label: 'Printing', tone: 'live' };
   if (/pause/.test(s)) return { key: 'paused', label: 'Paused', tone: 'warn' };
   if (live?.awaiting_plate_clear) return { key: 'clear', label: 'Clear plate', tone: 'warn' };

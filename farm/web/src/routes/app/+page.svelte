@@ -11,8 +11,11 @@
   import { printerLabel } from '$lib/models.js';
   import { markSeen } from '$lib/online.js';
   import { displayState, jobOf } from '$lib/printerState.js';
+  import { printerAlarms } from '$lib/printerErrors.js';
+  import PrinterStatus from '$lib/components/PrinterStatus.svelte';
 
   let loading = $state(true);
+  let alarms = $state({});   // what each printer reports as wrong, in words
   let instance = $state(null);
   let stats = $state(null);
   let error = $state(null);
@@ -34,6 +37,7 @@
       list.forEach((p, i) => markSeen(p.id, live[i]?.connected));
       fleet = list.map((p, i) => ({ ...p, live: live[i], disp: displayState(p.id, live[i]), job: jobOf(live[i]) }));
     } catch { fleet = []; }
+    alarms = await printerAlarms(basePath);
     api.connectors().then((r) => { connectors = Array.isArray(r) ? r : (r?.connectors || []); }).catch(() => {});
   }
 
@@ -180,14 +184,16 @@
           </div>
           <div class="now-list">
             {#each fleet as p (p.id)}
-              <a class="now-row" href="{basePath}/app/printers/{p.id}">
+              <div class="now-row">
+                <a class="nr-open" href="{basePath}/app/printers/{p.id}">
                 <span class="nr-name"><b>{p.name}</b><span class="ah-muted">{printerLabel(p.connection_type, p.model)}</span></span>
                 <span class="nr-job">
                   <span class="nr-file">{p.job.name || (p.disp.key === 'ready' ? 'Ready for the next job' : p.disp.label)}</span>
                   <ProgressBar value={['printing', 'paused'].includes(p.disp.key) ? p.job.progress : 0} label="{p.name} progress" attention={p.disp.key === 'paused'} />
                 </span>
-                <span class="nr-state"><span class="chip {p.disp.tone}">{['printing'].includes(p.disp.key) ? Math.round(p.job.progress) + '%' : p.disp.label}</span></span>
-              </a>
+                </a>
+                <span class="nr-state"><PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} label={p.disp.key === 'printing' ? Math.round(p.job.progress) + '%' : ''} onchange={loadFleet} /></span>
+              </div>
             {/each}
           </div>
         </section>
@@ -200,7 +206,7 @@
           {#each needs as p (p.id)}
             <div class="wrow">
               <div class="wtext"><b>{p.name}, {p.disp.label.toLowerCase()}</b><span class="warn-text">{needsText(p)}</span></div>
-              <a class="btn btn-sm" href="{basePath}/app/printers/{p.id}">Open</a>
+              <PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} onchange={loadFleet} />
             </div>
           {/each}
         </WidgetCard>
@@ -253,8 +259,9 @@
   .now { display: flex; flex-direction: column; gap: 10px; padding: var(--ah-card-pad) 18px; flex: 1 1 auto; min-height: 0; }
   .now-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex: none; }
   .now-list { overflow: auto; min-height: 0; }
-  .now-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 110px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--ah-row-line); color: var(--ah-text); text-decoration: none; }
-  .now-row:hover { color: var(--ah-text); background: var(--ah-segment); }
+  .now-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--ah-row-line); }
+  .now-row:hover { background: var(--ah-segment); }
+  .nr-open, .nr-open:hover { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center; color: var(--ah-text); text-decoration: none; }
   .nr-name { display: flex; flex-direction: column; min-width: 0; }
   .nr-job { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .nr-file { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
