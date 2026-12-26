@@ -40,7 +40,9 @@ OrcaSlicer's own for that material, with a tab per kind of printer for what is d
   Pressing **Refresh** in the filament list on the printer's screen fetches them at once. What Bambu Lab refuses is said on
   the page and tried again every ten minutes. Profiles somebody made in Bambu Studio are never changed or removed; one of the
   same name stays, and the hub's filament takes over its id.
-- **OpenPrintHQ for the desktop** gets them as system filaments of a vendor of their own (`docs/desktop-app.md`).
+- **OpenPrintHQ for the desktop** gets them as system filaments of a vendor of their own (`docs/desktop-app.md`). A filament can
+  build on a maker's profile the slicer already has (`base`, such as `SUNLU PLA+`) to be put on printer screens: the slicer's list
+  then still shows it once, under the slicer's own name.
 
 Both use the same filament id, so a slot set to the filament on a printer's screen is that filament in the slicer. A printer
 OrcaSlicer has no profiles for (the P3C) still gets the filament on its screen.

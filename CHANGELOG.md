@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Filament: a filament that OrcaSlicer already has under its maker's name can be put on Bambu Lab printer screens without
+  showing up twice in OpenPrintHQ for the desktop.
 - Desktop app: a plate can be sent with the loaded spool each of its filaments prints from. The hub checks that every spool is
   loaded, is the filament's material and reaches its nozzle, and the print starts from those spools whatever their color.
 - Printers: a status label opens a menu that clears or fixes that status right there, on the Models page, the farm's Overview

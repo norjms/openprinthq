@@ -120,6 +120,22 @@ test('OrcaSlicer gets a vendor of complete system profiles', async () => {
   for (const f of files) assert.match(f.sub_path, /^filament\/[^/\\]+\.json$/);
 });
 
+test('a filament the slicer has under its maker\'s name is in its list once', async () => {
+  const lib = { printer: bundled.printer, filament: [...bundled.filament, { name: 'Maker PCTG-CF @System', filament_type: 'PCTG-CF', compatible_printers: [] }, { name: 'Maker PCTG-CF @U1', filament_type: 'PCTG-CF', compatible_printers: ['Snapmaker U1 (0.4 nozzle)'] }] };
+  const own = async () => ({ filament_type: ['PCTG-CF'], nozzle_temperature: ['270'] });
+  const f = pla({ vendor: 'Maker Co', name: 'PCTG-CF', type: 'PCTG', base: 'Maker PCTG-CF', settings: {} });
+  const files = await orcaProfiles(f, ['Bambu Lab H2C', 'Snapmaker U1', 'Prusa MK4S'], lib, own);
+  assert.deepEqual(files.map((x) => x.name), ['Maker PCTG-CF @Bambu Lab H2C']);
+  assert.equal(files[0].profile.filament_id, 'P1234567');
+  assert.deepEqual(files[0].profile.filament_type, ['PCTG-CF']);
+  assert.deepEqual(files[0].profile.nozzle_temperature, ['270']);
+  // Changed for another printer, it goes there too, by its full name where the slicer's own for that printer stays.
+  const more = await orcaProfiles({ ...f, printers: { 'Snapmaker U1': { nozzle_temperature: '275' }, 'Prusa MK4S': { nozzle_temperature: '265' } } }, ['Snapmaker U1', 'Prusa MK4S'], lib, own);
+  assert.deepEqual(more.map((x) => x.name), ['Maker Co PCTG-CF @Snapmaker U1', 'Maker PCTG-CF @Prusa MK4S']);
+  const p = await cloudPreset(f, 'Bambu Lab H2C', lib, own);
+  assert.deepEqual([p.name, p.setting.filament_type, p.setting.filament_vendor], ['Maker Co PCTG-CF @Bambu Lab H2C', 'PCTG', '"Maker Co"']);
+});
+
 test('Bambu\'s cloud gets a preset of its own, written as the slicers write one', async () => {
   const p = await cloudPreset(pla(), 'Bambu Lab H2C', bundled, resolve);
   assert.equal(p.name, 'North Shore Matte PLA @Bambu Lab H2C');
