@@ -5,7 +5,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 ## Unreleased: first public release
 
 - Print queue: a failed job says why it failed, and Requeue prints it again on its printer. Another printer shows which of the
-  others can take the file, and why one can't. A job of a model in the hub can be sliced again for a printer of another kind.
+  others can take the file, and why one can't. When the printer's plate isn't marked clear it asks about that first. A job of a
+  model in the hub can be sliced again for a printer of another kind.
 - Print queue: the number beside it in the sidebar is the number of jobs in the list. It was read once when the app opened; it
   and the list now refresh by themselves.
 - Printers: clearing the error of a paused print asks whether the print should go on too. A Bambu Lab printer has its own step

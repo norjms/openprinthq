@@ -42,6 +42,12 @@ class Farm:
     def printers(self):
         return {"printers": [dict(self.p), {"id": 2, "name": "Other", "online": True, "busy": False, "ready": True}]}
 
+    def status_of(self, name):
+        return {"connected": True, "state": self.p["state"], "hms_errors": getattr(self, "errors", [])}
+
+    def error_step(self, name, error, action, job_id=None):
+        self.calls.append(("step", name, error, action))
+
     def command(self, name, command, args=None, confirm=False):
         self.calls.append(("command", name, command))
 
@@ -175,7 +181,15 @@ def test_alarm_resume_clear_and_mute(setup):
     assert ["What it means", "The nozzle is covered with filament, or the build plate is crooked."] in a["context"]["summary"]
     assert c.post(f"/api/alerts/{aid}/do/task", headers=h, json={}).status_code == 400     # a link, not an action
     r = c.post(f"/api/alerts/{aid}/do/resume", headers=h, json={}).json()
-    assert r["closed"] and ("command", "H2C", "resume") in f.calls and ("dismiss", 77) in f.calls
+    assert r["closed"] and ("command", "H2C", "resume") in f.calls
+    assert ("dismiss", 77) not in f.calls      # a dismissed alarm stays quiet for a while, and this one may come right back
+
+    # the printer has a step of its own for the error: that one, not a plain resume
+    f.errors = [{"full_code": "07028028", "actions": ["CONTINUE", "CHECK_ASSISTANT"], "description": "Failed to feed filament"}]
+    aid = _alert("alarm", "H2C alarm", "alert:alarm:H2C:07028028", {**sub, "code": "07028028"})
+    assert _paths(c, h, aid)[1]["resume"]["button"] == "Try again and go on"
+    assert c.post(f"/api/alerts/{aid}/do/resume", headers=h, json={}).json()["closed"]
+    assert ("step", "H2C", "07028028", "CONTINUE") in f.calls and len([x for x in f.calls if x[0] == "command"]) == 1
 
     aid = _alert("alarm", "H2C alarm", "alert:alarm:H2C:03001A0000020001", sub)
     r = c.post(f"/api/alerts/{aid}/do/mute", headers=h, json={}).json()

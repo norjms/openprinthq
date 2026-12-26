@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canRequeue, checkBody, elsewhere, failure, requeueBody } from '../src/lib/requeue.js';
+import { canRequeue, checkBody, elsewhere, failure, notClear, requeueBody } from '../src/lib/requeue.js';
 
 const FAILED = { id: 12, status: 'failed', printer_id: 10, library_file_id: 60, library_file_name: 'Test.gcode.3mf', archive_id: 120, sliced_for_model: 'H2C', nozzle_diameter: 0.6,
   bed_type: 'High Temp Plate', filament_type: 'PETG, PLA', plate_id: null, priority: 50, timelapse: false, use_ams: true, bed_levelling: 'auto', ams_mapping: [8, 1], filament_confirmed: false, error_message: null };
@@ -44,4 +44,14 @@ test('every other printer says whether it can take the file, and why not', () =>
   assert.deepEqual(rows.map((r) => [r.name, r.ok, r.reslice]), [['H2C two', true, false], ['H2C three', false, false], ['H2D', false, true], ['MK4S', false, true]]);
   assert.deepEqual([rows[0].waits, rows[1].why, rows[3].why], ['plate not cleared', 'It needs a 0.6 mm nozzle (has 0.4 mm). It has no PETG.', 'It was sliced for the H2C.']);
   assert.deepEqual(checkBody(FAILED).filament_types, ['PETG', 'PLA']);
+});
+
+test('a printer whose plate is not marked clear is asked about before a job goes there', async () => {
+  const printers = [{ id: 10, name: 'H2C', model: 'H2C' }, { id: 4, name: 'H2C two', model: 'H2C' }, { id: 1, name: 'H2D', model: 'H2D' }];
+  const statusOf = async (id) => { if (id === 1) throw new Error('offline'); return { awaiting_plate_clear: id === 10 }; };
+  const names = async (...a) => (await notClear(...a)).map((p) => p.name);
+  assert.deepEqual(await names(FAILED, printers, statusOf), ['H2C']);
+  assert.deepEqual(await names(FAILED, printers, statusOf, 4), []);
+  assert.deepEqual(await names({ ...FAILED, printer_id: null, target_model: 'H2C' }, printers, statusOf), ['H2C']);
+  assert.deepEqual(await names(FAILED, printers, statusOf, 1), ['H2D']);              // can't be read: it is asked, not assumed
 });

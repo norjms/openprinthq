@@ -69,7 +69,7 @@
       </div>
 
       <div class="state {tone}">{headline}</div>
-      {#if isPaused && why?.length}<div class="why" data-testid="paused-why">{why[0].title}.{#if why[0].more} {why[0].more}{/if}</div>{/if}
+      {#if isPaused && why?.length}<div class="why" data-testid="paused-why">{why[0].title}.{#if why[0].more}{' '}{why[0].more}{/if}</div>{/if}
 
       <div class="bar" role="progressbar" aria-valuenow={Math.round(progress)}
            aria-valuemin="0" aria-valuemax="100" aria-label="Print progress">

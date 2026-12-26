@@ -4,11 +4,13 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
   import ModalShell from '$lib/components/ModalShell.svelte';
-  import { checkBody, elsewhere, requeueBody } from '$lib/requeue.js';
+  import PlateQuestion from '$lib/components/PlateQuestion.svelte';
+  import { checkBody, elsewhere, notClear, requeueBody } from '$lib/requeue.js';
 
   /** job is the engine's queue item; printers [{id, name, kind}]; fromHub: the farm runs inside the hub, which can slice again. */
   let { job, printers = [], fromHub = false, onclose = () => {}, onsent = () => {} } = $props();
   let rows = $state(null), err = $state(''), busy = $state(null);
+  let asked = $state(null);       // { p, plates }: the printer picked, whose plate is not marked clear
   let slice = $state(null);       // the hub's answer: { can, why }
 
   onMount(async () => {
@@ -24,6 +26,19 @@
 
   async function send(p) {
     busy = p.id; err = '';
+    const plates = await notClear(job, printers, api.printerStatus, p.id);
+    busy = null;
+    if (plates.length) asked = { p, plates }; else await queue(p);
+  }
+  async function answered(what) {
+    const { p, plates } = asked;
+    if (what === 'clear') for (const x of plates) await api.clearPlate(x.id);
+    await queue(p, what === 'hold');
+    if (err) throw new Error(err);
+  }
+
+  async function queue(p, held = false) {
+    busy = p.id; err = '';
     try {
       if (p.reslice) {
         // It waits in the queue, held, while its filaments are picked for the other printer and the hub slices it again.
@@ -31,14 +46,15 @@
         location.assign(`/farm/jobs/${made.id}/filament?printer=${p.id}`);
         return;
       }
-      await api.queueAdd(requeueBody(job, p.id));
-      onsent(p);
+      await api.queueAdd(requeueBody(job, p.id, held));
+      onsent(p, held);
     } catch (e) { err = e.message || 'It could not be queued. Try again.'; busy = null; }
   }
 </script>
 
 <ModalShell title="Send it to another printer" subtitle={job.library_file_name || job.archive_name || ''} width="560px" busy={busy != null} {onclose}>
-  {#if rows === null}<p class="muted">Checking your printers</p>
+  {#if asked}<PlateQuestion names={asked.plates.map((x) => x.name)} hold={!asked.p.reslice} onpick={answered} />
+  {:else if rows === null}<p class="muted">Checking your printers</p>
   {:else if !rows.length && !err}<p class="muted">There is no other printer.</p>
   {:else}
     <ul>
@@ -53,7 +69,7 @@
       {/each}
     </ul>
   {/if}
-  {#if err}<p class="err" role="alert">{err}</p>{/if}
+  {#if err && !asked}<p class="err" role="alert">{err}</p>{/if}
 </ModalShell>
 
 <style>

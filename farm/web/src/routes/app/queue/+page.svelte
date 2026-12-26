@@ -10,8 +10,10 @@
   import { can } from '$lib/rights.js';
   import { loadHubNav } from '$lib/hubnav.js';
   import QueueProjectDialog from '$lib/components/QueueProjectDialog.svelte';
+  import ModalShell from '$lib/components/ModalShell.svelte';
+  import PlateQuestion from '$lib/components/PlateQuestion.svelte';
   import RequeueDialog from '$lib/components/RequeueDialog.svelte';
-  import { canRequeue, failure, requeueBody } from '$lib/requeue.js';
+  import { canRequeue, failure, notClear, requeueBody } from '$lib/requeue.js';
   import { queueCount } from '$lib/stores/queueCount';
 
   let loading = $state(true);
@@ -210,19 +212,29 @@
   let moving = $state(null);       // the row whose other printers are shown
   const ended = (s) => /fail|cancel|skip|complete|done|finish/i.test(s) && !isPending(s);
   const again = (q) => items.some((x) => x.id > q.id && x.raw.library_file_id && x.raw.library_file_id === q.raw.library_file_id && (isPending(x.status) || isActive(x.status)));
+  let plates = $state(null);       // { q, on }: a job to queue again, and the printers whose plate is not marked clear
   async function requeue(q) {
     busyId = q.id;
     try {
-      await api.queueAdd(requeueBody(q.raw));
-      const live = q.printerId != null ? await api.printerStatus(q.printerId).catch(() => null) : null;
-      showToast('ok', live?.awaiting_plate_clear ? `Queued again. It starts once ${q.printer}'s plate is marked clear.` : 'Queued again. It starts when its printer is ready.');
-      await load(true);
+      const on = await notClear(q.raw, printers, api.printerStatus);
+      if (on.length) plates = { q, on }; else await queueAgain(q);
     } catch (e) { showToast('err', e.message || 'It could not be queued again.'); }
     finally { busyId = null; }
   }
-  async function moved(p) {
+  async function queueAgain(q, held = false) {
+    await api.queueAdd(requeueBody(q.raw, null, held));
+    showToast('ok', held ? 'Queued and held. Release it when the plate is clear.' : 'Queued again. It starts when its printer is ready.');
+    await load(true);
+  }
+  async function platesAnswered(what) {
+    const { q, on } = plates;
+    if (what === 'clear') for (const p of on) await api.clearPlate(p.id);
+    await queueAgain(q, what === 'hold');
+    plates = null;
+  }
+  async function moved(p, held) {
     moving = null;
-    showToast('ok', `Queued on ${p.name}.${p.waits ? ` It starts once the printer is ready (${p.waits}).` : ''}`);
+    showToast('ok', held ? `Queued on ${p.name} and held. Release it when the plate is clear.` : `Queued on ${p.name}.${p.waits ? ` It starts once the printer is ready (${p.waits}).` : ''}`);
     await load(true);
   }
 
@@ -483,6 +495,12 @@
   <RequeueDialog job={moving.raw} {printers} {fromHub} onclose={() => (moving = null)} onsent={moved} />
 {/if}
 
+{#if plates}
+  <ModalShell title="Is the plate clear?" subtitle={plates.q.name} width="460px" onclose={() => (plates = null)}>
+    <PlateQuestion names={plates.on.map((p) => p.name)} onpick={platesAnswered} />
+  </ModalShell>
+{/if}
+
 {#if queueProject}
   <QueueProjectDialog {printers} projectId={queueProject.projectId} onclose={() => (queueProject = null)} ondone={queuedProject} />
 {/if}
@@ -518,7 +536,7 @@
           <span class="sub">{[q.qty > 1 ? `${q.qty} copies` : '', q.filament, fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span>
           {#if /fail/i.test(q.status)}
             {#each failure(q.raw.error_message).slice(0, 2) as f}
-              <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)} <span class="code">Code {f.code}</span>{/if}</span>
+              <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)}{' '}<span class="code">Code {f.code}</span>{/if}</span>
             {/each}
             {#if again(q)}<span class="sub">It is in the queue again.</span>{/if}
           {/if}
@@ -549,7 +567,7 @@
           {#if isActive(q.status)}
             <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
           {/if}
-          {#if canRequeue(q.raw) && confirmDel !== q.id}
+          {#if canRequeue(q.raw) && confirmDel !== q.id && !again(q)}
             <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">Requeue</button>
             <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (moving = q)} disabled={busyId === q.id}>Another printer</button>
           {/if}
@@ -586,7 +604,7 @@
   .empty .ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty p { max-width: 46ch; margin: 0.6rem auto 1.4rem; }
   .list { overflow: auto; min-height: 0; flex: 0 1 auto; padding: 4px 6px; }
-  .row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 210px 110px 230px; gap: 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--ah-row-line); }
+  .row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 200px 110px 264px; gap: 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--ah-row-line); }
   .row:last-child { border-bottom: none; }
   .row.busy { opacity: 0.55; }
   .head-row { position: sticky; top: 0; z-index: 1; background: var(--ah-table-head); font-size: 12px; font-weight: 600; color: var(--ah-text-2); border-radius: 12px 12px 0 0; }

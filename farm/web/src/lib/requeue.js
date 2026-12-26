@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The failed row stays as it is, so the failure keeps its place in the history; what goes in the queue is a new job made
-// from it, ahead of the others. A printer whose plate still has to be cleared waits for that, as for any job.
+// from it, ahead of the others. A farm can be set to start jobs without waiting for a clear plate, so a plate that isn't marked
+// clear is asked about first: the failed print may still be on it.
 import { readable } from './printerErrors.js';
 
 /** The rows that can be printed again: the ones that ended without a good print. */
@@ -29,6 +30,16 @@ export function requeueBody(q, printerId = null, held = false) {
   }
   if (held) body.manual_start = true; else body.insert_at_top = true;
   return body;
+}
+
+/** The printers a job could start on, of those whose plate is not marked clear. printerId null: the job's own printer, or for
+ *  a job without one every printer it fits. statusOf(id) reads a printer; one that can't be read counts as not clear. */
+export async function notClear(q, printers, statusOf, printerId = null) {
+  const id = printerId ?? q.printer_id;
+  const could = id != null ? printers.filter((p) => p.id === id) : printers.filter((p) => !q.target_model || !p.model || p.model === q.target_model);
+  if (id != null && !could.length) could.push({ id, name: q.printer_name || 'The printer' });
+  const live = await Promise.all(could.map((p) => statusOf(p.id).catch(() => null)));
+  return could.filter((p, i) => !live[i] || live[i].awaiting_plate_clear);
 }
 
 /** Why it failed, as the engine wrote it down ("[0702-8028] Failed to feed filament ...; [0C00-...]"): [{text, code}],
