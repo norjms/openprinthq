@@ -7,7 +7,7 @@
 # name = "OpenPrintHQ Print Queue"
 # description = "Printer agent that sends OrcaSlicer prints to an OpenPrintHQ print farm through its API: Print puts the job first in line on the mapped printer, Send adds it to that printer's queue."
 # author = "Norman Networks"
-# version = "0.16.1"
+# version = "0.16.2"
 # ///
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """OpenPrintHQ Print Queue: an OrcaSlicer printer-agent plugin.
@@ -87,7 +87,7 @@ import zipfile
 
 import orca
 
-VERSION = "0.16.1"
+VERSION = "0.16.2"
 AGENT_ID = "openprinthq"   # printer presets store it in printer_agent (0.14.0)
 AGENT_NAME = "OpenPrintHQ"
 CONTROL_PLANE_API = "/api/engine/api/v1"   # an ophqk_ key, through the OpenPrintHQ control plane
@@ -2136,6 +2136,8 @@ def ams_payload_from_status(status):
         out["ams"] = {"ams": units, "ams_exist_bits": "%x" % ams_bits, "tray_exist_bits": "%x" % tray_bits,
                       "version": 1}
     vir = status.get("vt_tray") or (status.get("vir_slot") or [None])[0]
+    if (status.get("fila_switch") or {}).get("installed"):   # no print from the external holder with a Filament Track Switch
+        vir = None
     if isinstance(vir, list):   # the engine reports external spools as a list
         vir = next((v for v in vir if isinstance(v, dict) and v.get("tray_type")), None)
     if isinstance(vir, dict) and vir.get("tray_type"):

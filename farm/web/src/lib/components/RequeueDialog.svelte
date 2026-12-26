@@ -1,5 +1,5 @@
 <script>
-  // Send a failed job to another printer: every other printer, and whether it can take the file or why not.
+  // Print a job on another printer: every other printer, and whether it can take the file or why not.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
@@ -7,14 +7,15 @@
   import PlateQuestion from '$lib/components/PlateQuestion.svelte';
   import { checkBody, elsewhere, notClear, requeueBody } from '$lib/requeue.js';
 
-  /** job is the engine's queue item; printers [{id, name, kind}]; fromHub: the farm runs inside the hub, which can slice again. */
-  let { job, printers = [], fromHub = false, onclose = () => {}, onsent = () => {} } = $props();
+  /** job is the engine's queue item; from the copy of its file to print (requeue.js, copyToPrint); printers [{id, name, kind}];
+   *  fromHub: the farm runs inside the hub, which can slice again; platesOf(job, printerId) the plates to ask about. */
+  let { job, from, printers = [], fromHub = false, platesOf = (q, id) => notClear(q, printers, api.printerStatus, id), onclose = () => {}, onsent = () => {} } = $props();
   let rows = $state(null), err = $state(''), busy = $state(null);
   let asked = $state(null);       // { p, plates }: the printer picked, whose plate is not marked clear
   let slice = $state(null);       // the hub's answer: { can, why }
 
   onMount(async () => {
-    try { rows = elsewhere(job, (await api.queueCheck(checkBody(job)))?.printers, printers); }
+    try { rows = elsewhere(job, (await api.queueCheck(checkBody(job, from)))?.printers, printers); }
     catch (e) { err = e.message || 'The printers could not be checked. Try again.'; rows = []; }
     if (!fromHub || !rows.some((r) => r.reslice)) return;
     try {
@@ -26,7 +27,7 @@
 
   async function send(p) {
     busy = p.id; err = '';
-    const plates = await notClear(job, printers, api.printerStatus, p.id);
+    const plates = await platesOf(job, p.id);
     busy = null;
     if (plates.length) asked = { p, plates }; else await queue(p);
   }
@@ -42,18 +43,18 @@
     try {
       if (p.reslice) {
         // It waits in the queue, held, while its filaments are picked for the other printer and the hub slices it again.
-        const made = await api.queueAdd(requeueBody(job, null, true));
+        const made = await api.queueAdd(requeueBody(job, null, true, from));
         location.assign(`/farm/jobs/${made.id}/filament?printer=${p.id}`);
         return;
       }
-      await api.queueAdd(requeueBody(job, p.id, held));
+      await api.queueAdd(requeueBody(job, p.id, held, from));
       onsent(p, held);
     } catch (e) { err = e.message || 'It could not be queued. Try again.'; busy = null; }
   }
 </script>
 
-<ModalShell title="Send it to another printer" subtitle={job.library_file_name || job.archive_name || ''} width="560px" busy={busy != null} {onclose}>
-  {#if asked}<PlateQuestion names={asked.plates.map((x) => x.name)} hold={!asked.p.reslice} onpick={answered} />
+<ModalShell title="Print it on another printer" subtitle={job.library_file_name || job.archive_name || ''} width="560px" busy={busy != null} {onclose}>
+  {#if asked}<PlateQuestion plates={asked.plates} hold={!asked.p.reslice} onpick={answered} />
   {:else if rows === null}<p class="muted">Checking your printers</p>
   {:else if !rows.length && !err}<p class="muted">There is no other printer.</p>
   {:else}

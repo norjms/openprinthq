@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Filament: a printer with a Filament Track Switch prints from its AMS units only. Its external spool is no longer picked, offered
+  or counted as loaded: the printer refuses it while the switch is connected, yet goes on reporting the filament last set there.
+- Print queue: a completed job has Reprint, and Another printer. It is matched to the spools and nozzles its printer has now, and
+  what stops it, a changed file or a plate that may not be clear is asked about before it is queued.
 - Printers: on a printer's page, the top row of an AMS (its name, humidity and the Dry button) stays in sight while its spools
   are. The upper edge of the scrolling column used to cut through it. A print that was stopped no longer reads "Print finished".
 - Print queue: a failed job says why it failed, and Requeue prints it again on its printer. Another printer shows which of the

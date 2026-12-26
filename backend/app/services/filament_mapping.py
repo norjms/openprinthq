@@ -117,6 +117,15 @@ def plan(opts: dict, printer_id: int, slots: list[dict]) -> dict:
 _UNIT_BASE = {5: 24, 6: 28, 7: 37}
 
 
+def external_trays(status: dict) -> list[dict]:
+    """The external spools a print can use. None with a Filament Track Switch: the printer can't print from its external
+    holder while the switch is connected, though it still reports the filament last set there."""
+    if (status.get("fila_switch") or {}).get("installed") is True:
+        return []
+    trays = status.get("vt_tray") or []
+    return [trays] if isinstance(trays, dict) else trays
+
+
 def spools(status: dict) -> dict[tuple[int, int], dict]:
     """What a printer has loaded, by (ams_id, tray_id) as /loaded names a slot: its global tray id and its material."""
     out = {}
@@ -127,7 +136,7 @@ def spools(status: dict) -> dict[tuple[int, int], dict]:
             gid = ams if ams >= 128 else _UNIT_BASE[kind] + slot if kind in _UNIT_BASE else ams * 4 + slot
             if t.get("tray_type"):
                 out[(ams, slot)] = {"gid": gid, "type": t["tray_type"]}
-    for t in status.get("vt_tray") or []:
+    for t in external_trays(status):
         gid = int(t.get("id") if t.get("id") is not None else 254)
         if t.get("tray_type"):
             out[(255, gid - 254 if gid >= 254 else gid - 245)] = {"gid": gid, "type": t["tray_type"]}
@@ -150,6 +159,9 @@ def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks:
     mapping = [-1] * max(needs)
     for sid, need in needs.items():
         spool = have.get(picked[sid])
+        if not spool and picked[sid][0] == 255 and (status.get("fila_switch") or {}).get("installed") is True:
+            raise MappingError(409, f"{name} can't print from its external spool while the Filament Track Switch is connected. "
+                                    "Pick a spool in an AMS")
         if not spool:
             raise MappingError(409, f"{name} no longer has the spool picked for the {need.get('type')} loaded")
         if _group(need.get("type")) != _group(spool["type"]):

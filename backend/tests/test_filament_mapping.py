@@ -1,6 +1,8 @@
 """Filament mapping: the options a waiting job shows, mapping it (start, or reslice first), and the alert link."""
 import pytest
 
+from app.services import filament_mapping as fm
+
 from tests.test_teams import as_user, people, real_auth  # noqa: F401  (fixtures)
 
 REQS = [{"slot_id": 1, "type": "PLA", "color": "#000000"}, {"slot_id": 2, "type": "PETG", "color": "#FFFFFF"}]
@@ -233,3 +235,22 @@ def test_filament_spec_takes_the_mapped_filaments(monkeypatch):
     names, colors, _, _ = slicing.filament_spec(model, prof, None, [{"material": "PLA", "color": "#000000"},
                                                                     {"material": "PETG", "color": "#FFFFFF"}])
     assert names == ["Generic PLA", "Generic PETG"] and colors == ["#000000", "#FFFFFF"]
+
+
+def test_the_external_holder_is_out_while_a_track_switch_is_connected(monkeypatch):
+    """An H2C with the switch: the filament is in its AMS HT, and the printer still reports what was last set on the holder."""
+    from app.clients.openprinthq_api import OpenPrintHQClient
+    status = {"ams": [{"id": 128, "ams_type": 4, "tray": [{"id": 0, "tray_type": "PETG", "tray_color": "D02727FF"}]}],
+              "vt_tray": [{"id": 254, "tray_type": "PETG", "tray_color": "F72323FF"}, {"id": 255, "tray_type": ""}], "fila_switch": {"installed": True}}
+    needs, slots = [{"slot_id": 1, "type": "PETG", "nozzle_id": 0}], [{"ams_id": 128, "tray_id": 0, "extruders": [0, 1]}, {"ams_id": 255, "tray_id": 0, "extruders": [0]}]
+    pick = lambda st, ams: fm.chosen("H2C", needs, st, slots, [{"slot": 1, "ams_id": ams, "tray_id": 0}])  # noqa: E731
+    assert list(fm.spools(status)) == [(128, 0)] and pick(status, 128) == [128]
+    with pytest.raises(fm.MappingError, match="Filament Track Switch is connected"):
+        pick(status, 255)
+    c = OpenPrintHQClient.__new__(OpenPrintHQClient)
+    monkeypatch.setattr(OpenPrintHQClient, "_printers_raw", lambda self: [{"id": 10}])
+    units = lambda st: monkeypatch.setattr(OpenPrintHQClient, "_status", lambda self, pid: st) or [x["unit"] for x in c.filament_assignments()["printers"][10]["assignments"]]  # noqa: E731
+    assert units(status) == [128]
+    for switch in (None, {"installed": False}):     # any other printer prints from its holder as before
+        st = {**status, "fila_switch": switch}
+        assert pick(st, 255) == [254] and units(st) == [128, "external"]
