@@ -198,7 +198,7 @@
             {/if}
           {/if}
 
-          <div class="rack" style="--n:{rackView.positions.length}; grid-template-columns:repeat({rackView.positions.length * 2 + 2}, minmax(0, 1fr))" role="group" aria-label="Spools and the hotends they feed">
+          <div class="rackscroll"><div class="rack" style="--n:{rackView.positions.length}; grid-template-columns:repeat({rackView.positions.length * 2 + 2}, minmax(0, 1fr))" role="group" aria-label="Spools and the hotends they feed">
             {#if rackView.dryer?.box}
               {@const b = rackView.dryer.box}
               <div class="dbox" style="grid-row:{b.row}; grid-column:{b.from * 2 - 1} / {b.to * 2 + 3}" aria-hidden="true">
@@ -248,7 +248,7 @@
                 <span class="hty">{p.nozzle?.flow || p.nozzle?.code || ''}</span>
               </div>
             {/each}
-          </div>
+          </div></div>
         </div>
       {:else}
         <div class="groups">
@@ -460,7 +460,7 @@
 {/if}
 
 <style>
-  .fp { padding: 0; overflow: hidden; }
+  .fp { padding: 0; overflow: clip; }      /* not hidden: the units' top rows stick to the column that scrolls */
   .tabs { display: flex; justify-content: center; gap: 0; padding: 0.4rem; border-bottom: 1px solid var(--ophq-border-soft); }
   .tabs button {
     border: 1px solid var(--ophq-border); background: var(--ophq-bg-2); color: var(--ophq-text-2);
@@ -476,6 +476,16 @@
   .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.5rem; padding: 0.55rem; }
   .grp { border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-bg-2); padding: 0.45rem 0.55rem; }
   .ghead { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.35rem; }
+  /* The column beside the camera scrolls. A unit's top row (its name, humidity and Dry) stays at the column's upper edge
+     while its spools are showing, so the edge never cuts through it. */
+  @media (min-width: 1100px) {
+    .ghead {
+      position: sticky; top: 0; z-index: 3; min-height: 2.1rem; margin: -0.45rem -0.55rem 0.2rem; padding: 0.3rem 0.55rem;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: color-mix(in srgb, var(--ah-solid-panel) 88%, transparent);
+      backdrop-filter: var(--ah-blur); -webkit-backdrop-filter: var(--ah-blur);
+    }
+    .rackwrap .ghead { margin: -0.55rem -0.65rem 0.35rem; padding: 0.3rem 0.65rem; border-radius: 0; }
+  }
   .gname { font-weight: 600; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem; }
   .side { font-size: 0.66rem; font-weight: 700; padding: 0.05rem 0.35rem; border-radius: 4px; background: var(--ophq-success); color: #06210f; }
   .side.l { background: var(--ophq-primary); color: var(--ah-on-accent); }
@@ -553,7 +563,8 @@
   /* Rack printer (H3C): positions staggered over two rows as in OrcaSlicer,
      each spool's feed line dropping to its hotend on the bottom row. Same
      cards, colours and type as the unit view above. */
-  .rackwrap { padding: 0.55rem 0.65rem 0.7rem; overflow-x: auto; }
+  .rackwrap { padding: 0.55rem 0.65rem 0.7rem; }
+  .rackscroll { overflow-x: auto; }
   /* Two grid tracks per hotend: a spool spans four, so the two rows sit half a
      card apart and every feed line drops between its neighbours' cards. */
   .rack {

@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: on a printer's page, the top row of an AMS (its name, humidity and the Dry button) stays in sight while its spools
+  are. The upper edge of the scrolling column used to cut through it. A print that was stopped no longer reads "Print finished".
 - Print queue: a failed job says why it failed, and Requeue prints it again on its printer. Another printer shows which of the
   others can take the file, and why one can't. When the printer's plate isn't marked clear it asks about that first. A job of a
   model in the hub can be sliced again for a printer of another kind.
