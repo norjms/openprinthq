@@ -301,6 +301,15 @@ class Farm:
         if path.startswith("/library/files?folder_id="):
             self.next += 1
             return {"id": self.next, "filename": kw["files"]["file"][0]}
+        if path == "/library/files/6/filament-requirements":
+            return {"filaments": [{"slot_id": 1, "type": "PETG", "color": "#2850E0", "nozzle_id": 0}, {"slot_id": 3, "type": "PLA", "color": "#FF9000", "nozzle_id": 1}]}
+        if path == "/printers/11/status":
+            return {"ams": [{"id": 0, "ams_type": 3, "tray": [{"id": 0, "tray_type": "PLA"}, {"id": 1, "tray_type": None}]},
+                            {"id": 2, "ams_type": 3, "tray": [{"id": 1, "tray_type": "PETG"}]}, {"id": 128, "ams_type": 4, "tray": [{"id": 0, "tray_type": "PETG HF"}]}],
+                    "vt_tray": [{"id": 254, "tray_type": "PETG"}, {"id": 255, "tray_type": ""}]}
+        if path == "/printers/11/loaded":
+            return {"slots": [{"ams_id": 0, "tray_id": 0, "extruders": [0, 1]}, {"ams_id": 2, "tray_id": 1, "extruders": [0, 1]},
+                              {"ams_id": 128, "tray_id": 0, "extruders": [0, 1]}, {"ams_id": 255, "tray_id": 0, "extruders": [1]}]}
         if path.startswith("/library/files/"):
             return {5: {"id": 5, "filename": "Bracket.3mf"}, 6: {"id": 6, "filename": "Bracket.gcode.3mf", "sliced": True, "sliced_for_model": "H2D"}}[int(path.rsplit("/", 1)[1])]
         if (method, path) == ("POST", "/queue/"):
@@ -366,3 +375,26 @@ def test_queueing(c, farm):
     assert c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 12}).status_code == 409
     c.post(f"{D}/jobs", json={"file_id": 6})
     assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 1, "target_model": "H2D"}
+
+
+def test_queueing_with_the_spools_someone_picked(c, farm):
+    def send(*spools, **more):
+        return c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 11, "now": True, "spools": [dict(zip(("slot", "ams_id", "tray_id"), s)) for s in spools], **more})
+    assert c.get(D).json()["spools"] is True
+    assert send((1, 2, 1), (3, 0, 0)).status_code == 200
+    assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 1, "insert_at_top": True, "ams_mapping": [9, -1, 0], "printer_id": 11}
+    assert send((1, 128, 0), (3, 0, 0)).status_code == 200 and farm.calls[-1][2]["ams_mapping"] == [128, -1, 0]
+    # Every filament needs a spool of its own that is loaded, is the same material and reaches its nozzle.
+    for spools, said in [([(1, 2, 1)], "Pick a loaded spool for the PLA"), ([(1, 2, 1), (3, 2, 1)], "Each loaded spool"), ([(1, 2, 1), (3, 0, 1)], "no longer has"),
+                         ([(1, 0, 0), (3, 2, 1)], "can't print from"), ([(1, 255, 0), (3, 0, 0)], "doesn't reach the nozzle")]:
+        r = send(*spools)
+        assert r.status_code in (400, 409) and said in r.json()["detail"]
+    assert send((1, 2, 1), (3, 0, 0), printer_id=None).status_code == 400
+
+
+def test_the_farms_numbers_for_loaded_slots():
+    from app.services.filament_mapping import spools
+    tray = [{"id": 2, "tray_type": "PLA"}]
+    got = spools({"ams": [{"id": 3, "ams_type": 1, "tray": tray}, {"id": 32, "ams_type": 6, "tray": tray}, {"id": 33, "ams_type": 7, "tray": tray}, {"id": 6, "ams_type": 5, "tray": tray}],
+                  "vt_tray": [{"id": i, "tray_type": "PLA"} for i in (247, 253, 254, 255)]})
+    assert {k: v["gid"] for k, v in got.items()} == {(3, 2): 14, (32, 2): 30, (33, 2): 39, (6, 2): 26, (255, 2): 247, (255, 8): 253, (255, 0): 254, (255, 1): 255}

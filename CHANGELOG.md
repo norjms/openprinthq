@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Desktop app: a plate can be sent with the loaded spool each of its filaments prints from. The hub checks that every spool is
+  loaded, is the filament's material and reaches its nozzle, and the print starts from those spools whatever their color.
 - Printers: a status label opens a menu that clears or fixes that status right there, on the Models page, the farm's Overview
   and its Printers page: mark the plate clear, pass or fail a plate check, resume or cancel a print, clear alerts, look for a
   printer that is offline, put one back in service. Canceling a print asks first. The Models page reads the printers again
