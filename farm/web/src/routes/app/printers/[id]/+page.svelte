@@ -14,6 +14,7 @@
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { api } from '$lib/api';
+  import { inThisPrint } from '$lib/autoClear.js';
   import { clearAlarms, printerAlarms } from '$lib/printerErrors.js';
   import { againSteps, watchPaused } from '$lib/paused.svelte.js';
   import ClearAlertsDialog from '$lib/components/ClearAlertsDialog.svelte';
@@ -188,7 +189,14 @@
   // ---- what the printer reports as wrong, in words ------------------------
   // Every kind of printer, from the farm's alarm feed ($lib/printerErrors.js).
   let alarms = $state({});
-  async function loadAlarms() { alarms = await printerAlarms(basePath); }
+  // Alerts this printer clears by itself: what it did in this print is said in the progress panel.
+  let cleared = $state([]);
+  async function loadAlarms() {
+    const mine = id;
+    alarms = await printerAlarms(basePath);
+    const d = await api.autoClear(mine).catch(() => null);
+    if (mine === id) cleared = d?.recent || [];
+  }
   onMount(() => {
     loadAlarms();
     const t = setInterval(loadAlarms, 15000);
@@ -401,7 +409,7 @@
   {:else if s.key === 'progress'}
     <PrinterProgressPanel printerId={id} status={st} isBambu={isBambu} acting={acting} online={online}
                           onpause={() => control('print/pause', 'pause')}
-                          onresume={resume} why={pause.info?.why} goOn={again[0]?.label}
+                          onresume={resume} cleared={inThisPrint(cleared, st?.subtask_name)} why={pause.info?.why} goOn={again[0]?.label}
                           onstop={() => control('print/stop', 'stop')}
                           onclearplate={clearPlate}
                           refresh={() => loadStatus(false)} />
@@ -606,6 +614,7 @@
     klipperControls={st?.klipper_controls || null}
     klipperOverrides={meta?.klipper_overrides || null}
     onclose={() => (settingsOpen = false)}
+    onalerts={loadAlarms}
     onsave={(cfg) => { meta = { ...meta, ...cfg }; if (cfg.klipper_overrides) setTimeout(() => loadStatus(false), 4000); }}
     ondelete={() => goto(basePath + '/app/printers')} />
 {/if}

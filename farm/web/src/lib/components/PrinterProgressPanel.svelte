@@ -4,6 +4,7 @@
   // three job controls (skip objects / pause-resume / stop).
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
+  import { clearedText } from '$lib/autoClear.js';
   import PrintPicture from '$lib/components/PrintPicture.svelte';
   import SkipObjectsModal from '$lib/components/SkipObjectsModal.svelte';
 
@@ -15,7 +16,9 @@
     onpause = () => {}, onresume = () => {}, onstop = () => {},
     onclearplate = () => {}, refresh = () => {},
     // Why it is paused, and what the resume button does about it (paused.svelte.js).
-    why = [], goOn = ''
+    why = [], goOn = '',
+    // Alerts OpenPrintHQ cleared, or left alone, in this print (autoClear.js).
+    cleared = []
   } = $props();
 
   const st = $derived(status || {});
@@ -70,6 +73,8 @@
 
       <div class="state {tone}">{headline}</div>
       {#if isPaused && why?.length}<div class="why" data-testid="paused-why">{why[0].title}.{#if why[0].more}{' '}{why[0].more}{/if}</div>{/if}
+
+      {#if hasJob && cleared.length}<div class="cleared" data-testid="cleared-by-itself">{clearedText(cleared[0])}</div>{/if}
 
       <div class="bar" role="progressbar" aria-valuenow={Math.round(progress)}
            aria-valuemin="0" aria-valuemax="100" aria-label="Print progress">
@@ -156,7 +161,7 @@
   .jobname { font-size: 0.95rem; color: var(--ophq-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .meta { font-size: 0.8rem; color: var(--ophq-muted); white-space: nowrap; }
   .state { font-weight: 700; font-size: 1.05rem; }
-  .why { font-size: 0.85rem; color: var(--ophq-text-2); }
+  .why, .cleared { font-size: 0.85rem; color: var(--ophq-text-2); }
   .state.ok { color: var(--ophq-success); }
   .state.primary { color: var(--ophq-primary-2); }
   .state.accent { color: var(--ophq-accent); }

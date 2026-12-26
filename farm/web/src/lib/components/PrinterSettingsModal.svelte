@@ -6,6 +6,7 @@
   import { api } from '$lib/api';
   import { removePrinter, removeQuestion, removeErrorText, REMOVE_EXPLAINER } from '$lib/removePrinter.js';
   import PresetSelect from '$lib/components/PresetSelect.svelte';
+  import AutoClear from '$lib/components/AutoClear.svelte';
   import { klipperPickOptions } from '$lib/klipperControls.js';
 
   let {
@@ -15,7 +16,7 @@
     // user's saved picks. The light / chamber sensor are only chosen without
     // asking when the config has exactly one; otherwise they are picked here.
     klipperControls = null, klipperOverrides = null,
-    onclose, onsave, ondelete
+    onclose, onsave, ondelete, onalerts = () => {}
   } = $props();
 
   // Local editable copy, seeded from the record's current values.
@@ -159,6 +160,8 @@
           </span>
         </label>
       </section>
+
+      <AutoClear {printerId} onchange={onalerts} />
 
       <section class="danger">
         <h4>Danger zone</h4>

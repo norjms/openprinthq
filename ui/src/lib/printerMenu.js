@@ -7,7 +7,8 @@
 // act: the steps this person may take here, each a function. One that is missing is not offered: clearPlate,
 //    passCheck, failCheck(reason), resume, pause, cancel, openQueue, clearAlerts, hideError, reconnect, backInService.
 //    again is [{label, run(clear)}], the printer's own steps for the error that paused it, in place of resume; clear
-//    takes its alerts off the list too.
+//    takes its alerts off the list too. clearItself lets the printer clear one of these alerts without anybody
+//    (the first problem whose clearsItself is false; true is one it clears already).
 // Returns { title, lines, items } for StatusMenu, or null when there is nothing to say (a printer that is ready).
 
 const sentence = (t) => (t ? String(t).trim().replace(/([^.!?])$/, '$1.') : '');
@@ -30,7 +31,7 @@ export function printerMenu(s, act = {}) {
     } else offer(act.clearPlate, 'Plate is clear', first);
   };
   const stop = () => { if (act.cancel) items.push({ label: 'Cancel print', tone: 'danger', ask: { question: `Stop ${s.job || 'the print'}? It can't be continued.`, choices: [{ label: 'Stop the print', tone: 'danger', run: act.cancel }], back: 'Keep printing' } }); };
-  const tell = (list) => { for (const p of list) lines.push({ title: p.title, text: sentence(p.more), code: p.code || '' }); };
+  const tell = (list) => { for (const p of list) lines.push({ title: p.title, text: [sentence(p.more), p.clearsItself ? 'OpenPrintHQ clears this one by itself at the start of a print.' : ''].filter(Boolean).join(' '), code: p.code || '' }); };
   const main = { tone: 'primary' };
   let title = '';
 
@@ -77,6 +78,8 @@ export function printerMenu(s, act = {}) {
     const clear = problems.length > 1 ? 'Clear alerts' : 'Clear alert';
     if (act.clearAlerts && s.paused && (act.again?.length || act.resume)) items.push({ label: clear, ask: clearAsk(act) });
     else offer(act.clearAlerts, clear, items.length ? {} : main);
+    const easy = problems.find((p) => p.clearsItself === false);
+    if (easy) offer(act.clearItself, problems.length > 1 ? `Always clear "${easy.title}" for me` : 'Always clear this alert for me');
     if (s.status === 'error' || s.status === 'paused') offer(act.hideError, 'Never show this error again on this printer');
   }
   return { title, lines, items };

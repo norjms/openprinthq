@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: an alert that stops prints for nothing can clear by itself. In a printer's Settings you tick the ones it may clear, such
+  as a broken toolhead camera or a build plate it doesn't recognize; the status label offers it too when one shows. When that alert
+  pauses a print in its first 20 minutes, OpenPrintHQ clears it and the print goes on, at most three times in a print. If anything
+  else is wrong the print stays paused. Alerts about heat, doors, motion, the nozzle, the first layer or filament always wait for a person.
+  The printer's page says what was cleared, or why it was left.
 - Filament: a printer with a Filament Track Switch prints from its AMS units only. Its external spool is no longer picked, offered
   or counted as loaded: the printer refuses it while the switch is connected, yet goes on reporting the filament last set there.
 - Print queue: a completed job has Reprint, and Another printer. It is matched to the spools and nozzles its printer has now, and

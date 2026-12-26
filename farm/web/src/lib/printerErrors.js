@@ -19,6 +19,7 @@ export function fromAlarm(a) {
   const title = a.title || (readable(a.message) ? a.message : code ? `Unknown error (code ${code})` : 'The printer reports an error');
   return {
     id: a.id, printerId: a.printer_id, source: a.source, kind: a.code || '', severity: a.severity || 'serious', since: a.first_seen || '',
+    clearsItself: a.clears_itself ?? null,      // null: it always waits for somebody
     title, code: code && !title.includes(code) ? code : null,
     more: [a.detail, a.action || (a.title ? null : readable(a.message) ? null : "Look at the printer's screen.")].filter(Boolean).join(' ')
   };

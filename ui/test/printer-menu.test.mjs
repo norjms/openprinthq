@@ -69,3 +69,15 @@ test('offline, out of service, printing and ready', () => {
 test('someone who may only look reads what is wrong and is offered nothing', () => {
   for (const status of ['clear', 'error', 'paused', 'printing', 'offline', 'service']) assert.deepEqual(printerMenu({ status, problems: [FEED], check: 1, reasons: { a: 'A' } }, {}).items, [], status);
 });
+
+test('an alert that can clear by itself offers that, names it among several, and says so once it does', () => {
+  const log = [], act = { ...all(log), clearItself: () => log.push('clearItself') }, camera = { title: 'Toolhead Camera initialization failed', more: '', clearsItself: false };
+  const menu = (problems) => printerMenu({ status: 'error', paused: true, job: 'Lid', problems }, act);
+  assert.deepEqual(labels(menu([camera])), ['Resume', 'Cancel print', 'Clear alert', 'Always clear this alert for me', 'Never show this error again on this printer']);
+  menu([camera]).items[3].run(); assert.deepEqual(log, ['clearItself']);
+  assert.equal(labels(menu([FEED, camera]))[3], 'Always clear "Toolhead Camera initialization failed" for me');
+  assert.equal(labels(menu([FEED])).length, 4);
+  const on = printerMenu({ status: 'printing', problems: [{ ...camera, clearsItself: true }] }, act);
+  assert.equal(on.lines[1].text, 'OpenPrintHQ clears this one by itself at the start of a print.');
+  assert.ok(!labels(on).some((l) => /Always/.test(l)));
+});
