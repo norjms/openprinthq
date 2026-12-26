@@ -172,3 +172,18 @@ def test_an_alarm_row_reads_as_words_and_keeps_its_code(db):
     assert a["code"] == "print_error" and a["error_code"] is None and "fault_model" not in a
     assert "too cold" in a["message"].lower() and a["raw_message"].startswith("!!")
     assert et.alarms([{"source": "bambu", "code": "0500_0006", "full_code": "0500060000020006", "message": "HMS 0500_0006"}], db) == []
+
+
+def test_the_farms_own_alerts_read_as_sentences_without_a_made_up_code(db):
+    silent = et.alarm({"id": 1, "source": "bambu", "code": "unexplained", "severity": "serious", "message":
+        "The printer ended the print and did not say why. The only code it shows is HMS_0500-0600-0002-0006, which Bambu Lab publishes no "
+        "text for. Other codes of this group are about the printer's cameras. Look at the printer's screen. "
+        "If the next print does not start either, turn the printer off and on."}, db)
+    assert silent["title"] == "The printer ended the print and did not say why"
+    assert silent["error_code"] == "0500-0600-0002-0006" and not silent["internal"]     # shown, with the code to look up
+    assert "HMS_0500-0600-0002-0006" in silent["message"] and "turn the printer off and on" in silent["message"]
+    late = et.alarm({"id": 2, "source": "bambu", "code": "print_not_started", "severity": "serious", "message":
+        "The printer did not start the print it was sent. The job is back in the queue and will be sent again. "
+        "Look at the printer's screen for a question or an error. If it happens again, turn the printer off and on."}, db)
+    assert [a["id"] for a in et.alarms([{"id": 1, "source": "bambu", "code": "unexplained", "message": silent["raw_message"]}], db)] == [1]
+    assert late["title"] == "The printer did not start the print it was sent" and late["error_code"] is None

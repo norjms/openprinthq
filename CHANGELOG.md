@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: the status label on a printer's own page opens the same menu as on the lists, with what is wrong and the steps that
+  fix or clear it. Every alert there can be cleared, whatever the printer's brand.
+- Printers: a printer never shows Error without saying why. When a Bambu Lab printer ends a print and gives no reason, an alert
+  says so, with the code it shows and what to try. A print that a printer took and has not started after 90 seconds is an alert
+  too, with a way to the print queue. A cleared alert takes the red label with it.
 - Filament: a filament that OrcaSlicer already has under its maker's name can be put on Bambu Lab printer screens without
   showing up twice in OpenPrintHQ for the desktop.
 - Desktop app: a plate can be sent with the loaded spool each of its filaments prints from. The hub checks that every spool is

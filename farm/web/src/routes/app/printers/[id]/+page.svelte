@@ -14,7 +14,9 @@
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { api } from '$lib/api';
-  import { clearAlarms, printerAlarms } from '$lib/printerErrors.js';
+  import { clearAlarms, printerAlarms, statusOf } from '$lib/printerErrors.js';
+  import { displayState } from '$lib/printerState.js';
+  import PrinterStatus from '$lib/components/PrinterStatus.svelte';
 
   import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
   import PrinterCameras from '$lib/components/PrinterCameras.svelte';
@@ -174,24 +176,6 @@
   const isKlipper = $derived((meta?.connection_type || '').toLowerCase() === 'klipper');
   const isBambu = $derived((meta?.connection_type || 'bambu').toLowerCase() === 'bambu');
 
-  function tone(s) {
-    const x = s.toLowerCase();
-    if (/run|print/.test(x)) return 'live';
-    if (/pause/.test(x)) return 'warn';
-    if (/idle|ready|finish|online/.test(x)) return 'ok';
-    if (/error|offline|fault|fail/.test(x)) return 'danger';
-    return '';
-  }
-  function stateLabel(s) {
-    const x = s.toLowerCase();
-    if (/run|print/.test(x)) return 'Printing';
-    if (/pause/.test(x)) return 'Paused';
-    if (/finish/.test(x)) return 'Finished';
-    if (/idle|ready|online/.test(x)) return st?.awaiting_plate_clear ? 'Clear plate' : 'Ready';
-    if (/offline/.test(x)) return 'Offline';
-    if (/error|fault|fail/.test(x)) return 'Error';
-    return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : '';
-  }
   const brandLabel = $derived(printerLabel(meta?.connection_type, meta?.model));
   async function toggleLight() {
     acting = 'light';
@@ -210,12 +194,13 @@
     return () => clearInterval(t);
   });
   const alerts = $derived(alarms[id] || []);
+  const status = $derived(statusOf(displayState(id, st), st, alerts));
 
   let clearingHms = $state(false);
   async function clearHms() {
     clearingHms = true;
     try {
-      await clearAlarms(api, id, alerts);
+      await clearAlarms(api, id, alerts, isBambu);
       await api.printerAction(id, 'refresh-status').catch(() => {});
       await loadStatus(false);
       await loadAlarms();
@@ -476,7 +461,7 @@
             {#if a.more}<span class="amore">{a.more}</span>{/if}
             {#if a.code}<span class="acode">Code {a.code}</span>{/if}
           </span>
-          {#if a.source === 'bambu'}<button data-needs="control" class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>{/if}
+          {#if a.id != null}<button data-needs="control" class="btn btn-sm" onclick={clearHms} disabled={clearingHms}>{clearingHms ? 'Clearing' : 'Clear alerts'}</button>{/if}
         </div>
       {/each}
     </div>
@@ -504,7 +489,7 @@
 
   <div class="pv-head">
     <div class="pv-title">
-      <div class="eyebrow">{brandLabel || 'Printer'} · {stateLabel(stateStr)}</div>
+      <div class="eyebrow">{brandLabel || 'Printer'} · {status.label}</div>
       <h1>{st?.name || meta?.name || 'Printer'}{#if brandLabel}{' '}<span class="dim">{brandLabel}</span>{/if}</h1>
     </div>
     <div class="toolbar ah-glass" role="toolbar" aria-label="Printer actions">
@@ -547,7 +532,8 @@
       {#if !fleet.length}<option value={String(id)}>{st?.name || meta?.name || 'Printer'}</option>{/if}
     </select>
     <button class="sw-step" onclick={() => stepPrinter(1)} disabled={fleet.length < 2} aria-label="Next printer"><Icon name="arrow" size={18} /></button>
-    <span class="chip {tone(stateStr)}">{stateLabel(stateStr)}</span>
+    <PrinterStatus {id} name={st?.name || meta?.name || 'Printer'} live={st} alerts={alerts} link={false}
+      onchange={async () => { await loadStatus(false); await loadAlarms(); }} />
     {#if fleet.length}<span class="ah-muted">{fleetIdx + 1} of {fleet.length} printers</span>{/if}
   </div>
 

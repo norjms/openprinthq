@@ -4,7 +4,7 @@
 //    status is clear, error, paused, printing, offline, service or ready; job is the print it is about; failed says
 //    that print did not finish; reasons is {key: label} for a failed plate check.
 // act: the steps this person may take here, each a function. One that is missing is not offered: clearPlate,
-//    passCheck, failCheck(reason), resume, pause, cancel, clearAlerts, hideError, reconnect, backInService.
+//    passCheck, failCheck(reason), resume, pause, cancel, openQueue, clearAlerts, hideError, reconnect, backInService.
 // Returns { title, lines, items } for StatusMenu, or null when there is nothing to say (a printer that is ready).
 
 const sentence = (t) => (t ? String(t).trim().replace(/([^.!?])$/, '$1.') : '');
@@ -41,6 +41,7 @@ export function printerMenu(s, act = {}) {
     title = s.status === 'paused' ? 'Paused' : 'The printer reports an error';
     if (s.job && (s.paused || s.printing)) lines.push({ text: `${s.job}${s.progress != null ? `, ${Math.round(s.progress)}% done` : ''}.` });
     tell(problems);
+    if (s.status === 'error' && !lines.length) lines.push({ text: "It doesn't say which one. Look at the printer's screen." });
     if (s.paused) { offer(act.resume, 'Resume', main); stop(); } else if (s.printing) { offer(act.pause, 'Pause'); stop(); }
     if (s.needsPlate) plate(s.paused ? {} : main);
   } else if (s.status === 'printing') {
@@ -55,6 +56,7 @@ export function printerMenu(s, act = {}) {
     tell(problems);
   }
   if (problems.length) {
+    offer(act.openQueue, 'Open the print queue');
     offer(act.clearAlerts, problems.length > 1 ? 'Clear alerts' : 'Clear alert', items.length ? {} : main);
     if (s.status === 'error' || s.status === 'paused') offer(act.hideError, 'Never show this error again on this printer');
   }

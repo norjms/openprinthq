@@ -63,3 +63,40 @@ test('a printer that still does not answer says so in the menu', async ({ page }
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 });
+
+// The H2C on Dec 25: the page said Error, "Nothing printing", and offered nothing.
+test("a printer's own page says why it shows Error, and clears it there", async ({ page }) => {
+  const { sent } = await printer(page, { state: 'FAILED', hms_errors: [{ full_code: '0500060000020006', description: null, severity: 2 }] });
+  let list = [{ id: 21, printer_id: 1, source: 'bambu', code: 'unexplained', severity: 'serious', first_seen: '2026-12-25T20:34:12Z', error_code: '0500-0600-0002-0006',
+    title: 'The printer ended the print and did not say why',
+    detail: "The only code it shows is HMS_0500-0600-0002-0006, which Bambu Lab publishes no text for. Other codes of this group are about the printer's cameras.",
+    action: "Look at the printer's screen. If the next print does not start either, turn the printer off and on." }];
+  await page.route('**/api/farm/alarms?state=active', (r) => r.fulfill({ json: { alarms: list } }));
+  await page.route('**/engine/api/v1/alarms/21/dismiss', (r) => { sent.push('dismiss'); list = []; return r.fulfill({ json: { dismissed: 1 } }); });
+  await page.goto(at('/app/printers/1'));
+  await page.getByRole('button', { name: 'H2D-01: Error' }).click();
+  const menu = page.locator('.ah-status-menu:popover-open');
+  await expect(menu).toContainText('did not say why');
+  await expect(menu).toContainText('HMS_0500-0600-0002-0006');
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('link')).toHaveCount(0);                          // it is this page
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/status-menu-page.png` });
+  await menu.getByRole('button', { name: 'Clear alert' }).click();
+  await expect(page.getByRole('button', { name: 'H2D-01: Error' })).toHaveCount(0);
+  await expect(page.locator('.switcher')).toContainText('Ready');               // though the printer still sends the code
+  expect(sent).toEqual(['hms/clear', 'dismiss']);
+});
+
+test('a print the printer did not start is an alert that leads to the queue', async ({ page }) => {
+  await printer(page, { state: 'FINISH' });
+  await page.route('**/api/farm/alarms?state=active', (r) => r.fulfill({ json: { alarms: [{ id: 22, printer_id: 1, source: 'bambu', code: 'print_not_started',
+    severity: 'serious', first_seen: '2026-12-25T20:33:40Z', error_code: null, title: 'The printer did not start the print it was sent',
+    detail: 'The job is back in the queue and will be sent again.', action: "Look at the printer's screen for a question or an error." }] } }));
+  await page.goto(at('/app/printers/1'));
+  await page.getByRole('button', { name: 'H2D-01: Error' }).click();
+  const menu = page.locator('.ah-status-menu:popover-open');
+  await expect(menu).toContainText('did not start the print');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/status-menu-not-started.png` });
+  await menu.getByRole('button', { name: 'Open the print queue' }).click();
+  await expect(page).toHaveURL(/\/app\/queue$/);
+});

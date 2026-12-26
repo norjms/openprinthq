@@ -18,7 +18,7 @@ export function fromAlarm(a) {
   const code = 'error_code' in a ? a.error_code : (a.full_code || (/\d/.test(a.code || '') ? a.code : null));
   const title = a.title || (readable(a.message) ? a.message : code ? `Unknown error (code ${code})` : 'The printer reports an error');
   return {
-    id: a.id, printerId: a.printer_id, source: a.source, severity: a.severity || 'serious', since: a.first_seen || '',
+    id: a.id, printerId: a.printer_id, source: a.source, kind: a.code || '', severity: a.severity || 'serious', since: a.first_seen || '',
     title, code: code && !title.includes(code) ? code : null,
     more: [a.detail, a.action || (a.title ? null : readable(a.message) ? null : "Look at the printer's screen.")].filter(Boolean).join(' ')
   };
@@ -37,6 +37,13 @@ export function errorOf(state, list) {
   if (/pause|attention/.test(s)) return list?.[0] || null;
   const busy = /run|print|prepare|slic|heat/.test(s);
   return (list || []).find((x) => x.severity === 'fatal' || (x.severity === 'serious' && !busy)) || null;
+}
+
+/** What a printer's label says: displayState(), or Error when an alarm explains why it does not print. A plate that
+ *  needs clearing comes first; its menu has the alarms too. */
+export function statusOf(plain, live, list) {
+  const wrong = live?.connected && plain.key !== 'clear' && errorOf(live.state, list);
+  return wrong ? { key: 'error', label: 'Error', tone: 'bad' } : plain;
 }
 
 async function get(url) {
