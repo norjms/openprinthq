@@ -259,6 +259,8 @@ class Farm:
 
     def __init__(self):
         self.calls, self.deleted, self.next = [], [], 100
+        self.needs = [{"slot_id": 1, "type": "PETG", "color": "#2850E0", "nozzle_id": 0}, {"slot_id": 3, "type": "PLA", "color": "#FF9000", "nozzle_id": 1}]
+        self.hardware = {}
         self.versions = [{"folder_id": 21, "version": 2, "name": "v2 · Dec 20", "is_version": True, "created_at": "2026-12-20T10:00:00",
                           "files": [{"id": 5, "filename": "Bracket.3mf", "file_size": 10},
                                     {"id": 6, "filename": "Bracket.gcode.3mf", "sliced": True, "sliced_for_model": "H2D"}]},
@@ -302,11 +304,13 @@ class Farm:
             self.next += 1
             return {"id": self.next, "filename": kw["files"]["file"][0]}
         if path == "/library/files/6/filament-requirements":
-            return {"filaments": [{"slot_id": 1, "type": "PETG", "color": "#2850E0", "nozzle_id": 0}, {"slot_id": 3, "type": "PLA", "color": "#FF9000", "nozzle_id": 1}]}
+            return {"filaments": self.needs}
         if path == "/printers/11/status":
             return {"ams": [{"id": 0, "ams_type": 3, "tray": [{"id": 0, "tray_type": "PLA"}, {"id": 1, "tray_type": None}]},
                             {"id": 2, "ams_type": 3, "tray": [{"id": 1, "tray_type": "PETG"}]}, {"id": 128, "ams_type": 4, "tray": [{"id": 0, "tray_type": "PETG HF"}]}],
                     "vt_tray": [{"id": 254, "tray_type": "PETG"}, {"id": 255, "tray_type": ""}]}
+        if path == "/printers/11/nozzles":
+            return self.hardware
         if path == "/printers/11/loaded":
             return {"slots": [{"ams_id": 0, "tray_id": 0, "extruders": [0, 1]}, {"ams_id": 2, "tray_id": 1, "extruders": [0, 1]},
                               {"ams_id": 128, "tray_id": 0, "extruders": [0, 1]}, {"ams_id": 255, "tray_id": 0, "extruders": [1]}]}
@@ -390,6 +394,42 @@ def test_queueing_with_the_spools_someone_picked(c, farm):
         r = send(*spools)
         assert r.status_code in (400, 409) and said in r.json()["detail"]
     assert send((1, 2, 1), (3, 0, 0), printer_id=None).status_code == 400
+
+
+def _nozzle(size, flow="Standard", **more):
+    return {"diameter_mm": size, "volume_type": flow, "source": "mqtt", **more}
+
+
+H2C = {"nozzles": [_nozzle(0.4, extruder_index=0), _nozzle(0.6, extruder_index=1)], "rack": [_nozzle(0.4, id=16), _nozzle(0.6, "High Flow", id=21), {"id": 18}]}
+
+
+def test_a_print_now_needs_the_nozzles_it_was_sliced_for(c, farm):
+    from app.services.filament_mapping import nozzle_problem
+
+    def need(kind, side, size, flow="Standard", group=0):
+        return {"type": kind, "nozzle_id": side, "group_id": group, "group": {"on_rack": side == 0, "nozzle_diameter": size, "volume_type": flow}}
+    left, right = need("PLA", 1, "0.60"), need("PETG", 0, "0.60", "High Flow", 1)
+    assert nozzle_problem("H2C", [right, left], H2C) is None
+    assert nozzle_problem("H2C", [need("PETG", 0, "0.60"), left], H2C) == \
+        "H2C has no 0.6 mm standard flow nozzle on the right or in its rack, which the PETG was sliced for"
+    assert nozzle_problem("H2C", [need("PLA", 1, "0.40")], H2C) == "H2C has no 0.4 mm standard flow nozzle on the left, which the PLA was sliced for"
+    # Every group takes a nozzle of its own, and two filaments of one group share theirs.
+    more = need("ABS", 0, "0.60", "High Flow", 2)
+    assert "no free 0.6 mm high flow nozzle" in nozzle_problem("H2C", [right, more], H2C)
+    assert nozzle_problem("H2C", [right, {**more, "group_id": 1}], H2C) is None
+    # One nozzle goes by the file's own size, and a nozzle nobody reported is not judged.
+    one = {"nozzles": [_nozzle(0.4, extruder_index=0)]}
+    assert nozzle_problem("P2S", [{"type": "PLA"}], one, 0.4) is None and nozzle_problem("P2S", [{"type": "PLA"}], one) is None
+    assert nozzle_problem("P2S", [{"type": "PLA"}], one, 0.6) == "P2S has no 0.6 mm nozzle, which the PLA was sliced for"
+    one["nozzles"][0]["source"] = "default"
+    assert nozzle_problem("U1", [{"type": "PLA"}], one, 0.6) is None
+
+    farm.needs = [{**need("PLA", 1, "0.40"), "slot_id": 3}]
+    farm.hardware = H2C
+    r = c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 11, "now": True})
+    assert r.status_code == 409 and "0.4 mm standard flow nozzle on the left" in r.json()["detail"]
+    # The queue takes it: the nozzle can be changed before its turn comes.
+    assert c.post(f"{D}/jobs", json={"file_id": 6, "printer_id": 11}).status_code == 200
 
 
 def test_the_farms_numbers_for_loaded_slots():

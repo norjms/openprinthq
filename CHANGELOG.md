@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Desktop app: Print now checks the printer's nozzles, a nozzle rack's too. A plate sliced for a size or flow type the printer
+  doesn't hold is refused with the reason, where the printer used to take it and never start.
 - Printers: the status label on a printer's own page opens the same menu as on the lists, with what is wrong and the steps that
   fix or clear it. Every alert there can be cleared, whatever the printer's brand.
 - Printers: a printer never shows Error without saying why. When a Bambu Lab printer ends a print and gives no reason, an alert
