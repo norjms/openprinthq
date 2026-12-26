@@ -106,6 +106,55 @@ def plan(opts: dict, printer_id: int, slots: list[dict]) -> dict:
     return {"printer": row, "materials": materials, "reslice": bool(reasons), "why": reasons}
 
 
+# How the engine and the printers number a loaded slot (utils/tray_ids.py there): by the AMS unit's type, an AMS HT by
+# its own id, and every other unit four slots to a unit.
+_UNIT_BASE = {5: 24, 6: 28, 7: 37}
+
+
+def spools(status: dict) -> dict[tuple[int, int], dict]:
+    """What a printer has loaded, by (ams_id, tray_id) as /loaded names a slot: its global tray id and its material."""
+    out = {}
+    for unit in status.get("ams") or []:
+        ams, kind = int(unit.get("id") or 0), unit.get("ams_type")
+        for t in unit.get("tray") or []:
+            slot = int(t.get("id") or 0)
+            gid = ams if ams >= 128 else _UNIT_BASE[kind] + slot if kind in _UNIT_BASE else ams * 4 + slot
+            if t.get("tray_type"):
+                out[(ams, slot)] = {"gid": gid, "type": t["tray_type"]}
+    for t in status.get("vt_tray") or []:
+        gid = int(t.get("id") if t.get("id") is not None else 254)
+        if t.get("tray_type"):
+            out[(255, gid - 254 if gid >= 254 else gid - 245)] = {"gid": gid, "type": t["tray_type"]}
+    return out
+
+
+def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks: list[dict]) -> list[int]:
+    """The engine's ams_mapping for the spools someone picked before queueing: one loaded spool for each filament the plate
+    uses, of the same material, that reaches the nozzle the filament was sliced for."""
+    have, reach = spools(status), {(s.get("ams_id"), s.get("tray_id")): s.get("extruders") or [] for s in slots}
+    picked = {p["slot"]: (p["ams_id"], p["tray_id"]) for p in picks}
+    needs = {int(n["slot_id"]): n for n in needs if n.get("slot_id")}
+    if not needs:
+        raise MappingError(409, "The file doesn't say which filaments it uses, so none can be picked for it")
+    missing = [n.get("type") or f"filament {sid}" for sid, n in needs.items() if sid not in picked]
+    if missing:
+        raise MappingError(400, f"Pick a loaded spool for the {missing[0]}")
+    if len({picked[sid] for sid in needs}) < len(needs):
+        raise MappingError(400, "Each loaded spool can print one of the plate's filaments")
+    mapping = [-1] * max(needs)
+    for sid, need in needs.items():
+        spool = have.get(picked[sid])
+        if not spool:
+            raise MappingError(409, f"{name} no longer has the spool picked for the {need.get('type')} loaded")
+        if _group(need.get("type")) != _group(spool["type"]):
+            raise MappingError(409, f"The {need.get('type')} can't print from {name}'s {spool['type']}")
+        nozzles = reach.get(picked[sid])
+        if nozzles and need.get("nozzle_id") is not None and need["nozzle_id"] not in nozzles:
+            raise MappingError(409, f"The spool picked for the {need.get('type')} doesn't reach the nozzle it was sliced for")
+        mapping[sid - 1] = spool["gid"]
+    return mapping
+
+
 def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: bool, actor: str) -> dict:
     """Map the job's filaments to a printer: start it, or reslice first when the mapping needs it."""
     from ..jobs import enqueue, event
