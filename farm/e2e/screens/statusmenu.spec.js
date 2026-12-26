@@ -83,7 +83,7 @@ test("a printer's own page says why it shows Error, and clears it there", async 
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/status-menu-page.png` });
   await menu.getByRole('button', { name: 'Clear alert' }).click();
   await expect(page.getByRole('button', { name: 'H2D-01: Error' })).toHaveCount(0);
-  await expect(page.locator('.switcher')).toContainText('Ready');               // though the printer still sends the code
+  await expect(page.locator('.pv-title')).toContainText('Ready');               // though the printer still sends the code
   expect(sent).toEqual(['hms/clear', 'dismiss']);
 });
 
