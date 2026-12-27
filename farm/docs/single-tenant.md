@@ -122,10 +122,10 @@ are on the camera: the farm writes `@`, `#`, `/`, `%`, spaces and the like as an
 user name and password already in it works as well. They are never shown again; Edit says that they are saved, keeps them when
 only the label or the address changes, and can remove them.
 
-An RTSP camera added this way is two go2rtc streams: `p3_c4_src` pulls the camera, and `p3_c4`, the one that is shown,
-reads it back from go2rtc's own RTSP server (port 8554 inside its container) with picture and sound together. Some cameras,
-such as the Wyze v4, sign in and then send nothing when they are asked for the picture alone. Where go2rtc's RTSP server is
-switched off, set `OPHQ_GO2RTC_SELF_RTSP` to an empty value, and such cameras are pulled directly.
+An RTSP camera added this way is two go2rtc streams: `p3_c4_src` pulls the camera, and `p3_c4`, the one that is shown, reads it
+through the ffmpeg in go2rtc's container. It copies picture and sound without encoding them. Some cameras need that, such as the
+Wyze v4: it sends nothing when it is asked for the picture alone, and it leaves out the decoder settings that Safari needs at
+the start. To pull such cameras directly instead, set `OPHQ_GO2RTC_RESTREAM=off`.
 
 Everyone who looks at an added RTSP camera shares one connection to it. It stays open for a minute after the last look
 (`OPHQ_CAMERA_HOLD_MS`, 0 to close it at once), so a page of single pictures doesn't sign in to the camera again for each one.

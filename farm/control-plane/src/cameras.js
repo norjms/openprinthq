@@ -468,23 +468,26 @@ export async function registerStream(name, src) {
   return r.ok;
 }
 
-// go2rtc's own RTSP server, as go2rtc reaches it itself. Empty: every camera is pulled directly.
-const GO2RTC_SELF = (process.env.OPHQ_GO2RTC_SELF_RTSP ?? 'rtsp://127.0.0.1:8554').replace(/\/+$/, '');
+// "off": every camera is pulled directly.
+const RESTREAM = !/^(off|0|false|no)$/i.test(process.env.OPHQ_GO2RTC_RESTREAM || '');
 
 /**
- * The go2rtc streams of a camera in the list, as [name, source] pairs. go2rtc asks a camera only for the tracks a
- * viewer wants, and pictures want no sound. Some cameras (a Wyze v4) sign in and then send nothing at all unless
- * their sound is asked for with the picture, as every ordinary player does. So an RTSP camera added by address is
- * pulled as one stream (NAME_src) and shown through a second one, which asks the first for both.
+ * The go2rtc streams of a camera in the list, as [name, source] pairs. An RTSP camera added by address is pulled as
+ * one stream (NAME_src) and shown through a second one, which reads the first with go2rtc's own ffmpeg. That copies
+ * picture and sound as they are, without encoding anything, and sets two things right that some cameras (a Wyze v4)
+ * leave out:
  *
- * No "?video&audio" on the second one, though that asks for the same: go2rtc then lists the two in a random order on
- * every connection, and when a viewer who wants sound joins one who doesn't, it connects again by the old order. Half
- * the time picture and sound changed places and nothing showed. Without it the order is the same every time.
+ * - Such a camera signs in and then sends nothing unless its sound is asked for with the picture. go2rtc asks only
+ *   for what a viewer wants, and pictures want no sound; ffmpeg asks for both.
+ * - It doesn't say beforehand how its video is to be decoded (no sprop-parameter-sets, the SPS and PPS come along
+ *   with the pictures). go2rtc then writes made-up settings into the video it sends a browser. Firefox and Chrome
+ *   find the right ones on their own; Safari and every other viewer on a Mac, iPhone or iPad stops at the first
+ *   pictures. ffmpeg waits for the real ones and passes them on.
  */
 export function streamsOf(c) {
   if (!c._source) return [];
-  if (c.kind !== 'extra' || !GO2RTC_SELF || !/^rtsps?:/i.test(c._source)) return [[c.stream_name, c._source]];
-  return [[`${c.stream_name}_src`, c._source], [c.stream_name, `${GO2RTC_SELF}/${c.stream_name}_src`]];
+  if (c.kind !== 'extra' || !RESTREAM || !/^rtsps?:/i.test(c._source)) return [[c.stream_name, c._source]];
+  return [[`${c.stream_name}_src`, c._source], [c.stream_name, `ffmpeg:${c.stream_name}_src#video=copy#audio=copy`]];
 }
 
 // What was registered from here: stream name -> source.
