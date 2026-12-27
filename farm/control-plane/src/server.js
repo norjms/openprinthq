@@ -2410,7 +2410,8 @@ app.get('/api/camera/mse/:printerId', {
 // offer goes to the connector's OWN go2rtc instead. Only the SDP crosses this server; the media then flows
 // browser <-> connector directly, which keeps camera bandwidth off the cloud host and needs no inbound port.
 // Answers {answer} or {code, error}.
-async function connectorAnswer(user, inst, pid, connectorId, offer) {
+async function connectorAnswer(user, inst, printerId, connectorId, offer) {
+  const pid = Number(printerId);
   const base = engineBase(inst);
   if (!base) return { code: 409, error: 'no running instance' };
   let printer;
@@ -2418,7 +2419,7 @@ async function connectorAnswer(user, inst, pid, connectorId, offer) {
   catch { return { code: 404, error: 'printer not found' }; }
   const vendor = printer.connection_type;
   const directHost = (await getAutomation(user.id))[pid]?.direct_host || printer.ip_address;
-  const job = { kind: 'camera-webrtc', vendor, name: `p${pid}`, printer_id: Number(pid), offer };
+  const job = { kind: 'camera-webrtc', vendor, name: `p${pid}`, printer_id: pid, offer };
   if (vendor === 'bambu') {
     job.ip = directHost;
     job.access_code = printer.access_code;
