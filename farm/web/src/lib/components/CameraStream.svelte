@@ -132,7 +132,10 @@
     const ice = fetch(basePath + '/api/camera/ice', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const [{ cameraPlayer }, servers] = await Promise.all([import('$lib/cameraPlayer.js'), ice]);
     if (destroyed) return;
-    player = cameraPlayer(`${basePath}/api/camera/mse/${printerId}${streamQs}`, { iceServers: servers?.iceServers, className: mode });
+    player = cameraPlayer(`${basePath}/api/camera/mse/${printerId}${streamQs}`, {
+      iceServers: servers?.iceServers, className: mode,
+      jpeg: !engineStream,        // a webcam's pictures play better as the engine's stream
+    });
     if (onclick) player.addEventListener('click', onclick);
     startVideo();
   }

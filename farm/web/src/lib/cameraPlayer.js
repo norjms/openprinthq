@@ -28,11 +28,14 @@ class CameraPlayer extends VideoRTC {
   get plays() { return this.pcState === WebSocket.OPEN ? 'webrtc' : this.wsState === WebSocket.OPEN ? 'mse' : null; }
 }
 
-/** A player for this websocket address, not yet on the page: putting it there starts it, taking it off stops it. */
-export function cameraPlayer(url, { iceServers, className }) {
+/**
+ * A player for this websocket address, not yet on the page: putting it there starts it, taking it off stops it.
+ * jpeg: also show a camera that sends only JPEG pictures.
+ */
+export function cameraPlayer(url, { iceServers, className, jpeg = true }) {
   if (!customElements.get(TAG)) customElements.define(TAG, CameraPlayer);
   const p = document.createElement(TAG);
-  p.mode = 'webrtc,mse,mjpeg';
+  p.mode = jpeg ? 'webrtc,mse,mjpeg' : 'webrtc,mse';
   p.media = 'video';           // the view is silent, so the picture need not wait for the sound's clock
   if (iceServers?.length) p.pcConfig = { ...p.pcConfig, iceServers };
   p.src = url;
