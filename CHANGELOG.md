@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Phone app: a file added from the phone can keep the page of the model it was downloaded from, as its link in the library.
 - Cameras: Edit camera no longer says a password is saved when the camera only has a user name.
 - Cameras: the live view is go2rtc's own web player now, in place of one of our own. It tries a direct connection and the farm's
   HTTPS address at once, so video starts sooner where only the second one works, and it rests while its tab is out of view.
