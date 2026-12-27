@@ -23,7 +23,7 @@
   let busy = $state(false);
   let err = $state(null);
 
-  const keep = saved ? 'Saved. Leave empty to keep it.' : '';
+  const keep = saved ? 'Saved' : '';
 
   async function save(e) {
     e?.preventDefault();
@@ -54,7 +54,7 @@
                placeholder={adding ? 'rtsp://camera.local:554/stream1' : (camera.source || 'rtsp://camera.local:554/stream1')} />
       </label>
       {#if !adding}
-        <p class="muted tiny">Leave the address empty to keep the one it has.{#if saved && !forget} A new address keeps the saved user name and password too.{/if}</p>
+        <p class="muted tiny">Leave the address empty to keep the one it has.</p>
       {/if}
       <div class="two">
         <label>User name
@@ -74,7 +74,8 @@
       {#if saved}
         <label class="check"><input type="checkbox" bind:checked={forget} data-testid="camera-forget" />Remove the saved user name and password</label>
       {/if}
-      <p class="muted tiny">{adding ? 'Leave both empty if the camera asks for none. ' : ''}Type them exactly as they are on the camera, special characters included.</p>
+      <p class="muted tiny">{#if adding}Leave both empty if the camera asks for none.{:else if saved && !forget}Leave them empty to keep the saved ones, also when the address changes.{/if}
+        Type them exactly as they are on the camera, special characters included.</p>
       <p class="muted tiny">A camera served on the printer's own machine: use <code>printer</code> as its host, as in
         <code>rtsp://printer:8554/stream</code>, and it follows the printer's address, also through OpenPrintHQ Link.</p>
     {:else}
