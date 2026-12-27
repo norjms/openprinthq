@@ -38,8 +38,9 @@
   let mjpegTimer = null;
   let mjpegWatch = null;
 
-  function startMjpeg() {
-    if (destroyed || live || !engineStream || mjpegOn) return;
+  // `beside`: while video still shows, to take over from it with the first picture.
+  function startMjpeg(beside = false) {
+    if (destroyed || (live && !beside) || !engineStream || mjpegOn) return;
     clearTimeout(mjpegTimer); mjpegTimer = null;
     mjpegOn = true;
   }
@@ -56,7 +57,7 @@
       if (mjpegShowing && (blank += 1) > 1) mjpegFailed(2000);
     }, 250);
   }
-  function mjpegLoaded() { mjpegShowing = true; onframe?.(); }
+  function mjpegLoaded() { mjpegShowing = true; if (live) stopVideo(); onframe?.(); }
   function mjpegFailed(retryIn = 20000) {
     mjpegShowing = false;
     mjpegOn = false;
@@ -79,7 +80,7 @@
   let player = null;
   let watch = null;
   let retryTimer = null;
-  const PACE_RETRY = 15 * 60 * 1000;
+  let slow = false;               // the video's clock runs slow
   let destroyed = false;
 
   // go2rtc's player connects again by itself, but it does not look at the picture: a camera that goes away leaves the
@@ -95,6 +96,7 @@
     let at = -1;
     let moved = Date.now();
     let jpeg = false;
+    slow = false;
     let pace = null;              // [time, the video's clock] a while ago
     const began = moved;
     player.onjpeg = () => { jpeg = true; moved = Date.now(); playing(); };
@@ -109,8 +111,10 @@
         at = now; moved = Date.now(); playing();
         if (!engineStream || direct) return;
         pace ??= [moved, now];
-        if (moved - pace[0] < 6000) return;
-        if (now - pace[1] < 4) stopVideo(PACE_RETRY); else pace = [moved, now];
+        if (moved - pace[0] < 4000) return;
+        if (now - pace[1] >= 2.5) { pace = [moved, now]; return; }
+        slow = true;
+        if (!mjpegTimer) startMjpeg(true);
         return;
       }
       // The player starts over (it closes while the page is out of view): the last picture, not a black box.
@@ -126,14 +130,14 @@
     stopMjpeg();                  // one stream is enough
     onframe?.();
   }
-  function stopVideo(retryIn = engineStream ? 120000 : 10000) {
+  function stopVideo() {
     clearInterval(watch);
     live = false;
     startMjpeg();
     player.remove();              // go2rtc's player closes its connection 5 seconds later
     // A camera with no stream from the engine has only a picture a minute meanwhile, so it is tried again soon.
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(startVideo, retryIn);
+    retryTimer = setTimeout(startVideo, slow ? 15 * 60 * 1000 : engineStream ? 120000 : 10000);
   }
 
   // A browser that wants a tap before it plays anything (an iPhone saving power) gets it with the first one.
@@ -163,7 +167,7 @@
   $effect(() => { if (tick !== lastTick) { lastTick = tick; untrack(keepFrame); } });
 
   onMount(() => {
-    openVideo().catch(startMjpeg);
+    openVideo().catch(() => startMjpeg());
     window.addEventListener('pagehide', keepFrame);
     document.addEventListener('visibilitychange', keepFrame);
     return () => {
@@ -178,10 +182,10 @@
 
 <div class="wrap {mode}">
   <div class="player" class:hidden={!live} bind:this={host}></div>
-  {#if mjpegOn && !live}
+  {#if mjpegOn}
     {#key mjpegKey}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <img bind:this={mjpegEl} class="mjpeg {mode}" class:hidden={!mjpegShowing} {alt} {title}
+      <img bind:this={mjpegEl} class="mjpeg {mode}" class:hidden={live || !mjpegShowing} {alt} {title}
            src={`${engineStreamUrl(basePath, printerId, mjpegFps)}&v=${mjpegKey}`}
            onload={mjpegLoaded} onerror={() => mjpegFailed()} onclick={onclick} />
     {/key}
