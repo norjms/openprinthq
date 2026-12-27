@@ -122,6 +122,11 @@ are on the camera: the farm writes `@`, `#`, `/`, `%`, spaces and the like as an
 user name and password already in it works as well. They are never shown again; Edit says that they are saved, keeps them when
 only the label or the address changes, and can remove them.
 
+An RTSP camera added this way is two go2rtc streams: `p3_c4_src` pulls the camera, and `p3_c4`, the one that is shown,
+reads it back from go2rtc's own RTSP server (port 8554 inside its container) with picture and sound together. Some cameras,
+such as the Wyze v4, sign in and then send nothing when they are asked for the picture alone. Where go2rtc's RTSP server is
+switched off, set `OPHQ_GO2RTC_SELF_RTSP` to an empty value, and such cameras are pulled directly.
+
 For browsers to get live video straight from go2rtc, set go2rtc's WebRTC candidate in
 `infra/go2rtc/go2rtc.yaml` to this machine's address on your network, and keep port 8555 (TCP and UDP) reachable
 from the network the browsers are on.

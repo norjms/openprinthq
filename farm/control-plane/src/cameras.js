@@ -467,6 +467,28 @@ export async function registerStream(name, src) {
   return r.ok;
 }
 
+// go2rtc's own RTSP server, as go2rtc reaches it itself. Empty: every camera is pulled directly.
+const GO2RTC_SELF = (process.env.OPHQ_GO2RTC_SELF_RTSP ?? 'rtsp://127.0.0.1:8554').replace(/\/+$/, '');
+
+/**
+ * The go2rtc streams of a camera in the list, as [name, source] pairs. go2rtc asks a camera only for the tracks a
+ * viewer wants, and pictures want no sound. Some cameras (a Wyze v4) sign in and then send nothing at all unless
+ * their sound is asked for with the picture, as every ordinary player does. So an RTSP camera added by address is
+ * pulled as one stream (NAME_src) and shown through a second one, which asks the first for both.
+ */
+export function streamsOf(c) {
+  if (!c._source) return [];
+  if (c.kind !== 'extra' || !GO2RTC_SELF || !/^rtsps?:/i.test(c._source)) return [[c.stream_name, c._source]];
+  return [[`${c.stream_name}_src`, c._source], [c.stream_name, `${GO2RTC_SELF}/${c.stream_name}_src?video&audio`]];
+}
+
+/** Register a camera of the list with go2rtc: true when all of it went in. */
+export async function registerCamera(c) {
+  let ok = false;
+  for (const [name, src] of streamsOf(c)) { ok = await registerStream(name, src).catch(() => false); if (!ok) break; }
+  return ok;
+}
+
 export async function removeStream(name) {
   try {
     await fetch(`${GO2RTC_URL}/api/streams?src=${encodeURIComponent(name)}`, { method: 'DELETE', signal: AbortSignal.timeout(5000) });
@@ -534,12 +556,12 @@ export async function cameraFrame(cam, base, timeoutMs = FRAME_TIMEOUT_MS) {
   return null;
 }
 
-/** Names of the streams go2rtc holds that this module names (p3, p3_ext, p3_c12, u7_p3...), or none. */
+/** Names of the streams go2rtc holds that this module names (p3, p3_ext, p3_c12, p3_c12_src, u7_p3...), or none. */
 export async function ownStreamsInGo2rtc() {
   try {
     const r = await fetch(`${GO2RTC_URL}/api/streams`, { signal: AbortSignal.timeout(5000) });
     if (!r.ok) return [];
-    return Object.keys((await r.json()) || {}).filter((n) => /^(u\d+_)?p\d+(_ext|_c\d+)?$/.test(n));
+    return Object.keys((await r.json()) || {}).filter((n) => /^(u\d+_)?p\d+(_ext|_c\d+(_src)?)?$/.test(n));
   } catch { return []; }
 }
 
@@ -553,8 +575,8 @@ export async function syncStreams(list, previous = new Set()) {
   const want = new Set();
   for (const c of list) {
     if (!c.enabled || !c._source) continue;
-    want.add(c.stream_name);
-    if (await registerStream(c.stream_name, c._source).catch(() => false)) n++;
+    for (const [name] of streamsOf(c)) want.add(name);
+    if (await registerCamera(c)) n++;
   }
   for (const name of previous) if (!want.has(name)) await removeStream(name);
   return { registered: n, streams: want };

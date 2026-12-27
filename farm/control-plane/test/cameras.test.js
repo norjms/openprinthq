@@ -369,3 +369,26 @@ test('a printer on PrusaLink has no camera until one is set on it; a USB one pla
   assert.deepEqual([cam.kind, cam.stream_name, cam.source, cam._source, cam.live], ['engine', 'p3_ext', 'engine', null, false]);
   assert.deepEqual((await camerasOfOne({ ...usb, external_camera_enabled: false }, nothing)).list, []);
 });
+
+test('an added RTSP camera is asked for its sound as well as its picture, and both its streams come and go together', async () => {
+  const wyze = { kind: 'extra', stream_name: 'p3_c4', enabled: true, _source: 'rtsps://cam:p%40ss@192.0.2.13:322/stream0' };
+  assert.deepEqual(c.streamsOf(wyze), [['p3_c4_src', wyze._source], ['p3_c4', 'rtsp://127.0.0.1:8554/p3_c4_src?video&audio']]);
+  for (const other of [{ ...wyze, _source: 'http://192.0.2.13/mjpeg' }, { ...wyze, kind: 'builtin' }, { ...wyze, kind: 'engine' }]) {
+    assert.deepEqual(c.streamsOf(other), [['p3_c4', other._source]], other.kind);
+  }
+  assert.deepEqual(c.streamsOf({ ...wyze, _source: null }), []);
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push(`${init.method || 'GET'} ${String(url).split('?')[1] || ''}`);
+    return init.method ? new Response('') : Response.json({ p3_c4: {}, p3_c4_src: {}, mine_src: {} });
+  };
+  try {
+    const { registered, streams } = await c.syncStreams([wyze]);
+    assert.deepEqual([registered, [...streams]], [1, ['p3_c4_src', 'p3_c4']]);
+    assert.deepEqual(await c.ownStreamsInGo2rtc(), ['p3_c4', 'p3_c4_src']);
+    calls.length = 0;
+    await c.syncStreams([{ ...wyze, enabled: false }], streams);
+    assert.deepEqual(calls, ['DELETE src=p3_c4_src', 'DELETE src=p3_c4']);
+  } finally { globalThis.fetch = realFetch; }
+});
