@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: an added RTSP camera that sends nothing unless its sound is asked for too, like the Wyze v4, shows its picture.
 - Cameras: adding or editing a camera has boxes for its user name and password. Type them as they are, whatever characters they
   have; no more `%40` for an `@`. An address pasted with a plain password in it works too, and one written the old way still does.
   Editing a camera's label or address keeps the saved user name and password.

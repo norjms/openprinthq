@@ -204,7 +204,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     const send = (path, method, body) => ask(OWNER, path, { method, body: JSON.stringify(body) });
     const listed = async (id) => (await (await ask(OWNER, '/api/cameras')).json()).streams.find((c) => c.id === id);
     const pulls = async (id, want) => {
-      const { stream_name } = await listed(id);
+      const stream_name = `${(await listed(id)).stream_name}_src`;   // the one that pulls the camera
       for (let i = 0; i < 80 && sources.get(stream_name) !== want; i++) await new Promise((r) => setTimeout(r, 100));
       assert.equal(sources.get(stream_name), want);
     };

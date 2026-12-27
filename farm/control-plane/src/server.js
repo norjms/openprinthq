@@ -56,7 +56,7 @@ import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwne
 import { RIGHTS, rightsFor, noPrinters, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, addCamera, getCamera, updateCamera, deleteCamera,
-  setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
+  setOwnCamera, registerCamera, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
 import { cameraSource } from './camera-address.js';
 
@@ -2358,7 +2358,7 @@ async function cameraStreamFor(req, user, pid) {
   // A camera go2rtc cannot pull, or got nothing from when last checked (a Bambu printer with LAN liveview off), is
   // shown as pictures: answering at once spares the viewer a wait for video that will not come.
   if (!cam._source || !cam.live) return null;
-  return await registerStream(cam.stream_name, cam._source).catch(() => false) ? cam.stream_name : null;
+  return await registerCamera(cam) ? cam.stream_name : null;
 }
 
 app.get('/api/camera/mse/:printerId', {
@@ -2550,7 +2550,7 @@ async function ownCamera(req, reply, user) {
   if (!mine || (mine.printer_id != null && !allows(await printerAccess(req.apiKey ? null : req, user), mine.printer_id))) { reply.code(404).send({ error: 'no such camera' }); return null; }
   if (!mine.enabled) { reply.code(409).send({ error: 'this camera is switched off' }); return null; }
   // Registering is idempotent and cheap, and covers a go2rtc that restarted since the last sync.
-  if (mine._source) await registerStream(mine.stream_name, mine._source).catch(() => {});
+  await registerCamera(mine);
   return { ...mine, _base: ctx.base };
 }
 
