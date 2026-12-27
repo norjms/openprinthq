@@ -181,6 +181,8 @@ def register(db: Session, user_id: int | None, key_id: int | None, body: dict) -
         d = old or PushDevice(created_at=now())
         if old is None:
             db.add(d)
+    if d.token_hash != h:
+        d.live_sent = None         # a new address has been told nothing yet
     d.user_id, d.api_key_id = user_id, key_id
     d.platform, d.token, d.token_hash = body["platform"], token, h
     d.public_key = body["public_key"]
@@ -197,7 +199,7 @@ def view(d: PushDevice) -> dict:
     iso = lambda t: t.isoformat() if t else None  # noqa: E731
     return {"id": d.id, "platform": d.platform, "label": d.label, "app_version": d.app_version,
             "created_at": iso(d.created_at), "last_seen_at": iso(d.last_seen_at), "last_sent_at": iso(d.last_sent_at),
-            "last_error": d.last_error}
+            "last_error": d.last_error, "live": bool(d.live)}
 
 
 # ---------------------------------------------------------------- delivery

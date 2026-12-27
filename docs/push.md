@@ -23,6 +23,21 @@ relay ([openprinthq-push-relay](https://github.com/norjms/openprinthq-push-relay
 The hub keeps each phone's public key and push token (`push_device`) and forgets them when the person turns
 notifications off, removes the phone, or the push service says the token is gone.
 
+## The live print status
+
+The Android app can show how the prints are going as one notification that stays on the lock screen, and on the home
+screen's widget. While the phone's screen is on, the app asks the hub (`GET /printers`). With the screen off or the app
+closed it cannot know that a print started, so the hub tells the phones that asked for it (`PUT /live`): one sealed
+message when a printer starts, pauses, goes on, stops or finishes (`services/push_live.py`, checked every 30 seconds),
+never for each percent. It holds the printers that person may see that have a print on them.
+
+These messages are not alerts: no sound, no email, no quiet hours, nothing in the inbox. The relay is asked to pass them
+on at once, because Android lets an app start its status from the background only for such a message.
+
+The opened message: `{"k": "live", "ts", "total", "p": [{"n": name, "s": "printing"|"paused"|"problem", "p": percent,
+"e": when it ends (seconds since 1970), "j": the print's name, "w": what is wrong}]}`; an empty `p` means nothing prints.
+A farm too big for one message loses the names of prints first, then the printers that finish last (`total` counts all).
+
 ## Choices
 
 | Who | Where | Choices |
@@ -45,6 +60,7 @@ The same routes under `/api/push` (web) and `/api/mobile/v1/push` (apps). A key 
 |---|---|
 | `GET /state` | the installation's mode and relay, your choice, your phones, `this_device` (the phone the key belongs to), `mapping_in_app`, the disclaimer |
 | `POST /devices` | `{"platform": "apns"\|"fcm", "token", "public_key", "apns_env", "apns_topic", "label", "app_version"}`: registers this phone and turns your notifications on. 409 when the installation has them off |
+| `PUT /live` | `{"on": true\|false}`: the live print status on the phone the key belongs to. 409 when that phone has no notifications on. `live` in each of `devices` says whether it is on |
 | `DELETE /devices/{id}` | removes one of your phones |
 | `PUT /choice` | `{"choice": "on"\|"off"\|null}`; off and null forget your phones |
 | `POST /devices/test` | a test notification to your phones |
