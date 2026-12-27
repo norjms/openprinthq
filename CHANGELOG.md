@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: the live view is go2rtc's own web player now, in place of one of our own. It tries a direct connection and the farm's
+  HTTPS address at once, so video starts sooner where only the second one works, and it rests while its tab is out of view.
+- Cameras: go2rtc keeps an added RTSP camera's connection open all the time, one for everyone, and opens it again when the camera
+  comes back.
 - Phone app: the download page always hands out the newest Android app, also behind a cache like Cloudflare's, and says how the
   iPhone app is installed now (TestFlight).
 - Phone app: the Android app can show the printers' progress on the lock screen and in a widget. The hub tells a phone that asked for

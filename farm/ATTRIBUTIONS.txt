@@ -56,6 +56,9 @@ CORE FRAMEWORKS & LIBRARIES
 Web application (app/web)
   • Svelte, SvelteKit, Vite, @sveltejs/adapter-node — (C) the Svelte
     contributors — MIT.
+  • go2rtc's web player, video-rtc.js, which plays the cameras' live video —
+    (C) 2022 Alexey Khit — MIT. Included unchanged, with its license, in
+    farm/web/src/lib/vendor/go2rtc. https://github.com/AlexxIT/go2rtc
 
 Control-plane (app/control-plane)
   • Fastify, @fastify/cookie — (C) the Fastify contributors — MIT.

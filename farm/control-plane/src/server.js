@@ -58,6 +58,7 @@ import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, addCamera, getCamera, updateCamera, deleteCamera,
   setOwnCamera, registerCamera, keepOpen, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
+import { playerMessage, connectorSession } from './cameraSocket.js';
 import { cameraSource } from './camera-address.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -2270,11 +2271,7 @@ app.put('/api/appearance', async (req, reply) => {
   return { ok: true };
 });
 
-// ---- camera WebRTC signaling (video never touches the control-plane) -------
-// The browser negotiates a WebRTC session with go2rtc (co-located with the
-// printers) through this tiny SDP passthrough. ONLY the offer/answer handshake
-// flows here; the video then streams peer-to-peer browser<->go2rtc, so the
-// control-plane never carries camera traffic.
+// ---- cameras: live video ---------------------------------------------------
 // Fresh ICE servers (STUN + short-lived Cloudflare TURN) for the browser.
 app.get('/api/camera/ice', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
@@ -2332,12 +2329,10 @@ app.get('/api/camera-relay/:printerId/frame', async (req, reply) => {
   return relayCameraFrame(user.id, pid, reply);
 });
 
-// Live video over the page's own HTTPS connection (B51): fragmented MP4 that the browser plays with Media Source
-// Extensions, carried on a WebSocket to go2rtc's /api/ws. WebRTC needs a UDP path or a TURN relay to the farm,
-// which a farm on a cloud machine behind its proxy does not have (only 80 and 443 reach it), so without this the
-// page fell back to a still frame a minute. The same sign-in and per-person printer access as the rest of the
-// farm, checked before the upgrade; the stream is one of the printer's own cameras, never a source from the
-// browser. go2rtc speaks its own small protocol on it ({"type":"mse",...}); this only carries it both ways.
+// The websocket of a camera's live view, for go2rtc's own player (cameraSocket.js). Over it the player asks for the
+// video both ways at once: WebRTC, straight from go2rtc, and fragmented MP4 through the farm (MSE), which needs
+// nothing but the page's own HTTPS connection. The same sign-in and per-person printer access as the rest of the
+// farm, checked before the upgrade; the stream is one of the printer's own cameras, never a source from the browser.
 // The camera a printer's viewer shows: the one ?stream= names, or else the printer's first camera that is
 // switched on (its own, then the engine's, then any added by URL). So switching a printer's own camera off,
 // say a 1080p MJPEG webcam, and adding its H.264 restream makes the restream what everyone sees.
@@ -2370,11 +2365,21 @@ app.get('/api/camera/mse/:printerId', {
     const pid = String(req.params.printerId).replace(/[^0-9]/g, '');
     if (!pid) return reply.code(400).send({ error: 'bad printer id' });
     if (await denyPrinter(req, reply, user, pid)) return;
+    const connectorId = (await getAutomation(user.id))[pid]?.connector_id ?? null;
+    if (connectorId) { req.viaConnector = { user, pid, connectorId }; return; }
     const name = await cameraStreamFor(req, user, pid);
     if (!name) return reply.code(404).send({ error: 'no camera stream for this printer' });
     req.cameraStream = name;
   }
 }, (socket, req) => {
+  if (req.viaConnector) {
+    const { user, pid, connectorId } = req.viaConnector;
+    return connectorSession(socket, async (sdp) => {
+      const r = await connectorAnswer(user, await getInstanceForUser(user.id), pid, connectorId, JSON.stringify({ type: 'offer', sdp }));
+      if (!r.answer) throw new Error(r.error);
+      return (typeof r.answer === 'string' ? JSON.parse(r.answer) : r.answer).sdp;
+    });
+  }
   const upstream = new WebSocket(`${GO2RTC_URL.replace(/^http/, 'ws')}/api/ws?src=${encodeURIComponent(req.cameraStream)}`);
   upstream.binaryType = 'arraybuffer';
   const pending = [];
@@ -2391,16 +2396,51 @@ app.get('/api/camera/mse/:printerId', {
   upstream.onerror = close;
   upstream.onclose = close;
   socket.on('message', (data, isBinary) => {
-    // Only go2rtc's own control messages go up: small JSON text, never media.
-    if (isBinary || data.length > 4096) return;
-    const text = data.toString();
+    const m = playerMessage(data, isBinary);
+    if (!m) return;
+    const text = JSON.stringify(m);
     if (upstream.readyState === 1) upstream.send(text); else pending.push(text);
   });
   socket.on('close', close);
   socket.on('error', close);
-  dbg('camera', 'mse stream', { stream: req.cameraStream });
+  dbg('camera', 'live view', { stream: req.cameraStream });
 });
 
+// Connector-routed printers: the camera is on a LAN this server cannot reach, so its go2rtc could never pull it. The
+// offer goes to the connector's OWN go2rtc instead. Only the SDP crosses this server; the media then flows
+// browser <-> connector directly, which keeps camera bandwidth off the cloud host and needs no inbound port.
+// Answers {answer} or {code, error}.
+async function connectorAnswer(user, inst, printerId, connectorId, offer) {
+  const pid = Number(printerId);
+  const base = engineBase(inst);
+  if (!base) return { code: 409, error: 'no running instance' };
+  let printer;
+  try { printer = await (await fetch(`${base}/api/v1/printers/${pid}`)).json(); }
+  catch { return { code: 404, error: 'printer not found' }; }
+  const vendor = printer.connection_type;
+  const directHost = (await getAutomation(user.id))[pid]?.direct_host || printer.ip_address;
+  const job = { kind: 'camera-webrtc', vendor, name: `p${pid}`, printer_id: pid, offer };
+  if (vendor === 'bambu') {
+    job.ip = directHost;
+    job.access_code = printer.access_code;
+    // The marketing name, and whether this model has RTSP, are resolved here: the connector must never have to know
+    // that "O1D" means "H2D", so a new printer model is a database row rather than a client release.
+    job.model = await friendlyModelName('bambu', printer.model);
+    job.rtsp = supportsRtsp(printer.model);
+  } else {
+    // Klipper has no RTSPS source, but Moonraker serves MJPEG, which go2rtc re-publishes as WebRTC. The address is the
+    // PRINTER's, never external_camera_url: setupCameraRelay has pointed that at this server's own frame relay.
+    job.snapshot_url = `http://${directHost}/webcam/?action=snapshot`;
+  }
+  // Long TTL: go2rtc reads ICE servers at startup, and every rotation costs it a restart. A day is well inside
+  // Cloudflare's allowed range and keeps restarts rare.
+  job.ice_servers = await iceServers(86400);
+  const r = await proxyViaConnector(user.id, job, 20000, connectorId);
+  if (!r || !r.ok || !r.answer) return { code: 502, error: withoutSecrets(r?.error) || 'connector did not answer the WebRTC offer' };
+  return { answer: r.answer };
+}
+
+// One WebRTC offer for one answer, for programs. The web app's player uses the websocket above.
 app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
   if (await denyPrinter(req, reply, user, String(req.params.printerId).replace(/[^0-9]/g, ''))) return;
@@ -2410,75 +2450,11 @@ app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
   if (!inst) return reply.code(409).send({ error: 'no running instance' });
   const offer = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
 
-  // Connector-routed printers: the camera is on a LAN this server cannot reach,
-  // so the cloud go2rtc could never pull it. Hand the offer to the connector's
-  // OWN go2rtc instead. Only the SDP crosses this server; the media then flows
-  // browser <-> connector directly, which is the whole point — it keeps camera
-  // bandwidth off the cloud host and works without any inbound port forward.
-  const autoAll = await getAutomation(user.id);
-  const connectorId = autoAll[pid]?.connector_id ?? null;
+  const connectorId = (await getAutomation(user.id))[pid]?.connector_id ?? null;
   if (connectorId) {
-    const base = engineBase(inst);
-    if (!base) return reply.code(409).send({ error: 'no running instance' });
-    let printer;
-    try { printer = await (await fetch(`${base}/api/v1/printers/${pid}`)).json(); }
-    catch { return reply.code(404).send({ error: 'printer not found' }); }
-    const vendor = printer.connection_type;
-    const directHost = autoAll[pid]?.direct_host || printer.ip_address;
-    // Klipper has no RTSPS source, but Moonraker serves MJPEG, which go2rtc can
-    // ingest and re-publish as WebRTC. Without this a Klipper printer was pinned
-    // to relayed still frames while the Bambus went live: the same camera
-    // behaving differently by printer brand, for no reason a user can see, and
-    // paying server bandwidth the whole time.
-    if (vendor !== 'bambu') {
-      // Derive the webcam URL from the PRINTER's address, never from
-      // external_camera_url: setupCameraRelay has already rewritten that to
-      // point at this server's frame relay, so using it told the connector to
-      // pull video from the cloud host it exists to bypass -- and that endpoint
-      // serves single JPEGs, so ffmpeg had no stream to transcode.
-      const snapshotUrl = `http://${directHost}/webcam/?action=snapshot`;
-      const job = {
-        kind: 'camera-webrtc', vendor, name: `p${pid}`, printer_id: Number(pid), offer,
-        snapshot_url: snapshotUrl,
-        ice_servers: await iceServers(86400)
-      };
-      const r = await proxyViaConnector(user.id, job, 20000, connectorId);
-      if (!r || !r.ok || !r.answer) {
-        return reply.code(502).send({ error: withoutSecrets(r?.error) || 'connector did not answer the WebRTC offer' });
-      }
-      // go2rtc already returns a complete {type, sdp} object, so pass it through
-      // untouched. Wrapping it again produced an answer whose sdp field was
-      // itself JSON, which a browser silently rejects -- the handshake looked
-      // successful on this side while the video never started.
-      reply.header('content-type', 'application/json');
-      return reply.send(r.answer);
-    }
-    const job = {
-      kind: 'camera-webrtc',
-      vendor: 'bambu',
-      ip: directHost,
-      access_code: printer.access_code,
-      // Resolve the vendor code to the marketing name before it leaves here.
-      // The connector must never have to know that "O1D" means "H2D": that
-      // mapping lives in one table, on this side, and a new printer model
-      // becomes a database row rather than a client release.
-      model: await friendlyModelName('bambu', printer.model),
-      // And don't make the connector infer capability from a name at all.
-      // Two independent model lists had already drifted far enough that the
-      // X1 Carbon's own code was missing from one of them.
-      rtsp: supportsRtsp(printer.model),
-      name: `p${pid}`,
-      printer_id: Number(pid),
-      offer,
-      // Long TTL: go2rtc reads ICE servers at startup, and every rotation costs
-      // it a restart. A day is well inside Cloudflare's allowed range and keeps
-      // restarts rare.
-      ice_servers: await iceServers(86400)
-    };
-    const r = await proxyViaConnector(user.id, job, 20000, connectorId);
-    if (!r || !r.ok || !r.answer) {
-      return reply.code(502).send({ error: withoutSecrets(r?.error) || 'connector did not answer the WebRTC offer' });
-    }
+    const r = await connectorAnswer(user, inst, pid, connectorId, offer);
+    if (!r.answer) return reply.code(r.code).send({ error: r.error });
+    // go2rtc's answer is a complete {type, sdp}: wrapped once more, a browser silently rejects it.
     reply.header('content-type', 'application/json');
     return reply.send(r.answer);
   }

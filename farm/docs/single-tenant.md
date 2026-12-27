@@ -127,11 +127,13 @@ through the ffmpeg in go2rtc's container. It copies picture and sound without en
 Wyze v4: it sends nothing when it is asked for the picture alone, and it leaves out the decoder settings that Safari needs at
 the start. To pull such cameras directly instead, set `OPHQ_GO2RTC_RESTREAM=off`.
 
-Everyone who looks at an added RTSP camera shares one connection to it. It stays open for a minute after the last look
-(`OPHQ_CAMERA_HOLD_MS`, 0 to close it at once), so a page of single pictures doesn't sign in to the camera again for each one.
+Everyone who looks at an added RTSP camera shares one connection to it. go2rtc keeps it open all the time (its `preload`) and
+opens it again when the camera comes back, so nobody waits for the camera to start and a page of single pictures doesn't sign in
+to it again for each one. To open such cameras only while someone looks, set `OPHQ_GO2RTC_PRELOAD=off`.
 A camera that gives no picture is asked again after 2 seconds, then less often, up to every 30.
 
-For browsers to get live video straight from go2rtc, set go2rtc's WebRTC candidate in
+The live view is go2rtc's own web player. It gets video through the farm's HTTPS address, and straight from go2rtc when the
+browser can reach it; whichever comes first shows. For browsers to get live video straight from go2rtc, set go2rtc's WebRTC candidate in
 `infra/go2rtc/go2rtc.yaml` to this machine's address on your network, and keep port 8555 (TCP and UDP) reachable
 from the network the browsers are on.
 
