@@ -91,13 +91,24 @@
   // Source Extensions. A second or so behind real time, but at the camera's own frame rate.
   let ws = null;
   let mse = $state(false);    // the HTTPS stream is the one in use
+  // Remembered for a day: where WebRTC cannot connect, the next page goes straight to the HTTPS stream.
   const MSE_PREF = 'ahi.camera.mse';
+  const PREF_MS = 24 * 60 * 60 * 1000;
+  function prefersMse() { try { return Date.now() - Number(localStorage.getItem(MSE_PREF) || 0) < PREF_MS; } catch { return false; } }
+  function rememberMse(on) { try { if (on) localStorage.setItem(MSE_PREF, String(Date.now())); else localStorage.removeItem(MSE_PREF); } catch { /* */ } }
   let live = $state(false);   // true once WebRTC media is playing
   let attempts = $state(0);   // how many times we've tried to go live
   let retryTimer = null;
   let destroyed = false;
 
-  function cleanup() { try { pc && pc.close(); } catch { /* */ } pc = null; }
+  function cleanup() {
+    const old = pc;
+    pc = null;                            // first: closing it says so, and that must not count as a drop
+    try { old && old.close(); } catch { /* */ }
+    // A video element plays its srcObject whatever its src says, so the stream of a WebRTC try that never connected
+    // kept the HTTPS stream from ever starting.
+    if (videoEl && videoEl.srcObject) videoEl.srcObject = null;
+  }
   function cleanupMse() {
     try { ws && ws.close(); } catch { /* */ }
     ws = null;
@@ -121,6 +132,8 @@
     socket.binaryType = 'arraybuffer';
     ws = socket;
     mse = true;
+    // Opened, yet no picture: close it, which tries again later. Without this it waited for as long as the page was open.
+    setTimeout(() => { if (ws === socket && !live) socket.close(); }, 15000);
     const source = new MS();
     let buffer = null;
     const queue = [];
@@ -168,8 +181,8 @@
       live = false;
       cleanupMse();
       if (!destroyed) {
-        try { if (!wasLive) sessionStorage.removeItem(MSE_PREF); } catch { /* */ }
-        scheduleRetry();
+        if (!wasLive) rememberMse(false);
+        scheduleRetry(wasLive ? 2000 : null);
       }
     };
     return true;
@@ -178,13 +191,37 @@
   // The element itself is the authority on whether video is playing. Anything
   // else is a guess, and a guess here is what put a LIVE badge over a still
   // picture.
+  // Firefox says a WebRTC video is playing before a single picture arrived, so it also has to have a size.
   function onPlaying() {
+    if (destroyed || !videoEl?.videoWidth) return;
+    if (!live) watchVideo();
     live = true;
     onframe?.();
     stopMjpeg();                          // video plays: no second stream
-    if (mse) { try { sessionStorage.setItem(MSE_PREF, '1'); } catch { /* */ } }
+    if (mse) rememberMse(true);
     attempts = 0;                         // reset the backoff after success
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  }
+
+  // A camera that goes away (it restarts, its Wi-Fi drops) leaves the last picture standing and the connection open,
+  // and the browser says nothing. So while video plays, it is watched: ten seconds without moving, on a page
+  // that is in view, is a dead stream. It goes back to stills and tries again.
+  let videoWatch = null;
+  function watchVideo() {
+    clearInterval(videoWatch);
+    let at = -1; let still = 0;
+    // A WebRTC clock runs on without pictures, so there the pictures are counted.
+    const now = () => (mse ? videoEl.currentTime : (videoEl.getVideoPlaybackQuality?.().totalVideoFrames ?? videoEl.currentTime));
+    videoWatch = setInterval(() => {
+      if (!live || !videoEl) { clearInterval(videoWatch); return; }
+      if (document.hidden || videoEl.paused || now() !== at) { at = now(); still = 0; return; }
+      if ((still += 1) < 10) return;
+      clearInterval(videoWatch);
+      live = false;
+      cleanup();
+      cleanupMse();
+      scheduleRetry(2000);
+    }, 1000);
   }
 
   // Autoplay is exempt from the browser's user-gesture requirement only while
@@ -231,10 +268,11 @@
   // bandwidth this design exists to avoid -- until they happened to reload.
   // Retry on a slow backoff so a transient failure costs one interval, not the
   // whole session, while a genuinely unreachable peer is not hammered.
-  function scheduleRetry() {
+  // A camera with no stream from the engine has only a picture a minute meanwhile, so it is tried at least twice a minute.
+  function scheduleRetry(soon = null) {
     if (destroyed || live || retryTimer) return;
     startMjpeg();                         // meanwhile, the engine's stream rather than a picture a minute
-    const delay = Math.min(15000 * Math.max(1, attempts), 120000);
+    const delay = soon ?? Math.min(15000 * Math.max(1, attempts), engineStream ? 120000 : 30000);
     retryTimer = setTimeout(() => { retryTimer = null; start(); }, delay);
   }
 
@@ -265,11 +303,9 @@
   async function start() {
     if (destroyed || live || !videoPossible) return;
     attempts += 1;
-    // Where WebRTC failed and the HTTPS stream played before in this tab, go straight to it: no nine-second
+    // Where WebRTC failed and the HTTPS stream played before in this browser, go straight to it: no nine-second
     // wait for a connection that will not come.
-    let preferMse = false;
-    try { preferMse = sessionStorage.getItem(MSE_PREF) === '1'; } catch { /* */ }
-    if ((preferMse || typeof RTCPeerConnection === 'undefined') && startMse()) return;
+    if ((prefersMse() || typeof RTCPeerConnection === 'undefined') && startMse()) return;
     if (typeof RTCPeerConnection === 'undefined') return;   // no retry: never going to work
     cleanupMse();
     cleanup();
@@ -303,8 +339,9 @@
           startPlayback();
         }
       });
+      const mine = pc;
       pc.addEventListener('connectionstatechange', () => {
-        if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) {
+        if (pc === mine && ['failed', 'disconnected', 'closed'].includes(mine.connectionState)) {
           // A stream that drops mid-view should also come back on its own.
           live = false;
           giveUp();
@@ -326,20 +363,20 @@
       if (!sdp) throw new Error('no answer sdp');
       await pc.setRemoteDescription({ type: 'answer', sdp });
 
-      // If media hasn't started shortly after negotiation, fall back.
-      const mine = pc;
+      // If media hasn't started shortly after negotiation, fall back: sooner when it is not even connected.
+      setTimeout(() => { if (pc === mine && mine.connectionState !== 'connected') giveUp(); }, 5000);
       setTimeout(() => { if (pc === mine) giveUp(); }, 9000);
     } catch { giveUp(); }
   }
 
   onMount(start);
-  onDestroy(() => { destroyed = true; if (retryTimer) clearTimeout(retryTimer); cleanup(); cleanupMse(); stopMjpeg(); });
+  onDestroy(() => { destroyed = true; if (retryTimer) clearTimeout(retryTimer); clearInterval(videoWatch); cleanup(); cleanupMse(); stopMjpeg(); });
 </script>
 
 <!-- svelte-ignore a11y_media_has_caption -->
 <div class="wrap {mode}">
   <video bind:this={videoEl} class={mode} class:hidden={!live} autoplay muted playsinline
-         onplaying={onPlaying} onclick={onclick}></video>
+         onplaying={onPlaying} onresize={() => { if (!videoEl?.paused) onPlaying(); }} onclick={onclick}></video>
   {#if mjpegOn && !live}
     {#key mjpegKey}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->

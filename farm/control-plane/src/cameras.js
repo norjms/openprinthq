@@ -410,7 +410,8 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
         state: enabled ? h.state : 'DISABLED', checked_at: h.checked_at,
         // live: go2rtc pulls it, so it can play as video (and did, the last time it was checked). Otherwise it is
         // shown as pictures, from the engine for a printer's own camera.
-        live: Boolean(source) && videoOf(stream) !== false,
+        // An added RTSP camera has nothing else to be shown with, so one that was away is always tried again as video.
+        live: Boolean(source) && (videoOf(stream) !== false || (kind === 'extra' && /^rtsps?:/i.test(source))),
         source: source ? redact(source) : (kind === 'extra' ? null : 'engine')
       };
       // engine: the engine's own camera stream is this very camera, so it can play it where video does not.

@@ -37,6 +37,7 @@ where it does not.
   not answer; farm pages link inside `/apps/farm` and hub pages to the hub's root.
 - `nocamera.spec.js`: a printer with no camera (MK4S-01) says so once, and no page asks it for a picture. Cameras that
   fail or whose stream breaks come back on their own.
+- `livevideo.spec.js`: where WebRTC never connects, an added camera's page goes on to the HTTPS video stream.
 
 ```sh
 (cd ../web && npm ci && BASE_PATH=/apps/farm npm run build)
