@@ -140,6 +140,9 @@ MIGRATIONS: list[tuple[int, str]] = [
          "UPDATE api_key SET expires_at = NULL WHERE id IN (SELECT key_id FROM desktop_computer)"),
     # the computer's key alone opens them, so nothing else is kept
     (29, "ALTER TABLE desktop_signin DROP COLUMN IF EXISTS grant_enc; ALTER TABLE desktop_computer DROP COLUMN IF EXISTS grant_enc"),
+    # phones that show the live print status, and what each was last told
+    (30, "ALTER TABLE push_device ADD COLUMN IF NOT EXISTS live boolean DEFAULT false, "
+         "ADD COLUMN IF NOT EXISTS live_sent varchar(40)"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal, need
 from ..db import get_db
-from ..jobs import event
+from ..jobs import enqueue, event
 from ..kv import set_setting
 from ..models import PushDevice, User
 from ..services import push
@@ -28,6 +28,10 @@ class DeviceIn(BaseModel):
 
 class ChoiceIn(BaseModel):
     choice: str | None = Field(default=None, pattern="^(on|off)$")
+
+
+class LiveIn(BaseModel):
+    on: bool
 
 
 class SettingsIn(BaseModel):
@@ -85,6 +89,20 @@ def _set_choice(body: ChoiceIn, db: Session = Depends(get_db), p: Principal = De
     return _state(db, p)
 
 
+def _live(body: LiveIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """The live print status on this phone's lock screen: on or off. It is told at once what is printing."""
+    u = _user(db, p)
+    d = db.execute(select(PushDevice).where(PushDevice.user_id == u.id, PushDevice.api_key_id == p.get("key_id"))).scalar() \
+        if p.get("key_id") else None
+    if d is None:
+        raise HTTPException(409, "turn phone notifications on for this phone first")
+    d.live, d.live_sent = body.on, None
+    if body.on:
+        enqueue(db, "push.live", ref="push:live")
+    db.commit()
+    return _state(db, p)
+
+
 def _remove(device_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     u = _user(db, p)
     d = db.get(PushDevice, device_id)
@@ -125,5 +143,6 @@ for _pre in PREFIXES:
     router.add_api_route(_pre + "/devices", _register, methods=["POST"])
     router.add_api_route(_pre + "/devices/{device_id}", _remove, methods=["DELETE"])
     router.add_api_route(_pre + "/choice", _set_choice, methods=["PUT"])
+    router.add_api_route(_pre + "/live", _live, methods=["PUT"])
     router.add_api_route(_pre + "/devices/test", _test, methods=["POST"])
     router.add_api_route(_pre + "/settings", _settings, methods=["PUT"])

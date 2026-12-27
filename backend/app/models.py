@@ -1021,6 +1021,9 @@ class PushDevice(TenantMixin, Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(String(200))
+    # The live print status (services/push_live.py): whether this phone shows it, and what it was last told (a hash).
+    live: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    live_sent: Mapped[str | None] = mapped_column(String(40))
 
 
 class PhonePairing(Base):

@@ -731,6 +731,13 @@ def _alerts_send(db, job):
     return alerts.deliver(db, job.payload or {})
 
 
+@handler("push.live")
+def _push_live(db, job):
+    """Phones that show the live print status hear of a print that started, paused, went on or ended."""
+    from .services import push_live
+    return push_live.send(db)
+
+
 @handler("maint.check")
 def _maint_check(db, job):
     from .services import maintenance
@@ -979,6 +986,21 @@ def _spool_library(team):
     return is_connected("spoolman", team.id) or farm_library(team.id)
 
 
+def _live_phones(team):
+    """A phone of this team shows the live print status, and there is a farm to tell it about."""
+    from .db import SessionLocal
+    from .services import push_live
+    from .tenant import bind_session
+    if not _farm(team):
+        return False
+    s = SessionLocal()
+    try:
+        bind_session(s, team.id)
+        return push_live.wanted(s)
+    finally:
+        s.close()
+
+
 def _any_store(team):
     from .services import stores
     return bool(stores.connected_channels(team.id))
@@ -1074,6 +1096,7 @@ every("slicing.check_stale", 6 * 3600, needs=_has_slices)
 every("slicing.nightly", 1800, needs=_has_slices)
 every("farm.sync", 120, needs=_farm)
 every("farm.ready_check", 120, needs=_farm)
+every("push.live", 30, needs=_live_phones)
 every("farm.error_texts", 6 * 3600, needs=_ophq_farm)
 every("farm.sync_locations", 300, needs=_ophq_farm)
 every("farm.plate_scan", 60, needs=_ophq_farm)
