@@ -191,9 +191,10 @@
   // The element itself is the authority on whether video is playing. Anything
   // else is a guess, and a guess here is what put a LIVE badge over a still
   // picture.
-  // Firefox says a WebRTC video is playing before a single picture arrived, so it also has to have a size.
+  // Firefox says a WebRTC video is playing before a single picture arrived, so there also has to be a picture: a size,
+  // and more than the stream's header (readyState 2), which can carry a made-up size of its own.
   function onPlaying() {
-    if (destroyed || !videoEl?.videoWidth) return;
+    if (destroyed || !videoEl?.videoWidth || videoEl.readyState < 2) return;
     if (!live) watchVideo();
     live = true;
     onframe?.();

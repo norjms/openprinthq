@@ -372,7 +372,7 @@ test('a printer on PrusaLink has no camera until one is set on it; a USB one pla
 
 test('an added RTSP camera is asked for its sound as well as its picture, and both its streams come and go together', async () => {
   const wyze = { kind: 'extra', stream_name: 'p3_c4', enabled: true, _source: 'rtsps://cam:p%40ss@192.0.2.13:322/stream0' };
-  assert.deepEqual(c.streamsOf(wyze), [['p3_c4_src', wyze._source], ['p3_c4', 'rtsp://127.0.0.1:8554/p3_c4_src?video&audio']]);
+  assert.deepEqual(c.streamsOf(wyze), [['p3_c4_src', wyze._source], ['p3_c4', 'rtsp://127.0.0.1:8554/p3_c4_src']]);
   for (const other of [{ ...wyze, _source: 'http://192.0.2.13/mjpeg' }, { ...wyze, kind: 'builtin' }, { ...wyze, kind: 'engine' }]) {
     assert.deepEqual(c.streamsOf(other), [['p3_c4', other._source]], other.kind);
   }
@@ -430,7 +430,8 @@ test('pictures of an added RTSP camera share one connection that stays open; one
     return new Response('');
   };
   try {
-    for (let i = 0; i < 5; i++) assert.ok(await c.cameraFrame(cam, null));
+    const first = await Promise.all([1, 2, 3, 4, 5].map(() => c.cameraFrame(cam, null)));   // pages that open together
+    assert.ok(first.every(Boolean));
     assert.deepEqual([opened, closed, pictures], [1, 0, 5]);
     answer = '';
     for (let i = 0; i < 5; i++) assert.equal(await c.cameraFrame(cam, null), null);

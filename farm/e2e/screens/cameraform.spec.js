@@ -14,6 +14,9 @@ const shot = async (page, name) => {
   await page.locator('.modal').screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` });
 };
 
+// The page reads the list again after a save, which may still be under way when a check is over.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 /** What the page sends to add or change a camera; answers `reply` to each. */
 async function sent(page, reply = { status: 200, json: { id: 7 } }) {
   const seen = [];
