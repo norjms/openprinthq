@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: adding or editing a camera has boxes for its user name and password. Type them as they are, whatever characters they
+  have; no more `%40` for an `@`. An address pasted with a plain password in it works too, and one written the old way still does.
+  Editing a camera's label or address keeps the saved user name and password.
 - Printers: an alert that stops prints for nothing can clear by itself. In a printer's Settings you tick the ones it may clear, such
   as a broken toolhead camera or a build plate it doesn't recognize; the status label offers it too when one shows. When that alert
   pauses a print in its first 20 minutes, OpenPrintHQ clears it and the print goes on, at most three times in a print. If anything

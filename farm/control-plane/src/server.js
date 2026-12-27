@@ -55,9 +55,10 @@ import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwne
   checkEngineRequest, mustLookUp, foundElsewhere, engineReads, filterEngineAnswer, filterPrinters, answerHidden } from './team.js';
 import { RIGHTS, rightsFor, noPrinters, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
 import {
-  migrateCameras, cameraList, forApi, scopeFor as cameraScope, validSource, addCamera, updateCamera, deleteCamera,
+  migrateCameras, cameraList, forApi, scopeFor as cameraScope, addCamera, getCamera, updateCamera, deleteCamera,
   setOwnCamera, registerStream, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
+import { cameraSource } from './camera-address.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-insecure-secret-change-me-in-prod-000000';
@@ -2615,10 +2616,11 @@ app.post('/api/cameras', async (req, reply) => {
   if (!scope) return reply.code(409).send({ error: 'no running instance for this account' });
   const pid = Number(req.body?.printer_id);
   const name = String(req.body?.name || '').trim().slice(0, 60);
-  const source = validSource(req.body?.url);
+  // The user name and password come as they are typed; cameraSource does the encoding.
+  const { source, error } = cameraSource(req.body || {});
   if (!Number.isInteger(pid) || pid < 1) return reply.code(400).send({ error: 'printer_id is required' });
   if (!name) return reply.code(400).send({ error: 'name is required' });
-  if (!source) return reply.code(400).send({ error: 'url must be an rtsp, rtsps, rtmp, http or https address' });
+  if (error) return reply.code(400).send({ error });
   const row = await addCamera(scope, pid, name, source);
   resyncSoon(req.log);
   return reply.code(201).send({ id: row.id, printer_id: row.printer_id, camera_name: row.name, enabled: row.enabled });
@@ -2632,7 +2634,14 @@ app.patch('/api/cameras/:id', async (req, reply) => {
   const b = req.body || {};
   const patch = {};
   if (b.name !== undefined) { patch.name = String(b.name).trim().slice(0, 60); if (!patch.name) return reply.code(400).send({ error: 'name cannot be empty' }); }
-  if (b.url !== undefined) { patch.source = validSource(b.url); if (!patch.source) return reply.code(400).send({ error: 'url must be an rtsp, rtsps, rtmp, http or https address' }); }
+  if (b.url !== undefined || b.username !== undefined || b.password !== undefined) {
+    // What is not given stays: a new address keeps the sign-in, a new password the address.
+    const now = await getCamera(scope, Number(req.params.id));
+    if (!now) return reply.code(404).send({ error: 'no such camera' });
+    const { source, error } = cameraSource(b, now.source);
+    if (error) return reply.code(400).send({ error });
+    patch.source = source;
+  }
   if (b.enabled !== undefined) patch.enabled = Boolean(b.enabled);
   const row = await updateCamera(scope, Number(req.params.id), patch);
   if (!row) return reply.code(404).send({ error: 'no such camera' });

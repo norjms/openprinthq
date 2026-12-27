@@ -20,12 +20,17 @@ set, and any camera added by URL, such as a chamber camera.
 
 | Route | Scope | |
 |---|---|---|
-| `GET /api/cameras` | `read` | `{"streams": [{printer_id, printer_name, camera_name, stream_name, kind, enabled, state, checked_at, source, id}]}`. `kind` is `builtin`, `engine` or `extra`; `state` is `ONLINE`, `OFFLINE`, `UNKNOWN` or `DISABLED`; `source` never includes a user name or password. A camera named with "chamber" comes first within its printer. |
+| `GET /api/cameras` | `read` | `{"streams": [{printer_id, printer_name, camera_name, stream_name, kind, enabled, state, checked_at, source, has_login, id}]}`. `kind` is `builtin`, `engine` or `extra`; `state` is `ONLINE`, `OFFLINE`, `UNKNOWN` or `DISABLED`; `source` never includes a user name or password; `has_login` says whether an added camera has one saved. A camera named with "chamber" comes first within its printer. |
 | `GET /api/cameras/frame.jpeg?src=<stream_name>` | `read` | One JPEG from one of your cameras. |
-| `POST /api/cameras` | `control` | Add a camera: `{"printer_id": 3, "name": "Chamber", "url": "rtsp://..."}`. The URL is `rtsp`, `rtsps`, `rtmp`, `http` or `https`. |
-| `PATCH /api/cameras/{id}` | `control` | Change an added camera's `name`, `url` or `enabled`. |
+| `POST /api/cameras` | `control` | Add a camera: `{"printer_id": 3, "name": "Chamber", "url": "rtsp://...", "username": "cam", "password": "..."}`. The URL is `rtsp`, `rtsps`, `rtmp`, `http` or `https`. `username` and `password` are optional and taken letter for letter: never encode them. |
+| `PATCH /api/cameras/{id}` | `control` | Change an added camera's `name`, `url`, `username`, `password` or `enabled`. What is left out stays as it was: a new `url` keeps the saved user name and password. `username` and `password` both sent as `""` remove them. |
 | `DELETE /api/cameras/{id}` | `control` | Remove an added camera. |
 | `PUT /api/cameras/printer/{printer_id}/{builtin or engine}` | `control` | Rename or switch off a printer's own camera, or the engine's: `{"name": "Top", "enabled": false}`. |
+
+A `url` with the user name and password inside it works too, plain (`rtsp://cam:p@ss/word@192.0.2.13/stream`) or already
+encoded (`rtsp://cam:p%40ss%2Fword@192.0.2.13/stream`); it is stored encoded once. One that can be read in two ways, because
+of where its password has an `@` and a `/`, `?` or `#`, answers 400 and asks for the separate fields. In a `url`, `%40` is read as an
+encoded `@`; a password that really holds `%40` goes in `password`.
 
 A browser can also play any of them live: `POST /api/camera/webrtc/{printer_id}?stream=<stream_name>`.
 

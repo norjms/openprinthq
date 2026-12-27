@@ -79,12 +79,26 @@ export function kindLabel(kind) {
   return { builtin: "printer's own", engine: 'external', extra: 'added' }[kind] || kind || '';
 }
 
-/** What is wrong with a camera's name and stream address, or null. The server checks the same again. */
+/** What is wrong with a camera's name and stream address, or null. The server reads the address and says the rest. */
 export function cameraFormError(name, url, { needUrl = true } = {}) {
   if (!String(name || '').trim()) return 'Give the camera a label, such as Nozzle cam.';
   if (String(name).trim().length > 60) return 'Keep the label to 60 characters.';
-  if (needUrl && !/^(rtsps?|rtmp|https?):\/\/\S+$/i.test(String(url || '').trim())) {
+  if (needUrl && !/^(rtsps?|rtmp|https?):\/\/./i.test(String(url || '').trim())) {
     return 'The stream address starts with rtsp://, rtsps://, rtmp://, http:// or https://.';
   }
   return null;
+}
+
+/**
+ * What the camera form sends: the label, and only what was typed of the rest, so that a camera keeps what was left
+ * empty. The user name and password go exactly as typed, spaces included: the server does any encoding. `forget`
+ * takes the saved ones away.
+ */
+export function cameraPatch({ name, url = '', username = '', password = '', forget = false }) {
+  const out = { name: String(name).trim() };
+  if (url.trim()) out.url = url.trim();
+  if (forget) return { ...out, username: '', password: '' };
+  if (username) out.username = username;
+  if (password) out.password = password;
+  return out;
 }

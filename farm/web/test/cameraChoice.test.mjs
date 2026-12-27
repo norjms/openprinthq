@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, engineStreamFor, engineStreamUrl, engineStreamFirst, hasCamera } from '../src/lib/cameraChoice.js';
+import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, cameraPatch, engineStreamFor, engineStreamUrl, engineStreamFirst, hasCamera } from '../src/lib/cameraChoice.js';
 
 const own = { printer_id: 8, kind: 'builtin', vendor: 'bambu', camera_name: 'Chamber cam', stream_name: 'p8', enabled: true, live: false, source: 'rtsps://192.0.2.70:322/streaming/live/1' };
 const nozzle = { printer_id: 8, kind: 'extra', vendor: 'bambu', id: 2, camera_name: 'Nozzle cam', stream_name: 'p8_c2', enabled: true, live: true, source: 'rtsp://192.0.2.70:8554/nozzle' };
@@ -53,6 +53,7 @@ test('a camera needs a label, and an added one an address go2rtc can pull', () =
   assert.match(cameraFormError('  ', 'rtsp://x/y'), /label/);
   assert.match(cameraFormError('x'.repeat(61), 'rtsp://x/y'), /60/);
   assert.match(cameraFormError('Nozzle', 'file:///etc/passwd'), /rtsp/);
+  assert.equal(cameraFormError('Nozzle', 'rtsp://cam:two words@192.0.2.70/s'), null, 'a plain password may hold a space: the server reads it');
   assert.equal(cameraFormError('Chamber cam', '', { needUrl: false }), null, 'renaming the printer\'s own camera');
 });
 
@@ -72,4 +73,12 @@ test("a Bambu printer's own camera plays the engine's MJPEG stream when video do
   assert.equal(engineStreamUrl('', '8', 5), '/api/engine/api/v1/printers/8/camera/stream?fps=5');
   assert.equal(engineStreamUrl('', 8, 99), '/api/engine/api/v1/printers/8/camera/stream?fps=30');
   assert.equal(engineStreamUrl('', 8, 'x'), '/api/engine/api/v1/printers/8/camera/stream?fps=10');
+});
+
+test('the camera form sends the user name and password exactly as typed, and only what was typed', () => {
+  assert.deepEqual(cameraPatch({ name: ' Chamber ', url: ' rtsp://h/s ', username: 'cam', password: ' p@ss%40#/ ' }),
+    { name: 'Chamber', url: 'rtsp://h/s', username: 'cam', password: ' p@ss%40#/ ' });
+  assert.deepEqual(cameraPatch({ name: 'Chamber' }), { name: 'Chamber' }, 'renaming keeps the address and the sign-in');
+  assert.deepEqual(cameraPatch({ name: 'Chamber', password: 'new' }), { name: 'Chamber', password: 'new' });
+  assert.deepEqual(cameraPatch({ name: 'Chamber', username: 'x', password: 'y', forget: true }), { name: 'Chamber', username: '', password: '' });
 });

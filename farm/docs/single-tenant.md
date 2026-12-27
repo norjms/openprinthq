@@ -116,6 +116,12 @@ the camera list shows whether each is online without anyone opening it. `GET /ap
 `GET /api/cameras/frame.jpeg` serves single frames to anything holding a read key; see
 `docs/api-keys-and-webhooks.md`.
 
+To add a camera, open the printer's page, then Cameras, Add camera. It takes a label, the stream address
+(`rtsps://192.0.2.13:322/stream0`), and the user name and password if the camera asks for them. Type those exactly as they
+are on the camera: the farm writes `@`, `#`, `/`, `%`, spaces and the like as an address needs them. An address pasted with the
+user name and password already in it works as well. They are never shown again; Edit says that they are saved, keeps them when
+only the label or the address changes, and can remove them.
+
 For browsers to get live video straight from go2rtc, set go2rtc's WebRTC candidate in
 `infra/go2rtc/go2rtc.yaml` to this machine's address on your network, and keep port 8555 (TCP and UDP) reachable
 from the network the browsers are on.

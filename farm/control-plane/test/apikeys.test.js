@@ -129,3 +129,8 @@ test('a key below control never sees a stored credential', () => {
   const got = withoutSecrets([{ id: 1, name: 'H2C', access_code: '12345678', moonraker_api_key: 'k', has_moonraker_api_key: true, external_camera_url: 'rtsp://me:p@ss@10.0.0.2/a', snap: 'http://cam/snap?user=me&password=pw&size=2', nested: { ha_token: 't', mqtt_password: '', temps: [1, 2] } }]);
   assert.deepEqual(got, [{ id: 1, name: 'H2C', access_code: '', moonraker_api_key: '', has_moonraker_api_key: true, external_camera_url: 'rtsp://10.0.0.2/a', snap: 'http://cam/snap?user=&password=&size=2', nested: { ha_token: '', mqtt_password: '', temps: [1, 2] } }]);
 });
+
+test("a camera's address loses a plain password too, and is blank when it can't be told where that ends", () => {
+  const got = withoutSecrets({ external_camera_url: 'rtsp://cam:a@b/c#d@192.0.2.2/a', external_camera_snapshot_url: 'http://cam:12/cret@mycam/snap', camera_webrtc_url: '' });
+  assert.deepEqual(got, { external_camera_url: 'rtsp://192.0.2.2/a', external_camera_snapshot_url: '', camera_webrtc_url: '' });
+});

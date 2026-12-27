@@ -33,17 +33,11 @@ test("the engine's own external camera is used only when switched on and a strea
   assert.equal(c.engineCameraSource({ external_camera_enabled: true, external_camera_url: 'file:///etc/passwd' }), null);
 });
 
-test('only URLs go2rtc pulls from are accepted for an added camera', () => {
-  assert.equal(c.validSource('rtsp://user:pw@192.0.2.50:554/stream1'), 'rtsp://user:pw@192.0.2.50:554/stream1');
-  assert.equal(c.validSource(' http://192.0.2.51/mjpeg '), 'http://192.0.2.51/mjpeg');
-  for (const bad of ['exec:ffmpeg -i x', 'ffmpeg:rtsp://x', 'file:///etc/passwd', 'echo:hi', '', 'rtsp://a b', 'x'.repeat(2000)]) {
-    assert.equal(c.validSource(bad), null, bad.slice(0, 30));
-  }
-});
-
 test('listings never show a password', () => {
   assert.equal(c.redact('rtsps://bblp:secret@192.0.2.10:322/streaming/live/1'), 'rtsps://192.0.2.10:322/streaming/live/1');
   assert.equal(c.redact('http://192.0.2.51/mjpeg'), 'http://192.0.2.51/mjpeg');
+  assert.equal(c.redact('rtsp://cam:a@b/c#d@192.0.2.10/s'), 'rtsp://192.0.2.10/s', 'a plain password');
+  assert.equal(c.redact('http://streamer:1984/s?src=rtsp://u:a/b@192.0.2.5/s'), 'http://streamer:1984', 'one inside the path');
   const api = c.forApi([{ printer_id: 1, camera_name: 'x', stream_name: 'p1', _source: 'rtsp://u:p@h/' }]);
   assert.equal('_source' in api[0], false);
 });
@@ -113,7 +107,7 @@ test('an added camera on host "printer" follows its printer\'s address; any othe
     'http://198.18.0.9/webcam/?action=stream');
   assert.equal(c.onPrinter('rtsp://192.0.2.50:554/s', p), 'rtsp://192.0.2.50:554/s');
   assert.equal(c.onPrinter('rtsp://printer:8554/cam', { ip_address: '' }), 'rtsp://printer:8554/cam');
-  assert.equal(c.validSource('rtsp://printer:8554/mk3s01'), 'rtsp://printer:8554/mk3s01');
+  assert.equal(c.onPrinter('rtsp://cam:p%40ss%2F@printer:8554/cam', p), 'rtsp://cam:p%40ss%2F@198.18.0.3:8554/cam', 'an encoded password stays encoded');
 });
 
 test('every Bambu Lab printer with an access code has its own camera; the H3C (N10) streams over RTSP', () => {
