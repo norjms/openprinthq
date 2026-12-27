@@ -145,7 +145,7 @@ slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `
 | Endpoint | Permission | What it does |
 |---|---|---|
 | `GET /library/files?all=` | view | `{"files": [file], "collections": [{"id", "name", "count"}], "may": {"upload", "slice", "queue", "remove"}}`, newest first. Files that belong to a model are left out unless `all=true` |
-| `POST /library/files` | farm_queue | multipart `file`, an STL or 3MF up to 800 MB: `{"id", "filename", "reused"}`. `reused` is true when the library had the same content already; it is not kept twice |
+| `POST /library/files` | farm_queue | multipart `file`, an STL or 3MF up to 800 MB: `{"id", "filename", "reused"}`. `reused` is true when the library had the same content already; it is not kept twice. Optional `source_url`: the model's page on the site it was downloaded from. It stays with the file as its `link` for people to open; the hub never opens it |
 | `GET /library/files/{id}` | view | The file with its `plates` and, when it is sliced, `filaments` (`slot_id`, `type`, `color`, `grams`) and `queue_printers`: the printers its G-code runs on |
 | `GET /library/files/{id}/picture?plate=` | view | Its picture, or one plate's; 404 without one |
 | `GET /library/files/{id}/slice-options?printer_id=&plate=` | slice | What to choose from (below). Without `printer_id`, for the first printer that can be sliced for |
@@ -154,7 +154,7 @@ slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `
 | `POST /library/files/{id}/queue` `{"printer_id"}` | farm_queue | Add a sliced file to that printer's queue. 409 when it was sliced for another model |
 
 A file: `{id, filename, title, kind: "stl" | "3mf" | "gcode" | ..., sliced, can_slice, size, created_at, has_picture,
-sliced_for, time_s, grams, in_model, collections}`; `collections` is the ids of the ones it is in.
+sliced_for, time_s, grams, in_model, link, collections}`; `link` is the page it was downloaded from, or null; `collections` is the ids of the ones it is in.
 
 Slice options: `printers` (`can_slice` is false for a model OrcaSlicer has no profile for), `printer` with the `nozzle`
 it reports, `plates` and `plate` (only when there is more than one), `profiles`, `processes`, `presets` (filament) and

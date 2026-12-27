@@ -43,7 +43,7 @@ class FakeFarm:
             {"id": 11, "name": "Big one", "model": "O1D", "connection_type": "bambu"}, {"id": 12, "name": "MK4S", "model": None, "connection_type": "prusalink"},
             {"id": 13, "name": "P3C", "model": "N11", "connection_type": "bambu"}, {"id": 14, "name": "Gone", "model": "O1D", "connection_type": "bambu", "is_active": False}]
         self.nozzle, self.calls, self.queue_answer, self.job = "0.4", [], {"added": [{"file_id": 3, "queue_item_id": 77}], "errors": []}, {}
-        self.uploaded = []
+        self.uploaded, self.no_links, self.reused = [], False, None
 
     def _printers_raw(self):
         return self.printers
@@ -53,7 +53,7 @@ class FakeFarm:
 
     def add_library_file(self, path, name):
         self.uploaded.append((name, open(path, "rb").read()))
-        return {"id": 9, "filename": name, "reused": False}
+        return {"id": self.reused or 9, "filename": name, "reused": bool(self.reused)}
 
     def request(self, method, path, **kw):
         class R:
@@ -67,6 +67,10 @@ class FakeFarm:
             return self.files
         if path == "/library/tags":
             return []
+        if method == "PUT" and path.startswith("/library/files/"):
+            if self.no_links:
+                raise ApiError("openprinthq", 403, "not allowed")
+            return {"id": 9}
         if path == "/library/files/2/plates":
             return {"plates": [{"index": 1, "name": "Left", "has_thumbnail": True}, {"index": 2, "name": "Right"}], "embedded_process": "0.08mm Extra Fine @BBL H2D"}
         if path.endswith("/filament-requirements"):
@@ -137,6 +141,25 @@ def test_adding_a_file(c, fake):
     assert c.post(f"{L}/files", files={"file": ("a.step", b"x")}).status_code == 400
     assert "empty" in c.post(f"{L}/files", files={"file": ("a.stl", b"")}).json()["detail"]
     assert len(fake.uploaded) == 1
+
+
+def test_the_page_a_file_was_downloaded_from_stays_with_it(c, fake):
+    page = "https://www.printables.com/model/3161-3d-benchy"
+    clip = {"file": ("Clip.stl", b"solid a\nendsolid a\n")}
+    kept = lambda: [x[2] for x in fake.calls if x[0] == "PUT"]  # noqa: E731
+    assert c.post(f"{L}/files", files=clip, data={"source_url": page}).json()["id"] == 9 and kept() == [{"external_url": page}]
+    for bad in ("javascript:alert(1)", "https://me:secret@site.example/m", "ftp://site.example/a", "https://site.example/" + "a" * 500, "https://[", 'https://a.example/"x'):
+        assert c.post(f"{L}/files", files=clip, data={"source_url": bad}).status_code == 200
+    assert len(kept()) == 1, "only a plain web address, and the file is in anyway"
+    fake.reused = 2                                           # the library had it: a page it has already stays
+    c.post(f"{L}/files", files=clip, data={"source_url": page})
+    assert len(kept()) == 2
+    next(f for f in fake.files if f["id"] == 2)["external_url"] = "https://thangs.com/m/1"
+    c.post(f"{L}/files", files=clip, data={"source_url": page})
+    assert len(kept()) == 2
+    assert {f["id"]: f["link"] for f in c.get(f"{L}/files").json()["files"]}[2] == "https://thangs.com/m/1"
+    fake.reused, fake.no_links = None, True                   # the farm not taking the link does not lose the file
+    assert c.post(f"{L}/files", files=clip, data={"source_url": page}).status_code == 200
 
 
 def test_one_file_its_plates_and_where_it_can_be_queued(c):

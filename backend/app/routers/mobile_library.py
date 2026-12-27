@@ -8,13 +8,15 @@ Permissions: view to look, farm_queue to add a file or queue one, slice to slice
 does not exist for them.
 """
 import json
+import logging
 import re
 import shutil
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -29,6 +31,7 @@ from ..services.connections import NotConnected
 from .loose_files import MAX_UPLOAD, _known, _title
 
 router = APIRouter(prefix="/api/mobile/v1/library", tags=["mobile"])
+log = logging.getLogger("hub.mobile_library")
 UPLOAD_EXT = (".3mf", ".stl")
 SLICED = re.compile(r"\.(gcode\.3mf|gcode|gco|bgcode)$", re.I)
 LISTING_AGE = 120.0        # seconds: thousands of presets, asked for again with every printer or plate picked
@@ -86,7 +89,7 @@ def _shape(f: dict, known: dict | None = None) -> dict:
             "can_slice": ext in ("stl", "3mf"), "size": f.get("file_size"), "created_at": _utc(f.get("created_at")),
             "has_picture": bool(f.get("thumbnail_path")), "sliced_for": f.get("sliced_for_model") if sliced else None,
             "time_s": f.get("print_time_seconds"), "grams": f.get("filament_used_grams"),
-            "in_model": (known or {}).get(str(f.get("id"))), "collections": [t.get("id") for t in f.get("tags") or []]}
+            "in_model": (known or {}).get(str(f.get("id"))), "link": f.get("external_url") or None, "collections": [t.get("id") for t in f.get("tags") or []]}
 
 
 def _may(p: Principal) -> dict:
@@ -130,9 +133,32 @@ def files(all: bool = False, db: Session = Depends(get_db), p: Principal = Depen
     return {"files": [r for r in rows if all or not r["in_model"]], "collections": collections(), "may": _may(p)}
 
 
+def _page(url: str) -> str | None:
+    """The model's page a phone sent with its file: a plain web address, or nothing. It is kept as a link for people
+    to open; the hub never opens it."""
+    url = (url or "").strip()
+    try:
+        u = urlsplit(url)
+        ok = u.scheme in ("http", "https") and u.hostname and "@" not in u.netloc
+    except ValueError:
+        ok = False
+    return url if ok and len(url) <= 500 and not re.search(r"[\s<>\"]", url) else None
+
+
+def _keep_page(farm, r: dict, page: str) -> None:
+    """The page stays with the file. One the library had already keeps the page it has. The file is in either way."""
+    try:
+        if r["reused"] and next((f.get("external_url") for f in _files() if f.get("id") == r["id"]), None):
+            return
+        farm.e("PUT", f"/library/files/{int(r['id'])}", json={"external_url": page}, retries=1)
+    except (ApiError, NotConnected, HTTPException) as e:
+        log.warning("the page of library file %s was not kept: %s", r.get("id"), e)
+
+
 @router.post("/files")
-def upload(file: UploadFile = File(...), db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
-    """Put an STL or 3MF in the library. A file it already has is answered with reused: true, and not kept twice."""
+def upload(file: UploadFile = File(...), source_url: str = Form(""), db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Put an STL or 3MF in the library. A file it already has is answered with reused: true, and not kept twice.
+    source_url: the model's page on the site the person downloaded it from, kept with the file as its link."""
     name = Path((file.filename or "").replace("\\", "/")).name
     if not name.lower().endswith(UPLOAD_EXT):
         raise HTTPException(400, "Use a 3MF or STL file")
@@ -147,6 +173,9 @@ def upload(file: UploadFile = File(...), db: Session = Depends(get_db), p: Princ
         if size > MAX_UPLOAD:
             raise HTTPException(413, "That file is over 800 MB")
         r = _ask(farm.add_library_file, str(dst), name)
+    page = _page(source_url)
+    if page and r["id"]:
+        _keep_page(farm, r, page)
     if not r["reused"]:
         event(db, "farm:library", f"{r['filename']} added to the library from a phone", actor=p.actor)
         db.commit()
