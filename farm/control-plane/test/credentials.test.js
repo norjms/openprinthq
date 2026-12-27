@@ -212,7 +212,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.equal(made.status, 201);
     const { id } = await made.json();
     const shown = await listed(id);
-    assert.deepEqual([shown.source, shown.has_login], ['rtsps://192.0.2.13:322/stream0', true]);
+    assert.deepEqual([shown.source, shown.has_login, shown.has_password], ['rtsps://192.0.2.13:322/stream0', true, true]);
     await pulls(id, `rtsps://cam%40home:${enc}@192.0.2.13:322/stream0`);
 
     const change = async (body, want) => { assert.equal((await send(`/api/cameras/${id}`, 'PATCH', body)).status, 200); await pulls(id, want); };

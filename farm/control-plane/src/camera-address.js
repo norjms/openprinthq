@@ -119,6 +119,9 @@ export function hasLogin(url) {
   return Boolean(a.username || a.password);
 }
 
+/** Whether it has a password, which a user name alone is not. */
+export function hasPassword(url) { return Boolean(readAddress(url).password); }
+
 /** An address without its sign-in, for showing, or null when it cannot be read. */
 export function withoutLogin(url) {
   const a = readAddress(url);

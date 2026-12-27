@@ -24,6 +24,7 @@
   let err = $state(null);
 
   const keep = saved ? 'Saved' : '';
+  const keepPassword = saved && camera.has_password === false ? 'None saved' : keep;
 
   async function save(e) {
     e?.preventDefault();
@@ -65,7 +66,7 @@
           <span class="pw">
             <input class="input" type={show ? 'text' : 'password'} value={password} oninput={(e) => (password = e.currentTarget.value)}
                    autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="256"
-                   disabled={forget} placeholder={keep} data-testid="camera-password" />
+                   disabled={forget} placeholder={keepPassword} data-testid="camera-password" />
             <button class="btn btn-ghost btn-sm" type="button" onclick={() => (show = !show)} disabled={forget}
                     aria-label={show ? 'Hide the password' : 'Show the password'} data-testid="camera-show">{show ? 'Hide' : 'Show'}</button>
           </span>
