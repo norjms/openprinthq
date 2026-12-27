@@ -20,6 +20,7 @@
   import ClearAlertsDialog from '$lib/components/ClearAlertsDialog.svelte';
   import PrinterStatus from '$lib/components/PrinterStatus.svelte';
 
+  import CameraImg from '$lib/components/CameraImg.svelte';
   import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
   import PrinterCameras from '$lib/components/PrinterCameras.svelte';
   import PrinterProgressPanel from '$lib/components/PrinterProgressPanel.svelte';
@@ -454,6 +455,8 @@
       <CameraStream printerId={id} camera={cams.current} tick={camTick} mode="fill" alt=""
                     onerror={() => (camFailing = true)} onframe={() => (camFailing = false)} />
     {/key}
+  {:else if pageKeys.has('camera') && cams.has === null && online}
+    <CameraImg printerId={id} hold mode="fill" alt="" />
   {/if}
   <div class="feed-shade"></div>
 </div>

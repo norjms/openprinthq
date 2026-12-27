@@ -7,6 +7,7 @@ import { base as basePath } from '$app/paths';
 import { probeSession, isSessionExpired, authExpiredError, signedOut } from './session.js';
 import { printCoverPath } from './printPicture.js';
 import { learnRights } from './rights.js';
+import { engineStreamFor } from './cameraChoice.js';
 
 const base = basePath + '/api';
 
@@ -376,6 +377,9 @@ export const api = {
   // added by URL), with each one's health. Frames come one at a time through the
   // control-plane, so a tile can show a camera that is not the printer's own.
   cameras: () => req('/cameras'),
+  // A still of a printer's camera: from the engine where it holds this camera, else a frame of the camera's own stream.
+  cameraStillUrl: (printerId, camera, t = Date.now()) => (!camera || engineStreamFor(camera)
+    ? `${base}/engine/api/v1/printers/${encodeURIComponent(printerId)}/camera/snapshot?t=${t}` : api.cameraFrameUrl(camera.stream_name, t)),
   cameraFrameUrl: (stream, t = Date.now()) => `${base}/cameras/frame.jpeg?src=${encodeURIComponent(stream)}&t=${t}`,
   // fields: { name, url, username, password } (cameraPatch in cameraChoice.js).
   addCamera: (printerId, fields) =>

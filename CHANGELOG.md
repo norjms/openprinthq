@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: the tile of a printer whose only camera is an added one shows that camera. It asked the print engine, which doesn't know
+  it, and stayed empty. Every camera's last picture now shows at once and stays until a new one arrives, also while the hub starts.
 - Cameras: an added camera plays as live video where the browser can't reach the farm's video port directly. The direct try used to
   hold on to the video, so the page stayed on a still picture. A camera that drops out comes back on an open page by itself.
 - Cameras: the live video of an added camera like the Wyze v4 plays in Safari and in the desktop app on a Mac, where it used to stop

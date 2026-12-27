@@ -1,8 +1,7 @@
 <script>
-  import { base as basePath } from '$app/paths';
   // Camera image with instant-load caching.
   //
-  // The camera feed is a JPEG snapshot polled through the engine gateway. On a
+  // The camera feed is a polled JPEG: the engine's snapshot, or a frame of an added camera's own stream. On a
   // cold page load that means a blank box until the first frame arrives. This
   // component shows the LAST cached frame immediately, then loads the live frame
   // off-screen and swaps it in once ready (and re-caches it). So the page feels
@@ -17,7 +16,8 @@
   // meant two printers in three never cached a single frame and the instant-load
   // behaviour above simply never happened.
   import { onMount } from 'svelte';
-  import { readFrame, writeFrame } from '$lib/camcache.js';
+  import { api } from '$lib/api';
+  import { readFrame, lastFrameOf, writeFrame } from '$lib/camcache.js';
 
   let {
     printerId,
@@ -28,9 +28,10 @@
     onclick = null,
     onerror = null,      // called when a live frame fails to load
     onframe = null,      // called when one loads
-    // (t) => URL of a fresh frame of another camera than the printer's own (an added one); null = the engine's.
-    frameUrl = null,
-    cacheKey = printerId,
+    // The camera of its list to show; null = not known, so whatever the engine has. Read once: a parent that changes
+    // it remounts this ({#key}).
+    camera = null,
+    hold = false,        // only the last frame, and nothing asked for: the camera list is still loading
   } = $props();
 
   let src = $state('');        // what the visible <img> shows
@@ -42,35 +43,30 @@
   // cold load asked for ?t=0 again. Mixing in the mount time makes each load ask
   // for a genuinely fresh frame.
   const MOUNTED = Date.now();
-  function liveUrl(t) {
-    if (frameUrl) return frameUrl(`${MOUNTED}.${t}`);
-    return `${basePath}/api/engine/api/v1/printers/${printerId}/camera/snapshot?t=${MOUNTED}.${t}`;
-  }
-
   function loadLive(t) {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { stale = false; src = img.src; writeFrame(cacheKey, img); if (onframe) onframe(); };
+    img.onload = () => { stale = false; src = img.src; if (camera) writeFrame(camera.stream_name, img, printerId); if (onframe) onframe(); };
     img.onerror = () => { stale = !!src; if (onerror) onerror(); };
-    img.src = liveUrl(t);
+    img.src = api.cameraStillUrl(printerId, camera, `${MOUNTED}.${t}`);
   }
 
   onMount(() => {
-    const cached = readFrame(cacheKey);
+    const cached = camera ? readFrame(camera.stream_name) : lastFrameOf(printerId);
     if (cached) src = cached.d;
-    loadLive(tick);
+    if (!hold) loadLive(tick);
   });
 
   // Reload the live frame whenever the parent bumps the poll tick.
   $effect(() => {
-    if (tick !== lastTick) { lastTick = tick; loadLive(tick); }
+    if (tick !== lastTick) { lastTick = tick; if (!hold) loadLive(tick); }
   });
 </script>
 
 {#if src}
   <img class={mode} {src} {alt} {title} class:stale onclick={onclick} />
   {#if stale}<span class="recon" aria-hidden="true">reconnecting</span>{/if}
-{:else}
+{:else if !hold}
   <div class="skel {mode}" aria-label={alt}></div>
 {/if}
 

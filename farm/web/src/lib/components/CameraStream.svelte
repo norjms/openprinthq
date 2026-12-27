@@ -13,10 +13,10 @@
   // video element reports it is PLAYING. Negotiating a track is not the same
   // thing, and treating it as the same thing is what produced black tiles
   // labelled LIVE on the Cameras grid.
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import CameraImg from './CameraImg.svelte';
-  import { api } from '$lib/api';
-  import { stillsFrom, engineStreamFor, engineStreamFirst, engineStreamUrl } from '$lib/cameraChoice.js';
+  import { writeFrame } from '$lib/camcache.js';
+  import { engineStreamFor, engineStreamFirst, engineStreamUrl } from '$lib/cameraChoice.js';
 
   let {
     printerId, tick = 0, alt = 'camera', title = '',
@@ -33,9 +33,6 @@
   // A camera that does not play as video (go2rtc cannot pull it, or got nothing last time) is shown as pictures
   // at once, without nine seconds of trying for video first.
   const videoPossible = !camera || camera.live !== false;
-  // Pictures of an added camera come from its own stream; a printer's own Bambu camera from the engine.
-  const frameUrl = camera && stillsFrom(camera) === 'stream'
-    ? (t) => api.cameraFrameUrl(camera.stream_name, t) : null;
 
   // Where video does not play, a camera the engine holds plays as the engine's MJPEG stream: a Klipper webcam, or a
   // Bambu printer's port 6000 preview at once, then its cloud camera at up to 10 frames a second. Pictures (CameraImg) show until
@@ -370,8 +367,21 @@
     } catch { giveUp(); }
   }
 
-  onMount(start);
-  onDestroy(() => { destroyed = true; if (retryTimer) clearTimeout(retryTimer); clearInterval(videoWatch); cleanup(); cleanupMse(); stopMjpeg(); });
+  // What was on screen last is what the next page shows first, so live pictures are kept too: once a minute, and
+  // when the view goes away.
+  function keepFrame() {
+    const el = live ? videoEl : mjpegShowing ? mjpegEl : null;
+    if (camera && el) writeFrame(camera.stream_name, el, printerId);
+  }
+  let lastTick = tick;
+  $effect(() => { if (tick !== lastTick) { lastTick = tick; untrack(keepFrame); } });
+
+  onMount(() => {
+    start();
+    window.addEventListener('pagehide', keepFrame);
+    return () => window.removeEventListener('pagehide', keepFrame);
+  });
+  onDestroy(() => { keepFrame(); destroyed = true; if (retryTimer) clearTimeout(retryTimer); clearInterval(videoWatch); cleanup(); cleanupMse(); stopMjpeg(); });
 </script>
 
 <!-- svelte-ignore a11y_media_has_caption -->
@@ -387,8 +397,7 @@
     {/key}
   {/if}
   {#if !live && !mjpegShowing}
-    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} onerror={stillFailed} {onframe} {frameUrl}
-               cacheKey={camera && frameUrl ? camera.stream_name : printerId} />
+    <CameraImg {printerId} {tick} {alt} {title} {mode} {onclick} onerror={stillFailed} {onframe} {camera} />
   {/if}
   <!-- A still frame and a live stream look identical, so say which this is.
        Otherwise a snapshot up to a minute old reads as current video. -->
