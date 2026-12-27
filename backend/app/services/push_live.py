@@ -25,7 +25,11 @@ REF = "push-live"          # one message replaces the one before it that the pho
 NAME, JOB = 40, 60         # what is kept of a printer's and a print's name, so that a farm fits one message
 
 
-def _percent(v) -> int:
+def _percent(x: dict) -> int:
+    """By layers when the printer counts them, as the app does, so its pages and the lock screen say the same."""
+    layer, total, v = x.get("layer"), x.get("total_layers"), x.get("progress")
+    if isinstance(layer, (int, float)) and isinstance(total, (int, float)) and total > 0:
+        v = 100 * layer / total
     return round(min(100.0, max(0.0, v))) if isinstance(v, (int, float)) else 0
 
 
@@ -38,7 +42,7 @@ def status(printers: list[dict], label) -> list[dict]:
             continue
         paused = str(x.get("state") or "").strip().lower() in printer_status.PAUSED_STATES
         row = {"n": str(x.get("name") or "")[:NAME], "s": "problem" if x.get("error") else "paused" if paused else "printing",
-               "p": _percent(x.get("progress"))}
+               "p": _percent(x)}
         eta = x.get("eta_minutes")
         if isinstance(eta, (int, float)) and not paused:
             row["e"] = int(time.time() + eta * 60)

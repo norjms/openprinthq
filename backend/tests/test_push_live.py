@@ -117,6 +117,12 @@ def test_failed_is_tried_again_and_gone_is_forgotten(relay):
     assert c.get("/api/mobile/v1/push/state", headers=H(raw)).json()["devices"] == []
 
 
+def test_percent_is_by_layers_when_the_printer_counts_them():
+    from app.services.push_live import status
+    assert status([printing(layer=30, total_layers=120)], lambda x: None)[0]["p"] == 25
+    assert status([printing(layer=0, total_layers=0, progress=1.0)], lambda x: None)[0]["p"] == 1
+
+
 def test_a_big_farm_fits_one_message():
     from app.services import push
     from app.services.push_live import message, status
