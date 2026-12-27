@@ -514,7 +514,7 @@ async function register(c) {
     const there = new Set(await ownStreamsInGo2rtc());
     if (streams.every(([name]) => there.has(name))) return true;
   }
-  letGo(c.stream_name);
+  await letGo(c.stream_name);
   for (const [name, src] of streams) {
     registered.delete(name);
     if (!await registerStream(name, src).catch(() => false)) return false;
@@ -525,7 +525,7 @@ async function register(c) {
 
 export async function removeStream(name) {
   registered.delete(name);
-  letGo(name);
+  await letGo(name);
   try {
     await fetch(`${GO2RTC_URL}/api/streams?src=${encodeURIComponent(name)}`, { method: 'DELETE', signal: AbortSignal.timeout(5000) });
   } catch { /* already gone, or go2rtc down: nothing to remove */ }
@@ -533,58 +533,42 @@ export async function removeStream(name) {
 
 // ---- one steady connection -----------------------------------------------------
 
-// go2rtc closes a camera when its last viewer leaves, and single pictures leave at once, so a page of pictures opened
-// and closed an added camera every two seconds. Now its connection stays open for a minute after it was last asked
-// for, and everyone shares it. A camera that gave no picture is left alone for a while, longer each time, so one that
-// is restarting is not met by a queue of sign-ins. A printer's own camera needs neither.
-const HOLD_MS = Number(process.env.OPHQ_CAMERA_HOLD_MS ?? 60 * 1000);
+// go2rtc closes a camera when its last viewer leaves, so a page of single pictures opened and closed an added camera
+// every few seconds. In single-tenant mode go2rtc's own "preload" keeps such a camera's connection open for good, one
+// for everyone, and opens it again when the camera comes back. It keeps that in its configuration, so a restart of
+// either program loses nothing. A camera that was away when it was asked for is asked again at its next use.
+// Set to "off", cameras are opened when someone looks at them.
+const PRELOAD = !/^(off|0|false|no)$/i.test(process.env.OPHQ_GO2RTC_PRELOAD || '');
+const PRELOAD_MS = 10000;
+const steady = (c) => c.kind === 'extra' && /^rtsps?:/i.test(c._source || '');
+const preloadUrl = (name) => `${GO2RTC_URL}/api/preload?src=${encodeURIComponent(name)}`;
+const opening = new Map(); // stream name -> promise
+
+/** Have go2rtc keep an added RTSP camera open. Resolves once it is, or it didn't open: whoever comes next joins it. */
+export function keepOpen(c) {
+  if (!steady(c) || !PRELOAD || !singleTenant()) return Promise.resolve();
+  const name = c.stream_name;
+  if (!opening.has(name)) opening.set(name, preload(name).catch(() => {}).finally(() => opening.delete(name)));
+  return opening.get(name);
+}
+
+async function preload(name) {
+  const r = await fetch(`${GO2RTC_URL}/api/preload`, { signal: AbortSignal.timeout(5000) });
+  if (r.ok && (await r.json())?.[name]) return;
+  await fetch(`${preloadUrl(name)}&video&audio`, { method: 'PUT', signal: AbortSignal.timeout(PRELOAD_MS) });
+}
+
+// A camera that gave no picture is left alone for a while, longer each time, so one that is restarting is not met by a
+// queue of sign-ins. A printer's own camera needs neither.
 const REST_MS = [2000, 5000, 10000, 20000, 30000];
-const HOLD_OPEN_MS = 10000;
-const holds = new Map(); // stream name -> { ac, timer, open }
 const rests = new Map(); // stream name -> { n, until }
 
-const steady = (c) => c.kind === 'extra' && /^rtsps?:/i.test(c._source || '');
-
-/**
- * Keep an added RTSP camera's connection open for a while after this use of it. Resolves once it is open (or didn't
- * open), so whoever comes next joins it instead of opening a second one at the same moment.
- */
-export function keepOpen(c) {
-  if (!steady(c) || !(HOLD_MS > 0)) return Promise.resolve();
-  const name = c.stream_name;
-  const held = holds.get(name);
-  if (held) { held.timer.refresh(); return held.open; }
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), HOLD_MS);
-  timer.unref?.();
-  const answer = fetch(`${GO2RTC_URL}/api/stream.mp4?src=${encodeURIComponent(name)}`, { signal: ac.signal });
-  const mine = { ac, timer, open: soon(answer) };
-  holds.set(name, mine);
-  (async () => {
-    const r = await answer;
-    const video = r.ok ? r.body?.getReader() : null;
-    while (video && !(await video.read()).done) { /* only the open connection matters */ }
-  })().catch(() => {}).finally(() => {
-    clearTimeout(timer);
-    if (holds.get(name) === mine) holds.delete(name);
-  });
-  return mine.open;
-}
-
-/** Resolves when `p` settles, or after HOLD_OPEN_MS. */
-function soon(p) {
-  return new Promise((done) => {
-    const t = setTimeout(done, HOLD_OPEN_MS);
-    t.unref?.();
-    p.catch(() => {}).finally(() => { clearTimeout(t); done(); });
-  });
-}
-
 /** Stop keeping a camera open, and forget that it gave no picture: it was removed, or its address changed. */
-function letGo(name) {
-  holds.get(name)?.ac.abort();
-  holds.delete(name);
+async function letGo(name) {
   rests.delete(name);
+  if (!PRELOAD || !singleTenant()) return;
+  // An error is a stream that was not kept open.
+  try { await fetch(preloadUrl(name), { method: 'DELETE', signal: AbortSignal.timeout(5000) }); } catch { /* go2rtc down */ }
 }
 
 const isJpeg = (buf) => buf.length > 2 && buf[0] === 0xff && buf[1] === 0xd8;

@@ -416,31 +416,45 @@ test('a camera go2rtc already holds is not registered again, which would open it
   } finally { globalThis.fetch = realFetch; }
 });
 
-test('pictures of an added RTSP camera share one connection that stays open; one that gives none is left alone a while', async () => {
-  const cam = { kind: 'extra', stream_name: 'p4_c2', printer_id: 4, _source: 'rtsps://192.0.2.14:322/stream0' };
+test('go2rtc keeps an added RTSP camera open; one that gives no picture is left alone a while', async () => {
+  const cam = { kind: 'extra', stream_name: 'p4_c2', printer_id: 4, enabled: true, _source: 'rtsps://192.0.2.14:322/stream0' };
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1]);
-  let opened = 0; let closed = 0; let pictures = 0; let answer = jpeg;
-  const realFetch = globalThis.fetch;
+  const kept = new Set(); let opened = 0; let pictures = 0; let answer = jpeg; let away = false;
+  const realFetch = globalThis.fetch; const engine = process.env.OPHQ_ENGINE_URL;
+  process.env.OPHQ_ENGINE_URL = 'http://openprinthq-engine:8000';     // single-tenant
   globalThis.fetch = async (url, init = {}) => {
-    if (String(url).includes('/api/stream.mp4?src=p4_c2')) {
-      opened++;
-      return new Response(new ReadableStream({ start(s) { init.signal.addEventListener('abort', () => { closed++; s.error(new Error('closed')); }); } }));
+    const u = new URL(String(url)); const src = u.searchParams.get('src');
+    if (u.pathname === '/api/preload') {
+      if (init.method === 'PUT') { opened++; if (away) return new Response('no answer', { status: 500 }); kept.add(src); return new Response(''); }
+      if (init.method === 'DELETE') return new Response('', { status: kept.delete(src) ? 200 : 500 });
+      return Response.json(Object.fromEntries([...kept].map((n) => [n, { query: 'audio=&video=' }])));
     }
-    if (String(url).includes('/api/frame.jpeg')) { pictures++; return new Response(answer); }
-    return new Response('');
+    if (u.pathname === '/api/frame.jpeg') { pictures++; return new Response(answer); }
+    return Response.json({});
   };
+  const five = () => Promise.all([1, 2, 3, 4, 5].map(() => c.cameraFrame(cam, null)));   // pages that open together
   try {
-    const first = await Promise.all([1, 2, 3, 4, 5].map(() => c.cameraFrame(cam, null)));   // pages that open together
-    assert.ok(first.every(Boolean));
-    assert.deepEqual([opened, closed, pictures], [1, 0, 5]);
+    assert.ok((await five()).every(Boolean));
+    assert.ok((await five()).every(Boolean));
+    assert.deepEqual([opened, pictures, [...kept]], [1, 10, ['p4_c2']]);
     answer = '';
     for (let i = 0; i < 5; i++) assert.equal(await c.cameraFrame(cam, null), null);
-    assert.equal(pictures, 6, 'asked once, then left alone');
+    assert.equal(pictures, 11, 'asked once, then left alone');
     assert.equal(c.healthOf('p4_c2').state, 'OFFLINE');
+    // A new address: go2rtc lets go of the old connection before it gets the new one.
+    assert.equal(await c.registerCamera({ ...cam, _source: 'rtsps://192.0.2.15:322/stream0' }), true);
+    assert.deepEqual([...kept], []);
+    // One that is away when it is asked for is asked again at its next use.
+    away = true; answer = jpeg; await c.cameraFrame(cam, null);
+    away = false; await c.cameraFrame(cam, null);
+    assert.deepEqual([opened, [...kept]], [3, ['p4_c2']]);
     await c.removeStream('p4_c2');
-    assert.equal(closed, 1, 'a removed camera is let go');
+    assert.deepEqual([...kept], [], 'a removed camera is let go');
     // Only an added RTSP camera: the others are pulled as before.
     for (const other of [{ ...cam, _source: 'http://192.0.2.14/mjpeg' }, { ...cam, kind: 'engine' }]) await c.cameraFrame(other, null);
-    assert.equal(opened, 1);
-  } finally { globalThis.fetch = realFetch; }
+    assert.equal(opened, 3);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (engine === undefined) delete process.env.OPHQ_ENGINE_URL; else process.env.OPHQ_ENGINE_URL = engine;
+  }
 });
