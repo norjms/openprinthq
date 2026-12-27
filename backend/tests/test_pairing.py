@@ -124,7 +124,7 @@ def test_pair_page_opens_the_app_or_offers_install(monkeypatch):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html"), r.text
     t = r.text
     assert "Open in OpenPrintHQ" in t and "have the app?" in t
-    assert f"artisanhub://pair?hub=" in t and f"code={code}" in t                     # iPhone: the app's own link
+    assert f"openprinthq://pair?hub=" in t and f"code={code}" in t                     # iPhone: the app's own link
     assert "intent://pair?" in t and f"package={APP};" in t               # Android: app or install page
     assert "S.browser_fallback_url=" in t and "get-app%3Fcode%3D" in t
     assert r.headers.get("cache-control") == "no-store"

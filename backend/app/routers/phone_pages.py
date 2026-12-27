@@ -40,8 +40,9 @@ def _hub() -> str:
 
 
 def _app_link(code: str) -> str:
-    """The app's own link (custom scheme): opens the app's confirmation screen. Every app version reads it."""
-    return f"artisanhub://pair?hub={quote(_hub(), safe='')}&code={code}"
+    """The app's own link (custom scheme): opens the app's confirmation screen. Every app since it is called OpenPrintHQ
+    reads it. The link name from before that opened the old app on a phone that still has it."""
+    return f"openprinthq://pair?hub={quote(_hub(), safe='')}&code={code}"
 
 
 def _package() -> str:
@@ -54,7 +55,7 @@ def _intent_link(code: str) -> str:
     """Android: open the app if it is installed, otherwise go to the install page (keeping the code)."""
     fallback = quote(f"{_hub()}/get-app?code={code}", safe="")
     return (f"intent://pair?hub={quote(_hub(), safe='')}&code={code}"
-            f"#Intent;scheme=artisanhub;{_package()}S.browser_fallback_url={fallback};end")
+            f"#Intent;scheme=openprinthq;{_package()}S.browser_fallback_url={fallback};end")
 
 
 def newest_apk() -> tuple[Path, str] | None:
@@ -205,14 +206,14 @@ LABEL_CODE_RE = re.compile(r"^[A-Za-z0-9]{2,20}$")
 
 
 def _label_app_link(code: str) -> str:
-    return f"artisanhub://l/{quote(code, safe='')}?hub={quote(_hub(), safe='')}"
+    return f"openprinthq://l/{quote(code, safe='')}?hub={quote(_hub(), safe='')}"
 
 
 def _label_intent(code: str, without_app: str = "/get-app") -> str:
     """Android: the label in the app, or the page `without_app` where the app is missing or can't open labels yet."""
     fallback = quote(f"{_hub()}{without_app}", safe="")
     return (f"intent://l/{quote(code, safe='')}?hub={quote(_hub(), safe='')}"
-            f"#Intent;scheme=artisanhub;{_package()}S.browser_fallback_url={fallback};end")
+            f"#Intent;scheme=openprinthq;{_package()}S.browser_fallback_url={fallback};end")
 
 
 def _signed_in_summary(request: Request, db: Session, code: str) -> dict | None:

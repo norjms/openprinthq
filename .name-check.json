@@ -19,8 +19,6 @@
   ],
   "allow_until_renamed": [
     "(github\\.com/|ghcr\\.io/)?norjms/artisan-?hub[A-Za-z0-9_.-]*",
-    "artisanhub://",
-    "scheme=artisanhub",
     "artisanhub-push-relay",
     "cd artisan-hub",
     "artisan-hub-clipper[a-z0-9.-]*"
