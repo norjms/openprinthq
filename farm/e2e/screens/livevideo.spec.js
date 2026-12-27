@@ -58,3 +58,28 @@ test('live video moves, a quiet camera goes back to its last picture, and video 
   await expect(page.locator('.wrap img').first()).toBeVisible();
   await expect(badge).toHaveText('Live', { timeout: 25_000 });       // and it connected again
 });
+
+test("a printer's camera whose video clock runs slow goes to the engine's stream", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(`${ORIGIN}${BASE}/app/printers/1`);
+  const video = await record(page);
+  await page.routeWebSocket(/\/api\/camera\/mse\//, (ws) => {
+    ws.onMessage(async (m) => {
+      if (JSON.parse(m).type !== 'mse') return;
+      ws.send(JSON.stringify({ type: 'mse', value: 'video/webm; codecs="vp8"' }));
+      for (const part of video) { ws.send(part); await new Promise((r) => setTimeout(r, 900)); }    // a quarter second of video each
+    });
+  });
+  await page.route('**/api/cameras', async (r) => {
+    const res = await r.fetch();
+    const body = await res.json();
+    Object.assign(body.streams.find((c) => c.printer_id === 1), { vendor: 'bambu', live: true, engine: true, source: 'rtsps://192.0.2.1:322/streaming/live/1' });
+    return r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/printers\/1\/camera\/stream/, (r) => r.continue({ url: r.request().url().replace(/stream\?.*/, 'snapshot') }));
+  await page.reload();
+  await expect(page.locator('.feed-bg ophq-camera video')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.feed-bg img.mjpeg')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.feed-bg ophq-camera')).toHaveCount(0);
+  await expect(page.locator('.feed-bg .badge')).toHaveText('Live');
+});

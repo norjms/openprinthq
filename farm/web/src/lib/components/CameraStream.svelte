@@ -79,29 +79,42 @@
   let player = null;
   let watch = null;
   let retryTimer = null;
+  const PACE_RETRY = 15 * 60 * 1000;
   let destroyed = false;
 
   // go2rtc's player connects again by itself, but it does not look at the picture: a camera that goes away leaves the
   // last one standing with the connection open. So this looks twice a second whether the video moves. Ten seconds
   // without, on a page in view, and the pictures are back; the player starts afresh after a pause.
+  //
+  // Some printers' cameras stamp their video wrongly: a Bambu Lab printer was seen sending four pictures a second and
+  // stamping them as thirty, so a player runs dry after each one. Where the video's clock falls behind like that and the engine has the
+  // same camera, the engine's stream takes over, which shows each picture as it comes.
   function startVideo() {
     if (destroyed || !player) return;
     host.append(player);
     let at = -1;
     let moved = Date.now();
     let jpeg = false;
+    let pace = null;              // [time, the video's clock] a while ago
     const began = moved;
     player.onjpeg = () => { jpeg = true; moved = Date.now(); playing(); };
     clearInterval(watch);
     watch = setInterval(() => {
       const v = player.video;
-      if (!v || document.hidden) { moved = Date.now(); return; }
+      if (!v || document.hidden) { moved = Date.now(); pace = null; return; }
       // A WebRTC clock runs on without pictures, so there the pictures are counted. And a picture needs a size and
       // more than the stream's header (readyState 2), which can carry a made-up size of its own.
       const now = player.plays === 'webrtc' ? (v.getVideoPlaybackQuality?.().totalVideoFrames ?? v.currentTime) : v.currentTime;
-      if (v.videoWidth && v.readyState >= 2 && !v.paused && now !== at) { at = now; moved = Date.now(); playing(); return; }
+      if (v.videoWidth && v.readyState >= 2 && !v.paused && now !== at) {
+        at = now; moved = Date.now(); playing();
+        if (!engineStream || direct) return;
+        pace ??= [moved, now];
+        if (moved - pace[0] < 6000) return;
+        if (now - pace[1] < 4) stopVideo(PACE_RETRY); else pace = [moved, now];
+        return;
+      }
       // The player starts over (it closes while the page is out of view): the last picture, not a black box.
-      if (live && !jpeg && !v.videoWidth) { live = false; at = -1; }
+      if (live && !jpeg && !v.videoWidth) { live = false; at = -1; pace = null; }
       if (!live && Date.now() - began > 5000) startMjpeg();       // meanwhile, the engine's stream
       if (Date.now() - moved > (live ? 10000 : 15000)) stopVideo();
     }, 500);
@@ -113,14 +126,14 @@
     stopMjpeg();                  // one stream is enough
     onframe?.();
   }
-  function stopVideo() {
+  function stopVideo(retryIn = engineStream ? 120000 : 10000) {
     clearInterval(watch);
     live = false;
     startMjpeg();
     player.remove();              // go2rtc's player closes its connection 5 seconds later
     // A camera with no stream from the engine has only a picture a minute meanwhile, so it is tried again soon.
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(startVideo, engineStream ? 120000 : 10000);
+    retryTimer = setTimeout(startVideo, retryIn);
   }
 
   // A browser that wants a tap before it plays anything (an iPhone saving power) gets it with the first one.
