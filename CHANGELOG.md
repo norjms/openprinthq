@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: an added RTSP camera gets one connection from the hub, shared by every page that shows it and kept open between
+  pictures. It used to get a new sign-in for each picture, beside the live view's own, which a small camera may not take.
 - Cameras: an added RTSP camera that sends nothing unless its sound is asked for too, like the Wyze v4, shows its picture.
 - Cameras: adding or editing a camera has boxes for its user name and password. Type them as they are, whatever characters they
   have; no more `%40` for an `@`. An address pasted with a plain password in it works too, and one written the old way still does.
