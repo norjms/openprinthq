@@ -2359,7 +2359,7 @@ async function cameraStreamFor(req, user, pid) {
   // shown as pictures: answering at once spares the viewer a wait for video that will not come.
   if (!cam._source || !cam.live) return null;
   if (!await registerCamera(cam)) return null;
-  keepOpen(cam);
+  await keepOpen(cam);
   return cam.stream_name;
 }
 
@@ -2576,7 +2576,7 @@ app.get('/api/cameras/stream.m3u8', async (req, reply) => {
   const user = await callerFor(req, reply, 'read'); if (!user) return;
   const mine = await ownCamera(req, reply, user); if (!mine) return;
   if (!mine._source) return reply.code(409).send({ error: 'this camera is shown as still pictures, not video' });
-  keepOpen(mine);
+  await keepOpen(mine);
   let r;
   try { r = await fetch(`${GO2RTC_URL}/api/stream.m3u8?src=${encodeURIComponent(mine.stream_name)}&mp4`, { signal: AbortSignal.timeout(20000) }); }
   catch (e) { return reply.code(502).send({ error: 'the camera did not start: ' + e.message }); }

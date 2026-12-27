@@ -476,11 +476,15 @@ const GO2RTC_SELF = (process.env.OPHQ_GO2RTC_SELF_RTSP ?? 'rtsp://127.0.0.1:8554
  * viewer wants, and pictures want no sound. Some cameras (a Wyze v4) sign in and then send nothing at all unless
  * their sound is asked for with the picture, as every ordinary player does. So an RTSP camera added by address is
  * pulled as one stream (NAME_src) and shown through a second one, which asks the first for both.
+ *
+ * No "?video&audio" on the second one, though that asks for the same: go2rtc then lists the two in a random order on
+ * every connection, and when a viewer who wants sound joins one who doesn't, it connects again by the old order. Half
+ * the time picture and sound changed places and nothing showed. Without it the order is the same every time.
  */
 export function streamsOf(c) {
   if (!c._source) return [];
   if (c.kind !== 'extra' || !GO2RTC_SELF || !/^rtsps?:/i.test(c._source)) return [[c.stream_name, c._source]];
-  return [[`${c.stream_name}_src`, c._source], [c.stream_name, `${GO2RTC_SELF}/${c.stream_name}_src?video&audio`]];
+  return [[`${c.stream_name}_src`, c._source], [c.stream_name, `${GO2RTC_SELF}/${c.stream_name}_src`]];
 }
 
 // What was registered from here: stream name -> source.
@@ -532,29 +536,44 @@ export async function removeStream(name) {
 // is restarting is not met by a queue of sign-ins. A printer's own camera needs neither.
 const HOLD_MS = Number(process.env.OPHQ_CAMERA_HOLD_MS ?? 60 * 1000);
 const REST_MS = [2000, 5000, 10000, 20000, 30000];
-const holds = new Map(); // stream name -> { ac, timer }
+const HOLD_OPEN_MS = 10000;
+const holds = new Map(); // stream name -> { ac, timer, open }
 const rests = new Map(); // stream name -> { n, until }
 
 const steady = (c) => c.kind === 'extra' && /^rtsps?:/i.test(c._source || '');
 
-/** Keep an added RTSP camera's connection open for a while after this use of it. */
+/**
+ * Keep an added RTSP camera's connection open for a while after this use of it. Resolves once it is open (or didn't
+ * open), so whoever comes next joins it instead of opening a second one at the same moment.
+ */
 export function keepOpen(c) {
-  if (!steady(c) || !(HOLD_MS > 0)) return;
+  if (!steady(c) || !(HOLD_MS > 0)) return Promise.resolve();
   const name = c.stream_name;
   const held = holds.get(name);
-  if (held) { held.timer.refresh(); return; }
+  if (held) { held.timer.refresh(); return held.open; }
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), HOLD_MS);
   timer.unref?.();
-  const mine = { ac, timer };
+  const answer = fetch(`${GO2RTC_URL}/api/stream.mp4?src=${encodeURIComponent(name)}`, { signal: ac.signal });
+  const mine = { ac, timer, open: soon(answer) };
   holds.set(name, mine);
   (async () => {
-    const r = await fetch(`${GO2RTC_URL}/api/stream.mp4?src=${encodeURIComponent(name)}`, { signal: ac.signal });
+    const r = await answer;
     const video = r.ok ? r.body?.getReader() : null;
     while (video && !(await video.read()).done) { /* only the open connection matters */ }
   })().catch(() => {}).finally(() => {
     clearTimeout(timer);
     if (holds.get(name) === mine) holds.delete(name);
+  });
+  return mine.open;
+}
+
+/** Resolves when `p` settles, or after HOLD_OPEN_MS. */
+function soon(p) {
+  return new Promise((done) => {
+    const t = setTimeout(done, HOLD_OPEN_MS);
+    t.unref?.();
+    p.catch(() => {}).finally(() => { clearTimeout(t); done(); });
   });
 }
 
@@ -616,7 +635,7 @@ export async function cameraFrame(cam, base, timeoutMs = FRAME_TIMEOUT_MS) {
   }
   const rest = steady(cam) ? rests.get(cam.stream_name) : null;
   if (rest && rest.until > Date.now()) return null;
-  keepOpen(cam);
+  await keepOpen(cam);
   let error = 'no source for this camera';
   for (const t of tries) {
     try {
