@@ -5,7 +5,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 ## Unreleased: first public release
 
 - Phone app: a spool or shelf label read with an Android phone's camera opens the app by itself, on every hub (app 0.17.1).
-  Without the app the phone stays on the label's page.
+  Without the app the phone stays on the label's page. Where the old Artisan Hub app is still installed, the pages open
+  OpenPrintHQ and not that one.
 - Phone app: a file added from the phone can keep the page of the model it was downloaded from, as its link in the library.
 - Cameras: Edit camera no longer says a password is saved when the camera only has a user name.
 - Cameras: the live view is go2rtc's own web player now, in place of one of our own. It tries a direct connection and the farm's

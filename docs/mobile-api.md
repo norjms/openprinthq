@@ -248,19 +248,19 @@ do (View only, View and act, Everything I can do) and for how long (30 days, 90 
 **Show QR code**. The code works once, for 10 minutes; the page shows a countdown and then "connected".
 
 The QR holds a plain link, `https://<hub>/pair?code=<one-time code>`, so any phone camera opens it (2026-10-22;
-before that it held the `artisanhub://` link below, which only opened with the app installed). The app's scanner reads
+before that it held the app's own link below, which only opened with the app installed). The app's scanner reads
 it directly. Opened in a browser, the public **/pair** page (no hub sign-in) checks the code without using it and:
 
 - Android: opens the app at once through an `intent://` link (`package=` the app id in `HUB_APP_ID`); without the app,
   Chrome goes to **/get-app?code=...**, which offers the newest APK from `HUB_ANDROID_APK_DIR` (or the Play listing
   in `HUB_ANDROID_STORE_URL`) and an "I've installed it, open OpenPrintHQ" button.
-- iPhone: an **Open in OpenPrintHQ** button with the app's link `artisanhub://pair?hub=<hub address>&code=<code>`
+- iPhone: an **Open in OpenPrintHQ** button with the app's link `openprinthq://pair?hub=<hub address>&code=<code>`
   (Safari opens other apps only from a tap). If nothing opens, the page points at the install part: the TestFlight
   or App Store link in `HUB_IOS_STORE_URL` when set, otherwise a note that the app is installed from a Mac for now.
   `HUB_IOS_APP_STORE_ID` adds Safari's Smart App Banner.
 
 A label's link, `https://<hub>/l/<code>`, works the same way: its page opens the app on Android, and has the button with
-`artisanhub://l/<code>?hub=<hub address>` on an iPhone. Without the app the phone stays on the label's page. Both need app
+`openprinthq://l/<code>?hub=<hub address>` on an iPhone. Without the app the phone stays on the label's page. Both need app
 0.17.1 or later.
 
 The store app has no hub's address in it, so Android App Links and iOS Universal Links, which skip the page, are only for an
@@ -412,7 +412,7 @@ Brother QL: raster built by the `brother_ql` package, sent raw to TCP 9100 (tape
 38x90). ZPL: the label as one `^GFA` graphic, sent raw to TCP 9100 (`tape` is WxH in mm, `dpi` 203, 300 or 600).
 
 The public page `GET /l/<code>` (no key) shows what kind of thing a code is and its code, with Open in OpenPrintHQ
-(`artisanhub://l/<code>?hub=...`, Android intent with a fallback to `/get-app`) and Get the app. Only someone signed in
+(`openprinthq://l/<code>?hub=...`, Android intent with a fallback to `/get-app`) and Get the app. Only someone signed in
 to the hub on the web sees the name. iOS universal links list `/l/*` next to `/pair`.
 
 ### Printers [view to read, farm_control to change]

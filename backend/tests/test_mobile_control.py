@@ -777,7 +777,7 @@ def test_label_page_is_public_and_says_little():
     c = _client()
     r = c.get("/l/S42")
     assert r.status_code == 200 and "Filament spool S42" in r.text and "Get the app" in r.text
-    assert "artisanhub://l/S42?hub=http%3A%2F%2Ftest" in r.text and "intent://l/S42?hub=" in r.text
+    assert "openprinthq://l/S42?hub=http%3A%2F%2Ftest" in r.text and "intent://l/S42?hub=" in r.text
     # Android tries the app by itself; without it the phone is sent back here, and that page doesn't try again.
     assert "l%2FS42%3Fapp%3Dno" in r.text and "location.href" in r.text
     back = c.get("/l/S42?app=no")
