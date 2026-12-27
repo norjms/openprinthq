@@ -253,14 +253,19 @@ it directly. Opened in a browser, the public **/pair** page (no hub sign-in) che
 
 - Android: opens the app at once through an `intent://` link (`package=` the app id in `HUB_APP_ID`); without the app,
   Chrome goes to **/get-app?code=...**, which offers the newest APK from `HUB_ANDROID_APK_DIR` (or the Play listing
-  in `HUB_ANDROID_STORE_URL`) and an "I've installed it, open OpenPrintHQ" button. App 0.2.1 and later also claim
-  the link as a verified Android App Link (`/.well-known/assetlinks.json`, release key `HUB_ANDROID_CERT_SHA256`), so
-  the camera opens the app without the browser.
+  in `HUB_ANDROID_STORE_URL`) and an "I've installed it, open OpenPrintHQ" button.
 - iPhone: an **Open in OpenPrintHQ** button with the app's link `artisanhub://pair?hub=<hub address>&code=<code>`
   (Safari opens other apps only from a tap). If nothing opens, the page points at the install part: the TestFlight
   or App Store link in `HUB_IOS_STORE_URL` when set, otherwise a note that the app is installed from a Mac for now.
-  `HUB_IOS_APP_STORE_ID` adds Safari's Smart App Banner. `HUB_IOS_TEAM_ID` serves
-  `/.well-known/apple-app-site-association` for Universal Links (needs the paid Apple Developer Program).
+  `HUB_IOS_APP_STORE_ID` adds Safari's Smart App Banner.
+
+A label's link, `https://<hub>/l/<code>`, works the same way: its page opens the app on Android, and has the button with
+`artisanhub://l/<code>?hub=<hub address>` on an iPhone. Without the app the phone stays on the label's page. Both need app
+0.17.1 or later.
+
+The store app has no hub's address in it, so Android App Links and iOS Universal Links, which skip the page, are only for an
+app you build with your hub's address in it. For that, the hub serves `/.well-known/assetlinks.json` (signing key
+`HUB_ANDROID_CERT_SHA256`) and, with `HUB_IOS_TEAM_ID`, `/.well-known/apple-app-site-association`.
 
 The app shows a confirmation screen; only after **Connect** does the hub make the key, already tied to that phone.
 The key itself never appears on a screen. The panel's **Copy link** gives the same link for a phone that cannot scan.
