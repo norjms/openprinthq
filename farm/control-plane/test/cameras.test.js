@@ -392,3 +392,54 @@ test('an added RTSP camera is asked for its sound as well as its picture, and bo
     assert.deepEqual(calls, ['DELETE src=p3_c4_src', 'DELETE src=p3_c4']);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('a camera go2rtc already holds is not registered again, which would open it a second time', async () => {
+  const cam = { kind: 'extra', stream_name: 'p4_c1', enabled: true, _source: 'rtsps://cam:one@192.0.2.14:322/stream0' };
+  const held = new Set();
+  let puts = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const q = new URL(String(url)).searchParams;
+    if (init.method === 'PUT') { puts.push(q.get('name')); held.add(q.get('name')); return new Response(''); }
+    if (init.method === 'DELETE') { held.delete(q.get('src')); return new Response(''); }
+    return Response.json(Object.fromEntries([...held].map((n) => [n, {}])));
+  };
+  const added = async (camera) => { puts = []; assert.equal(await c.registerCamera(camera), true); return puts; };
+  try {
+    assert.deepEqual(await added(cam), ['p4_c1_src', 'p4_c1']);
+    assert.deepEqual(await added(cam), []);
+    assert.deepEqual(await added({ ...cam, _source: cam._source.replace('one', 'two') }), ['p4_c1_src', 'p4_c1'], 'a new password');
+    held.clear();
+    assert.deepEqual(await added(cam), ['p4_c1_src', 'p4_c1'], 'a go2rtc that lost it');
+    await c.removeStream('p4_c1');
+    assert.deepEqual(await added(cam), ['p4_c1_src', 'p4_c1'], 'removed and added again');
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('pictures of an added RTSP camera share one connection that stays open; one that gives none is left alone a while', async () => {
+  const cam = { kind: 'extra', stream_name: 'p4_c2', printer_id: 4, _source: 'rtsps://192.0.2.14:322/stream0' };
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1]);
+  let opened = 0; let closed = 0; let pictures = 0; let answer = jpeg;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).includes('/api/stream.mp4?src=p4_c2')) {
+      opened++;
+      return new Response(new ReadableStream({ start(s) { init.signal.addEventListener('abort', () => { closed++; s.error(new Error('closed')); }); } }));
+    }
+    if (String(url).includes('/api/frame.jpeg')) { pictures++; return new Response(answer); }
+    return new Response('');
+  };
+  try {
+    for (let i = 0; i < 5; i++) assert.ok(await c.cameraFrame(cam, null));
+    assert.deepEqual([opened, closed, pictures], [1, 0, 5]);
+    answer = '';
+    for (let i = 0; i < 5; i++) assert.equal(await c.cameraFrame(cam, null), null);
+    assert.equal(pictures, 6, 'asked once, then left alone');
+    assert.equal(c.healthOf('p4_c2').state, 'OFFLINE');
+    await c.removeStream('p4_c2');
+    assert.equal(closed, 1, 'a removed camera is let go');
+    // Only an added RTSP camera: the others are pulled as before.
+    for (const other of [{ ...cam, _source: 'http://192.0.2.14/mjpeg' }, { ...cam, kind: 'engine' }]) await c.cameraFrame(other, null);
+    assert.equal(opened, 1);
+  } finally { globalThis.fetch = realFetch; }
+});

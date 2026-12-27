@@ -56,7 +56,7 @@ import { teamMode, ACCESS_SETTING, parseAccessMap, accessFor, inTeam, listedOwne
 import { RIGHTS, rightsFor, noPrinters, engineNeeds, farmNeeds, covers, whyNot, mayMakeKey } from './rights.js';
 import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, addCamera, getCamera, updateCamera, deleteCamera,
-  setOwnCamera, registerCamera, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
+  setOwnCamera, registerCamera, keepOpen, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
 import { cameraSource } from './camera-address.js';
 
@@ -2358,7 +2358,9 @@ async function cameraStreamFor(req, user, pid) {
   // A camera go2rtc cannot pull, or got nothing from when last checked (a Bambu printer with LAN liveview off), is
   // shown as pictures: answering at once spares the viewer a wait for video that will not come.
   if (!cam._source || !cam.live) return null;
-  return await registerCamera(cam) ? cam.stream_name : null;
+  if (!await registerCamera(cam)) return null;
+  keepOpen(cam);
+  return cam.stream_name;
 }
 
 app.get('/api/camera/mse/:printerId', {
@@ -2549,7 +2551,7 @@ async function ownCamera(req, reply, user) {
   catch (e) { reply.code(502).send({ error: 'engine unreachable: ' + e.message }); return null; }
   if (!mine || (mine.printer_id != null && !allows(await printerAccess(req.apiKey ? null : req, user), mine.printer_id))) { reply.code(404).send({ error: 'no such camera' }); return null; }
   if (!mine.enabled) { reply.code(409).send({ error: 'this camera is switched off' }); return null; }
-  // Registering is idempotent and cheap, and covers a go2rtc that restarted since the last sync.
+  // Registers it only when go2rtc doesn't hold it as it is now: a go2rtc that lost it, or an address just changed.
   await registerCamera(mine);
   return { ...mine, _base: ctx.base };
 }
@@ -2574,6 +2576,7 @@ app.get('/api/cameras/stream.m3u8', async (req, reply) => {
   const user = await callerFor(req, reply, 'read'); if (!user) return;
   const mine = await ownCamera(req, reply, user); if (!mine) return;
   if (!mine._source) return reply.code(409).send({ error: 'this camera is shown as still pictures, not video' });
+  keepOpen(mine);
   let r;
   try { r = await fetch(`${GO2RTC_URL}/api/stream.m3u8?src=${encodeURIComponent(mine.stream_name)}&mp4`, { signal: AbortSignal.timeout(20000) }); }
   catch (e) { return reply.code(502).send({ error: 'the camera did not start: ' + e.message }); }

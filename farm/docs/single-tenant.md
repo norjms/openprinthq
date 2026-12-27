@@ -127,6 +127,10 @@ reads it back from go2rtc's own RTSP server (port 8554 inside its container) wit
 such as the Wyze v4, sign in and then send nothing when they are asked for the picture alone. Where go2rtc's RTSP server is
 switched off, set `OPHQ_GO2RTC_SELF_RTSP` to an empty value, and such cameras are pulled directly.
 
+Everyone who looks at an added RTSP camera shares one connection to it. It stays open for a minute after the last look
+(`OPHQ_CAMERA_HOLD_MS`, 0 to close it at once), so a page of single pictures doesn't sign in to the camera again for each one.
+A camera that gives no picture is asked again after 2 seconds, then less often, up to every 30.
+
 For browsers to get live video straight from go2rtc, set go2rtc's WebRTC candidate in
 `infra/go2rtc/go2rtc.yaml` to this machine's address on your network, and keep port 8555 (TCP and UDP) reachable
 from the network the browsers are on.

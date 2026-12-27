@@ -482,17 +482,86 @@ export function streamsOf(c) {
   return [[`${c.stream_name}_src`, c._source], [c.stream_name, `${GO2RTC_SELF}/${c.stream_name}_src?video&audio`]];
 }
 
-/** Register a camera of the list with go2rtc: true when all of it went in. */
+// What was registered from here: stream name -> source.
+const registered = new Map();
+
+/**
+ * Register a camera of the list with go2rtc: true when all of it is in. A stream go2rtc already holds is left as
+ * it is. Registering it again replaces it: whoever is watching keeps the old one with its connection to the camera,
+ * and the next viewer opens another. With a picture asked for every two seconds, that was a new sign-in to the
+ * camera each time, beside the live view's own.
+ */
 export async function registerCamera(c) {
-  let ok = false;
-  for (const [name, src] of streamsOf(c)) { ok = await registerStream(name, src).catch(() => false); if (!ok) break; }
-  return ok;
+  // Two pages that open at once wait for the same registration.
+  const key = c.stream_name;
+  if (!registering.has(key)) registering.set(key, register(c).finally(() => registering.delete(key)));
+  return registering.get(key);
+}
+const registering = new Map();
+
+async function register(c) {
+  const streams = streamsOf(c);
+  if (!streams.length) return false;
+  if (streams.every(([name, src]) => registered.get(name) === src)) {
+    const there = new Set(await ownStreamsInGo2rtc());
+    if (streams.every(([name]) => there.has(name))) return true;
+  }
+  letGo(c.stream_name);
+  for (const [name, src] of streams) {
+    registered.delete(name);
+    if (!await registerStream(name, src).catch(() => false)) return false;
+    registered.set(name, src);
+  }
+  return true;
 }
 
 export async function removeStream(name) {
+  registered.delete(name);
+  letGo(name);
   try {
     await fetch(`${GO2RTC_URL}/api/streams?src=${encodeURIComponent(name)}`, { method: 'DELETE', signal: AbortSignal.timeout(5000) });
   } catch { /* already gone, or go2rtc down: nothing to remove */ }
+}
+
+// ---- one steady connection -----------------------------------------------------
+
+// go2rtc closes a camera when its last viewer leaves, and single pictures leave at once, so a page of pictures opened
+// and closed an added camera every two seconds. Now its connection stays open for a minute after it was last asked
+// for, and everyone shares it. A camera that gave no picture is left alone for a while, longer each time, so one that
+// is restarting is not met by a queue of sign-ins. A printer's own camera needs neither.
+const HOLD_MS = Number(process.env.OPHQ_CAMERA_HOLD_MS ?? 60 * 1000);
+const REST_MS = [2000, 5000, 10000, 20000, 30000];
+const holds = new Map(); // stream name -> { ac, timer }
+const rests = new Map(); // stream name -> { n, until }
+
+const steady = (c) => c.kind === 'extra' && /^rtsps?:/i.test(c._source || '');
+
+/** Keep an added RTSP camera's connection open for a while after this use of it. */
+export function keepOpen(c) {
+  if (!steady(c) || !(HOLD_MS > 0)) return;
+  const name = c.stream_name;
+  const held = holds.get(name);
+  if (held) { held.timer.refresh(); return; }
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), HOLD_MS);
+  timer.unref?.();
+  const mine = { ac, timer };
+  holds.set(name, mine);
+  (async () => {
+    const r = await fetch(`${GO2RTC_URL}/api/stream.mp4?src=${encodeURIComponent(name)}`, { signal: ac.signal });
+    const video = r.ok ? r.body?.getReader() : null;
+    while (video && !(await video.read()).done) { /* only the open connection matters */ }
+  })().catch(() => {}).finally(() => {
+    clearTimeout(timer);
+    if (holds.get(name) === mine) holds.delete(name);
+  });
+}
+
+/** Stop keeping a camera open, and forget that it gave no picture: it was removed, or its address changed. */
+function letGo(name) {
+  holds.get(name)?.ac.abort();
+  holds.delete(name);
+  rests.delete(name);
 }
 
 const isJpeg = (buf) => buf.length > 2 && buf[0] === 0xff && buf[1] === 0xd8;
@@ -544,13 +613,21 @@ export async function cameraFrame(cam, base, timeoutMs = FRAME_TIMEOUT_MS) {
       catch (e) { noteVideo(cam.stream_name, false); throw e; }
     });
   }
+  const rest = steady(cam) ? rests.get(cam.stream_name) : null;
+  if (rest && rest.until > Date.now()) return null;
+  keepOpen(cam);
   let error = 'no source for this camera';
   for (const t of tries) {
     try {
       const buf = await t();
       noteHealth(cam.stream_name, true);
+      rests.delete(cam.stream_name);
       return buf;
     } catch (e) { error = e.message; }
+  }
+  if (steady(cam)) {
+    const n = rest ? rest.n + 1 : 0;
+    rests.set(cam.stream_name, { n, until: Date.now() + REST_MS[Math.min(n, REST_MS.length - 1)] });
   }
   noteHealth(cam.stream_name, false, error);
   return null;
