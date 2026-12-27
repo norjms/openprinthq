@@ -126,8 +126,8 @@ def _install_ios() -> str:
         return (f'<a class="btn primary" href="{html.escape(s.ios_store_url)}">Get OpenPrintHQ for iPhone</a>'
                 '<p class="muted small" style="margin-top:10px">After it installs, come back to this page and tap '
                 '<b>Open in OpenPrintHQ</b>, or scan the code again.</p>')
-    return ('<p>The iPhone app is not in the App Store yet. For now it is installed from a Mac with Xcode, so ask '
-            'whoever runs this hub to put it on your iPhone.</p>'
+    return ('<p>The iPhone app is not in the App Store yet. For now it comes through Apple\'s TestFlight, so ask '
+            'whoever runs this hub to invite you.</p>'
             '<p class="muted small">Once it is installed, scan the code again or tap <b>Open in OpenPrintHQ</b>.</p>')
 
 
@@ -140,7 +140,9 @@ def _install_android(code: str | None) -> str:
         return '<p>The Android app is not available to download from this hub right now. Ask whoever runs it.</p>'
     after = ('<li>Come back here and tap <b>Open in OpenPrintHQ</b>.</li>' if code else
              '<li>Open OpenPrintHQ and tap <b>Scan QR code</b>.</li>')
-    return (f'<a class="btn primary" href="/get-app/openprinthq.apk" download>Download the app (version {html.escape(apk[1])})</a>'
+    # The version in the address: a cache in front of the hub (Cloudflare keeps .apk files for hours) can't answer with
+    # the version before.
+    return (f'<a class="btn primary" href="/get-app/openprinthq.apk?v={quote(apk[1])}" download>Download the app (version {html.escape(apk[1])})</a>'
             '<ol class="small"><li>Open the downloaded file.</li>'
             '<li>If Android asks, allow installing apps from your browser (<b>Settings</b>, then turn on '
             '<b>Allow from this source</b>), go back and tap <b>Install</b>.</li>'
@@ -281,7 +283,7 @@ def get_apk():
     if not apk:
         raise HTTPException(404, "no Android app on this hub")
     return FileResponse(apk[0], media_type="application/vnd.android.package-archive",
-                        filename=f"openprinthq-{apk[1]}.apk", headers={"Cache-Control": "no-cache"})
+                        filename=f"openprinthq-{apk[1]}.apk", headers={"Cache-Control": "no-store"})
 
 
 @pages.get("/.well-known/assetlinks.json")

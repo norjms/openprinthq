@@ -154,7 +154,10 @@ def test_get_app_page_and_apk(tmp_path, monkeypatch):
     r = c.get("/get-app?code=" + "a" * 32)
     assert r.status_code == 200 and "version 0.10.1" in r.text and "App Store yet" in r.text
     assert "intent://pair?" in r.text                                   # back to the app after installing
+    # no cache between the hub and a phone may hand out the version before: a new address for each, and never kept
+    assert '/get-app/openprinthq.apk?v=' in r.text
     a = c.get("/get-app/artisan-hub.apk")
+    assert a.headers["cache-control"] == "no-store"
     assert a.status_code == 200 and a.content == b"newest"
     assert a.headers["content-type"] == "application/vnd.android.package-archive"
     monkeypatch.setattr(settings(), "ios_store_url", "https://testflight.apple.com/join/abc")

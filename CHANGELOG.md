@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Phone app: the download page always hands out the newest Android app, also behind a cache like Cloudflare's, and says how the
+  iPhone app is installed now (TestFlight).
 - Phone app: the Android app can show the printers' progress on the lock screen and in a widget. The hub tells a phone that asked for
   it when a print starts, pauses, goes on or ends, sealed like every notification (docs/push.md, The live print status).
 - Printers: the tile of a printer whose only camera is an added one shows that camera. It asked the print engine, which doesn't know
