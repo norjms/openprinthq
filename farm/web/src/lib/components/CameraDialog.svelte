@@ -1,20 +1,29 @@
 <script>
-  // Add a camera to a printer, or change one: its label, and for a camera added by address, the address.
+  // Add a camera to a printer, or change one: its label, and for a camera added by address, the address and the
+  // user name and password it asks for. Both are typed as they are: the farm does any encoding (camera-address.js).
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '$lib/api';
   import ModalShell from '$lib/components/ModalShell.svelte';
-  import { cameraFormError } from '$lib/cameraChoice.js';
+  import { cameraFormError, cameraPatch } from '$lib/cameraChoice.js';
 
   // camera: null to add one; else the camera from the list.
   let { printerId, printerName = '', camera = null, onclose = () => {}, onsaved = () => {} } = $props();
 
   const adding = !camera;
   const byAddress = adding || camera.kind === 'extra';
+  const saved = !adding && camera.has_login === true;
   let name = $state(camera ? camera.camera_name : '');
-  // An added camera's address is not sent back with its password, so it is only changed when typed in again.
+  // An added camera's user name and password are never sent back, so each box starts empty and an empty one keeps
+  // what the camera has.
   let url = $state('');
+  let username = $state('');
+  let password = $state('');
+  let show = $state(false);
+  let forget = $state(false);
   let busy = $state(false);
   let err = $state(null);
+
+  const keep = saved ? 'Saved' : '';
 
   async function save(e) {
     e?.preventDefault();
@@ -22,10 +31,10 @@
     if (err) return;
     busy = true;
     try {
-      if (adding) await api.addCamera(printerId, name.trim(), url.trim());
-      else if (camera.kind === 'extra') {
-        await api.updateCamera(camera.id, url.trim() ? { name: name.trim(), url: url.trim() } : { name: name.trim() });
-      } else await api.setOwnCamera(printerId, camera.kind, { name: name.trim() });
+      const fields = cameraPatch({ name, url, username, password, forget });
+      if (adding) await api.addCamera(printerId, fields);
+      else if (camera.kind === 'extra') await api.updateCamera(camera.id, fields);
+      else await api.setOwnCamera(printerId, camera.kind, { name: name.trim() });
       onsaved();
     } catch (e2) {
       err = e2?.message || (adding ? 'Could not add the camera.' : 'Could not change the camera.');
@@ -35,16 +44,38 @@
 </script>
 
 <ModalShell title={adding ? 'Add a camera' : 'Edit camera'} subtitle={printerName} width="480px" {busy} {onclose}>
-  <form class="f" onsubmit={save} id="camera-form">
+  <form class="f" onsubmit={save} id="camera-form" autocomplete="off">
     <label>Label
       <input class="input" bind:value={name} maxlength="60" placeholder="Nozzle cam" autocomplete="off" data-testid="camera-label" />
     </label>
     {#if byAddress}
       <label>Stream address
-        <input class="input mono" bind:value={url} autocomplete="off" spellcheck="false" data-testid="camera-url"
+        <input class="input mono" bind:value={url} autocomplete="off" autocapitalize="off" spellcheck="false" data-testid="camera-url"
                placeholder={adding ? 'rtsp://camera.local:554/stream1' : (camera.source || 'rtsp://camera.local:554/stream1')} />
       </label>
-      {#if !adding}<p class="muted tiny">Leave the address empty to keep the one it has.</p>{/if}
+      {#if !adding}
+        <p class="muted tiny">Leave the address empty to keep the one it has.</p>
+      {/if}
+      <div class="two">
+        <label>User name
+          <input class="input" bind:value={username} autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256"
+                 disabled={forget} placeholder={keep} data-testid="camera-username" />
+        </label>
+        <label>Password
+          <span class="pw">
+            <input class="input" type={show ? 'text' : 'password'} value={password} oninput={(e) => (password = e.currentTarget.value)}
+                   autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="256"
+                   disabled={forget} placeholder={keep} data-testid="camera-password" />
+            <button class="btn btn-ghost btn-sm" type="button" onclick={() => (show = !show)} disabled={forget}
+                    aria-label={show ? 'Hide the password' : 'Show the password'} data-testid="camera-show">{show ? 'Hide' : 'Show'}</button>
+          </span>
+        </label>
+      </div>
+      {#if saved}
+        <label class="check"><input type="checkbox" bind:checked={forget} data-testid="camera-forget" />Remove the saved user name and password</label>
+      {/if}
+      <p class="muted tiny">{#if adding}Leave both empty if the camera asks for none.{:else if saved && !forget}Leave them empty to keep the saved ones, also when the address changes.{/if}
+        Type them exactly as they are on the camera, special characters included.</p>
       <p class="muted tiny">A camera served on the printer's own machine: use <code>printer</code> as its host, as in
         <code>rtsp://printer:8554/stream</code>, and it follows the printer's address, also through OpenPrintHQ Link.</p>
     {:else}
@@ -62,9 +93,14 @@
 
 <style>
   .f { display: flex; flex-direction: column; gap: 12px; }
-  .f label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ah-text-2); }
+  .f label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ah-text-2); min-width: 0; }
   .f input { font: inherit; font-size: 14px; }
   .f input.mono { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: 13px; }
+  .f label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .two .input { width: 100%; min-width: 0; }
+  .pw { display: flex; align-items: center; gap: 4px; }
+  .pw .input { flex: 1; }
   .tiny { font-size: 0.82rem; line-height: 1.5; margin: 0; }
   .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0; }
 </style>

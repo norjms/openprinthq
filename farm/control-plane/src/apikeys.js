@@ -18,6 +18,8 @@
 // Keys live in printhost_tokens with kind 'api' and a scope. The secret is shown once, at creation.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { withoutLogin } from './camera-address.js';
+
 export const API_KEY_PREFIX = 'ophqk_';
 export const SCOPES = ['read', 'submit', 'control', 'feed'];
 const RANK = { read: 1, submit: 2, control: 3 };
@@ -74,13 +76,18 @@ const LOGIN_IN_URL = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#\s]*@/i;
 // The same inside a longer text, such as an error that names the camera address it could not open.
 const LOGIN_IN_TEXT = /:\/\/[^/?#\s"'<>\\]*@/g;
 const LOGIN_IN_QUERY = /([?&](?:user(?:name)?|usr|login|pass(?:word|wd)?|pwd|psw|token|auth|key|api_?key|secret)=)[^&#\s]*/gi;
+const CAMERA_URL = /(^|_)camera_(\w+_)?url$/i;
 /** An answer for someone who may not see stored credentials (credentials.js): they are blank, and addresses lose
  *  their sign-in. */
 export function withoutSecrets(v, key = '') {
   if (Array.isArray(v)) return v.map((x) => withoutSecrets(x));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withoutSecrets(x, k)]));
   if (typeof v !== 'string' || !v) return v;
-  return SECRET.test(key) ? '' : v.replace(LOGIN_IN_URL, '$1').replace(LOGIN_IN_TEXT, '://').replace(LOGIN_IN_QUERY, '$1');
+  if (SECRET.test(key)) return '';
+  // A camera's address may hold a plain password, with characters an address has no place for: it is read as one, and
+  // blank when it can't be told where the password ends.
+  if (CAMERA_URL.test(key) && v.includes('@') && /^[a-z]+:\/\//i.test(v)) v = withoutLogin(v) || '';
+  return v.replace(LOGIN_IN_URL, '$1').replace(LOGIN_IN_TEXT, '://').replace(LOGIN_IN_QUERY, '$1');
 }
 
 function pathOnly(p) {

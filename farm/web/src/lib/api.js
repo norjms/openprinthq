@@ -377,8 +377,9 @@ export const api = {
   // control-plane, so a tile can show a camera that is not the printer's own.
   cameras: () => req('/cameras'),
   cameraFrameUrl: (stream, t = Date.now()) => `${base}/cameras/frame.jpeg?src=${encodeURIComponent(stream)}&t=${t}`,
-  addCamera: (printerId, name, url) =>
-    req('/cameras', { method: 'POST', body: JSON.stringify({ printer_id: Number(printerId), name, url }) }),
+  // fields: { name, url, username, password } (cameraPatch in cameraChoice.js).
+  addCamera: (printerId, fields) =>
+    req('/cameras', { method: 'POST', body: JSON.stringify({ printer_id: Number(printerId), ...fields }) }),
   updateCamera: (id, patch) => req('/cameras/' + id, { method: 'PATCH', body: JSON.stringify(patch) }),
   deleteCamera: (id) => req('/cameras/' + id, { method: 'DELETE' }),
   setOwnCamera: (printerId, kind, patch) =>

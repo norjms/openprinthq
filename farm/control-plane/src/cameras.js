@@ -19,9 +19,10 @@
 //
 // A source URL can carry a password (a Bambu access code, a webcam login). It is
 // only ever sent to go2rtc on the internal network; listings show it with the
-// credentials removed.
+// credentials removed. camera-address.js reads, encodes and hides them.
 
 import { withoutSecrets } from './apikeys.js';
+import { hasLogin, properAddress, withoutLogin } from './camera-address.js';
 import { pool } from './db.js';
 import { singleTenant } from './tenancy.js';
 
@@ -241,20 +242,13 @@ export function sameSource(a, b) {
 export function engineCameraSource(p) {
   if (!p?.external_camera_enabled) return null;
   const url = String(p.external_camera_url || '').trim();
-  return /^(rtsps?|https?|rtmp):\/\//i.test(url) ? url : null;
+  if (!/^(rtsps?|https?|rtmp):\/\//i.test(url)) return null;
+  return properAddress(url) || url;   // the engine may hold one with a plain password in it
 }
 
 /** True when the engine holds a camera go2rtc cannot pull (a USB camera on the engine's machine): engine pictures. */
 export function engineOnlyCamera(p) {
   return Boolean(p?.external_camera_enabled && String(p.external_camera_url || '').trim() && !engineCameraSource(p));
-}
-
-/** Accept only URLs go2rtc can pull from, never a go2rtc-internal source (exec:, ffmpeg:, ...). */
-export function validSource(url) {
-  const u = String(url || '').trim();
-  if (u.length > 1000 || !/^(rtsps?|https?|rtmp):\/\/[^\s]+$/i.test(u)) return null;
-  try { new URL(u); } catch { return null; }
-  return u;
 }
 
 /**
@@ -281,11 +275,10 @@ export function isLiveStream(contentType) {
 
 /** A source as it may be shown: the scheme, host and path, never a user name or password. */
 export function redact(url) {
-  try {
-    const u = new URL(url);
-    u.username = ''; u.password = '';
-    return withoutSecrets(u.toString());
-  } catch { return null; }
+  const shown = withoutLogin(url);
+  if (!shown) return null;
+  const s = withoutSecrets(shown);
+  return s.includes('@') ? s.replace(/^([^/]*\/\/[^/?#]*).*$/, '$1') : s;   // no more than the host when in doubt
 }
 
 // ---- store -----------------------------------------------------------------
@@ -319,6 +312,11 @@ export async function addCamera(scope, printerId, name, source) {
     `INSERT INTO cameras (scope, printer_id, kind, name, source) VALUES ($1, $2, 'extra', $3, $4) RETURNING *`,
     [scope, printerId, name, source]);
   return r[0];
+}
+
+export async function getCamera(scope, id) {
+  const { rows: r } = await pool.query(`SELECT * FROM cameras WHERE scope = $1 AND id = $2 AND kind = 'extra'`, [scope, id]);
+  return r[0] || null;
 }
 
 export async function updateCamera(scope, id, { name, source, enabled }) {
@@ -417,6 +415,8 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
       };
       // engine: the engine's own camera stream is this very camera, so it can play it where video does not.
       row.engine = kind === 'engine' || (kind === 'builtin' && (vendor === 'bambu' || sameSource(engineCameraSource(p), source)));
+      // An added camera says whether it has a user name or password saved, never which.
+      if (kind === 'extra') row.has_login = hasLogin(source);
       if (withSource) row._source = source || null;
       return row;
     };
@@ -437,7 +437,7 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
       out.push(entry('engine', engineCameraStreamName(userId, pid), s?.name || defaultName('engine'), e, s ? s.enabled : true));
     }
     for (const r of mine.filter((x) => x.kind === 'extra')) {
-      out.push(entry('extra', extraStreamName(userId, pid, r.id), r.name, onPrinter(r.source, p), r.enabled, r.id));
+      out.push(entry('extra', extraStreamName(userId, pid, r.id), r.name, onPrinter(properAddress(r.source) || r.source, p), r.enabled, r.id));
     }
   }
   return orderCameras(out);

@@ -45,6 +45,7 @@ const OWNER = 'owner@shop.test', ALL = 'all@shop.test', ONE = 'one@shop.test';
 describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is not set' }, () => {
   let engine, go2rtc, child, base, readKey, controlKey, memberKey;
   const writes = [];
+  const sources = new Map();   // what go2rtc was last told to pull, by stream name
   let log = '';
 
   const printer = (id) => ({ id, name: `P${id}`, model: 'N7', connection_type: 'bambu', is_active: true, ip_address: `192.0.2.${id}`,
@@ -78,7 +79,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     });
     go2rtc.addContentTypeParser('*', { parseAs: 'string' }, (req, body, done) => done(null, body));
     go2rtc.post('/api/webrtc', async (req, reply) => reply.code(500).type('text/plain').send(`dial rtsps://bblp:${CODE}@192.0.2.1:322/x: refused`));
-    go2rtc.put('/api/streams', async () => ({}));
+    go2rtc.put('/api/streams', async (req) => { sources.set(req.query.name, req.query.src); return {}; });
     go2rtc.setNotFoundHandler(async (req, reply) => reply.code(500).send(`open rtsps://bblp:${CODE}@192.0.2.1`));
     const go2rtcUrl = await go2rtc.listen({ host: '127.0.0.1', port: 0 });
 
@@ -194,5 +195,40 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.equal(res.status, 200);
     assert.ok(!(await res.text()).includes(CODE));
     assert.deepEqual(writes, [{ currency: 'EUR', ha_token: CODE, obico_ml_url: `http://me:${CODE}@192.0.2.8:3333` }]);
+  });
+
+  // Last: a change to the cameras has them all checked, and the stand-in has no pictures.
+  test('a camera takes its user name and password as they are typed, and nobody gets them back', async () => {
+    const hard = `${CODE} a@b/c#d?e:f%40!`;
+    const enc = encodeURIComponent(hard);
+    const send = (path, method, body) => ask(OWNER, path, { method, body: JSON.stringify(body) });
+    const listed = async (id) => (await (await ask(OWNER, '/api/cameras')).json()).streams.find((c) => c.id === id);
+    const pulls = async (id, want) => {
+      const { stream_name } = await listed(id);
+      for (let i = 0; i < 80 && sources.get(stream_name) !== want; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.equal(sources.get(stream_name), want);
+    };
+    const made = await send('/api/cameras', 'POST', { printer_id: 1, name: 'Chamber', url: 'rtsps://192.0.2.13:322/stream0', username: 'cam@home', password: hard });
+    assert.equal(made.status, 201);
+    const { id } = await made.json();
+    const shown = await listed(id);
+    assert.deepEqual([shown.source, shown.has_login], ['rtsps://192.0.2.13:322/stream0', true]);
+    await pulls(id, `rtsps://cam%40home:${enc}@192.0.2.13:322/stream0`);
+
+    const change = async (body, want) => { assert.equal((await send(`/api/cameras/${id}`, 'PATCH', body)).status, 200); await pulls(id, want); };
+    await change({ name: 'Nozzle' }, `rtsps://cam%40home:${enc}@192.0.2.13:322/stream0`);
+    await change({ url: 'rtsps://192.0.2.14:322/stream1' }, `rtsps://cam%40home:${enc}@192.0.2.14:322/stream1`);
+    await change({ url: `rtsp://cam:${hard}@192.0.2.15:554/s` }, `rtsp://cam:${enc}@192.0.2.15:554/s`);
+    await change({ password: 'p%40' }, 'rtsp://cam:p%2540@192.0.2.15:554/s');
+    await change({ url: 'rtsp://cam:p%40ss@192.0.2.15:554/s' }, 'rtsp://cam:p%40ss@192.0.2.15:554/s');
+    await change({ username: '', password: '' }, 'rtsp://192.0.2.15:554/s');
+    assert.equal((await listed(id)).has_login, false);
+
+    const unclear = await send('/api/cameras', 'POST', { printer_id: 1, name: 'X', url: `rtsp://cam:a@${CODE}/b@mycam/s` });
+    assert.equal(unclear.status, 400);
+    assert.match((await unclear.json()).error, /their own boxes/);
+    assert.equal((await send('/api/cameras/99999', 'PATCH', { password: 'x' })).status, 404);
+    assert.equal((await ask(OWNER, `/api/cameras/${id}`, { method: 'DELETE' })).status, 200);
+    assert.ok(!log.includes(CODE), 'nothing of it in the log');
   });
 });

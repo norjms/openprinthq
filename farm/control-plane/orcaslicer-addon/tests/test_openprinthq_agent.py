@@ -929,8 +929,9 @@ class JobTests(ServerCase):
 
     def test_same_file_twice_uploads_once(self):
         a = self.connected()
-        self.assertEqual(self.send(a), wt.SUCCESS)
-        self.assertEqual(self.send(a), wt.SUCCESS)
+        data = make_3mf()   # made once: a ZIP holds the time it was made
+        self.assertEqual(self.send(a, data), wt.SUCCESS)
+        self.assertEqual(self.send(a, data), wt.SUCCESS)
         self.assertEqual(len(Eng.posted("POST", r"/library/files")), 1)
         self.assertEqual([b["library_file_id"] for b in self.queued()], [41, 41])
         self.assertIn("already uploaded from this OrcaSlicer session", self.notes())
