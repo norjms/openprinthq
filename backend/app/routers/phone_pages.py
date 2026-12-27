@@ -7,11 +7,13 @@
                    or App Store link once there is one).
 - /get-app/openprinthq.apk   The newest APK from android_apk_dir (also at /get-app/artisan-hub.apk, its address before
                              the rename, for links already sent).
-- /.well-known/assetlinks.json                Android App Links: a verified app opens /pair links without the browser.
-- /.well-known/apple-app-site-association      iOS Universal Links, only when ios_team_id is set (paid program).
+- /.well-known/assetlinks.json                Android App Links, for an app built with this hub's address in it (the
+                                               phone app had one hub's until 0.17.0; now it has none, and these pages open it).
+- /.well-known/apple-app-site-association      iOS Universal Links, the same for iPhone, only when ios_team_id is set.
 - /l/<code>        What a spool or location label opens (2026-10-23): S<spool>, L<location>, P<product>, O<order>.
                    Signed out it shows only what kind of thing it is and its code; signed in to the hub it shows the
-                   name too. Open in app and Get the app buttons; the app resolves the code with /api/mobile/v1/scan.
+                   name too. Android opens the app by itself and stays here without it; Open in app and Get the app
+                   buttons. The app resolves the code with /api/mobile/v1/scan.
 """
 import html
 import json
@@ -206,8 +208,9 @@ def _label_app_link(code: str) -> str:
     return f"artisanhub://l/{quote(code, safe='')}?hub={quote(_hub(), safe='')}"
 
 
-def _label_intent(code: str) -> str:
-    fallback = quote(f"{_hub()}/get-app", safe="")
+def _label_intent(code: str, without_app: str = "/get-app") -> str:
+    """Android: the label in the app, or the page `without_app` where the app is missing or can't open labels yet."""
+    fallback = quote(f"{_hub()}{without_app}", safe="")
     return (f"intent://l/{quote(code, safe='')}?hub={quote(_hub(), safe='')}"
             f"#Intent;scheme=artisanhub;{_package()}S.browser_fallback_url={fallback};end")
 
@@ -255,7 +258,13 @@ def label_page(code: str, request: Request, db: Session = Depends(get_db)):
 <a class="btn" href="/get-app">Get the app</a>
 <p class="muted small" style="margin-top:18px">{'Signed in to ' + html.escape(_hub().split('://', 1)[-1]) if who else 'Sign in to the hub or use the app to see the details.'}</p>
 </div>"""
-    return _page(f"{pub['code']} - OpenPrintHQ", body)
+    # Android: try the app at once, like /pair. Without it the phone comes back here (?app=no) and nothing is tried again;
+    # neither is it on the way back through the browser's history. iPhone opens another app only from a tap.
+    auto = _label_intent(pub["code"], f"/l/{quote(pub['code'], safe='')}?app=no")
+    script = "" if request.query_params.get("app") == "no" else f"""
+if(plat==="android"&&history.state!=="tried"){{history.replaceState("tried","");setTimeout(function(){{location.href={json.dumps(auto)};}},300);}}
+"""
+    return _page(f"{pub['code']} - OpenPrintHQ", body, script=script)
 
 
 @pages.get("/get-app")
