@@ -33,7 +33,8 @@
         // A printer with no camera has no frame to keep.
         if (ids.length) {
           const cams = await cameraPresence.load();
-          await warm(ids.filter((id) => cams.has(id) !== false), { maxAgeMs: REFRESH_MS });
+          const shown = ids.map((id) => ({ id, cam: cams.current(id) })).filter((x) => x.cam);
+          await warm(shown.map(({ id, cam }) => ({ key: cam.stream_name, printerId: id, url: api.cameraStillUrl(id, cam) })), { maxAgeMs: REFRESH_MS });
         }
       } catch { /* no instance yet, offline or not signed in: nothing to warm */ }
       if (!stopped) timer = setTimeout(pass, REFRESH_MS);

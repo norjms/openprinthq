@@ -331,8 +331,12 @@
                 <div class="cam">
                   {#if cameraPresence.has(p.id) === false}
                     <span class="nocam muted">No camera</span>
-                  {:else if cameraPresence.show(p.id)}
-                    <CameraImg printerId={p.id} tick={camTick} alt={`${p.name || 'Printer'} camera`} mode="fill" />
+                  {:else}
+                    {@const camera = cameraPresence.current(p.id)}
+                    {@const show = cameraPresence.show(p.id)}
+                    {#key `${show} ${camera?.stream_name}`}
+                      <CameraImg printerId={p.id} {camera} hold={!show} tick={camTick} alt={`${p.name || 'Printer'} camera`} mode="fill" />
+                    {/key}
                   {/if}
                   {#if /run|print/.test(st) && p.live.progress != null}
                     <span class="cam-prog">{Math.round(p.live.progress)}%</span>

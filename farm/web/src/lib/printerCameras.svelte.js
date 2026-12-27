@@ -4,9 +4,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { api } from '$lib/api';
 import { camerasOf, currentCamera, hasCamera } from '$lib/cameraChoice.js';
-import { dropFrame } from '$lib/camcache.js';
+import { keepFrames } from '$lib/camcache.js';
 
 const KEY = (id) => `ophq_cam_choice_${id}`;
+function choiceOf(id) { try { return localStorage.getItem(KEY(id)); } catch { return null; /* private mode */ } }
 
 class PrinterCameraList {
   list = $state(null);    // null = not loaded yet
@@ -19,7 +20,7 @@ class PrinterCameraList {
 
   constructor(printerId) {
     this.printerId = String(printerId);
-    try { this.chosen = localStorage.getItem(KEY(this.printerId)); } catch { /* private mode */ }
+    this.chosen = choiceOf(this.printerId);
   }
 
   get enabled() { return (this.list || []).filter((c) => c.enabled); }
@@ -37,7 +38,7 @@ class PrinterCameraList {
         this.list = camerasOf(r?.streams, this.printerId);
         this.has = hasCamera(r?.streams, this.printerId);
         this.error = null;
-        if (this.has === false) dropFrame(this.printerId);
+        keepFrames(r?.streams);
       } catch (e) {
         if (this.list === null) this.list = [];
         this.error = e?.message || 'Could not load the cameras.';
@@ -68,11 +69,13 @@ class CameraPresence {
   asked = $state(false);
 
   async load() {
-    try { this.streams = (await api.cameras())?.streams ?? null; } catch { /* keep what is known */ }
+    try { this.streams = (await api.cameras())?.streams ?? null; keepFrames(this.streams); } catch { /* keep what is known */ }
     this.asked = true;
     return this;
   }
 
+  /** The camera this printer's live view shows, the one picked on its page included; null when not known. */
+  current(printerId) { return currentCamera(camerasOf(this.streams, printerId), choiceOf(printerId)); }
   /** true, false, or null when not known. */
   has(printerId) { return hasCamera(this.streams, printerId); }
   /** Whether to show this printer's picture: it has a camera, or the list was asked for and nobody could say. */

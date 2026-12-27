@@ -1,4 +1,4 @@
-// Last-known camera frame per printer, kept in localStorage.
+// The last frame of each camera, kept in localStorage under the camera's stream name.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The point of this cache is the first second of a page load. A camera frame
@@ -19,9 +19,8 @@
 // them and only one printer in three ever cached anything. The feature had been
 // a no-op since it was written. Downscaling first brings the same frames to
 // 21-47KB, which is both under any sane cap and plenty for a placeholder.
-import { base as basePath } from '$app/paths';
-
 const PREFIX = 'ophq_cam_';
+const CHOICE = `${PREFIX}choice_`;     // which camera was picked (printerCameras.svelte.js): not a frame
 const KEY = (id) => `${PREFIX}${id}`;
 
 // Wide enough for a detail view at 2x, small enough that a dozen of them fit in
@@ -40,7 +39,7 @@ function entries() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIX)) out.push(k);
+      if (k && k.startsWith(PREFIX) && !k.startsWith(CHOICE)) out.push(k);
     }
   } catch { /* private mode, disabled storage */ }
   return out;
@@ -52,24 +51,43 @@ function parse(raw) {
   if (raw.startsWith('data:')) return { d: raw, t: 0 };
   try {
     const o = JSON.parse(raw);
-    return o && typeof o.d === 'string' ? { d: o.d, t: Number(o.t) || 0 } : null;
+    return o && typeof o.d === 'string' ? { d: o.d, t: Number(o.t) || 0, p: o.p ?? null } : null;
   } catch { return null; }
 }
 
-/** The cached frame for a printer, or null. `{ d: dataUrl, t: epochMs }`. */
+/** The cached frame of a camera, or null. `{ d: dataUrl, t: epochMs, p: printerId }`. */
 export function readFrame(id) {
   try { return parse(localStorage.getItem(KEY(id))); } catch { return null; }
 }
 
-/** How long ago this printer's frame was cached, in ms. Infinity if never. */
+/** The newest cached frame of any camera of this printer, for when nobody has said yet which cameras it has. */
+export function lastFrameOf(printerId) {
+  let best = null;
+  try {
+    for (const k of entries()) {
+      const e = parse(localStorage.getItem(k));
+      if (e && e.p != null && String(e.p) === String(printerId) && (!best || e.t > best.t)) best = e;
+    }
+  } catch { /* private mode, disabled storage */ }
+  return best;
+}
+
+/** How long ago this camera's frame was cached, in ms. Infinity if never. */
 export function frameAge(id) {
   const e = readFrame(id);
   return e && e.t ? Date.now() - e.t : Infinity;
 }
 
-/** Drop a printer's cached frame: it has no camera any more. */
-export function dropFrame(id) {
-  try { localStorage.removeItem(KEY(id)); } catch { /* private mode, disabled storage */ }
+/**
+ * Forget the frames of every camera that is not switched on in `streams`, the farm's whole camera list as this person
+ * may see it: one that was removed, or a printer they no longer have access to.
+ */
+export function keepFrames(streams) {
+  if (!Array.isArray(streams)) return;
+  const keep = new Set(streams.filter((c) => c.enabled).map((c) => KEY(c.stream_name)));
+  for (const k of entries()) {
+    if (!keep.has(k)) { try { localStorage.removeItem(k); } catch { /* */ } }
+  }
 }
 
 function evictOldest() {
@@ -82,24 +100,26 @@ function evictOldest() {
 }
 
 /**
- * Encode an already-loaded, same-origin <img> down to a small JPEG and store it.
+ * Encode an already-loaded, same-origin <img>, or a <video> that shows a picture, down to a small JPEG and store it.
  * Silently does nothing if the canvas is tainted, storage is unavailable, or the
  * frame will not shrink far enough, a missing placeholder is a cosmetic loss.
  */
-export function writeFrame(id, img) {
-  if (!img || !img.naturalWidth) return false;
+export function writeFrame(id, img, printerId = null) {
+  const w = img?.naturalWidth || img?.videoWidth;
+  const h = img?.naturalHeight || img?.videoHeight;
+  if (!id || !w || !h) return false;
   let data;
   try {
-    const scale = Math.min(1, MAX_W / img.naturalWidth);
+    const scale = Math.min(1, MAX_W / w);
     const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
-    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     data = c.toDataURL('image/jpeg', QUALITY);
   } catch { return false; }
   if (!data || data.length > MAX_BYTES) return false;
 
-  const payload = JSON.stringify({ d: data, t: Date.now() });
+  const payload = JSON.stringify({ d: data, t: Date.now(), p: printerId });
   for (let attempt = 0; attempt < MAX_ENTRIES; attempt++) {
     try {
       localStorage.setItem(KEY(id), payload);
@@ -117,18 +137,18 @@ export function writeFrame(id, img) {
 }
 
 /** Load one frame over the network and cache it. Resolves either way. */
-export function fetchAndCache(printerId) {
+export function fetchAndCache({ key, printerId, url }) {
   return new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { writeFrame(printerId, img); resolve(true); };
+    img.onload = () => { writeFrame(key, img, printerId); resolve(true); };
     img.onerror = () => resolve(false);
-    img.src = `${basePath}/api/engine/api/v1/printers/${printerId}/camera/snapshot?t=${Date.now()}`;
+    img.src = url;
   });
 }
 
 /**
- * Warm the cache for a set of printers, skipping any whose frame is already
+ * Warm the cache for a set of cameras (`{ key, printerId, url }`), skipping any whose frame is already
  * fresher than `maxAgeMs`.
  *
  * Deliberately serial with a small gap. This runs in the background on every app
@@ -136,11 +156,11 @@ export function fetchAndCache(printerId) {
  * control; a burst of parallel snapshot requests to compete with that is a poor
  * trade for filling a cache nobody is waiting on.
  */
-export async function warm(printerIds, { maxAgeMs = 5 * 60_000, limit = MAX_ENTRIES } = {}) {
+export async function warm(cameras, { maxAgeMs = 5 * 60_000, limit = MAX_ENTRIES } = {}) {
   let done = 0;
-  for (const id of printerIds.slice(0, limit)) {
-    if (frameAge(id) < maxAgeMs) continue;
-    await fetchAndCache(id);
+  for (const cam of cameras.slice(0, limit)) {
+    if (frameAge(cam.key) < maxAgeMs) continue;
+    await fetchAndCache(cam);
     done++;
     await new Promise((r) => setTimeout(r, 250));
   }
