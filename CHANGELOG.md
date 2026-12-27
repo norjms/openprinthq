@@ -6,6 +6,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 - Cameras: an added camera plays as live video where the browser can't reach the farm's video port directly. The direct try used to
   hold on to the video, so the page stayed on a still picture. A camera that drops out comes back on an open page by itself.
+- Cameras: the live video of an added camera like the Wyze v4 plays in Safari and in the desktop app on a Mac, where it used to stop
+  at the first pictures.
 - Cameras: an added RTSP camera gets one connection from the hub, shared by every page that shows it and kept open between
   pictures. It used to get a new sign-in for each picture, beside the live view's own, which a small camera may not take.
 - Cameras: an added RTSP camera that sends nothing unless its sound is asked for too, like the Wyze v4, shows its picture.
