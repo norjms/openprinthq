@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: Edit camera no longer says a password is saved when the camera only has a user name.
 - Cameras: the live view is go2rtc's own web player now, in place of one of our own. It tries a direct connection and the farm's
   HTTPS address at once, so video starts sooner where only the second one works, and it rests while its tab is out of view.
 - Cameras: go2rtc keeps an added RTSP camera's connection open all the time, one for everyone, and opens it again when the camera

@@ -22,7 +22,7 @@
 // credentials removed. camera-address.js reads, encodes and hides them.
 
 import { withoutSecrets } from './apikeys.js';
-import { hasLogin, properAddress, withoutLogin } from './camera-address.js';
+import { hasLogin, hasPassword, properAddress, withoutLogin } from './camera-address.js';
 import { pool } from './db.js';
 import { singleTenant } from './tenancy.js';
 
@@ -417,7 +417,7 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
       // engine: the engine's own camera stream is this very camera, so it can play it where video does not.
       row.engine = kind === 'engine' || (kind === 'builtin' && (vendor === 'bambu' || sameSource(engineCameraSource(p), source)));
       // An added camera says whether it has a user name or password saved, never which.
-      if (kind === 'extra') row.has_login = hasLogin(source);
+      if (kind === 'extra') { row.has_login = hasLogin(source); row.has_password = hasPassword(source); }
       if (withSource) row._source = source || null;
       return row;
     };

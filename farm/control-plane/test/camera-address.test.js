@@ -85,4 +85,5 @@ test('an address is shown without its sign-in, a plain password included', () =>
   assert.equal(a.withoutLogin('rtsp://cam:12/cret@mycam/s'), null, 'not shown at all when unclear');
   assert.equal(a.hasLogin('rtsp://u@h/s'), true);
   assert.equal(a.hasLogin('rtsp://h/s'), false);
+  assert.deepEqual(['rtsp://u@h/s', 'rtsp://u:p@h/s', 'rtsp://h/s'].map(a.hasPassword), [false, true, false]);
 });

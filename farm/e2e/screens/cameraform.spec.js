@@ -18,13 +18,13 @@ const shot = async (page, name) => {
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 /** What the page sends to add or change a camera; answers `reply` to each. */
-async function sent(page, reply = { status: 200, json: { id: 7 } }) {
+async function sent(page, reply = { status: 200, json: { id: 7 } }, password = true) {
   const seen = [];
   await page.route(/\/api\/cameras(\/\d+)?$/, async (r) => {
     if (r.request().method() === 'GET') {
       const res = await r.fetch();
       const body = await res.json();
-      body.streams.find((c) => c.kind === 'extra').has_login = true;
+      Object.assign(body.streams.find((c) => c.kind === 'extra'), { has_login: true, has_password: password });
       return r.fulfill({ response: res, json: body });
     }
     seen.push([r.request().method(), r.request().postDataJSON()]);
@@ -79,6 +79,14 @@ test('editing says the sign-in is saved, keeps it, and can remove it', async ({ 
   await page.getByTestId('camera-save').click();
   await expect(page.locator('.modal')).toHaveCount(0);
   expect(seen).toEqual([['PATCH', { name: 'Chamber', url: 'rtsp://192.0.2.32:554/stream1' }], ['PATCH', { name: 'Chamber', username: '', password: '' }]]);
+});
+
+test('a camera with only a user name does not claim a password', async ({ page }) => {
+  await sent(page, undefined, false);
+  await page.goto(at('/app/printers/1'));
+  await page.getByRole('button', { name: 'Edit Chamber' }).click();
+  await expect(page.getByTestId('camera-username')).toHaveAttribute('placeholder', 'Saved');
+  await expect(page.getByTestId('camera-password')).toHaveAttribute('placeholder', 'None saved');
 });
 
 test.describe('phone', () => {
