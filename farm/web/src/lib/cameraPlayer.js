@@ -33,6 +33,7 @@ export function cameraPlayer(url, { iceServers, className }) {
   if (!customElements.get(TAG)) customElements.define(TAG, CameraPlayer);
   const p = document.createElement(TAG);
   p.mode = 'webrtc,mse,mjpeg';
+  p.media = 'video';           // the view is silent, so the picture need not wait for the sound's clock
   if (iceServers?.length) p.pcConfig = { ...p.pcConfig, iceServers };
   p.src = url;
   p.className = className;

@@ -31,7 +31,8 @@ test('live video moves, a quiet camera goes back to its last picture, and video 
   await page.routeWebSocket(/\/api\/camera\/mse\//, (ws) => {
     sockets += 1;
     ws.onMessage(async (m) => {
-      const { type } = JSON.parse(m);
+      const { type, value } = JSON.parse(m);
+      if (type === 'mse') expect(value).not.toMatch(/mp4a|opus/);      // no sound
       if (!asked.includes(type)) asked.push(type);
       if (type !== 'mse') return;
       ws.send(JSON.stringify({ type: 'mse', value: 'video/webm; codecs="vp8"' }));
