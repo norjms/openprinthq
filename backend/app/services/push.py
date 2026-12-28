@@ -143,8 +143,8 @@ def set_choice(db: Session, user: User, value: str | None):
     else:
         prefs["push"] = value
     user.prefs = prefs
-    if value != "on":
-        for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars():
+    if value != "on":                        # an Apple TV only has a number, and is turned off on the TV
+        for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id, PushDevice.tv.is_not(True))).scalars():
             db.delete(d)
 
 

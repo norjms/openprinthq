@@ -229,6 +229,9 @@ def test_an_apple_tv_gets_the_number_of_open_alerts_and_nothing_else(relay):
     c = _client()
     r = c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "apns", "token": "0e" * 32, "tv": True})
     assert r.status_code == 200 and r.json()["devices"][0]["tv"] is True, r.text
+    assert r.json()["choice"] is None                                         # a TV doesn't choose for the person's phones
+    r = c.put("/api/mobile/v1/push/choice", headers=H(raw), json={"choice": "off"})
+    assert [d["tv"] for d in r.json()["devices"]] == [True]                   # and alerts by email leave the TV its number
     assert c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "fcm", "token": "x" * 40, "tv": True}).status_code == 422
     assert c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "apns", "token": "0f" * 32}).status_code == 422
     with session_scope() as db:

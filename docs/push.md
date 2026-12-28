@@ -67,7 +67,8 @@ Apple ends one after eight hours, so the hub begins a new one after seven and a 
 
 An Apple TV shows no notifications, only a number on the app's icon. It registers as `"tv": true`, without a public key, and gets
 the number of open alerts that person has chosen to hear about and may see (`services/push_badge.py`, checked every 30 seconds),
-0 when there are none. The relay and Apple can read that number; nothing goes with it. It needs a relay that lists `badge`.
+0 when there are none. That is apart from the person's choice below: who gets their alerts by email can still have the number.
+The relay and Apple can read that number; nothing goes with it. It needs a relay that lists `badge`.
 
 ## Choices
 
