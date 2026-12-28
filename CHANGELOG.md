@@ -18,6 +18,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm settings: choose when the photo at the end of a print is taken: with the print in view, at the last layer, or some seconds
   after the end.
 - Settings: take pages you don't use out of your sidebar.
+- Help: the question mark at the top opens the guides, with search, in the hub itself. They are the ones for the version you run and
+  open without the internet.
 - The bell and the Alerts badge are red only when an open alert is urgent, and yellow while there are only warnings. The farm's bell
   counts the open alerts too.
 - Messages show at the top of the page and never cover a button. Lists to choose from show more at once.

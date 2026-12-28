@@ -12,6 +12,7 @@ const ROUTES = [
   '/sync', '/people', '/people?view=hub', '/connections', '/devices',
   '/settings', '/settings?tab=slicing', '/settings?tab=sites', '/settings?tab=keys', '/settings?tab=crafts', '/settings?tab=updates',
   '/crafts/laser', '/crafts/sublimation', '/crafts/graphic-art',
+  '/help', '/help?guide=alerts',
   '/setup', '/invite/not-a-real-invite'
 ];
 const MOVED = { '/team': '/people', '/platform': '/people?view=hub', '/add-on': '/devices', '/tv?code=ABCD1234': '/devices?code=ABCD1234', '/printers': '/slicing?tab=printers' };
