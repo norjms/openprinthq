@@ -4,7 +4,9 @@
   import { api } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { Icon } from 'openprinthq-ui';
+  import { session } from '#lib/session.svelte.js';
   let include = $state('live');
+  const mayChange = $derived((session.me?.perms || []).some((x) => x !== 'view'));
   let plan = $state(null);
   let showAll = $state(false);
   async function load() { plan = await api.get(`/api/planner?include=${include}`); }
@@ -13,13 +15,14 @@
     const r = await attempt(() => api.post('/api/planner/purchase-orders'));
     toast(r.purchase_orders.length ? `Created purchase orders: ${r.purchase_orders.join(', ')}` : 'Nothing to order from suppliers with InvenTree links');
   }
+  async function unwant(w) { await attempt(() => api.del(`/api/alerts/filament-wanted/${w.index}`)); await load(); }
   // Brand and name, and what it is made of where the name doesn't say.
   const product = (c) => [c.vendor, c.name, c.material && !`${c.name || ''}`.toUpperCase().includes(c.material.toUpperCase()) ? `(${c.material})` : ''].filter(Boolean).join(' ');
-  const fil = $derived(plan ? plan.filament.filter((x) => showAll || x.short_g > 0) : []);
+  const fil = $derived(plan ? plan.filament.filter((x) => showAll || x.buy_spools > 0) : []);
   const parts = $derived(plan ? plan.parts.filter((x) => showAll || x.short > 0) : []);
 </script>
 
-<Page title="Shopping list" description={`Covers open orders plus the supply buffer for each ${include === 'live' ? 'live ' : ''}product.`}>
+<Page title="Shopping list" description={`Covers open orders, the print queue and the supply buffer for each ${include === 'live' ? 'live ' : ''}product.`}>
 {#snippet actions()}
   <div class="ah-seg" role="group" aria-label="Which products">
     <button type="button" aria-pressed={include === 'live'} onclick={() => { include = 'live'; load(); }}>Live products</button>
@@ -38,7 +41,8 @@
         <tbody>
           {#each fil as f}
             <tr>
-              <td><span class="inline-flex items-center gap-2"><span class="swatch" style="background:{f.color_hex || 'transparent'}"></span>{f.label}</span><div class="text-xs muted">{f.used_by.join(', ')}</div></td>
+              <td><span class="inline-flex items-center gap-2"><span class="swatch" style="background:{f.color_hex || 'transparent'}"></span>{f.label}</span><div class="text-xs muted">{f.used_by.join(', ')}</div>
+                {#each f.wanted || [] as w (w.index)}<div class="text-xs muted">Asked for by {w.by || 'someone'}{w.for ? `: ${w.for}` : ''} {#if mayChange}<button class="underline" onclick={() => unwant(w)}>Take off the list</button>{/if}</div>{/each}</td>
               <td class="text-right whitespace-nowrap">{f.required_g} g</td><td class="text-right whitespace-nowrap">{f.on_hand_g} g</td>
               <td class="text-right whitespace-nowrap">{#if f.buy_spools}<span class="chip bad">{f.buy_spools} spool{f.buy_spools > 1 ? 's' : ''}</span>{:else}<span class="chip ok">Covered</span>{/if}</td>
               <td class="text-xs">{#if f.catalog}<span class="inline-flex items-center gap-2"><span class="swatch" style="background:{f.catalog.color_hex || 'transparent'}"></span>{product(f.catalog)}</span>{:else}<span class="muted">{f.any_color ? `Any color of ${f.material}` : 'No good match in your filament library'}</span>{/if}</td>

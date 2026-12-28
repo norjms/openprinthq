@@ -23,6 +23,7 @@ FORMATS = {
     "pdf_avery5160": ("pdf", None), "pdf_62x29": ("pdf", (62, 29)), "pdf_62x100": ("pdf", (62, 100)),
     "png_62x29": ("png", (62, 29)), "png_40x30": ("png", (40, 30)), "printer": ("printer", None),
 }
+SIDE_MM = (12, 210)       # the smallest and largest side of a label with a size of its own
 # Brother QL tapes: brother_ql label id -> printable pixels at 300 dpi (width, height); None = continuous
 BROTHER_TAPES = {"62x29": ((696, 271), "62x29"), "62": ((696, 330), "62"), "62x100": ((696, 1109), "62x100"),
                  "29x90": ((991, 306), "29x90"), "29": ((306, 600), "29"), "38x90": ((991, 413), "38x90")}
@@ -33,14 +34,51 @@ class LabelError(ValueError):
     pass
 
 
+def size_of(fmt: str) -> tuple[str, tuple[float, float] | None] | None:
+    """(kind, (width, height) in mm) of a format: one of FORMATS, or pdf_WxH / png_WxH for any other label size, one
+    label on each page or picture. None when it is neither."""
+    if fmt in FORMATS:
+        return FORMATS[fmt]
+    m = re.fullmatch(r"(pdf|png)_(\d{1,3}(?:\.\d)?)x(\d{1,3}(?:\.\d)?)", fmt or "")
+    if not m:
+        return None
+    w, h = float(m.group(2)), float(m.group(3))
+    return (m.group(1), (w, h)) if all(SIDE_MM[0] <= x <= SIDE_MM[1] for x in (w, h)) else None
+
+
 def public_base() -> str:
     """The hub's public address: the same one /pair links use."""
     from ..config import settings
     return settings().public_url.rstrip("/")
 
 
-def code_url(code: str) -> str:
-    return f"{public_base()}/l/{code}"
+def clean_base(address: str | None) -> str | None:
+    """The address that goes into the labels' QR codes: http(s)://host[:port], nothing after it. None: the hub's own."""
+    from urllib.parse import urlsplit
+    a = (address or "").strip().rstrip("/")
+    if not a:
+        return None
+    if "://" not in a:
+        a = "https://" + a
+    try:
+        u = urlsplit(a)
+        port = u.port
+    except ValueError:
+        raise LabelError("That isn't a web address. It looks like https://hub.example.com")
+    if u.scheme not in ("http", "https") or not re.fullmatch(r"[A-Za-z0-9.\-]{1,253}", u.hostname or "") or u.path or u.query or u.username:
+        raise LabelError("That isn't a web address. It looks like https://hub.example.com")
+    a = f"{u.scheme}://{u.hostname}" + (f":{port}" if port else "")
+    return None if a == public_base() else a
+
+
+def label_base(db) -> str:
+    """The address in the labels' QR codes: the one that was chosen, or the hub's own."""
+    from ..kv import setting
+    return setting(db, "label_address") or public_base()
+
+
+def code_url(code: str, base: str | None = None) -> str:
+    return f"{base or public_base()}/l/{code}"
 
 
 # ---------------------------------------------------------------- what goes on a label
@@ -102,7 +140,7 @@ def render(item: dict, size_px: tuple[int, int], url: str | None = None, color: 
     ink = (0, 0, 0) if color else 0
     d = ImageDraw.Draw(im)
     m = max(4, int(min(w, h) * 0.04))
-    url = url or code_url(item["code"])
+    url = url or code_url(item["code"], item.get("base"))
     tall = h > w * 1.2
     if tall:
         q = min(w - 2 * m, int(h * 0.55))
@@ -173,7 +211,7 @@ def pdf(items: list[dict], fmt: str, copies: int = 1) -> bytes:
             c.drawImage(ImageReader(img), x + 0.04 * inch, y + 0.04 * inch, lw - 0.08 * inch, lh - 0.08 * inch)
         c.showPage()
     else:
-        size = FORMATS[fmt][1]
+        size = size_of(fmt)[1]
         c = canvas.Canvas(buf, pagesize=(size[0] * mm, size[1] * mm))
         for it in items:
             c.drawImage(ImageReader(render_color(it, px(size))), 0, 0, size[0] * mm, size[1] * mm)
@@ -184,7 +222,7 @@ def pdf(items: list[dict], fmt: str, copies: int = 1) -> bytes:
 
 def png(items: list[dict], fmt: str, copies: int = 1) -> tuple[bytes, str]:
     """One PNG, or a ZIP of PNGs (label-1.png, ...) when there are several."""
-    size = px(FORMATS[fmt][1])
+    size = px(size_of(fmt)[1])
     imgs = [render_color(it, size) for it in items for _ in range(max(1, copies))]
 
     def enc(im):

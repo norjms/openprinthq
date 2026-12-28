@@ -373,6 +373,7 @@ class SpoolCache(TenantMixin, Base):
     spool_weight_g: Mapped[float | None] = mapped_column(Float)
     location: Mapped[str | None] = mapped_column(String(120))
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    sealed: Mapped[bool | None] = mapped_column(Boolean, default=False)       # full, never used or loaded, not marked as opened
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -1130,6 +1131,29 @@ class DesktopComputer(Base):
     session_enc: Mapped[str | None] = mapped_column(Text)
     ticket_hash: Mapped[str | None] = mapped_column(String(64))
     ticket_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SpoolMark(TenantMixin, Base):
+    """What the hub keeps about a spool that its library has no place for: when the sealed roll was opened."""
+    __tablename__ = "spool_mark"
+    __table_args__ = (UniqueConstraint("team_id", "spool_id", name="uq_spool_mark_team_spool"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    spool_id: Mapped[int] = mapped_column(Integer)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OwnCode(TenantMixin, Base):
+    """A QR code or NFC tag someone already had (on a swatch, on a spool) and what it stands for: one spool, or a
+    filament. `code` is what the code says, or "NFC:" and the tag's number."""
+    __tablename__ = "own_code"
+    __table_args__ = (UniqueConstraint("team_id", "code", name="uq_own_code_team_code"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(500))
+    spool_id: Mapped[int | None] = mapped_column(Integer)
+    filament_id: Mapped[int | None] = mapped_column(Integer)
+    title: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class FilamentBarcode(TenantMixin, Base):

@@ -127,6 +127,12 @@ def _inv_parts(db, job):
 @handler("inventory.refresh_spools")
 def _inv_spools(db, job):
     r = inventory.refresh_spools(db)
+    from .services import filament_stock
+    try:
+        with db.begin_nested():
+            r = {**(r or {}), "stock": filament_stock.check(db, filament_stock.loaded_slots(db))}
+    except Exception as e:  # noqa: BLE001    the spools were read; saying what is low waits for the next time
+        log.warning("filament check: %s", e)
     enqueue(db, "store.sync_stock", ref="stock:all", delay=1)
     return r
 

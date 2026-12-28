@@ -292,8 +292,29 @@ def all_products(db: Session, live_only=False):
     return db.execute(q).scalars().all()
 
 
+def _asked_for(db: Session, fil_req: dict, fil_info: dict) -> dict[str, list[dict]]:
+    """What people put on the shopping list from an alert, by the list's filament keys: {key: [{index, for, by}]}. It
+    joins the row of the same filament, or gets one of its own. Someone asked for it, so at least one spool is bought
+    until it is taken off the list; the grams are the job's, which the queue counts."""
+    from ..kv import setting
+    out: dict[str, list[dict]] = {}
+    for i, w in enumerate(setting(db, "filament_wanted") or []):
+        need = FilamentNeed(w.get("material") or "PLA", None, norm_hex(w.get("color")), None)
+        key = need.key
+        if key not in fil_info and need.color_hex:
+            kinds = filament_kinds(need.material)
+            key = next((k for k, n in fil_info.items() if norm_hex(n.color_hex) and same_material(need.material, n.material)
+                        and hex_dist(need.color_hex, norm_hex(n.color_hex)) <= HEX_TOLERANCE
+                        and filament_kinds(n.material, n.color_name) == kinds), key)
+        fil_info.setdefault(key, need)
+        fil_req.setdefault(key, 0.0)
+        out.setdefault(key, []).append({"index": i, "for": w.get("for"), "by": w.get("by"), "grams": w.get("grams")})
+    return out
+
+
 def planner(db: Session, include: str = "live") -> dict:
-    """Supplies needed to cover open orders plus each live product's target buffer."""
+    """Supplies needed to cover open orders, the print queue and each live product's target buffer, and the filament
+    someone asked for."""
     snap = load_snapshot(db)
     products = all_products(db, live_only=(include == "live"))
     part_req: dict[int, float] = defaultdict(float)
@@ -316,6 +337,14 @@ def planner(db: Session, include: str = "live") -> dict:
         part_req[pid] += q
     for k, q in snap.fil_demand.items():
         fil_req[k] += q
+    # What waits in the print queue for no order (those are counted by their order), and what someone put on the list.
+    from . import filament_stock
+    grams, needs, jobs = filament_stock.queue_needs(db, orders=False)
+    for k, g in grams.items():
+        fil_req[k] += g
+        fil_info.setdefault(k, needs[k])
+        users[f"fil:{k}"].add(f"Print queue: {jobs[k][0]}{f' and {len(jobs[k]) - 1} more' if len(jobs[k]) > 1 else ''}" if jobs.get(k) else "Print queue")
+    asked = _asked_for(db, fil_req, fil_info)
 
     parts_out = []
     for pid, req in sorted(part_req.items()):
@@ -337,12 +366,14 @@ def planner(db: Session, include: str = "live") -> dict:
         if not need:
             continue
         on_hand = snap.filament_on_hand(need)
+        wanted = asked.get(key, [])
         short = max(0.0, req - on_hand)
         match = best_filament(need, cat)
         spool_g = (match.weight_g if match and match.weight_g else 1000)
         fil_out.append({"key": key, "label": need.label, "material": need.material, "color_name": need.color_name,
                         "color_hex": norm_hex(need.color_hex), "required_g": round(req), "on_hand_g": round(on_hand),
-                        "short_g": round(short), "buy_spools": math.ceil(short / spool_g) if short else 0,
+                        "short_g": round(short), "buy_spools": max(math.ceil(short / spool_g) if short else 0, 1 if wanted else 0),
+                        "wanted": wanted,
                         "catalog": {"filament_id": match.filament_id, "vendor": match.vendor, "name": match.name,
                                     "material": match.material, "color_hex": norm_hex(match.color_hex), "url": match.url,
                                     "price": match.price} if match else None,

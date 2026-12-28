@@ -16,7 +16,7 @@ from ..models import Alert, User
 # How the choices are grouped on the "What I get" screens. Every alert kind is in exactly one group.
 GROUPS = [
     ("problems", "Problems", ["alarm", "print_failed", "failure_detected", "printer_offline", "order_problem"]),
-    ("needs_you", "Needs you", ["waiting_filament", "waiting_ready", "print_done", "maintenance_due", "quote_ordered",
+    ("needs_you", "Needs you", ["waiting_filament", "filament_low", "filament_short", "waiting_ready", "print_done", "maintenance_due", "quote_ordered",
                                 "order_late"]),
     ("prints", "Print updates", ["print_started", "print_paused"]),
     ("orders", "Orders", ["order_new", "order_printed", "order_shipped", "order_cancelled"]),

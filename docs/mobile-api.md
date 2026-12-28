@@ -383,7 +383,7 @@ The farm's ids once. When every spool made it, the hub's `spoolman` connection i
 
 A spool: `{id, code: "S<id>", filament_id, vendor, name, material, subtype, color_hex, color_name, remaining_g,
 label_weight_g, location, location_id, location_code, assigned: {printer, printer_id, ams_id, tray_id,
-extruder_index, slot_label} | null, barcode, archived, note, slicer_preset, source}`. Slot labels follow the
+extruder_index, slot_label} | null, barcode, archived, sealed, opened_at, note, slicer_preset, source}`. Slot labels follow the
 engine: `AMS A slot 2`, `HT 1`, `External left` / `External right` (dual nozzle; ams 255 tray 0 is left, extruder 1),
 `External` (one nozzle).
 
@@ -408,6 +408,8 @@ answers alone (`engine: "rules"`, `note` says why). It never fails because of th
 | `PATCH /locations/{id}`, `DELETE /locations/{id}` | Only fields sent change (`{"parent_id": null}` clears it). |
 | `POST /locations/sync-printers` | One location per printer, AMS unit, slot and external holder (idempotent). The hub also runs it itself (job `farm.sync_locations`, checked every 5 minutes): when a printer has come online since the last check (its AMS is only known while it reports), and at least every 30 minutes. |
 | `GET /scan/{code}` | What a code is (below). |
+| `POST /spools/{id}/open` | `{"opened": true}`: a sealed roll was opened; `false`: it is sealed after all. Answers the spool. |
+| `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | QR codes and NFC tags of one's own: `{"code", "spool_id" \| "filament_id"}`. An NFC tag without a label link is `NFC:` and its number in hex. A known code moves to the new spool or filament. `/scan` answers a spool's code as that spool, and a filament's as a learned barcode with its `spools`. |
 
 `GET /scan/{code}` takes `S12`, `L7K2QX`, `P5`, `O9` (any case) or a whole label link (`https://<hub>/l/S12`), and
 any UPC/EAN. It answers `{"kind": "spool" | "location" | "printer" | "ams" | "ams_slot" | "external" | "product" |
@@ -423,9 +425,10 @@ order `details, status`; barcode `new_spool, learn`. A code that is not found an
 | Call | What |
 |---|---|
 | `GET /labels/printers` | `{"printers": [{id, name, kind: brother_ql \| zpl \| pdf, model, tape, dpi}], "formats"}`; `pdf` (id null) is the built-in file output. |
+| `GET /labels/address`, `PUT /labels/address` | `{"address", "own"}`: the address in the labels' QR codes and the hub's own. `PUT {"address": null}` goes back to its own [settings]. |
 | `POST /labels/printers` | `{id? (to change one), name, kind, host, port (9100), model, tape, dpi}` [settings] |
 | `DELETE /labels/printers/{id}`, `POST /labels/printers/{id}/test` | [settings]; the test only opens a TCP connection. |
-| `POST /labels` | `{"targets": [{"kind": "spool" \| "location", "id"}], "format", "printer_id", "copies"}` -> PDF, PNG, ZIP (several PNGs) or `{"printed": n}`. Location ids may be the numeric id or the L code. |
+| `POST /labels` | `{"targets": [{"kind": "spool" \| "location", "id"}], "format", "printer_id", "copies"}` -> PDF, PNG, ZIP (several PNGs) or `{"printed": n}`. Location ids may be the numeric id or the L code. `format` may also be `pdf_WxH` or `png_WxH` in mm (12 to 210, for example `pdf_50x30`): one label on each page, or pictures at 300 DPI. |
 | `GET /labels/file?targets=spool:12,location:L7K2QX&format=&copies=` | The same file as a link (what `POST /spools` answers in `pdf_url`). |
 
 Formats: `pdf_avery5160` (Letter sheet of 30, Avery 5160 / L7160 layout), `pdf_62x29`, `pdf_62x100` (one label per
