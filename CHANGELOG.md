@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- The app on a large iPad can ask the hub for the whole shop: reports, the shopping list, new orders, shipping, a line's own print
+  file, the price calculator and what quotes are priced with.
 - Prusa printers: the firmware list on the Printers page shows the version they run and links to the newest file, which goes in on
   a USB stick. A new queue setting takes closing the finished print on the printer's screen as clearing the plate.
 - Farm settings, Sensors: doors, temperatures and dry boxes on printers and in places, from Home Assistant or a topic on your
