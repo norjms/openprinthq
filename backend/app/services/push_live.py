@@ -7,6 +7,9 @@ nothing prints.
 
 These are not alerts. They make no sound, go to nobody's email, follow no quiet hours and leave nothing in the inbox,
 and only a phone whose app turned them on gets them (PushDevice.live). They hold the printers that person may see.
+
+An iPhone gets the same message for its Live Activity (_iphone). It can't ask the hub while it is locked, so it also hears
+of an end that moved by more than five minutes.
 """
 import hashlib
 import json
@@ -76,6 +79,76 @@ def _signature(rows: list[dict]) -> str:
     return hashlib.sha256(json.dumps([[r["n"], r["s"], r.get("j")] for r in sorted(rows, key=lambda r: r["n"])]).encode()).hexdigest()[:40]
 
 
+# An iPhone draws the status itself, as a Live Activity. Apple starts, changes and ends one by push, each with an address of
+# its own, and takes it off the lock screen after eight hours.
+LIFE = 7.5 * 3600
+DRIFT = 300                # the phone's own bar and clock run on; it hears of an end that moved by more than this
+
+
+def addresses(d: PushDevice, on: bool, start: str | None, update: str | None):
+    """What an iPhone says about its Live Activity: `start` begins one, `update` is the one on its lock screen, "" when the
+    person took it away or it ended there."""
+    if not on or not d.live:
+        d.live_sent = d.live_told = None
+    d.live = on
+    if start is not None:
+        d.live_start = start or None
+    if update:
+        if update != d.live_update:
+            d.live_sent = None       # what it shows came with the phone, so tell it what is so now
+        d.live_told = d.live_told or {"at": time.time(), "p": {}}
+    if update is not None:
+        d.live_update = update or None
+
+
+def _prints(rows: list[dict]) -> dict:
+    return {r["n"]: [hashlib.sha256(str(r.get("j") or "").encode()).hexdigest()[:12], r.get("e")] for r in rows}
+
+
+def _moved(was: dict, rows: list[dict]) -> bool:
+    now_ = _prints(rows)
+    return any(n in was and e and was[n][1] and abs(e - was[n][1]) > DRIFT for n, (_, e) in now_.items())
+
+
+def _iphone(url: str, d: PushDevice, rows: list[dict]) -> str | None:
+    """One round for an iPhone: "sent", "gone", "failed: ...", or None when it knows already."""
+    told, sig, m = d.live_told or {}, _signature(rows), message(rows)
+    if told and time.time() - told.get("at", 0) > LIFE:
+        told = {}            # Apple has ended it, or is about to: begin again
+        if d.live_update:
+            push.send_one(url, d, push.seal(d.public_key, message([])), True, None, token=d.live_update,
+                          live={"event": "end", "dismiss_at": int(time.time())})
+            d.live_update = None
+    was = told.get("p") or {}
+    ends = [r["e"] for r in rows if r.get("e")]
+    stale = {"stale_at": max([*ends, int(time.time())]) + 1800}
+    if d.live_update:
+        if sig == d.live_sent and not _moved(was, rows):
+            return None
+        live = {"event": "update", **stale} if rows else {"event": "end", "dismiss_at": int(time.time())}
+        res = push.send_one(url, d, push.seal(d.public_key, m), sig != d.live_sent, None, token=d.live_update, live=live)
+        if res == "gone" or (res == "sent" and not rows):
+            d.live_update = None
+            d.live_told = {**told, "p": _prints(rows)} if rows else None
+            d.live_sent = sig
+            return "sent" if res == "sent" else None
+    else:
+        # A person who took it away gets it back with the next print, not with the next message.
+        new = [n for n, (job, _) in _prints(rows).items() if n not in was or was[n][0] != job]
+        if not d.live_start or not new:
+            if not rows:
+                d.live_told = None
+            return None
+        res = push.send_one(url, d, push.seal(d.public_key, m), True, None, token=d.live_start, live={"event": "start", **stale})
+        if res == "gone":
+            d.live_start = None
+            return None
+        told = {"at": time.time()}
+    if res == "sent":
+        d.live_told, d.live_sent = {"at": told.get("at") or time.time(), "p": _prints(rows)}, sig
+    return res
+
+
 def wanted(db: Session) -> bool:
     return db.execute(select(PushDevice.id).where(PushDevice.live.is_(True)).limit(1)).scalar() is not None
 
@@ -97,6 +170,20 @@ def send(db: Session, printers: list[dict] | None = None) -> dict:
         if push.choice(people.get(d.user_id)) != "on" or (key is not None and key.revoked):
             continue
         rows = status(printer_access.visible(db, {"user_id": d.user_id, "team_id": team}, printers), _job_label)
+        if d.platform == "apns":
+            if not push.relay_can(url, "live"):
+                continue
+            try:
+                res = _iphone(url, d, rows)
+            except Exception as e:  # noqa: BLE001
+                res = f"failed: {type(e).__name__}"
+            if res == "sent":
+                sent += 1
+                d.last_sent_at, d.last_error = push.now(), None
+            elif res:
+                failed += 1
+                d.last_error = res[:200]
+            continue
         sig = _signature(rows)
         if sig == d.live_sent or (d.live_sent is None and not rows):
             continue

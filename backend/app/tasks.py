@@ -723,6 +723,13 @@ def _push_live(db, job):
     return push_live.send(db)
 
 
+@handler("push.badge")
+def _push_badge(db, job):
+    """The number on the icon of each Apple TV that shows the hub."""
+    from .services import push_badge
+    return push_badge.send(db)
+
+
 @handler("farm.watch")
 def _farm_watch(db, job):
     """A print that pauses is an alert (services/print_watch.py)."""
@@ -941,19 +948,21 @@ def _spool_library(team):
     return is_connected("spoolman", team.id) or farm_library(team.id)
 
 
-def _live_phones(team):
-    """A phone of this team shows the live print status, and there is a farm to tell it about."""
-    from .db import SessionLocal
-    from .services import push_live
-    from .tenant import bind_session
-    if not _farm(team):
-        return False
-    s = SessionLocal()
-    try:
-        bind_session(s, team.id)
-        return push_live.wanted(s)
-    finally:
-        s.close()
+def _phones(service, farm=True):
+    """A device of this team wants what `service` sends (push_live, push_badge), and there is a farm to tell it about."""
+    def check(team):
+        from importlib import import_module
+        from .db import SessionLocal
+        from .tenant import bind_session
+        if farm and not _farm(team):
+            return False
+        s = SessionLocal()
+        try:
+            bind_session(s, team.id)
+            return import_module(f"app.services.{service}").wanted(s)
+        finally:
+            s.close()
+    return check
 
 
 def _any_store(team):
@@ -1051,7 +1060,8 @@ every("slicing.check_stale", 6 * 3600, needs=_has_slices)
 every("slicing.nightly", 1800, needs=_has_slices)
 every("farm.sync", 120, needs=_farm)
 every("farm.ready_check", 120, needs=_farm)
-every("push.live", 30, needs=_live_phones)
+every("push.live", 30, needs=_phones("push_live"))
+every("push.badge", 30, needs=_phones("push_badge", farm=False))
 every("farm.watch", 30, needs=_farm)
 every("farm.error_texts", 6 * 3600, needs=_ophq_farm)
 every("farm.sync_locations", 300, needs=_ophq_farm)

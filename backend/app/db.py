@@ -143,6 +143,10 @@ MIGRATIONS: list[tuple[int, str]] = [
     # phones that show the live print status, and what each was last told
     (30, "ALTER TABLE push_device ADD COLUMN IF NOT EXISTS live boolean DEFAULT false, "
          "ADD COLUMN IF NOT EXISTS live_sent varchar(40)"),
+    # an iPhone's live print status has addresses of its own; an Apple TV has a number on its icon
+    (31, "ALTER TABLE push_device ADD COLUMN IF NOT EXISTS live_start text, ADD COLUMN IF NOT EXISTS live_update text, "
+         "ADD COLUMN IF NOT EXISTS live_told json, ADD COLUMN IF NOT EXISTS tv boolean DEFAULT false, "
+         "ADD COLUMN IF NOT EXISTS badge integer"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

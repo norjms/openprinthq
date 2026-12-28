@@ -210,7 +210,7 @@ def register(db: Session, user_id: int | None, key_id: int | None, body: dict) -
         if old is None:
             db.add(d)
     if d.token_hash != h:
-        d.live_sent = None         # a new address has been told nothing yet
+        d.live_sent = d.badge = None         # a new address has been told nothing yet
     d.user_id, d.api_key_id = user_id, key_id
     d.platform, d.token, d.token_hash = body["platform"], token, h
     d.public_key = body["public_key"]
@@ -218,6 +218,7 @@ def register(db: Session, user_id: int | None, key_id: int | None, body: dict) -
     d.apns_topic = body.get("apns_topic")
     d.label = (body.get("label") or "")[:120] or None
     d.app_version = (body.get("app_version") or "")[:40] or None
+    d.tv = bool(body.get("tv"))
     d.last_seen_at, d.last_error = now(), None
     db.flush()
     return d
@@ -227,7 +228,12 @@ def view(d: PushDevice) -> dict:
     iso = lambda t: t.isoformat() if t else None  # noqa: E731
     return {"id": d.id, "platform": d.platform, "label": d.label, "app_version": d.app_version,
             "created_at": iso(d.created_at), "last_seen_at": iso(d.last_seen_at), "last_sent_at": iso(d.last_sent_at),
-            "last_error": d.last_error, "live": bool(d.live)}
+            "last_error": d.last_error, "live": bool(d.live), "tv": bool(d.tv)}
+
+
+def relay_can(url: str, feature: str) -> bool:
+    """An older relay sends only alerts."""
+    return feature in (relay_status(url).get("features") or [])
 
 
 # ---------------------------------------------------------------- delivery
@@ -239,9 +245,10 @@ def _members(db: Session) -> list[User]:
                            .where(Membership.team_id == tid)).scalars())
 
 
-def send_one(url: str, d: PushDevice, sealed: str, urgent: bool, ref: str | None) -> str:
+def send_one(url: str, d: PushDevice, sealed: str | None, urgent: bool, ref: str | None, **more) -> str:
+    """`more`: what else the relay takes, for an iPhone's Live Activity (`token` and `live`) or an Apple TV (`badge`)."""
     body = {"platform": d.platform, "token": d.token, "sealed": sealed, "urgent": bool(urgent),
-            "collapse": collapse(ref), "apns_env": d.apns_env or "production"}
+            "collapse": collapse(ref), "apns_env": d.apns_env or "production", **more}
     if d.apns_topic:
         body["apns_topic"] = d.apns_topic
     r = httpx.post(url + "/v1/send", json=body, timeout=15)
@@ -297,7 +304,7 @@ def deliver(db: Session, p: dict) -> str:
     email_to = {u.email for u in users if u.email and choice(u) == "off"}
     sent = gone = failed = 0
     if m == "on" and url:
-        phones = db.execute(select(PushDevice).where(PushDevice.user_id.in_(on or {0}))).scalars().all()
+        phones = [d for d in db.execute(select(PushDevice).where(PushDevice.user_id.in_(on or {0}))).scalars() if not d.tv]
         now_ = _print_now(db, kind, printer) if phones else None
         plain = message(kind, title, body, link, p.get("ref"), p.get("alert_id"), printer, p.get("job_name"))
         buttons = message(kind, title, body, link, p.get("ref"), p.get("alert_id"), printer, p.get("job_name"), now_)
@@ -338,7 +345,7 @@ def test(db: Session, user: User) -> str:
     url = relay_url(db)
     if mode(db) != "on" or not url:
         raise RuntimeError("phone notifications are off for this installation, or no relay is set")
-    devs = db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars().all()
+    devs = [d for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars() if not d.tv]
     if not devs:
         raise RuntimeError("no phone has turned notifications on for you yet")
     msg = message("test", "Test notification", "Your hub reaches this phone, end to end encrypted.",

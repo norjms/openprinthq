@@ -56,6 +56,19 @@ The opened message: `{"k": "live", "ts", "total", "p": [{"n": name, "s": "printi
 "e": when it ends (seconds since 1970), "j": the print's name, "w": what is wrong}]}`; an empty `p` means nothing prints.
 A farm too big for one message loses the names of prints first, then the printers that finish last (`total` counts all).
 
+An iPhone shows the same as a Live Activity, on the lock screen and in the Dynamic Island. Apple starts, changes and ends one by
+push, each with an address of its own, which the app hands the hub (`start` and `update` in `PUT /live`). What it shows is the
+same sealed message; the part of the app that draws it opens it on the iPhone. The bar and the time left run by themselves, so
+the hub also says when an end moved by more than five minutes. A status the person took away comes back with the next print.
+Apple ends one after eight hours, so the hub begins a new one after seven and a half. It needs a relay that lists `live` in its
+`GET /status`.
+
+## An Apple TV
+
+An Apple TV shows no notifications, only a number on the app's icon. It registers as `"tv": true`, without a public key, and gets
+the number of open alerts that person has chosen to hear about and may see (`services/push_badge.py`, checked every 30 seconds),
+0 when there are none. The relay and Apple can read that number; nothing goes with it. It needs a relay that lists `badge`.
+
 ## Choices
 
 | Who | Where | Choices |
@@ -77,8 +90,8 @@ The same routes under `/api/push` (web) and `/api/mobile/v1/push` (apps). A key 
 | | |
 |---|---|
 | `GET /state` | the installation's mode and relay, your choice, your phones, `this_device` (the phone the key belongs to), `mapping_in_app`, the disclaimer |
-| `POST /devices` | `{"platform": "apns"\|"fcm", "token", "public_key", "apns_env", "apns_topic", "label", "app_version"}`: registers this phone and turns your notifications on. 409 when the installation has them off |
-| `PUT /live` | `{"on": true\|false}`: the live print status on the phone the key belongs to. 409 when that phone has no notifications on. `live` in each of `devices` says whether it is on |
+| `POST /devices` | `{"platform": "apns"\|"fcm", "token", "public_key", "apns_env", "apns_topic", "label", "app_version", "tv"}`: registers this phone and turns your notifications on. 409 when the installation has them off |
+| `PUT /live` | `{"on": true\|false, "start", "update"}`: the live print status on the phone the key belongs to; the two addresses are an iPhone's, and `"update": ""` says that it is gone from the lock screen. 409 when that phone has no notifications on. `live` in each of `devices` says whether it is on |
 | `DELETE /devices/{id}` | removes one of your phones |
 | `PUT /choice` | `{"choice": "on"\|"off"\|null}`; off and null forget your phones |
 | `POST /devices/test` | a test notification to your phones |

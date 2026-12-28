@@ -28,7 +28,7 @@ def relay(monkeypatch):
     from app.models import PushDevice
     from app.services import push
     monkeypatch.setattr(push.httpx, "post", post)
-    monkeypatch.setattr(push, "relay_status", lambda url, fresh=False: {"reachable": True})
+    monkeypatch.setattr(push, "relay_status", lambda url, fresh=False: {"reachable": True, "features": ["live", "badge"]})
     with session_scope() as db:
         set_setting(db, "push_relay_url", RELAY)
         set_setting(db, "push_mode", "on")
@@ -132,3 +132,124 @@ def test_a_big_farm_fits_one_message():
     assert len(json.dumps(m, separators=(",", ":")).encode()) <= push.MAX_PLAIN
     assert m["total"] == 40 and len(m["p"]) > 10 and m["p"][0]["n"].startswith("Printer number 0")
     assert len(push.seal(_phone()[1], m)) < 3800
+
+
+# ---------------------------------------------------------------- an iPhone's Live Activity
+
+START, FIRST, SECOND = "ab" * 60, "cd" * 80, "ef" * 80
+
+
+def _iphone(c, raw, pub, token):
+    r = c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "apns", "token": token, "public_key": pub})
+    assert r.status_code == 200, r.text
+
+
+def _put(c, raw, **kw):
+    r = c.put("/api/mobile/v1/push/live", headers=H(raw), json=kw)
+    assert r.status_code == 200, r.text
+
+
+def test_an_iphone_starts_changes_and_ends_its_live_activity(relay):
+    raw = _key(_person()[0])
+    c = _client()
+    priv, pub = _phone()
+    _iphone(c, raw, pub, "0a" * 32)
+    _put(c, raw, on=True, start=START)
+    assert _send([IDLE])["sent"] == 0 and not relay
+    assert _send([printing()])["sent"] == 1
+    b = relay[-1]
+    assert b["token"] == START and b["live"]["event"] == "start" and b["urgent"] and "Gear" not in json.dumps(b)
+    assert _open(priv, b["sealed"])["p"][0]["j"] == "Gear housing"
+    assert _send([printing(progress=50)])["sent"] == 0                       # its address is not here yet: no second one
+    _put(c, raw, on=True, update=FIRST)
+    assert _send([printing()])["sent"] == 1
+    assert relay[-1]["token"] == FIRST and relay[-1]["live"]["event"] == "update"
+    assert _send([printing(progress=60, eta_minutes=88)])["sent"] == 0
+    assert _send([printing(progress=60, eta_minutes=120)])["sent"] == 1       # the end moved by half an hour
+    assert relay[-1]["urgent"] is False
+    assert _send([printing(state="pause")])["sent"] == 1 and relay[-1]["urgent"] is True
+    assert _send([IDLE])["sent"] == 1
+    assert relay[-1]["live"]["event"] == "end" and _open(priv, relay[-1]["sealed"])["p"] == []
+    n = len(relay)
+    assert _send([IDLE])["sent"] == 0 and len(relay) == n
+    assert _send([printing()])["sent"] == 1 and relay[-1]["live"]["event"] == "start"    # the next print starts another
+
+
+def test_a_live_activity_taken_away_comes_back_with_the_next_print(relay):
+    raw = _key(_person()[0])
+    c = _client()
+    _, pub = _phone()
+    _iphone(c, raw, pub, "0b" * 32)
+    _put(c, raw, on=True, start=START, update=FIRST)
+    assert _send([printing()])["sent"] == 1
+    _put(c, raw, on=True, update="")
+    assert _send([printing(state="pause")])["sent"] == 0
+    assert _send([printing(job="Another thing")])["sent"] == 1
+    assert relay[-1]["token"] == START
+    _put(c, raw, on=True, update=SECOND)
+    _put(c, raw, on=False)
+    n = len(relay)
+    _send([printing(job="Third")])
+    assert len(relay) == n
+
+
+def test_a_live_activity_is_begun_again_before_apple_ends_it(relay, monkeypatch):
+    from app.services import push_live
+    raw = _key(_person()[0])
+    c = _client()
+    _, pub = _phone()
+    _iphone(c, raw, pub, "0c" * 32)
+    _put(c, raw, on=True, start=START, update=FIRST)
+    now_ = push_live.time.time()
+    assert _send([printing()])["sent"] == 1
+    monkeypatch.setattr(push_live.time, "time", lambda: now_ + 8 * 3600)
+    assert _send([printing()])["sent"] == 1
+    assert [(b["token"], b["live"]["event"]) for b in relay[-2:]] == [(FIRST, "end"), (START, "start")]
+
+
+def test_an_older_relay_gets_no_live_activity(relay, monkeypatch):
+    from app.services import push
+    monkeypatch.setattr(push, "relay_status", lambda url, fresh=False: {"reachable": True})
+    raw = _key(_person()[0])
+    c = _client()
+    _, pub = _phone()
+    _iphone(c, raw, pub, "0d" * 32)
+    _put(c, raw, on=True, start=START)
+    assert _send([printing()])["sent"] == 0 and not relay
+    assert c.put("/api/mobile/v1/push/live", headers=H(raw), json={"on": True, "start": "no address"}).status_code == 422
+
+
+# ---------------------------------------------------------------- an Apple TV's number
+
+def test_an_apple_tv_gets_the_number_of_open_alerts_and_nothing_else(relay):
+    from app.db import session_scope
+    from app.models import Alert
+    from app.services import alert_inbox, push, push_badge
+    raw = _key(_person()[0])
+    c = _client()
+    r = c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "apns", "token": "0e" * 32, "tv": True})
+    assert r.status_code == 200 and r.json()["devices"][0]["tv"] is True, r.text
+    assert c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "fcm", "token": "x" * 40, "tv": True}).status_code == 422
+    assert c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "apns", "token": "0f" * 32}).status_code == 422
+    with session_scope() as db:
+        for a in db.query(Alert).filter(Alert.state == "open"):
+            alert_inbox.close(db, a, "resolved")
+    with session_scope() as db:
+        push_badge.send(db)
+    assert relay[-1]["badge"] == 0 and not relay[-1]["sealed"]
+    with session_scope() as db:
+        alert_inbox.record(db, "print_failed", "H2D failed", "", None, "tv-1", {"printer": "H2D"}, True)
+        alert_inbox.record(db, "print_started", "H2D started", "", None, "tv-2", {"printer": "H2D"}, False)
+    n = len(relay)
+    for _ in range(2):
+        with session_scope() as db:
+            push_badge.send(db)
+    assert [b["badge"] for b in relay[n:]] == [1]
+    with session_scope() as db:
+        push.deliver(db, {"kind": "print_failed", "title": "H2D failed", "message": "", "ref": "tv-1"})
+    assert len(relay) == n + 1                                               # the alert itself is for phones
+    with session_scope() as db:
+        alert_inbox.resolve_prefix(db, "tv-", "test")
+    with session_scope() as db:
+        push_badge.send(db)
+    assert relay[-1]["badge"] == 0
