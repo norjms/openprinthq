@@ -1,4 +1,5 @@
 """Models, images, files, products."""
+import os
 import re
 import shutil
 import tempfile
@@ -515,13 +516,16 @@ def adjust_keep(file_id: int, body: AdjustIn, db: Session = Depends(get_db), p: 
     f = _script(db, file_id)
     m, (data, values) = f.model, _made(f, body)
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", body.name or "")
-    stem = " ".join(re.sub(r"\.stl$", "", stem.strip(), flags=re.I).split()).strip(". ")[:120] or f"{Path(f.filename).stem} adjusted"
+    stem = " ".join(re.sub(r"\.stl$", "", stem.strip(), flags=re.I).split()).strip(". ").encode()[:180].decode("utf-8", "ignore") or f"{Path(f.filename).stem} adjusted"
     taken, name, n = {x.filename.lower() for x in m.files}, f"{stem}.stl", 2
     existing = {x.sha256: x for x in m.files}
     while name.lower() in taken:
         name, n = f"{stem} {n}.stl", n + 1
     with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
-        dst = Path(td) / name
+        at = os.path.normpath(os.path.join(td, name))
+        if not at.startswith(td + os.sep):
+            raise HTTPException(400, "Pick another name.")
+        dst = Path(at)
         dst.write_bytes(data)
         same = existing.get(imgsvc.sha256_file(dst))
         if same:

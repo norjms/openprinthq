@@ -114,7 +114,11 @@ def make(body: bytes) -> bytes:
     folder = tempfile.mkdtemp(prefix="scad-")
     try:
         for name, text in reversed(files):               # the script itself last, so that no other file takes its place
-            Path(folder, name).write_text(text, "utf-8")
+            at = os.path.normpath(os.path.join(folder, name))
+            if not at.startswith(folder + os.sep):
+                raise Refused(400, "Only .scad files with plain names are taken.")
+            with open(at, "w", encoding="utf-8") as f:
+                f.write(text)
         out = Path(folder, "out.stl")
         code, said = run(["-o", str(out), "--export-format", "binstl", *defines, str(Path(folder, files[0][0]))], folder, SECONDS)
         if code is None:
