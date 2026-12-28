@@ -146,15 +146,18 @@ slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `
 |---|---|---|
 | `GET /library/files?all=` | view | `{"files": [file], "collections": [{"id", "name", "count"}], "may": {"upload", "slice", "queue", "remove"}}`, newest first. Files that belong to a model are left out unless `all=true` |
 | `POST /library/files` | farm_queue | multipart `file`, an STL or 3MF up to 800 MB: `{"id", "filename", "reused"}`. `reused` is true when the library had the same content already; it is not kept twice. Optional `source_url`: the model's page on the site it was downloaded from. It stays with the file as its `link` for people to open; the hub never opens it |
+| `POST /library/from-site` `{"url"}` | farm_queue | The hub downloads that model's STL and 3MF files (also out of a zip) into the library, with its page, designer, license and pictures: `{"job_id", "platform"}`. No draft product is made. Follow `GET /jobs/{job_id}`; its result has `title`, `files` (`id`, `filename`, `reused`) and `left_out`, how many files of other kinds were not taken. 409 for a site that gives files only to a person, or needs an account first |
+| `GET /library/known?url=` | view | What the hub has of the model at that address: `{"files": [file], "model": {"id", "code", "name"} or null, "can_fetch"}`. The hub compares addresses and opens nothing. `can_fetch`: `/library/from-site` takes it (`GET /sources/preview` says so too) |
 | `GET /library/files/{id}` | view | The file with its `plates` and, when it is sliced, `filaments` (`slot_id`, `type`, `color`, `grams`) and `queue_printers`: the printers its G-code runs on |
-| `GET /library/files/{id}/picture?plate=` | view | Its picture, or one plate's; 404 without one |
+| `GET /library/files/{id}/picture?plate=&n=` | view | Its picture, or one plate's. A file without one answers the first picture of its model's page; `n` asks for one of those by number. 404 without any |
 | `GET /library/files/{id}/slice-options?printer_id=&plate=` | slice | What to choose from (below). Without `printer_id`, for the first printer that can be sliced for |
 | `POST /library/files/{id}/slice` | slice | `{"printer_id", "plate", "profile", "process", "filaments": [{"slot_id", "slot", "preset"}]}`: `{"job_id", "status", "printer"}`. Only `printer_id` is needed; what is left out gets the choice the options started on. 409 for a choice that does not fit |
 | `GET /library/slice-jobs/{job_id}` | slice | `status` (`pending`, `running`, `completed`, `failed`), `stage`, `progress` (percent, or null), `error`, and `file` (`id`, `title`, `time_s`, `grams`) once it is sliced |
 | `POST /library/files/{id}/queue` `{"printer_id"}` | farm_queue | Add a sliced file to that printer's queue. 409 when it was sliced for another model |
 
 A file: `{id, filename, title, kind: "stl" | "3mf" | "gcode" | ..., sliced, can_slice, size, created_at, has_picture,
-sliced_for, time_s, grams, in_model, link, collections}`; `link` is the page it was downloaded from, or null; `collections` is the ids of the ones it is in.
+sliced_for, time_s, grams, in_model, link, from, collections}`; `link` is the page it was downloaded from, or null; `from` is what is known about the model, or null: `{site, title, designer,
+license, sellable, pictures}`, from the site or from the 3MF itself, where `pictures` is how many the hub has; `collections` is the ids of the ones it is in.
 
 Slice options: `printers` (`can_slice` is false for a model OrcaSlicer has no profile for), `printer` with the `nozzle`
 it reports, `plates` and `plate` (only when there is more than one), `profiles`, `processes`, `presets` (filament) and

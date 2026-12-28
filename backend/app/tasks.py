@@ -452,6 +452,20 @@ def _src_import(db, job):
             "product_id": m.product.id if m.product else None}
 
 
+@handler("library.from_site")
+def _library_from_site(db, job):
+    from . import sources
+    from .services import library_site
+    from .clients.base import ApiError
+    p = job.payload
+    try:
+        return library_site.bring(db, p["platform"], p["id"], p["url"], actor=job.created_by)
+    except ApiError as e:
+        if e.status in (400, 401, 403, 404, 409, 413, 422):
+            raise PermanentError(f"{sources.PLATFORM_LABEL[p['platform']]}: {e.message}")
+        raise
+
+
 @handler("slice.model")
 def _slice(db, job):
     from .services import slicing

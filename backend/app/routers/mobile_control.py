@@ -873,8 +873,10 @@ def sources_preview(url: str, db: Session = Depends(get_db), p: Principal = Depe
     """What a model link would import (any of the supported sites, or any public link). files_in_browser means the
     site wants a signed-in browser for the files: details import, files come later (browser add-on or Files tab)."""
     from . import sourcing
+    from .. import sources as srcs
     out = sourcing.sources_preview(url, db, p)
     out.setdefault("files_in_browser", False)
+    out["can_fetch"] = srcs.reads_files(db, out["platform"])      # POST /library/from-site takes it
     return out
 
 

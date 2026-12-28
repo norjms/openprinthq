@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Phone app: a model found on Thingiverse, or a link to a model file, goes straight into the library with its designer, license and
+  pictures, ready to slice. No draft product is made of it. The hub also says when a model is there already, and reads the designer
+  and license a 3MF carries when it is added from a phone.
 - Models: the hub doesn't read Printables or MakerWorld anymore, because those sites' terms ask that only people do. Find models opens
   their own search, a pasted link adds the model's address and name, and the browser add-on brings the designer, the license and your
   download. The weekly license check leaves both out. Models you already have keep everything. The MakerWorld sign-in is gone from
