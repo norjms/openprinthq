@@ -1,107 +1,116 @@
 <script>
-  // OpenPrintHQ Farm, bed ejection & continuous printing (#20).
-  // Stores a per-printer "eject" g-code macro (engine settings) and can run it
-  // on demand or automatically when a print finishes. Continuous printing
-  // itself is handled by the engine queue scheduler (it auto-starts the next
-  // non-held job on an idle printer); this panel adds the part-removal step in
-  // between so prints don't collide. The auto-eject watcher here runs while the
-  // dashboard is open; always-on server-side orchestration is a planned
-  // follow-up (see progress notes).
+  // Bed ejection and continuous printing (#20). The engine does the work, so it also runs with no page open: after a
+  // print it waits for the bed to cool, sends the profile's steps, and lets the next job start.
   // SPDX-License-Identifier: AGPL-3.0-or-later
+  import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import { can } from '#lib/rights.js';
+  import EjectProfileEditor from '#lib/components/EjectProfileEditor.svelte';
+  import { EMPTY } from '#lib/ejectSteps.js';
 
   let { printerId, connected = false, kind = '', status = null } = $props();
+  const klipper = $derived((kind || '').toLowerCase() === 'klipper');
 
-  let macro = $state('');
-  let auto = $state(false);
-  let loaded = $state(false);
-  let saving = $state(false);
-  let confirmEject = $state(false);
-  let busy = $state(false);
-  let msg = $state(null);
+  let profiles = $state(null), now = $state(null), old = $state(null), missing = $state(false);
+  let editing = $state(null), sure = $state(false), busy = $state(false), msg = $state(null);
+  const mine = $derived(profiles?.find((p) => p.id === now?.ejection_profile_id) || null);
+  const say = (e) => (msg = { k: 'err', t: e?.message || 'That did not work. Try again.' });
 
-  const PLACEHOLDER = $derived((kind || '').toLowerCase() === 'klipper'
-    ? 'e.g. a Klipper macro that sweeps the bed:\nEJECT_PART\n; or raw moves: G1 Z50 F600 ...'
-    : 'Raw g-code to push the finished part off the plate, one command per line.');
-
-  async function loadCfg() {
-    try {
-      const all = await api.printerAutomation().catch(() => ({}));
-      const c = all && (all[printerId] || all[String(printerId)]);
-      if (c) { macro = c.eject_gcode || ''; auto = !!c.auto_eject; }
-    } catch { /* no instance */ }
-    finally { loaded = true; }
+  async function load() {
+    try { [profiles, now] = await Promise.all([api.ejectionProfiles(), api.ejectStatus(printerId)]); }
+    catch (e) { if (e.status === 404) missing = true; else say(e); }
+    // The macro this page kept before the engine ejected by itself
+    const all = $can.owner ? await api.printerAutomation().catch(() => ({})) : {};
+    const c = all?.[printerId];
+    old = c?.eject_gcode?.trim() ? c : null;
   }
-  $effect(() => { if (!loaded) loadCfg(); });
-
-  async function save() {
-    saving = true; msg = null;
-    try { await api.savePrinterAutomation({ [printerId]: { auto_eject: auto, eject_gcode: macro } }); msg = { k: 'ok', t: 'Saved.' }; }
-    catch (e) { msg = { k: 'err', t: e.message || 'could not save' }; }
-    finally { saving = false; }
-  }
-
-  async function ejectNow() {
-    if (!macro.trim()) { msg = { k: 'err', t: 'Add an eject macro first.' }; confirmEject = false; return; }
-    busy = true; msg = null;
-    try { await api.sendGcode(printerId, macro.trim()); msg = { k: 'ok', t: 'Eject sequence sent.' }; }
-    catch (e) { msg = { k: 'err', t: e.message || 'eject failed' }; }
-    finally { busy = false; confirmEject = false; }
-  }
-
-  // Client-side auto-eject: fire once on the transition into a finished state.
-  let lastState = $state(null);
-  let firedFor = $state(null);
-  const isFinished = (s) => /finish|complete|success|idle/i.test(String(s || ''));
-  const isPrinting = (s) => /print|run/i.test(String(s || ''));
-  $effect(() => {
-    const s = String(status?.state || status?.print_status || '').toLowerCase();
-    if (!s) return;
-    const job = status?.subtask_name || status?.gcode_file || status?.current_print || '';
-    if (auto && macro.trim() && connected && isPrinting(lastState) && isFinished(s) && firedFor !== job) {
-      firedFor = job;
-      api.sendGcode(printerId, macro.trim()).then(() => (msg = { k: 'ok', t: 'Auto-eject sent (print finished).' })).catch(() => {});
-    }
-    lastState = s;
+  onMount(() => {
+    load();
+    const t = setInterval(() => { if (!missing && !document.hidden) api.ejectStatus(printerId).then((s) => (now = s)).catch(() => {}); }, 10000);
+    return () => clearInterval(t);
   });
+
+  async function set(patch) {
+    busy = true; msg = null;
+    try { await api.updatePrinter(printerId, patch); now = await api.ejectStatus(printerId); msg = { k: 'ok', t: 'Saved.' }; }
+    catch (e) { say(e); }
+    finally { busy = false; }
+  }
+  const pick = (id) => set({ ejection_profile_id: id ? Number(id) : null, ...(id ? {} : { auto_eject: false }) });
+  async function saved(p) {
+    const first = editing.first, took = editing.took;
+    editing = null;
+    profiles = [...profiles.filter((x) => x.id !== p.id), p].sort((a, b) => a.name.localeCompare(b.name));
+    if (first) await set({ ejection_profile_id: p.id });
+    if (took) { await api.savePrinterAutomation({ [printerId]: { auto_eject: false, eject_gcode: '' } }).then(() => (old = null)).catch(say); }
+  }
+  async function eject() {
+    busy = true; msg = null; sure = false;
+    try { now = await api.ejectNow(printerId); msg = { k: 'ok', t: 'It ejects as soon as the bed is cool enough.' }; }
+    catch (e) { say(e); }
+    finally { busy = false; }
+  }
+  const idle = $derived(!/print|run|pause|prepare/i.test(String(status?.state || '')));
 </script>
 
-<div class="card card-pad eject">
-  <div class="eh"><span class="eyebrow">Bed ejection &amp; continuous printing</span></div>
-  <p class="muted intro">Store a macro that clears the finished part off the plate. Run it on demand, or let it fire automatically when a print finishes so the queue can roll straight into the next job. Continuous printing itself is automatic, the queue starts the next un-held job on an idle printer.</p>
-
-  <label class="fld"><span>Eject macro</span>
-    <textarea class="input mac" rows="3" bind:value={macro} placeholder={PLACEHOLDER} spellcheck="false"></textarea>
-  </label>
-
-  <label class="opt"><input type="checkbox" bind:checked={auto} /><span>Auto-eject when a print finishes <span class="muted">(while this dashboard is open)</span></span></label>
-
-  <div class="flex gap acts">
-    <button class="btn btn-primary btn-sm" onclick={save} disabled={saving}>{saving ? 'Saving' : 'Save'}</button>
-    {#if confirmEject}
-      <span class="cfm">Run eject on the printer now?
-        <button class="btn btn-primary btn-sm" onclick={ejectNow} disabled={busy}>{busy ? 'Sending' : 'Confirm'}</button>
-        <button class="btn btn-ghost btn-sm" onclick={() => (confirmEject = false)}>Cancel</button>
-      </span>
-    {:else}
-      <button class="btn btn-ghost btn-sm" onclick={() => (confirmEject = true)} disabled={!connected || !macro.trim()} title={connected ? 'Run the eject macro now' : 'Printer offline'}>⏏ Eject part now</button>
+<div class="card card-pad eject" data-testid="eject">
+  <span class="eyebrow">Bed ejection &amp; continuous printing</span>
+  <p class="muted intro">After a print the printer pushes the part off the plate by itself and the queue goes on with the next job, also when no page is open. A print that failed or was stopped always waits for somebody.</p>
+  {#if missing}
+    <p class="muted">The print engine on this farm is too old for this. Update it first.</p>
+  {:else if profiles && now}
+    {#if old}
+      <p class="old">This printer still has a macro from before. It no longer runs by itself.
+        <button class="btn btn-ghost btn-sm" onclick={() => (editing = { first: true, took: true, profile: { ...EMPTY, name: 'My eject macro', gcode: old.eject_gcode } })}>Make a profile of it</button></p>
     {/if}
-  </div>
-  {#if msg}<p class={msg.k === 'ok' ? 'ok-msg' : 'err'}>{msg.t}</p>{/if}
-  <p class="muted tiny">Tip: leave queued jobs un-held (not “manual start”) and they’ll begin automatically on this printer once it’s idle. For strict per-circuit heat-up staggering across many printers, use the batch tools on the Files/Queue pages.</p>
+    <div class="line">
+      <label><span>Ejection profile</span>
+        <select class="input" value={String(now.ejection_profile_id ?? '')} onchange={(e) => pick(e.currentTarget.value)} disabled={busy || !$can.owner}>
+          <option value="">None</option>
+          {#each profiles as p (p.id)}<option value={String(p.id)}>{p.name}</option>{/each}
+        </select>
+      </label>
+      {#if $can.owner}
+        {#if mine}<button class="btn btn-ghost btn-sm" onclick={() => (editing = { profile: mine })}>Edit</button>{/if}
+        <button class="btn btn-ghost btn-sm" onclick={() => (editing = { first: true })}>New profile</button>
+      {/if}
+    </div>
+    {#if mine}
+      <label class="opt"><input type="checkbox" checked={now.auto_eject} onchange={(e) => set({ auto_eject: e.currentTarget.checked })} disabled={busy || !$can.owner} />
+        <span>Eject by itself after every finished print</span></label>
+      <div class="line">
+        {#if sure}
+          <span>The toolhead moves. Is the way clear?</span>
+          <button class="btn btn-primary btn-sm" onclick={eject} disabled={busy}>Eject</button>
+          <button class="btn btn-ghost btn-sm" onclick={() => (sure = false)}>Cancel</button>
+        {:else}
+          <button class="btn btn-ghost btn-sm" onclick={() => (sure = true)} disabled={!connected || !idle || now.ejecting} title={!connected ? 'The printer is offline' : idle ? '' : 'The printer is busy'}>⏏ Eject now</button>
+        {/if}
+      </div>
+    {/if}
+    {#if now.ejecting}<p class="tiny" role="status">Ejecting: it waits for the bed to cool, then sends the steps.</p>
+    {:else if now.last}<p class={now.last.ok ? 'ok tiny' : 'err tiny'}>Last eject: {now.last.ok ? 'the plate is clear' : now.last.reason}.</p>{/if}
+    {#if now.consecutive_ejects > 0}<p class="muted tiny">{now.consecutive_ejects} in a row since somebody last looked{mine?.max_consecutive ? `, of at most ${mine.max_consecutive}` : ''}.</p>{/if}
+  {:else if !msg}<p class="muted tiny">Loading</p>{/if}
+  {#if msg}<p class="{msg.k} tiny" role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>{/if}
 </div>
+
+{#if editing}
+  <EjectProfileEditor profile={editing.profile} {klipper} onclose={() => (editing = null)} onsaved={saved}
+    ondeleted={(id) => { editing = null; profiles = profiles.filter((p) => p.id !== id); load(); }} />
+{/if}
 
 <style>
   .eject { margin-top: 1.2rem; }
   .intro { font-size: 0.86rem; margin: 0.3rem 0 1rem; max-width: 72ch; }
-  .fld { display: flex; flex-direction: column; gap: 0.35rem; }
-  .fld span { font-size: 0.8rem; color: var(--ophq-text-2); }
-  .mac { font-family: var(--font-mono); font-size: 0.82rem; resize: vertical; }
-  .opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; color: var(--ophq-text-2); margin: 0.8rem 0 0.2rem; }
+  .line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; margin: 0.6rem 0; font-size: 0.88rem; }
+  .line label { min-width: 220px; }
+  .line label span { display: block; font-size: 0.8rem; color: var(--ophq-text-2); margin-bottom: 0.25rem; }
+  .line > span { align-self: center; }
+  .opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; margin: 0.8rem 0; }
   .opt input { width: auto; accent-color: var(--ophq-primary); }
-  .acts { margin-top: 0.9rem; align-items: center; }
-  .cfm { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.86rem; color: var(--ophq-text-2); }
-  .ok-msg { color: var(--ophq-success); font-size: 0.86rem; margin: 0.7rem 0 0; }
-  .err { color: var(--ophq-danger); font-size: 0.86rem; margin: 0.7rem 0 0; }
-  .tiny { font-size: 0.76rem; margin-top: 0.9rem; }
+  .old { font-size: 0.88rem; border-left: 3px solid var(--ophq-warning, var(--ophq-primary)); padding-left: 0.7rem; }
+  .tiny { font-size: 0.82rem; margin: 0.5rem 0 0; }
+  .ok { color: var(--ophq-success); }
+  .err { color: var(--ophq-danger); }
 </style>

@@ -173,6 +173,10 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${F}/camera/capability/(\\d+)$`)))) return json({ ...raw(key), cameras: m[1] === '2' ? 0 : 1, stream_name: m[1] === '2' ? null : `p${m[1]}` });
     if (path === '/api/farm/cameras') return json({ cameras: Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n === 2 ? 'none' : 'on'])) });
     if (path === `${E}/queue/`) return json(queueList(w, now));
+    if ((m = path.match(new RegExp(`^${E}/(queue|archives)/(\\d+)/objects$`)))) { // a plate of three, for every example job
+      const out = (m[1] === 'queue' && raw(`${E}/queue/`).find((x) => x.id === Number(m[2]))?.skip_objects) || [];
+      return json({ can_skip: true, kind: 'bambu', objects: ['Part 1', 'Part 2', 'Part 3'].map((name, i) => ({ id: i + 1, name, x: null, y: null, skipped: out.includes(i + 1) })) });
+    }
     if (path === '/api/farm/files') {      // which of the farm's files belong to a model, as routers/loose_files.py answers
       const own = Object.fromEntries(models().flatMap((x) => (raw(`/api/models/${x.id}`)?.files_all || []).filter((f) => f.farm_file_ref).map((f) => [f.farm_file_ref, { model_id: x.id, code: x.code, name: x.name }])));
       const files = raw(`${E}/library/files`);
@@ -294,7 +298,7 @@ export function createSim(data) {
     ['PUT', /^\/apps\/farm\/api\/appearance$/, (_, b) => { const s = JSON.stringify(b || {}); if (s.length < 2000) A.set(`${F}/appearance`, { ...raw(`${F}/appearance`), config: b }); return { ok: true }; }],
     ['PUT', /^\/api\/orders\/(\d+)\/due$/, (id, b) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o) return null; o.due_at = b?.due_at || null; return { due_at: o.due_at }; }],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/reorder$/, (_, b) => { const q = raw(`${E}/queue/`), at = new Map((b?.items || []).slice(0, 200).map((x) => [Number(x.id), Number(x.position)])); for (const i of q) if (at.has(i.id)) i.position = at.get(i.id); q.sort((x, y) => (x.status === 'printing' ? 0 : 1) - (y.status === 'printing' ? 0 : 1) || x.position - y.position); return { message: 'ok' }; }],
-    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id, b) => { const i = raw(`${E}/queue/`).find((x) => x.id === id); if (!i || i.status === 'printing') return null; const p = num(b?.printer_id, null); if (NAMES[p]) Object.assign(i, { printer_id: p, printer_name: NAMES[p], target_model: null, target_group_id: null, target_group_name: null }); if (typeof b?.priority === 'number') i.priority = Math.max(0, Math.min(100, b.priority)); return i; }],
+    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id, b) => { const i = raw(`${E}/queue/`).find((x) => x.id === id); if (!i || i.status === 'printing') return null; const p = num(b?.printer_id, null); if (NAMES[p]) Object.assign(i, { printer_id: p, printer_name: NAMES[p], target_model: null, target_group_id: null, target_group_name: null }); if (typeof b?.priority === 'number') i.priority = Math.max(0, Math.min(100, b.priority)); if (Array.isArray(b?.skip_objects)) i.skip_objects = b.skip_objects.map(Number).filter((x) => x >= 1 && x <= 3).slice(0, 2); return i; }],
     ['DELETE', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id) => dropJob(id)],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)\/cancel$/, (id) => dropJob(id)],
     ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/projects\/(\d+)$/, (id, b) => { const c = small(b), d = raw(`${E}/projects/${id}`), l = raw(`${E}/projects/`).find((x) => x.id === id); if (!d) return null; Object.assign(d, c); if (l) Object.assign(l, c); return d; }],

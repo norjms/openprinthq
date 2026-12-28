@@ -224,6 +224,8 @@ export function ownerOnlyInEngine(method, path) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(m)) return null;
   if (isPrintersCollection(path)) return 'only an owner adds printers';
   if (/^\/api\/v1\/printers\/[^/]+\/?$/.test(path) && ['PUT', 'PATCH', 'DELETE'].includes(m)) return "only an owner changes a printer's settings";
+  if (/^\/api\/v1\/ejection-profiles(\/|$)/i.test(path)) return 'only an owner changes how printers eject';
+  if (/^\/api\/v1\/printers\/[^/]+\/camera\/plate-detection(\/|$)/i.test(path)) return "only an owner changes a printer's plate check";
   if (/^\/api\/v1\/settings\/(restore|reset)(\/|$)/i.test(path)) return 'only an owner restores or resets the farm';
   return null;
 }
