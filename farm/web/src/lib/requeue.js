@@ -31,7 +31,7 @@ const fileThere = (q) => !!q.library_file_id && q.library_file_name !== null;
 // What the job is, whichever printer prints it.
 const JOB = ['plate_id', 'filament_overrides', 'priority', 'match_level', 'auto_off_after', 'max_retries', 'bed_levelling', 'flow_cali', 'vibration_cali',
   'layer_inspect', 'timelapse', 'use_ams', 'nozzle_offset_cali', 'confirm_outcome', 'preheat_override', 'preheat_chamber_target_override', 'gcode_injection',
-  'project_id', 'cost_center_id'];
+  'project_id', 'cost_center_id', 'note'];
 
 /** The new job for the engine. printerId null: where the first one was to print; held leaves it waiting for a release; from is
  *  the copy to print (copyToPrint). */
@@ -52,6 +52,12 @@ export function requeueBody(q, printerId = null, held = false, from = fileThere(
     }
   }
   if (held) body.manual_start = true; else if (!wasPrinted(q)) body.insert_at_top = true;
+  return body;
+}
+
+/** One more of a job that is still waiting: the same in every way, behind the others. */
+export function duplicateBody(q) {
+  const { insert_at_top, ...body } = requeueBody(q, null, !!q.manual_start);
   return body;
 }
 

@@ -6,6 +6,13 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 - Print queue: a waiting job says the farm's own reason, such as the nozzle it needs. The hub took every reason with the word "filament" in
   it for a filament problem and sent an alert to map one. How a person sorts a table can be kept with their other choices.
+- Print queue: each job shows its filament by name and color, how long it takes, how much it weighs, and why it waits, such as a
+  nozzle of the wrong size, in words. Click a column to sort, and Shift and click to add a second one; the hub remembers it for you.
+  Jobs can carry a note, be edited (Save and release in one go for held ones), copied, and put together under a name. The job's name
+  opens its file.
+- Print queue: drag a job onto another printer, or pick it in the list. When its file was sliced for another model, the farm takes the
+  file made for that printer. If it knows none it asks once, and remembers.
+- Quotes: removing a color or a material asks first.
 - Phone app: a waiting job can be given to another printer. One it was not sliced for, or whose nozzle doesn't fit, says so, and the
   job stays where it was. The hub part is here; the app's part follows.
 - Phone app: an order says how far each of its items has printed, and a camera picture can be asked for smaller, so a wall of cameras

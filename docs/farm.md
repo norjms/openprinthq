@@ -22,6 +22,8 @@ The connection lives in the hub's database, per team.
   Print now, or the setting "Store 3MF and G-code files in the farm").
 - Jobs: orders are sent to the farm when order routing is `hub` (Farm page); with `off` nothing is sent on its own.
   Print now pins a job to one printer.
+- Queue page: sorting is kept per person in the hub (`PUT /api/me/prefs`, `tables`). A file moved to a printer of another model is
+  swapped for the one made for it; the farm remembers which files belong together (the engine's variant groups).
 - Events: the farm's webhooks keep the hub's view of the queue current; a periodic sync covers anything missed.
 - Maintenance: each farm maintenance item is a hub plan; marking a task done in the hub completes it in the farm.
 - Filament: when the farm is connected its Spoolman is the filament library. `POST /api/actions/spools-migrate-to-farm`

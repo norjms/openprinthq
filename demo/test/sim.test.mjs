@@ -97,3 +97,11 @@ test('Find models follows the license choice, and says that these are examples',
   assert.equal(JSON.parse(get('/api/sources/status').body).start, 'thingiverse');
   for (const p of ['printables', 'makerworld']) assert.deepEqual(ask('any', p).items, []); assert.match(JSON.parse(get('/api/sources/status').body).printables.search_page, /^https:\/\/www\.printables\.com\//);
 });
+test('a waiting job takes a note, and two of them a name', () => {
+  const { get, send } = fresh(), list = () => JSON.parse(get(`${E}/queue/`).body), two = list().filter((q) => q.status === 'pending').slice(0, 2).map((q) => q.id);
+  assert.equal(send('PATCH', `${E}/queue/${two[0]}`, { note: 'Order 7', max_retries: 2 }).status, 200);
+  assert.equal(send('POST', `${E}/queue/batches`, { name: 'Restock', item_ids: two }).status, 200);
+  assert.deepEqual(list().filter((q) => two.includes(q.id)).map((q) => q.batch_name), two.map(() => 'Restock'));
+  assert.equal(list().find((q) => q.id === two[0]).note, 'Order 7');
+  assert.equal(send('POST', `${E}/queue/batches`, { name: '', item_ids: two }).status >= 400, true);
+});
