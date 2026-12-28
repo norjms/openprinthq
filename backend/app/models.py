@@ -1215,6 +1215,25 @@ class FarmLibraryMigration(TenantMixin, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class LibraryOrigin(TenantMixin, Base):
+    """Where a file in the farm's library came from: the model's page, its designer, its license and pictures
+    (services/library_site.py). The engine keeps the file itself; made is the file's own date there, so that a row never
+    describes another file that got the same id later."""
+    __tablename__ = "library_origin"
+    __table_args__ = (UniqueConstraint("team_id", "file_id", name="uq_library_origin_file"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    file_id: Mapped[int] = mapped_column(Integer)
+    made: Mapped[str] = mapped_column(String(40), default="")
+    platform: Mapped[str | None] = mapped_column(String(40))
+    url: Mapped[str | None] = mapped_column(String(1000))
+    title: Mapped[str | None] = mapped_column(String(300))
+    designer: Mapped[str | None] = mapped_column(String(120))
+    license_code: Mapped[str | None] = mapped_column(String(40))
+    license_raw: Mapped[str | None] = mapped_column(String(300))
+    pictures: Mapped[list] = mapped_column(JSON, default=list)        # below the data folder
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class OrcaShare(Base):
     """A shared folder for OrcaSlicer in the browser (routers/shares.py): each person's own desktop opens it under
     Files, Shared, read-only or read and write by its two LLDAP groups. One installation, one team: not per team.

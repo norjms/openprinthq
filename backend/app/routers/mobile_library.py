@@ -25,8 +25,8 @@ from ..clients import farm as farm_client
 from ..clients.base import ApiError
 from ..config import settings
 from ..db import get_db
-from ..jobs import event
-from ..services import phone_slicing, printer_access
+from ..jobs import enqueue, event
+from ..services import library_site, phone_slicing, printer_access
 from ..services.connections import NotConnected
 from .loose_files import MAX_UPLOAD, _known, _title
 
@@ -81,13 +81,14 @@ def _utc(at: str | None) -> str | None:
     return f"{at}Z" if at and "T" in at and not re.search(r"(Z|[+-]\d\d:?\d\d)$", at) else at
 
 
-def _shape(f: dict, known: dict | None = None) -> dict:
+def _shape(f: dict, known: dict | None = None, origins: dict | None = None) -> dict:
     name = f.get("filename") or ""
+    came = library_site.shape((origins or {}).get(f.get("id")), f)
     sliced = _is_sliced(f)
     ext = "gcode" if SLICED.search(name) else name.lower().rpartition(".")[2]
     return {"id": f.get("id"), "filename": name, "title": _title(SLICED.sub("", name)), "kind": ext, "sliced": sliced,
             "can_slice": ext in ("stl", "3mf"), "size": f.get("file_size"), "created_at": _utc(f.get("created_at")),
-            "has_picture": bool(f.get("thumbnail_path")), "sliced_for": f.get("sliced_for_model") if sliced else None,
+            "has_picture": bool(f.get("thumbnail_path") or (came and came["pictures"])), "from": came, "sliced_for": f.get("sliced_for_model") if sliced else None,
             "time_s": f.get("print_time_seconds"), "grams": f.get("filament_used_grams"),
             "in_model": (known or {}).get(str(f.get("id"))), "link": f.get("external_url") or None, "collections": [t.get("id") for t in f.get("tags") or []]}
 
@@ -127,7 +128,8 @@ def _printer(db: Session, p: Principal, pid: int) -> dict:
 def files(all: bool = False, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """The library's files, newest first, without the ones that belong to a model unless all=true."""
     known = _known(db)
-    rows = [_shape(f, known) for f in _files()]
+    origins = library_site.origins(db)
+    rows = [_shape(f, known, origins) for f in _files()]
     rows.sort(key=lambda r: (r["created_at"] or "", r["id"] or 0), reverse=True)
     from .mobile_farm import collections
     return {"files": [r for r in rows if all or not r["in_model"]], "collections": collections(), "may": _may(p)}
@@ -155,6 +157,60 @@ def _keep_page(farm, r: dict, page: str) -> None:
         log.warning("the page of library file %s was not kept: %s", r.get("id"), e)
 
 
+def _keep_origin(db: Session, fid: int, page: str | None, said: dict) -> None:
+    """Whose model it is, as far as the file and its page's address say. The file is in either way."""
+    try:
+        f = next((x for x in _files() if x.get("id") == fid), None)
+        site = library_site.same_model(page)
+        if f:
+            library_site.keep(db, f, platform=site[0] if site else None, url=page, title=said.get("title"),
+                              designer=said.get("designer"), license_raw=said.get("license"))
+    except (ApiError, NotConnected, HTTPException) as e:
+        log.warning("where library file %s came from was not kept: %s", fid, e)
+
+
+@router.get("/known")
+def known_page(url: str, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+    """What the hub has already of the model at this address: its files in the library, and the model made of it. Only the
+    address is compared; the hub doesn't open it."""
+    from .. import sources
+    page = _page(url)
+    if not page:
+        raise HTTPException(400, "That is not a link to a model's page")
+    site = library_site.same_model(page)
+    origins = library_site.origins(db)
+    m = sources.base.find_existing(db, site[0], site[1], page) if site else None
+    return {"files": [_shape(f, None, origins) for f in library_site.in_library(_files(), page)],
+            "model": {"id": m.id, "code": m.code, "name": m.name} if m else None,
+            "can_fetch": bool(site) and sources.reads_files(db, site[0])}
+
+
+class FromSiteIn(BaseModel):
+    url: str
+
+
+@router.post("/from-site")
+def from_site(body: FromSiteIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Download a model's STL and 3MF files into the library, with its page, designer, license and pictures. It makes no
+    draft product. Follow GET /jobs/{job_id}: its result has files, each {id, filename, reused}."""
+    from .. import sources
+    page = _page(body.url)
+    site = library_site.same_model(page) if page else None
+    if not site:
+        raise HTTPException(400, "That is not a link to a model's page")
+    platform, ext = site
+    if not sources.reads_files(db, platform):
+        label = sources.PLATFORM_LABEL[platform]
+        why = (f"{label} only gives its files to a person. Download the model there and add the file"
+               if platform in sources.BROWSER_FILES else f"{label} needs an account first: hub Settings, Model sites")
+        raise HTTPException(409, why)
+    _farm()
+    j = enqueue(db, "library.from_site", ref=f"{platform}:{ext}", payload={"platform": platform, "id": ext, "url": page},
+                actor=p.actor, max_attempts=3)
+    db.commit()
+    return {"job_id": j.id, "platform": platform}
+
+
 @router.post("/files")
 def upload(file: UploadFile = File(...), source_url: str = Form(""), db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Put an STL or 3MF in the library. A file it already has is answered with reused: true, and not kept twice.
@@ -172,10 +228,13 @@ def upload(file: UploadFile = File(...), source_url: str = Form(""), db: Session
             raise HTTPException(400, "That file is empty")
         if size > MAX_UPLOAD:
             raise HTTPException(413, "That file is over 800 MB")
+        said = library_site.from_3mf(dst) if name.lower().endswith(".3mf") else {}
         r = _ask(farm.add_library_file, str(dst), name)
     page = _page(source_url)
     if page and r["id"]:
         _keep_page(farm, r, page)
+    if r["id"] and (page or said):
+        _keep_origin(db, r["id"], page, said)
     if not r["reused"]:
         event(db, "farm:library", f"{r['filename']} added to the library from a phone", actor=p.actor)
         db.commit()
@@ -186,7 +245,7 @@ def upload(file: UploadFile = File(...), source_url: str = Form(""), db: Session
 def one(fid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """One file, its plates, and for G-code the filament it uses and the printers it can be queued for."""
     f = _file(fid)
-    out = {**_shape(f, _known(db)), "plates": [], "filaments": [], "queue_printers": [], "may": _may(p)}
+    out = {**_shape(f, _known(db), library_site.origins(db)), "plates": [], "filaments": [], "queue_printers": [], "may": _may(p)}
     if out["kind"] == "3mf":
         d = _ask(_farm().e, "GET", f"/library/files/{fid}/plates", retries=1) or {}
         out["plates"] = _plates(d)
@@ -211,10 +270,28 @@ def _plates(d: dict) -> list[dict]:
 
 
 @router.get("/files/{fid}/picture")
-def picture(fid: int, plate: int | None = None, _: Principal = Depends(need("view"))):
+def picture(fid: int, plate: int | None = None, n: int | None = None, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+    """Its own picture, or one plate's. n: the model page's picture of that number, which also stands in for a file that
+    has none of its own."""
     from ..clients.openprinthq_api import API
+
+    def of_page(i: int) -> Response | None:
+        row = library_site.origins(db).get(fid)
+        p = library_site.picture(row, i) if row else None
+        return Response(p.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"}) if p else None
+    if n is not None:
+        found = of_page(n)
+        if not found:
+            raise HTTPException(404, "no picture")
+        return found
     path = f"plate-thumbnail/{plate}" if plate else "thumbnail"
-    r = _ask(_farm().request, "GET", f"{API}/library/files/{fid}/{path}", retries=1, expect_json=False)
+    try:
+        r = _ask(_farm().request, "GET", f"{API}/library/files/{fid}/{path}", retries=1, expect_json=False)
+    except HTTPException as e:
+        found = of_page(1) if e.status_code == 404 and not plate else None
+        if not found:
+            raise
+        return found
     kind = r.headers.get("content-type") or ""
     if not kind.startswith("image/") or "svg" in kind:
         raise HTTPException(404, "no picture")
@@ -259,7 +336,7 @@ def slice_options(fid: int, printer_id: int | None = None, plate: int | None = N
     if not _shape(f)["can_slice"]:
         raise HTTPException(400, "Only an STL or 3MF model can be sliced")
     printers = _printers(db, p)
-    out = {"file": _shape(f), "printers": [{"id": x["id"], "name": x["name"], "can_slice": bool(phone_slicing.orca_printer(x))} for x in printers],
+    out = {"file": _shape(f, None, library_site.origins(db)), "printers": [{"id": x["id"], "name": x["name"], "can_slice": bool(phone_slicing.orca_printer(x))} for x in printers],
            "may": _may(p)}
     if printer_id is None:
         printer_id = next((x["id"] for x in out["printers"] if x["can_slice"]), None)

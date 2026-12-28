@@ -224,6 +224,26 @@ def run_import(db: Session, platform: str, ext_id: str, profile_id=None, downloa
     return import_normalized(db, n, profile_id, ff, html, getb, actor)
 
 
+def reads_files(db: Session, platform: str) -> bool:
+    """The hub itself can download this site's files, with the account it has now."""
+    if platform in BROWSER_FILES:
+        return False
+    key = ACCOUNT_KEY.get(platform)
+    return not key or bool(account(db, key).get("token"))
+
+
+def files_and_pictures(db: Session, n: dict) -> tuple[list[tuple[str, bytes]], object]:
+    """(the model's files as (name, content), what fetches one of its pictures), for a site the hub reads."""
+    from ..services import safe_fetch
+    if n["platform"] == "thingiverse":
+        return thingiverse.files_for(account(db, "thingiverse_auth").get("token"), n), thingiverse.HTTP.bytes
+    if n["platform"] == "creality":
+        return creality.files_for(account(db, "creality_auth"), n, None), creality.HTTP.bytes
+    if n["platform"] == "web":
+        return web.files_for(n), safe_fetch.image_bytes
+    raise by_hand_error(n["platform"])
+
+
 def current_license(db: Session, platform: str, ext_id: str) -> str | None:
     """For the weekly re-check: the license the site shows today (None if the model is gone)."""
     try:

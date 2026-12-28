@@ -295,3 +295,139 @@ def test_runs_on(sliced, printer, want):
 def test_slot_labels(ams, tray, ht, want):
     from app.services.phone_slicing import slot_label
     assert slot_label(ams, tray, ht) == want
+
+
+# ---------------------------------------------------------------- where a model came from
+
+def _threemf(**said):
+    import io
+    import zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("3D/3dmodel.model", "<model>" + "".join(f'<metadata name="{k}">{v}</metadata>' for k, v in said.items()) + "<resources/></model>")
+    return b.getvalue()
+
+
+def _jpeg():
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGB", (2000, 1000), (10, 20, 30)).save(b, "JPEG")
+    return b.getvalue()
+
+
+THING = "https://www.thingiverse.com/thing:763622"
+
+
+@pytest.fixture
+def thing(fake, monkeypatch):
+    """A Thingiverse model with an STL, a zip, a STEP file and two pictures, one of them broken."""
+    import io
+    import zipfile
+    from app import sources
+    from app.services import library_site
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("parts/lid.STL", b"solid b\nendsolid b\n")
+        f.writestr("parts/readme.txt", b"hello")
+        f.writestr("__MACOSX/lid.stl", b"junk")
+    n = {"platform": "thingiverse", "id": "763622", "url": THING, "title": "Boat", "designer": {"name": "Ann"},
+         "license_raw": "Creative Commons - Attribution", "photos": ["https://p/1.jpg", "https://p/2.jpg"], "files": []}
+    monkeypatch.setattr(sources, "fetch", lambda *a, **k: n)
+    monkeypatch.setattr(sources, "reads_files", lambda db, p: p not in sources.BROWSER_FILES)
+    pics = {"https://p/1.jpg": b"not a picture", "https://p/2.jpg": _jpeg()}
+    monkeypatch.setattr(sources, "files_and_pictures", lambda db, x: (
+        [("boat.stl", b"solid a\nendsolid a\n"), ("all.zip", z.getvalue()), ("boat.step", b"ISO")], pics.__getitem__))
+    monkeypatch.setattr(library_site, "farm_client", lambda: fake)
+    ids = iter(range(40, 60))
+
+    def add(path, name):
+        i = next(ids)
+        fake.uploaded.append((name, open(path, "rb").read()))
+        fake.files.append({"id": i, "filename": name, "file_size": 9, "created_at": f"2026-12-28T10:00:{i}", "thumbnail_path": None})
+        return {"id": i, "filename": name, "reused": False}
+    monkeypatch.setattr(fake, "add_library_file", add)
+    return n
+
+
+def _run(job_id):
+    from app.db import SessionLocal
+    from app.jobs import HANDLERS
+    from app.models import Job
+    import app.tasks  # noqa: F401
+    with SessionLocal() as db:
+        out = HANDLERS["library.from_site"](db, db.get(Job, job_id))
+        db.commit()
+    return out
+
+
+def test_a_model_from_a_site_lands_in_the_library_and_makes_no_product(c, fake, thing):
+    from sqlalchemy import func, select
+    from app.db import SessionLocal
+    from app.models import Model, Product
+
+    def made():
+        with SessionLocal() as db:
+            return [db.execute(select(func.count(x.id))).scalar() for x in (Model, Product)]
+    before = made()
+    assert c.get(f"{L}/known", params={"url": THING}).json() == {"files": [], "model": None, "can_fetch": True}
+    r = c.post(f"{L}/from-site", json={"url": THING})
+    assert r.status_code == 200, r.text
+    out = _run(r.json()["job_id"])
+    assert [f["filename"] for f in out["files"]] == ["boat.stl", "lid.STL"] and out["left_out"] == 2
+    assert made() == before
+    assert [x[2] for x in fake.calls if x[0] == "PUT"] == [{"external_url": THING}] * 2
+    for f in fake.files[-2:]:
+        f["external_url"] = THING
+    f = next(x for x in c.get(f"{L}/files").json()["files"] if x["id"] == out["files"][0]["id"])
+    assert f["from"] == {"site": "Thingiverse", "title": "Boat", "designer": "Ann", "license": f["from"]["license"], "sellable": True, "pictures": 1}
+    assert f["from"]["license"] and f["has_picture"] and f["can_slice"]
+    assert c.get(f"{L}/files/{f['id']}/slice-options").json()["file"]["from"]["designer"] == "Ann"
+    got = c.get(f"{L}/files/{f['id']}/picture?n=1")
+    assert got.headers["content-type"] == "image/jpeg" and c.get(f"{L}/files/{f['id']}/picture?n=2").status_code == 404
+    known = c.get(f"{L}/known", params={"url": "http://thingiverse.com/thing:763622/files"}).json()
+    assert len(known["files"]) == 2, "another address of the same model"
+
+
+def test_a_file_with_the_same_number_later_is_not_the_same_file(c, fake, thing):
+    out = _run(c.post(f"{L}/from-site", json={"url": THING}).json()["job_id"])
+    fid = out["files"][0]["id"]
+    next(f for f in fake.files if f["id"] == fid)["created_at"] = "2027-01-01T00:00:00"
+    assert c.get(f"{L}/files/{fid}").json()["from"] is None
+
+
+def test_a_site_only_a_person_reads_is_not_asked(c, fake, monkeypatch):
+    from app import sources
+    monkeypatch.setattr(sources, "fetch", lambda *a, **k: pytest.fail("the hub asked the site"))
+    for url in ("https://www.printables.com/model/3161-3d-benchy", "https://makerworld.com/en/models/123-x"):
+        r = c.post(f"{L}/from-site", json={"url": url})
+        assert r.status_code == 409 and "Download the model there" in r.json()["detail"]
+        assert c.get(f"{L}/known", params={"url": url}).json()["can_fetch"] is False
+    assert c.post(f"{L}/from-site", json={"url": "javascript:alert(1)"}).status_code == 400
+    r = c.post(f"{L}/from-site", json={"url": THING})
+    assert r.status_code == 409 and "needs an account" in r.json()["detail"]
+
+
+def test_what_a_3mf_says_about_its_maker_comes_along(c, fake):
+    data = _threemf(Title="Vase &amp; lid", Designer="Bea", License="CC BY")
+    fake.files.append({"id": 9, "filename": "vase.3mf", "created_at": "2026-12-28T11:00:00"})
+    assert c.post(f"{L}/files", files={"file": ("vase.3mf", data)}).status_code == 200
+    f = next(x for x in c.get(f"{L}/files").json()["files"] if x["id"] == 9)
+    assert f["from"]["title"] == "Vase & lid" and f["from"]["designer"] == "Bea" and f["from"]["license"] and f["from"]["site"] is None
+    assert c.post(f"{L}/files", files={"file": ("odd.3mf", b"no zip at all")}).status_code == 200
+
+
+def test_what_left_the_library_is_forgotten_with_its_pictures(c, fake, thing):
+    from pathlib import Path
+    from app.config import settings
+    from app.db import SessionLocal
+    from app.services import library_site
+    out = _run(c.post(f"{L}/from-site", json={"url": THING}).json()["job_id"])
+    ids = [f["id"] for f in out["files"]]
+    with SessionLocal() as db:
+        p = Path(settings().data_dir) / library_site.origins(db)[ids[0]].pictures[0]
+        library_site.forget_gone(db, [f for f in fake.files if f["id"] != ids[0]])
+        assert p.is_file() and ids[0] not in library_site.origins(db)
+        library_site.forget_gone(db, [f for f in fake.files if f["id"] not in ids])
+        assert not p.exists()
+        db.commit()
