@@ -1,0 +1,42 @@
+<script>
+  // How the farm picks the next job, and what it leaves on a printer. Both are the engine's settings.
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  import { onMount } from 'svelte';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+
+  let { onclose = () => {} } = $props();
+  const RULES = [
+    ['queue_fewer_swaps', 'Fewer filament changes', 'Among jobs with the same priority, the one with the filaments of the last print goes first. A job never waits longer than a day because of this.'],
+    ['keep_file_for_next_copy', 'Send several copies once', "Bambu Lab printers: the file stays on the printer while the next job there is another copy, so it isn't sent again. After the last copy it is deleted. Klipper printers do this by themselves."]
+  ];
+  let on = $state(null), err = $state(''), saving = $state('');
+  const yes = (v) => String(v) === 'true';
+  onMount(async () => {
+    try { const s = await api.engineSettings(); on = Object.fromEntries(RULES.map(([k]) => [k, yes(s?.[k])])); }
+    catch (e) { err = e.message || 'The settings could not be read. Try again.'; }
+  });
+  async function set(key, value) {
+    saving = key; err = '';
+    try { await api.updateEngineSettings({ [key]: value }); on[key] = value; }
+    catch (e) { err = e.message || 'It could not be saved. Try again.'; on = { ...on }; }
+    finally { saving = ''; }
+  }
+</script>
+
+<ModalShell title="Queue settings" width="520px" {onclose}>
+  {#if on}
+    {#each RULES as [key, name, what] (key)}
+      <label><input type="checkbox" checked={on[key]} disabled={!!saving} onchange={(e) => set(key, e.target.checked)} />
+        <span><b>{name}</b><span class="what">{what}</span></span></label>
+    {/each}
+  {:else if !err}<p class="muted">One moment</p>{/if}
+  {#if err}<p class="err" role="alert">{err}</p>{/if}
+</ModalShell>
+
+<style>
+  label { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.6rem 0; cursor: pointer; }
+  input { width: 16px; height: 16px; flex: none; margin-top: 0.2rem; }
+  .what { display: block; font-size: 0.85rem; color: var(--ophq-text-2); }
+  .err { color: var(--ophq-danger); font-size: 0.88rem; }
+</style>

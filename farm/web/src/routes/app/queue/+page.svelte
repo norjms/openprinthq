@@ -12,6 +12,8 @@
   import QueueProjectDialog from '#lib/components/QueueProjectDialog.svelte';
   import ModalShell from '#lib/components/ModalShell.svelte';
   import PlateQuestion from '#lib/components/PlateQuestion.svelte';
+  import JobObjectsDialog from '#lib/components/JobObjectsDialog.svelte';
+  import QueueRulesDialog from '#lib/components/QueueRulesDialog.svelte';
   import RequeueDialog from '#lib/components/RequeueDialog.svelte';
   import { canRequeue, checkBody, copyToPrint, failure, notClear, requeueBody, stopsNow, wasPrinted } from '#lib/requeue.js';
   import { queueCount } from '#lib/stores/queueCount.js';
@@ -227,6 +229,15 @@
     if (!copy.from) throw new Error(`"${q.name}" can't be printed again: its file isn't in Files anymore. Slice it and send it once more.`);
     return copy;
   }
+  // ---- only some of a job's objects ----
+  let objectsOf = $state(null);    // { q, again }: the job whose objects are shown
+  let showRules = $state(false);
+  async function printSome(out) {
+    const { q } = objectsOf;
+    objectsOf = null;
+    await requeue({ ...q, raw: { ...q.raw, skip_objects: out.length ? out : null } });
+  }
+
   async function requeue(q) {
     busyId = q.id;
     try {
@@ -431,6 +442,7 @@
       </select>
     {/if}
     <button data-needs="queue" class="btn" onclick={() => (queueProject = { projectId: null })}><Icon name="folder" size={16} />Queue a project</button>
+    <button data-needs="control" class="btn" onclick={() => (showRules = true)}><Icon name="wrench" size={16} />Settings</button>
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
     {#if !loading && !error && unassignedCount > 0}
       <button data-needs="queue" class="btn btn-primary" onclick={smartRoute} disabled={routing} title="Assign unassigned jobs to the best-matched printer (material, model, load)">
@@ -495,8 +507,9 @@
         </div>
         {#each g.items as q (q.id)}
           <div class="hrow" class:busy={busyId === q.id}>
-            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span></span>
+            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span>{#if q.raw.skip_objects?.length}<span class="sub">Leaves out {q.raw.skip_objects.length} object{q.raw.skip_objects.length === 1 ? '' : 's'}</span>{/if}</span>
             <span class="acts">
+              <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: false })} disabled={busyId === q.id}>Objects</button>
               <button data-needs="queue" class="btn btn-primary btn-sm" onclick={() => release(q)} disabled={busyId === q.id}>Release</button>
               {#if confirmDel === q.id}
                 <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>
@@ -525,6 +538,12 @@
 {#if moving}
   <RequeueDialog job={moving.q.raw} from={moving.from} {printers} {fromHub} {platesOf} onclose={() => (moving = null)} onsent={moved} />
 {/if}
+
+{#if objectsOf}
+  <JobObjectsDialog job={objectsOf.q.raw} again={objectsOf.again} onclose={() => (objectsOf = null)} onagain={printSome}
+    ondone={async (out) => { objectsOf = null; showToast('ok', out.length ? `It leaves out ${out.length} object${out.length === 1 ? '' : 's'}.` : 'It prints everything.'); await load(true); }} />
+{/if}
+{#if showRules}<QueueRulesDialog onclose={() => (showRules = false)} />{/if}
 
 {#if ask}
   {@const first = ask.why.length > 0 || ask.changed}
@@ -577,6 +596,7 @@
         <span class="name">
           {q.name}
           <span class="sub">{[q.qty > 1 ? `${q.qty} copies` : '', q.filament, fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span>
+          {#if q.raw.skip_objects?.length}<span class="sub">Leaves out {q.raw.skip_objects.length} object{q.raw.skip_objects.length === 1 ? '' : 's'}</span>{/if}
           {#if /fail/i.test(q.status)}
             {#each failure(q.raw.error_message).slice(0, 2) as f}
               <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)}{' '}<span class="code">Code {f.code}</span>{/if}</span>
@@ -605,6 +625,7 @@
           {#if isPending(q.status)}
             <button data-needs="queue" class="ib" title={filtered ? 'Clear filter to reorder' : 'Move up'} onclick={() => move(i, -1)} disabled={busyId === q.id || i === 0 || filtered} aria-label="Move up"><Icon name="up" size={14} /></button>
             <button data-needs="queue" class="ib" title={filtered ? 'Clear filter to reorder' : 'Move down'} onclick={() => move(i, 1)} disabled={busyId === q.id || i === shownItems.length - 1 || filtered} aria-label="Move down"><Icon name="down" size={14} /></button>
+            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: false })} disabled={busyId === q.id} title="Leave some objects out">Objects</button>
             <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => act(q.id, () => api.queueStart(q.id), 'Print started.')} disabled={busyId === q.id}>Start</button>
           {/if}
           {#if isActive(q.status)}
@@ -613,6 +634,7 @@
           {#if canRequeue(q.raw) && confirmDel !== q.id && !again(q)}
             <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">{wasPrinted(q.raw) ? 'Reprint' : 'Requeue'}</button>
             <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => elsewhereFor(q)} disabled={busyId === q.id}>Another printer</button>
+            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: true })} disabled={busyId === q.id} title="Print only some of its objects again">Some of it</button>
           {/if}
           {#if confirmDel === q.id}
             <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>

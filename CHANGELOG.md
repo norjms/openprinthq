@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Print queue: Objects leaves some objects of a plate out of a waiting job, and Some of it prints only a part of a finished plate
+  again, with what was skipped picked already. A Klipper printer never starts on an object that is left out; a Bambu Lab
+  printer still prints its first layer.
+- Print queue: under Settings the farm can put jobs with the filaments of the last print first, and leave a file on a Bambu Lab
+  printer while the next job is another copy of it. Klipper printers get the same file only once by themselves.
 - Bed ejection: the farm ejects by itself after a print, also with no page open. A profile holds the steps, which move up and down in
   a list, how cool the bed has to be, how many parts in a row, and an address to call before and after it for a door or a conveyor.
   A macro kept on a printer's page before no longer runs by itself: the page offers to make a profile of it.

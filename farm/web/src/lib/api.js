@@ -461,6 +461,10 @@ export const api = {
     req('/engine/api/v1/queue/' + id + '/start' + (skipFilamentCheck ? '?skip_filament_check=true' : ''), { method: 'POST' }),
   // Which printers could take a file, before it is queued: { library_file_id?, sliced_for_model?, nozzle_diameter?, ... }
   queueCheck: (body) => req('/engine/api/v1/queue/preflight', { method: 'POST', body: JSON.stringify(body) }),
+  // The objects on a job's plate: { can_skip, kind, objects: [{ id, name, skipped }] }. skipped: this job leaves it out, or
+  // for a finished print, it was skipped while it printed.
+  queueObjects: (id) => req('/engine/api/v1/queue/' + id + '/objects'),
+  archiveObjects: (id, plate = null) => req('/engine/api/v1/archives/' + id + '/objects' + (plate == null ? '' : '?plate_id=' + plate)),
   queuePreflight: (id) => req('/engine/api/v1/queue/' + id + '/preflight'),
   // One job: { library_file_id, printer_id | target_model, plate_id?, project_id?, quantity, manual_start? }
   queueAdd: (body) => req('/engine/api/v1/queue/', { method: 'POST', body: JSON.stringify(body) }),

@@ -111,3 +111,8 @@ test('finished prints come from the example history, and a tag can be put on and
   assert.equal(read().tags.find((t) => t.tag === 'Gift').jobs, 1);
   send('POST', '/api/farm/jobs/tags', { jobs: [p.id], remove: ['gift'] }); assert.ok(!read().tags.some((t) => t.tag === 'Gift'));
 });
+test('a waiting job leaves objects out, but never all of them', () => {
+  const { get, send } = fresh(), q = JSON.parse(get(`${E}/queue/`).body).find((x) => x.status === 'pending');
+  send('PATCH', `${E}/queue/${q.id}`, { skip_objects: [1, 2, 3] });
+  const o = JSON.parse(get(`${E}/queue/${q.id}/objects`).body); assert.equal(o.objects.filter((x) => x.skipped).length, 2);
+});

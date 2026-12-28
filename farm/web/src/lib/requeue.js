@@ -29,7 +29,7 @@ export async function copyToPrint(q, kind, readFile, readArchive) {
 const fileThere = (q) => !!q.library_file_id && q.library_file_name !== null;
 
 // What the job is, whichever printer prints it.
-const JOB = ['plate_id', 'filament_overrides', 'priority', 'match_level', 'auto_off_after', 'max_retries', 'bed_levelling', 'flow_cali', 'vibration_cali',
+const JOB = ['plate_id', 'skip_objects', 'filament_overrides', 'priority', 'match_level', 'auto_off_after', 'max_retries', 'bed_levelling', 'flow_cali', 'vibration_cali',
   'layer_inspect', 'timelapse', 'use_ams', 'nozzle_offset_cali', 'confirm_outcome', 'preheat_override', 'preheat_chamber_target_override', 'gcode_injection',
   'project_id', 'cost_center_id'];
 
