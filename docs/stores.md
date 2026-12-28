@@ -77,3 +77,37 @@ How products appear on Etsy:
 - **Sale price:** Etsy runs sales through its own promotions, so the hub sends the regular price only.
 
 Etsy limits apps to 10 requests a second and 10,000 a day. The hub sends stock only when it changes.
+
+## Other SKUs, and sets
+
+An order line is matched by its SKU: a product's own, or one of its colors'. For a SKU that is neither, **Orders > Other
+SKUs** says what it stands for: one product under another name, or a set (two of one, one of another). Each part then prints,
+counts against stock and shows in reports. Lines of open orders that weren't known are read again when the list changes.
+
+A line without a color in its SKU takes it from what the buyer picked, when an option names one of the product's colors.
+
+## Text from the buyer
+
+Whatever the buyer picked or typed is kept on the order line and shown under it: WooCommerce item meta (hidden keys, which
+begin with `_`, are left out), Shopify custom attributes and Etsy variations with the personalization.
+
+Tick **Made for each buyer** on a product's Listing tab when every order needs a print file of its own. Its lines then wait
+on the Orders page, and the usual file is never printed by itself.
+
+A program can do that work with a team API key:
+
+1. `GET /api/orders?status=processing&updated_since=2026-12-01T00:00:00Z`: the orders, each line with its `id`, `options`
+   (`[{"name": "Engraving", "value": "Ann"}]`) and `file_id`.
+2. Make the file, slice it and add it to the farm's files.
+3. `PUT /api/orders/{order}/lines/{line}/file` with `{"file_id": 123}`. The line of a paid order goes to the farm with it.
+
+## Orders in no store
+
+**Orders > New order**, or `POST /api/orders`, makes an order that lives in the hub alone, numbered H-1001 and up. It waits
+until you say that it is paid. Marking it shipped changes only its status here.
+
+## The ordered color
+
+A job for a color goes to the farm with that color on the slot it belongs to: the only filament of a one-color file, or the
+one that isn't one of the product's fixed colors (**Materials** tab, "follows the color"). When that can't be told, the job
+goes out with the file's own colors and the order's history says so.

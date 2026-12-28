@@ -48,7 +48,7 @@ def product(p: Product | None) -> dict | None:
     return {
         "id": p.id, "sku": p.sku, "title": p.title, "price": p.price, "sale_price": p.sale_price,
         "short_description": p.short_description, "description": p.description, "weight_g": p.weight_g,
-        "dims_cm": p.dims_cm, "color_mode": p.color_mode, "target_buffer": p.target_buffer, "stock_cap": p.stock_cap,
+        "dims_cm": p.dims_cm, "color_mode": p.color_mode, "target_buffer": p.target_buffer, "stock_cap": p.stock_cap, "personalized": bool(p.personalized),
         "live": p.live, "woo_product_id": p.woo_product_id, "woo_status": p.woo_status,
         "woo_synced_at": p.woo_synced_at.isoformat() if p.woo_synced_at else None, "woo_error": p.woo_error,
         "woo_stock_pushed": p.woo_stock_pushed, "farm_error": p.farm_error,

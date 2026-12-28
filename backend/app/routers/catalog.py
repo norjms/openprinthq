@@ -480,6 +480,7 @@ class ProductIn(BaseModel):
     color_mode: str | None = None
     target_buffer: int | None = None
     stock_cap: int | None = None
+    personalized: bool | None = None
 
 
 @router.patch("/products/{product_id}")

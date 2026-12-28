@@ -1,0 +1,61 @@
+// Orders: what the buyer typed, sets, other SKUs, orders in no store. The hub's answers are stood in for.
+import { test, expect } from '@playwright/test';
+const SHOTS = process.env.SHOTS_DIR || '';
+const shot = async (page, name, info) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${info.project.name}.png` }); };
+const line = (x) => ({ options: [], parts: null, file_id: null, farm_job_ids: [], farm_error: null, product_id: 1, variant_id: null, model_id: 1, qty: 1, ...x });
+const order = (x) => ({ channel: 'etsy', store: 'Etsy', status: 'processing', currency: 'USD', is_test: false, consumed: false, placed_at: new Date(Date.now() - 7200e3).toISOString(), store_url: null, print: null, note: null, ...x });
+const ORDERS = [
+  order({ id: 1, number: '3301', customer: 'Example Buyer', total: 24, note: 'It is a gift', lines: [line({ id: 11, name: 'Door sign', sku: 'SIGN', options: [{ name: 'Color', value: 'Blue' }, { name: 'Personalization', value: 'The Millers' }] })] }),
+  order({ id: 2, number: '1002', customer: 'Second Buyer', total: 40, channel: 'woo', store: 'WooCommerce', lines: [line({ id: 21, name: 'Desk set', sku: 'DESK-SET', product_id: null, model_id: null, parts: [{ sku: 'PEN', title: 'Pen holder', color: 'White', qty: 1, model_id: 3 }, { sku: 'CLIP', title: 'Cable clip', color: null, qty: 4, model_id: 4 }] })] }),
+  order({ id: 3, number: '1003', customer: 'Third Buyer', total: 9, channel: 'woo', store: 'WooCommerce', lines: [line({ id: 31, name: 'Hook', sku: 'HOOK-OLD', product_id: null, model_id: null })] }),
+  order({ id: 4, number: 'H-1001', customer: 'Market Buyer', total: 12, channel: 'hub', store: 'Made here', status: 'on-hold', lines: [line({ id: 41, name: 'Planter', sku: 'PLANTER' })] })];
+const SKUS = [{ sku: 'HOOK', title: 'Wall hook', color: null, product_id: 5, variant_id: null }, { sku: 'HOOK-RED', title: 'Wall hook', color: 'Red', product_id: 5, variant_id: 9 }];
+
+async function hub(page) {
+  const sent = [];
+  const note = (r) => sent.push([r.request().method(), new URL(r.request().url()).pathname, r.request().postDataJSON()]);
+  await page.route('**/api/orders', (r) => { if (r.request().method() === 'POST') { note(r); return r.fulfill({ json: { order_id: 9, number: 'H-1002' } }); } return r.fulfill({ json: ORDERS }); });
+  await page.route('**/api/orders/*/*', (r) => { note(r); return r.fulfill({ json: { ok: true } }); });
+  await page.route('**/api/orders/*/lines/*/file', (r) => { note(r); return r.fulfill({ json: { id: 11 } }); });
+  await page.route('**/api/orders/print-files', (r) => r.fulfill({ json: [{ id: 77, name: 'sign-millers.gcode.3mf' }, { id: 76, name: 'planter.gcode.3mf' }] }));
+  await page.route('**/api/skus', (r) => r.fulfill({ json: SKUS }));
+  await page.route('**/api/sku-aliases', (r) => { if (r.request().method() === 'POST') { note(r); return r.fulfill({ json: { id: 1, orders_fixed: 1 } }); } return r.fulfill({ json: [] }); });
+  await page.goto('/orders');
+  return sent;
+}
+
+test('what the buyer typed, a set, and a file of its own', async ({ page }, info) => {
+  const sent = await hub(page);
+  await expect(page.getByTestId('order-3301')).toContainText('The Millers');
+  await expect(page.getByTestId('order-1002')).toContainText('Prints 1 x Pen holder (White), 4 x Cable clip');
+  await shot(page, 'orders', info);
+  await page.getByRole('button', { name: 'Give it its own file' }).click();
+  await page.getByLabel('Search your sliced files').fill('sign');
+  await page.getByLabel('sign-millers.gcode.3mf').check();
+  await page.getByRole('button', { name: 'Use this file' }).click();
+  await expect.poll(() => sent).toContainEqual(['PUT', '/api/orders/1/lines/11/file', { file_id: 77 }]);
+});
+
+test('an unknown SKU is explained from its order', async ({ page }, info) => {
+  const sent = await hub(page);
+  await page.getByRole('button', { name: 'Say what it is' }).click();
+  await expect(page.getByLabel('SKU in the store')).toHaveValue('HOOK-OLD');
+  await page.getByLabel('Product 1', { exact: true }).fill('HOOK-RED');
+  await expect(page.getByTestId('sku-form')).toContainText('Wall hook, Red');
+  await shot(page, 'other-skus', info);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent).toContainEqual(['POST', '/api/sku-aliases', { sku: 'HOOK-OLD', note: null, items: [{ sku: 'HOOK-RED', qty: 1 }] }]);
+});
+
+test('an order in no store', async ({ page }, info) => {
+  const sent = await hub(page);
+  await page.getByTestId('order-H-1001').getByRole('button', { name: 'Paid' }).click();
+  await expect.poll(() => sent).toContainEqual(['POST', '/api/orders/4/status', { status: 'processing' }]);
+  await page.getByRole('button', { name: 'New order' }).click();
+  await page.getByLabel('First name').fill('Ann');
+  await page.getByLabel('Item 1', { exact: true }).fill('HOOK');
+  await page.getByLabel('Text for item 1').fill('Hello');
+  await shot(page, 'new-order', info);
+  await page.getByRole('button', { name: 'Make the order' }).click();
+  await expect.poll(() => sent.find((x) => x[1] === '/api/orders')?.[2].lines).toEqual([{ sku: 'HOOK', quantity: 1, options: [{ name: 'Text', value: 'Hello' }] }]);
+});

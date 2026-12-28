@@ -797,10 +797,40 @@ def _job_ids(out) -> list:
     return [i if not isinstance(i, dict) else i.get("id") for i in ids if i is not None]
 
 
+def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list) -> list[tuple]:
+    """What an order line sends to the farm: [(file, quantity, label, model id, filaments or None)]."""
+    from .shop import ensure_farm_file, print_files
+    from .skus import color_overrides
+    if ln.file_ref:           # made for this buyer
+        return [(ln.file_ref, ln.qty, "made for this order", items[0][0].model_id, None)]
+    out = []
+    for p, v, n in items:
+        if p.personalized:
+            said = "; ".join(f"{x['name']}: {x['value']}" for x in ln.options or [])
+            raise ValueError(f"{p.title} is made for each buyer: give this line its own print file" + (f" ({said})" if said else ""))
+        files = print_files(p)
+        if not files:
+            raise ValueError(f"{p.title} has no print-ready file (sliced .3mf or .gcode) marked for production")
+        for f in files:
+            # uploads it first when the farm's library doesn't have it yet
+            ref, filaments = ensure_farm_file(f, w, f"{p.sku}__{f.filename}"), None
+            if v:
+                try:
+                    slots = w.file_filaments(ref) if hasattr(w, "file_filaments") else []
+                except Exception:  # noqa: BLE001  the order prints all the same, with the warning below
+                    slots = []
+                filaments = color_overrides(p, v, slots)
+                if filaments is None:
+                    event(db, f"order:{o.id}", f"Order #{o.number}: {p.title} in {v.color_name} was sent with the "
+                          "file's own colors; check the filament the farm picks", level="warn")
+            out.append((ref, n, f.filename, p.model_id, filaments or None))
+    return out
+
+
 def route_order(db: Session, order_id: int, force: bool = False) -> dict:
     """Send an order's lines to the farm. Only paid (processing) orders, unless force: an order created in the hub
     that was asked to print before it is paid."""
-    from .shop import print_files
+    from . import skus
     o = db.get(Order, order_id)
     if not o or (o.status != "processing" and not (force and o.status in ("pending", "on-hold", "processing"))):
         return {"skipped": "not a paid order"}
@@ -811,37 +841,29 @@ def route_order(db: Session, order_id: int, force: bool = False) -> dict:
     for ln in o.lines:
         if ln.farm_job_ids or ln.id in quoted:
             continue              # custom prints go to the farm when their quote is approved
-        p = db.get(Product, ln.product_id) if ln.product_id else None
-        if not p:
+        items = skus.items_of(db, ln)
+        if not items:
             ln.farm_error = f"no product in the hub has SKU {ln.sku}"
             problems.append(f"{ln.name}: {ln.farm_error}")
             continue
-        name = f"#{o.number} {ln.sku or p.sku}"
+        name = f"#{o.number} {ln.sku or items[0][0].sku}"
+        retry = {"max_retries": max_retries(db)} if getattr(w, "has", lambda c: False)("retries") and max_retries(db) else {}
+        ids, failed = [], None
         try:
-            from .shop import ensure_farm_file
-            files = print_files(p)
-            if not files:
-                raise ValueError("it has no print-ready file (sliced .3mf or .gcode) marked for production")
-            ids = []
-            retry = {"max_retries": max_retries(db)} if getattr(w, "has", lambda c: False)("retries") and max_retries(db) else {}
-            for f in files:
-                # uploads it first when the farm's library doesn't have it yet
-                ref = ensure_farm_file(f, w, f"{p.sku}__{f.filename}")
-                ids += _job_ids(w.submit_job(file_ref=ref, quantity=ln.qty,
-                                             job_name=f"{name} {f.filename}", **retry))
-            if ln.variant_id:
-                from ..models import Variant
-                v = db.get(Variant, ln.variant_id)
-                if v:
-                    event(db, f"order:{o.id}", f"Order #{o.number}: {p.title} in {v.color_name} was sent with the "
-                          "file's own colors; check the filament the farm picks", level="warn")
+            work = _line_work(db, w, o, ln, items)     # everything is ready before the first job goes out
+            for ref, qty, label, model_id, filaments in work:
+                for jid in _job_ids(w.submit_job(file_ref=ref, quantity=qty, job_name=f"{name} {label}", **retry,
+                                                 **({"filaments": filaments} if filaments else {}))):
+                    ids.append(jid)
+                    upsert(db, jid, {"name": name, "status": "queued", "order_refs": [str(o.number)], "model_id": model_id})
         except Exception as e:  # noqa: BLE001
-            ln.farm_error = (getattr(e, "message", None) or str(e))[:500]
-            problems.append(f"{ln.name}: {ln.farm_error}")
+            failed = (getattr(e, "message", None) or str(e))[:400]
+            problems.append(f"{ln.name}: {failed}")
+        # What went out stays on the line, so that trying again never prints it twice.
+        ln.farm_job_ids = ids
+        ln.farm_error = f"{len(ids)} went to the farm, then: {failed}. Queue the rest by hand." if failed and ids else failed
+        if failed and not ids:
             continue
-        ln.farm_job_ids, ln.farm_error = ids, None
-        for i in ids:
-            fj, _ = upsert(db, i, {"name": name, "status": "queued", "order_refs": [str(o.number)], "model_id": p.model_id})
         sent += len(ids)
     if all(ln.farm_job_ids or ln.id in quoted for ln in o.lines) and any(ln.farm_job_ids for ln in o.lines):
         o.routed_at = now()

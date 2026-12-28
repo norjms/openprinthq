@@ -173,6 +173,9 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${F}/camera/capability/(\\d+)$`)))) return json({ ...raw(key), cameras: m[1] === '2' ? 0 : 1, stream_name: m[1] === '2' ? null : `p${m[1]}` });
     if (path === '/api/farm/cameras') return json({ cameras: Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n === 2 ? 'none' : 'on'])) });
     if (path === `${E}/queue/`) return json(queueList(w, now));
+    if (path === '/api/skus') return json(skuList());
+    if (path === '/api/sku-aliases') return json(raw(path) || []);
+    if (path === '/api/orders/print-files') return json((raw(`${E}/library/files`) || []).filter((x) => /\.(gcode|gcode\.3mf)$/i.test(x.filename || '')).map((x) => ({ id: x.id, name: x.filename })));
     if ((m = path.match(new RegExp(`^${E}/(queue|archives)/(\\d+)/objects$`)))) { // a plate of three, for every example job
       const out = (m[1] === 'queue' && raw(`${E}/queue/`).find((x) => x.id === Number(m[2]))?.skip_objects) || [];
       return json({ can_skip: true, kind: 'bambu', objects: ['Part 1', 'Part 2', 'Part 3'].map((name, i) => ({ id: i + 1, name, x: null, y: null, skipped: out.includes(i + 1) })) });
@@ -285,6 +288,13 @@ export function createSim(data) {
     }).sort((x, y) => (x.at < y.at ? 1 : -1));
     return { days, prints: rows, more: 0, colors: Object.values(colors).sort((x, y) => y.g - x.g), tags: Object.values(sums).sort((x, y) => y.jobs - x.jobs) };
   }
+  /** Orders: every SKU of the example shop, and another SKU for some of its products. */
+  const skuList = () => models().flatMap((x) => { const p = raw(`/api/models/${x.id}`)?.product; return p ? [{ sku: p.sku, title: p.title, color: null, product_id: p.id, variant_id: null }] : []; });
+  function aliasRow(b, id) {
+    const text = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : ''), sku = text(b?.sku, 80), all = skuList();
+    const items = (Array.isArray(b?.items) ? b.items : []).slice(0, 10).map((i) => ({ ...all.find((x) => x.sku === i?.sku), qty: Math.max(1, Math.min(500, Number(i?.qty) || 1)) })).filter((i) => i.sku);
+    return sku && items.length ? { id, sku, note: text(b?.note, 300) || null, items } : null;
+  }
   const WRITES = [
     ['POST', /^\/api\/farm\/jobs\/tags$/, (_, b) => { const t = tagged(), clean = (l) => (Array.isArray(l) ? l : []).filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 12), off = clean(b?.remove).map((x) => x.toLowerCase()), ids = (Array.isArray(b?.jobs) ? b.jobs : []).slice(0, 500).map(Number).filter(Number.isInteger); for (const id of ids) t[id] = [...new Set([...(t[id] || []).filter((x) => !off.includes(x.toLowerCase())), ...clean(b?.add)])]; return { changed: ids.length }; }],
     ['PATCH', /^\/api\/models\/(\d+)$/, (id, b) => { const c = small(b), d = raw(`/api/models/${id}`), card = models().find((x) => x.id === id); if (!d) return null; Object.assign(d, c); if (card) for (const k of ['favorite', 'status', 'name']) if (k in c) card[k] = c[k]; return d; }],
@@ -296,6 +306,9 @@ export function createSim(data) {
     ['POST', /^\/api\/slice-results\/(\d+)\/(approve|reject)$/, (id, b, how) => { const r = raw('/api/slicing/review?limit=48&offset=0&problems='), i = r.items.findIndex((x) => x.id === id); if (i >= 0) { r.items.splice(i, 1); r.total -= 1; } const g = raw('/api/slicing/grid?limit=100&offset=0&q=&state='); for (const row of g.rows) for (const c of row.cells) if (c.id === id) { c.state = how === 'approve' ? 'approved' : 'none'; } return { ok: true, id, state: how === 'approve' ? 'approved' : 'none' }; }],
     ['PUT', /^\/api\/me\/prefs$/, (_, b) => { const me = raw('/api/me'); Object.assign(me.prefs, small(b, ['reduce_transparency'])); if (Array.isArray(b?.hidden_pages)) me.prefs.hidden_pages = b.hidden_pages.filter((x) => typeof x === 'string' && x !== 'farm' && x !== 'settings').slice(0, 100).map((x) => x.slice(0, 60)); return { saved: true, prefs: me.prefs }; }],
     ['PUT', /^\/apps\/farm\/api\/appearance$/, (_, b) => { const s = JSON.stringify(b || {}); if (s.length < 2000) A.set(`${F}/appearance`, { ...raw(`${F}/appearance`), config: b }); return { ok: true }; }],
+    ['POST', /^\/api\/sku-aliases$/, (_, b) => { const l = raw('/api/sku-aliases') || [], row = aliasRow(b, 1 + Math.max(0, ...l.map((x) => x.id))); if (!row || l.length >= 40) return null; A.set('/api/sku-aliases', [...l, row]); return { ...row, orders_fixed: 0 }; }],
+    ['PUT', /^\/api\/sku-aliases\/(\d+)$/, (id, b) => { const l = raw('/api/sku-aliases') || [], row = aliasRow(b, id); if (!row || !l.some((x) => x.id === id)) return null; A.set('/api/sku-aliases', l.map((x) => (x.id === id ? row : x))); return { ...row, orders_fixed: 0 }; }],
+    ['DELETE', /^\/api\/sku-aliases\/(\d+)$/, (id) => { A.set('/api/sku-aliases', (raw('/api/sku-aliases') || []).filter((x) => x.id !== id)); return { ok: true }; }],
     ['PUT', /^\/api\/orders\/(\d+)\/due$/, (id, b) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o) return null; o.due_at = b?.due_at || null; return { due_at: o.due_at }; }],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/reorder$/, (_, b) => { const q = raw(`${E}/queue/`), at = new Map((b?.items || []).slice(0, 200).map((x) => [Number(x.id), Number(x.position)])); for (const i of q) if (at.has(i.id)) i.position = at.get(i.id); q.sort((x, y) => (x.status === 'printing' ? 0 : 1) - (y.status === 'printing' ? 0 : 1) || x.position - y.position); return { message: 'ok' }; }],
     ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id, b) => { const i = raw(`${E}/queue/`).find((x) => x.id === id); if (!i || i.status === 'printing') return null; const p = num(b?.printer_id, null); if (NAMES[p]) Object.assign(i, { printer_id: p, printer_name: NAMES[p], target_model: null, target_group_id: null, target_group_name: null }); if (typeof b?.priority === 'number') i.priority = Math.max(0, Math.min(100, b.priority)); if (Array.isArray(b?.skip_objects)) i.skip_objects = b.skip_objects.map(Number).filter((x) => x >= 1 && x <= 3).slice(0, 2); return i; }],

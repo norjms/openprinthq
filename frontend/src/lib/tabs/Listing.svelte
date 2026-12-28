@@ -8,7 +8,7 @@
     name: m.name, summary: m.summary || '', description: m.description || '', category: m.category || '',
     notes: m.notes || '', model_dims: m.model_dims || '',
     sku: p.sku, title: p.title, price: p.price ?? '', sale_price: p.sale_price ?? '', short_description: p.short_description || '',
-    pdesc: p.description || '', weight_g: p.weight_g ?? '', dims_cm: p.dims_cm || '', target_buffer: p.target_buffer, stock_cap: p.stock_cap
+    pdesc: p.description || '', weight_g: p.weight_g ?? '', dims_cm: p.dims_cm || '', target_buffer: p.target_buffer, stock_cap: p.stock_cap, personalized: !!p.personalized
   });
   let saving = $state(false);
   const num = (v) => (v === '' || v == null ? null : Number(v));
@@ -19,7 +19,7 @@
         category: f.category || null, notes: f.notes || null, model_dims: f.model_dims || null }));
       if (p.id) await attempt(() => api.patch(`/api/products/${p.id}`, { sku: f.sku, title: f.title, price: num(f.price), sale_price: num(f.sale_price),
         short_description: f.short_description || null, description: f.pdesc || null, weight_g: num(f.weight_g), dims_cm: f.dims_cm || null,
-        target_buffer: Number(f.target_buffer), stock_cap: Number(f.stock_cap) }), p.woo_product_id ? 'Saved. Click "Update store listing" to send it to Woo.' : 'Saved');
+        target_buffer: Number(f.target_buffer), stock_cap: Number(f.stock_cap), personalized: f.personalized }), p.woo_product_id ? 'Saved. Click "Update store listing" to send it to Woo.' : 'Saved');
       onsaved?.();
     } finally { saving = false; }
   }
@@ -61,6 +61,10 @@
         <div><label class="lbl" for="sc">Max stock shown on store</label><input id="sc" class="input" type="number" min="1" bind:value={f.stock_cap} /></div>
       </div>
       <p class="text-xs muted">Store stock = units you can build from parts and filament on hand (minus open orders), capped at the max. The shopping list keeps enough for the buffer.</p>
+    </div>
+    <div class="panel p-5 space-y-2">
+      <h3 class="font-semibold">Made for each buyer</h3>
+      <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" bind:checked={f.personalized} /> <span>Every order needs its own print file, for an engraving or a name. Its orders wait on the Orders page until you give them one; the usual file is never printed by itself.</span></label>
     </div>
     <button class="btn primary w-full" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
   </div>

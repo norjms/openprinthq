@@ -524,7 +524,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return gid
 
     def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, max_retries=None,
-                   printer=None, start=False):
+                   printer=None, start=False, filaments=None):
         """Queue a library file. With printer (a farm printer name) the job is pinned to it and waits for it if
         it is busy; otherwise the farm picks: the connection's printer group if set, else any printer of the model
         the file was sliced for."""
@@ -535,6 +535,8 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             body = {"library_file_id": fid, "insert_at_top": bool(priority and int(priority) >= 75)}
         if max_retries:
             body["max_retries"] = max(0, min(10, int(max_retries)))
+        if filaments:
+            body["filament_overrides"] = filaments
         gid = None if printer else self._group_id()
         if printer:
             body["printer_id"] = self.printer_id(printer)
@@ -551,6 +553,10 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             if r.get("id") is not None:
                 ids.append(r["id"])
         return {"job_ids": ids, "jobs": ids}
+
+    def file_filaments(self, file_ref) -> list[dict]:
+        """What a sliced file prints with: [{slot_id, type, color, used_grams}]. Empty when it doesn't say."""
+        return (self.e("GET", f"/library/files/{int(file_ref)}/filament-requirements") or {}).get("filaments") or []
 
     def preflight(self, job_id) -> dict:
         """Why a queued item isn't printing: the engine's waiting reason plus, per candidate printer, whether it is

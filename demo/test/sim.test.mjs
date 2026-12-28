@@ -116,3 +116,9 @@ test('a waiting job leaves objects out, but never all of them', () => {
   send('PATCH', `${E}/queue/${q.id}`, { skip_objects: [1, 2, 3] });
   const o = JSON.parse(get(`${E}/queue/${q.id}/objects`).body); assert.equal(o.objects.filter((x) => x.skipped).length, 2);
 });
+test('another SKU for a set of the example products', () => {
+  const { get, send } = fresh(), list = JSON.parse(get('/api/skus').body); assert.ok(list.length > 2);
+  assert.equal(send('POST', '/api/sku-aliases', { sku: 'GIFT', items: [{ sku: list[0].sku, qty: 2 }, { sku: list[1].sku }] }).status, 200);
+  const [row] = JSON.parse(get('/api/sku-aliases').body); assert.equal(row.items[0].qty, 2); assert.equal(row.items[1].title, list[1].title);
+  send('DELETE', `/api/sku-aliases/${row.id}`); assert.deepEqual(JSON.parse(get('/api/sku-aliases').body), []);
+});

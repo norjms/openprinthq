@@ -151,7 +151,7 @@ class ShopifyClient(BaseClient):
         displayFinancialStatus displayFulfillmentStatus currencyCode
         totalPriceSet { shopMoney { amount currencyCode } }
         %s
-        lineItems(first: 100) { nodes { id sku name quantity variant { id } product { id } } }"""
+        lineItems(first: 100) { nodes { id sku name quantity variantTitle customAttributes { key value } variant { id } product { id } } }"""
 
     def _order_fields(self, customer: bool) -> str:
         return self.ORDER_FIELDS % ("customer { displayName }" if customer else "")

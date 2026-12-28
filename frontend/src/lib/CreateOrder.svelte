@@ -7,7 +7,9 @@
   let { model, onclose } = $props();
   let f = $state({ first_name: '', last_name: '', email: '', phone: '', quantity: 1, total: '', fulfilment: 'pickup',
                    shipping_cost: 0, address_1: '', city: '', state: '', postcode: '', country: 'US', due_date: '',
-                   note: '', send_invoice: true, print: 'paid' });
+                   note: '', send_invoice: true, print: 'paid', variant_id: null, text: '', paid: false });
+  let woo = $state(true);        // without WooCommerce the order is made in the hub alone
+  const colors = $derived(model.product?.color_mode === 'options' ? (model.product.variants || []).filter((v) => v.active !== false) : []);
   let price = $state(null);
   let edited = $state(false);    // the person typed a total: stop following the suggestion
   let busy = $state(false);
@@ -17,7 +19,7 @@
     price = await api.get(`/api/models/${model.id}/order-price?quantity=${Math.max(1, Number(f.quantity) || 1)}`).catch(() => null);
     if (!edited && price?.total != null) f.total = price.total;
   }
-  onMount(suggest);
+  onMount(async () => { suggest(); woo = ((await api.get('/api/stores').catch(() => null))?.connected || ['woo']).includes('woo'); });
 
   async function submit() {
     busy = true;
@@ -27,7 +29,8 @@
         address: f.fulfilment === 'ship' ? { address_1: f.address_1, city: f.city, state: f.state, postcode: f.postcode, country: f.country } : null,
         quantity: Number(f.quantity) || 1, total: Number(f.total), fulfilment: f.fulfilment,
         shipping_cost: f.fulfilment === 'ship' ? Number(f.shipping_cost) || 0 : 0,
-        due_date: f.due_date || null, note: f.note || null, send_invoice: f.send_invoice, print_now: f.print === 'now'
+        due_date: f.due_date || null, note: f.note || null, send_invoice: woo && f.send_invoice, print_now: f.print === 'now',
+        variant_id: f.variant_id, options: f.text.trim() ? [{ name: 'Text', value: f.text.trim() }] : [], paid: !woo && f.paid
       };
       done = await attempt(() => api.post(`/api/models/${model.id}/order`, body));
       if (done) toast(`Order #${done.number} created${done.invoice_sent ? ', invoice sent' : ''}`, 'ok', 7000);
@@ -73,7 +76,11 @@
       {/if}
       <label>Due date (optional) <input class="input" type="date" bind:value={f.due_date} /></label>
       <input class="input" placeholder="Note (shows on the order)" bind:value={f.note} />
-      <label class="flex items-center gap-2"><input type="checkbox" bind:checked={f.send_invoice} /> Email the invoice now (Woo's invoice, with a Pay link)</label>
+      {#if !woo}<div class="grid grid-cols-2 gap-2">
+        {#if colors.length}<label>Color <select class="input" bind:value={f.variant_id}><option value={null}>Any</option>{#each colors as v}<option value={v.id}>{v.color_name}</option>{/each}</select></label>{/if}
+        <label>Text for it, like an engraving <input class="input" bind:value={f.text} /></label></div>
+      <label class="flex items-center gap-2"><input type="checkbox" bind:checked={f.paid} /> It is paid already</label>
+      {:else}<label class="flex items-center gap-2"><input type="checkbox" bind:checked={f.send_invoice} /> Email the invoice now (Woo's invoice, with a Pay link)</label>{/if}
       <div class="flex flex-col gap-1">
         <span class="text-xs muted font-semibold">Send it to the farm</span>
         <label class="flex items-center gap-2"><input type="radio" bind:group={f.print} value="paid" /> When it's paid</label>
@@ -85,7 +92,7 @@
         <button class="btn primary" disabled={busy || f.total === '' || (!f.first_name && !f.last_name)} onclick={submit}>Create order</button>
       </div>
     {:else}
-      <div>Order <b>#{done.number}</b> created in WooCommerce for {fmtMoney(Number(done.total))}.</div>
+      <div>Order <b>#{done.number}</b> created{woo ? ' in WooCommerce' : ''} for {fmtMoney(Number(done.total))}.</div>
       {#if done.invoice_sent}<div class="text-sm">The invoice was emailed to {f.email}.</div>{/if}
       {#if done.invoice_error}<div class="text-sm text-red-600">The invoice wasn't sent: {done.invoice_error}</div>{/if}
       {#if done.print}
@@ -94,7 +101,7 @@
       {:else}<div class="text-sm muted">It goes to the farm when it's paid.</div>{/if}
       <div class="flex flex-wrap gap-2">
         {#if done.payment_url}<button class="btn" onclick={copy}>Copy payment link</button>{/if}
-        {#if f.email}<button class="btn" onclick={resend}>{done.invoice_sent ? 'Send the invoice again' : 'Send the invoice'}</button>{/if}
+        {#if woo && f.email}<button class="btn" onclick={resend}>{done.invoice_sent ? 'Send the invoice again' : 'Send the invoice'}</button>{/if}
         <a class="btn" href="/orders">Orders</a>
         <button class="btn primary ml-auto" onclick={onclose}>Done</button>
       </div>

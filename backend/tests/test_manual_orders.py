@@ -51,6 +51,7 @@ def shop_rig(env, monkeypatch, tmp_path):
     from app.services import farm, shop, slicing
     w, f, sl = FakeWoo(), FarmForOrders(), FakeSlicer(tmp_path)
     monkeypatch.setattr(clients, "woo", lambda: w)
+    monkeypatch.setattr("app.services.stores.connected", lambda ch, team_id=None: ch == "woo")
     monkeypatch.setattr(slicing, "client", lambda: sl)
     monkeypatch.setattr(farm, "_client", lambda: f)
     monkeypatch.setattr(shop, "farm", lambda: f)

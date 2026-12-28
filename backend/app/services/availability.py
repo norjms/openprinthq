@@ -223,16 +223,13 @@ def load_snapshot(db: Session) -> Snapshot:
         select(OrderLine).join(Order).where(Order.status.in_(OPEN_STATUSES), Order.consumed.is_(False))
         .options(selectinload(OrderLine.order))
     ).scalars().all()
-    for ln in lines:
-        if not ln.product_id:
-            continue
-        product = db.get(Product, ln.product_id)
-        variant = db.get(Variant, ln.variant_id) if ln.variant_id else None
+    from .skus import items_of
+    for product, variant, n in (x for ln in lines for x in items_of(db, ln)):
         for kind, ref, qty, _ in unit_requirements(product, variant):
             if kind == "part":
-                snap.part_demand[ref] += qty * ln.qty
+                snap.part_demand[ref] += qty * n
             else:
-                snap.fil_demand[ref.key] += qty * ln.qty
+                snap.fil_demand[ref.key] += qty * n
                 snap.fil_needs[ref.key] = ref
     return snap
 

@@ -285,6 +285,7 @@ def sync_stock(db: Session, product_id: int | None = None) -> dict:
 
 # ---------- orders ----------
 def upsert_order(db: Session, o: dict) -> Order:
+    from . import skus
     row = db.execute(select(Order).where(Order.woo_order_id == o["id"])).scalar()
     if not row:
         row = Order(woo_order_id=o["id"], number=str(o.get("number") or o["id"]), status=o.get("status", "pending"))
@@ -313,18 +314,16 @@ def upsert_order(db: Session, o: dict) -> Order:
         ln.sku, ln.name, ln.qty = li.get("sku"), li.get("name"), int(li.get("quantity") or 1)
         if not ln.sku:   # a line the hub created for a model that isn't on the store carries its SKU as meta
             ln.sku = next((str(m.get("value")) for m in li.get("meta_data") or [] if m.get("key") == "_artisan_sku"), None)
-        v = db.execute(select(Variant).where(Variant.sku == ln.sku)).scalar() if ln.sku else None
-        if v:
-            ln.variant_id, ln.product_id = v.id, v.product_id
-        else:
-            pr = db.execute(select(Product).where(Product.sku == ln.sku)).scalar() if ln.sku else None
-            if not pr and li.get("product_id"):
-                pr = db.execute(select(Product).where(Product.woo_product_id == li["product_id"])).scalar()
-            if pr:
-                ln.product_id = pr.id
-                if li.get("variation_id"):
-                    vv = db.execute(select(Variant).where(Variant.woo_variation_id == li["variation_id"])).scalar()
-                    ln.variant_id = vv.id if vv else None
+        ln.options = skus.woo_options(li)
+        items = skus.find(db, ln.sku)
+        vv = db.execute(select(Variant).where(Variant.woo_variation_id == li["variation_id"])).scalar() if li.get("variation_id") else None
+        if not items and li.get("product_id"):
+            pr = db.execute(select(Product).where(Product.woo_product_id == li["product_id"])).scalar()
+            items = [{"product_id": pr.id, "qty": 1}] if pr else None
+        if items and len(items) == 1 and vv and vv.product_id == items[0]["product_id"]:
+            items = [{**items[0], "variant_id": items[0].get("variant_id") or vv.id}]
+        if items or not (ln.product_id or ln.parts):
+            skus.put(db, ln, items)
         if ln not in row.lines:
             row.lines.append(ln)
         seen.add(li["id"])
@@ -360,14 +359,11 @@ def consume_order(db: Session, order_id: int) -> dict:
         o.consumed = True
         return {"skipped": "disabled"}
     need: dict[int, float] = {}
-    for ln in o.lines:
-        if not ln.product_id:
-            continue
-        p = db.get(Product, ln.product_id)
-        v = db.get(Variant, ln.variant_id) if ln.variant_id else None
+    from .skus import items_of
+    for p, v, n in (x for ln in o.lines for x in items_of(db, ln)):
         for kind, ref, qty, _ in availability.unit_requirements(p, v):
             if kind == "part":
-                need[ref] = need.get(ref, 0) + qty * ln.qty
+                need[ref] = need.get(ref, 0) + qty * n
     removed = []
     for pid, qty in need.items():
         items = sorted(inventree().stock(part=pid, in_stock="true"), key=lambda s: s.get("updated") or "")

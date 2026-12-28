@@ -4,6 +4,13 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Orders: Other SKUs says what a store's SKU stands for when it isn't one of yours: a second name for a product, or a set of
+  several. Orders that are open already are read again.
+- Orders: what a buyer picked or typed (an engraving, a name, an Etsy personalization) stands under the item. A product can be
+  marked as made for each buyer: its orders wait until you give them a print file of their own.
+- Orders: New order makes one that is in no store, with several items. Without WooCommerce, Create order on a model's page does too.
+- Orders: the ordered color goes to the printer with the job, also when the file was sliced in another one. The job waits for a
+  printer that has it loaded, as close as Filament matching asks for.
 - Print queue: Objects leaves some objects of a plate out of a waiting job, and Some of it prints only a part of a finished plate
   again, with what was skipped picked already. A Klipper printer never starts on an object that is left out; a Bambu Lab
   printer still prints its first layer.
