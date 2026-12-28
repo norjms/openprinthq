@@ -1,5 +1,5 @@
 <script>
-  // How the farm picks the next job, and what it leaves on a printer. Both are the engine's settings.
+  // How the farm picks the next job, and what it leaves on a printer and what clears a plate. All are the engine's settings.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
@@ -8,7 +8,8 @@
   let { onclose = () => {} } = $props();
   const RULES = [
     ['queue_fewer_swaps', 'Fewer filament changes', 'Among jobs with the same priority, the one with the filaments of the last print goes first. A job never waits longer than a day because of this.'],
-    ['keep_file_for_next_copy', 'Send several copies once', "Bambu Lab printers: the file stays on the printer while the next job there is another copy, so it isn't sent again. After the last copy it is deleted. Klipper printers do this by themselves."]
+    ['keep_file_for_next_copy', 'Send several copies once', "Bambu Lab printers: the file stays on the printer while the next job there is another copy, so it isn't sent again. After the last copy it is deleted. Klipper printers do this by themselves."],
+    ['prusa_screen_clears_plate', 'Prusa: closing the print on the screen clears the plate', "When someone closes the finished print on the printer's own screen, the plate counts as cleared and the next job may start. The Set ready button on the printer only reaches Prusa Connect."]
   ];
   let on = $state(null), err = $state(''), saving = $state('');
   const yes = (v) => String(v) === 'true';

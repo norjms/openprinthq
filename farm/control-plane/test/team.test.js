@@ -119,6 +119,7 @@ test('engine answers are filtered', () => {
 });
 
 test('an address that names a job, not its printer, is looked up first', () => {
+  assert.deepEqual(mustLookUp('PATCH', '/ha-sensors/5', {}), { ask: [{ path: '/api/v1/ha-sensors/5' }] });
   for (const p of ['/printers/12/status', '/queue/printer/12/resume', '/maintenance/printers/12/log', '/firmware/updates/12/upload', '/smart-plugs/by-printer/12',
     '/ams-history/12/0', '/spoolman/sync/12', '/inventory/assignments/12/0/1', '/webhook/printer/12/stop', '/printer-groups/3/printers/12']) assert.equal(printerIn('/api/v1' + p), 12, p);
   assert.equal(printerIn('/api/v1/queue/12'), null);

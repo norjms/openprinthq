@@ -145,7 +145,7 @@ export function mustLookUp(method, path, body) {
   const p = String(path || '').split('?')[0].replace(/^\/api\/v1/, '').replace(/\/+$/, '');
   let m;
   // Reading one of these answers with its printer, and that is checked in the answer; what is below it need not be.
-  if ((m = /^\/(queue|archives|smart-plugs|alarms)\/(\d+)(\/|$)/.exec(p))) {
+  if ((m = /^\/(queue|archives|smart-plugs|ha-sensors|alarms)\/(\d+)(\/|$)/.exec(p))) {
     return write || m[3] ? { ask: [{ path: `/api/v1/${m[1]}/${m[2]}` }] } : null;
   }
   if ((m = /^\/filament-matching\/queue\/(\d+)(\/|$)/.exec(p))) return { ask: [{ path: `/api/v1/queue/${m[1]}` }] };

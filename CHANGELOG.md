@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Prusa printers: the firmware list on the Printers page shows the version they run and links to the newest file, which goes in on
+  a USB stick. A new queue setting takes closing the finished print on the printer's screen as clearing the plate.
+- Farm settings, Sensors: doors, temperatures and dry boxes on printers and in places, from Home Assistant or a topic on your
+  MQTT broker. An alert can notify you and hold a printer's jobs until it is over.
+- Farm settings, System: the machine's processor, temperature, memory, disk and network speed.
 - Orders: Other SKUs says what a store's SKU stands for when it isn't one of yours: a second name for a product, or a set of
   several. Orders that are open already are read again.
 - Orders: what a buyer picked or typed (an engraving, a name, an Etsy personalization) stands under the item. A product can be

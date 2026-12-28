@@ -331,6 +331,16 @@ export const api = {
   notifDelete: (id) => req('/engine/api/v1/notifications/' + id, { method: 'DELETE' }),
   notifTest: (id) => req('/engine/api/v1/notifications/' + id + '/test', { method: 'POST' }),
   // ---- smart plugs / power control + energy metering ----
+  // Sensors on a printer or in a place, from Home Assistant or the MQTT broker, and the machine the farm runs on
+  sensors: () => req('/engine/api/v1/ha-sensors/overview'),
+  sensorEntities: (q) => req('/engine/api/v1/ha-sensors/entities?search=' + encodeURIComponent(q || '')),
+  sensorTopic: (topic) => req('/engine/api/v1/ha-sensors/mqtt-topic?topic=' + encodeURIComponent(topic)),
+  addSensor: (body, onPrinter) => req(`/engine/api/v1/${onPrinter ? 'ha-sensors' : 'location-ha-sensors'}/`, { method: 'POST', body: JSON.stringify(body) }),
+  saveSensor: (s, body) => req(`/engine/api/v1/${s.printer_id != null ? 'ha-sensors' : 'location-ha-sensors'}/${s.id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  removeSensor: (s) => req(`/engine/api/v1/${s.printer_id != null ? 'ha-sensors' : 'location-ha-sensors'}/${s.id}`, { method: 'DELETE' }),
+  addPlace: (name) => req('/engine/api/v1/inventory/locations', { method: 'POST', body: JSON.stringify({ name }) }),
+  systemLive: () => req('/engine/api/v1/system/live'),
+  systemInfo: () => req('/engine/api/v1/system/info'),
   plugByPrinter: (pid) => req('/engine/api/v1/smart-plugs/by-printer/' + pid),
   plugStatus: (id) => req('/engine/api/v1/smart-plugs/' + id + '/status'),
   plugControl: (id, action) =>
