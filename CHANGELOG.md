@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Phone app: a waiting job can be given to another printer. One it was not sliced for, or whose nozzle doesn't fit, says so, and the
+  job stays where it was. The hub part is here; the app's part follows.
 - Alerts: a print that pauses is an alert now, whoever or whatever paused it. "Print paused" was in the list of alerts but was
   never sent, because the farm's queue doesn't say it. An alert about a printer only goes to people who have that printer.
 - iPhone: how the prints are going, on the lock screen and in the Dynamic Island, also while the app is closed, sealed like every

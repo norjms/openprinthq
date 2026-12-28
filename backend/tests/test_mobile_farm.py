@@ -355,6 +355,36 @@ def test_the_queue_says_what_is_held_and_in_which_place(c, farm):
                 db.delete(j)
 
 
+def test_giving_a_waiting_job_to_another_printer(c, farm, monkeypatch):
+    second = {**H2C, "id": 11, "name": "H2C-2"}
+    farm.printers = [H2C, second, MK4S, H3C]
+    farm.answers.update({"/queue/": [_q(1, library_file_id=40, sliced_for_model="H2C", nozzle_diameter=0.4, plate_id=2), _q(2, status="printing"), _q(3, sliced_for_model="H2C", variants=[{"library_file_id": 1}])],
+                         "/library/files/40/filament-requirements": {"filaments": [{"slot_id": 1, "type": "PLA", "nozzle_id": 0, "group_id": 0, "group": {"nozzle_diameter": "0.4", "volume_type": "Standard"}}]},
+                         "/printers/10/nozzles": {}, "/printers/11/nozzles": {}, "/printers/3/nozzles": {}, "/printers/8/nozzles": {}})
+    farm.answers["/queue/"][1]["status"] = "printing"
+    d = c.get(f"{M}/queue/1/printers").json()
+    assert [(x["name"], x["fits"], x["why"]) for x in d["printers"]] == [
+        ("H2C", True, None), ("H2C-2", True, None), ("MK4S", False, "This was sliced for the H2C, not for MK4S"), ("H3C", False, "This was sliced for the H2C, not for H3C")]
+    assert (d["printer"], d["any"]) == (10, {"can": True, "model": "H2C"})
+    go = lambda i, to: c.post(f"{M}/queue/{i}/printer", json={"printer_id": to})  # noqa: E731
+    farm.calls.clear()
+    r = go(1, 3)
+    assert (r.status_code, r.json()["detail"], farm.did()) == (409, "This was sliced for the H2C, not for MK4S", []), "it stays where it was"
+    assert go(1, 11).json() == {"ok": True, "printer": "H2C-2", "any": None}
+    assert farm.did() == [("/queue/1", {"printer_id": 11, "target_model": None, "target_group_id": None}, None)]
+    farm.calls.clear()
+    assert go(1, 10).status_code == 200 and farm.did() == [], "it is there already"
+    assert go(1, None).json()["any"] == "H2C" and farm.did() == [("/queue/1", {"printer_id": None, "target_model": "H2C", "target_group_id": None}, None)]
+    assert go(2, 11).status_code == 409 and go(3, 11).status_code == 409 and go(1, 99).status_code == 404
+    farm.answers["/printers/11/nozzles"] = {"nozzles": [{"extruder_index": 0, "diameter_mm": 0.8, "source": "printer"}]}
+    assert go(1, 11).status_code == 409, "the wrong nozzle"
+    farm.answers["/printers/11/nozzles"] = {}
+    farm.raises[("PATCH", "/queue/1")] = ApiError("openprinthq", 409, "dispatching")
+    assert go(1, 11).json()["detail"] == "The farm is starting this job right now, so it can't be moved"
+    _only(monkeypatch, "10")
+    assert go(1, 11).status_code == 404 and go(1, None).status_code == 409
+
+
 def test_releasing_a_held_job(c, farm):
     farm.answers["/queue/"] = [_q(1, manual_start=True)]
     go = lambda **b: c.post(f"{M}/queue/1/release", json=b)  # noqa: E731
