@@ -68,6 +68,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Scanning: the hub can learn QR codes and NFC tags you already have, on a swatch or on a spool.
 - Labels: any size from 12 to 210 mm as a PDF with one label on each page or as a 300 DPI picture, and the address in their QR
   codes can be chosen.
+- Filament: the spools are a table with search, filters and sorting. Pick several to change, archive or delete them together, or to
+  print their labels. A spool can be weighed with its reel on, marked as dried, and filled again with a refill; its label stays good.
+- Filament: spools come from and go to a CSV file, and the list prints on paper for counting. A new spool can be looked up in the open
+  SpoolmanDB list. The archive can be opened, and a spool put back in stock.
+- Filament, Prices: one price for each maker and material, for all its spools and the next one. Filament, Same material: which materials
+  count as another when a job looks for its filament, and the pairs people chose on a job.
 - Print queue: a waiting job says the farm's own reason, such as the nozzle it needs. The hub took every reason with the word "filament" in
   it for a filament problem and sent an alert to map one. How a person sorts a table can be kept with their other choices.
 - Print queue: each job shows its filament by name and color, how long it takes, how much it weighs, and why it waits, such as a

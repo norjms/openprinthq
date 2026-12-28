@@ -262,6 +262,19 @@ export const api = {
   addSpool: async (body) => req(await inv('/spools'), { method: 'POST', body: JSON.stringify(body) }),
   addSpoolsBulk: async (spool, quantity) => req(await inv('/spools/bulk'), { method: 'POST', body: JSON.stringify({ spool, quantity }) }),
   updateSpool: async (id, body) => req(await inv('/spools/' + id), { method: 'PATCH', body: JSON.stringify(body) }),
+  allSpools: async () => req(await inv('/spools') + '?include_archived=true'),
+  // Several at once. action: update ({ ids, update }), archive, restore or delete ({ ids }). Answers { errors: [{ id, detail }] }.
+  spoolsBulk: async (action, ids, update) => {
+    const errors = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const r = await req(await inv('/spools/bulk-' + action), { method: 'POST', body: JSON.stringify(update ? { ids: ids.slice(i, i + 500), update } : { ids: ids.slice(i, i + 500) }) });
+      errors.push(...(r?.errors || []));
+    }
+    return { errors };
+  },
+  // Loaded filament that counts as the one asked for: whole materials, and pairs someone chose on a job.
+  filamentAliases: () => req('/engine/api/v1/filament-matching/aliases'),
+  filamentAliasDelete: (id) => req('/engine/api/v1/filament-matching/aliases/' + id, { method: 'DELETE' }),
   archiveSpool: async (id) => req(await inv('/spools/' + id + '/archive'), { method: 'POST' }),
   // Slot bindings: which spool feeds which printer slot. Klipper printers use
   // the external slot (ams 255, tray 0), which is what usage is charged to.

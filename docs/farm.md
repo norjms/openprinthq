@@ -32,6 +32,19 @@ The connection lives in the hub's database, per team.
 A feature the connected engine does not have yet is hidden rather than failing; `GET /api/mobile/v1/me` lists the
 farm's capabilities.
 
+## Spools
+
+Filament > Spools is the farm's own table of the filament library, whichever one is in use (Spoolman or the engine's own).
+
+- **Weigh** takes the weight with the reel on: what is left is that weight less the empty reel's, which is kept on the spool.
+- **Refill** puts new filament on the reel you have. The spool keeps its number, so its label stays good.
+- **Export** writes a CSV file and **Import** reads one, from here or from another program that names its columns alike. The rows
+  are shown before anything is added, and a row that can't be read says why.
+- **Archive** takes a spool out of the lists; it can be put back from the Archive view. **Delete** can't be undone.
+- **Prices** sets one price for each maker and material. Prints that are already counted keep the cost they had.
+- **Same material** holds the material names that count as another when a job looks for its filament. It is the engine's
+  `material_groups` setting, so the queue and the hub use it as well.
+
 ## Filaments: printer screens and the slicer
 
 Filament > Filaments keeps each filament once: its maker, name, material and the print settings that differ from
