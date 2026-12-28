@@ -26,12 +26,14 @@
     { prefix: '/app/printers/groups', parent: '/app/printers', detail: 'Printer groups' }
   ];
 
-  let nav = $state(firstNav());
+  let nav = $state(firstNav(false));
   let features = $state({});
   let me = $state(null);
   let stats = $state(null);       // the farm's counts
   let hubStats = $state(null);    // the hub's counts, by the names its list gives each badge
   onMount(() => {
+    // Only now: a first draw that differs from the server's keeps the server's icons.
+    nav = firstNav();
     loadHubNav().then((d) => (nav = d));
     api.myInstance().then((i) => { features = i?.features || {}; }).catch(() => {});
     api.me().then((m) => (me = m)).catch(() => {});

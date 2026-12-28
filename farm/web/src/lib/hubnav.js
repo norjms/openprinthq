@@ -38,9 +38,10 @@ function keep(d) {
   try { d ? sessionStorage.setItem(KEPT, JSON.stringify(d)) : sessionStorage.removeItem(KEPT); } catch { /* private window */ }
 }
 
-/** What to draw until loadHubNav answers: the hub's last answer, or the built-in list without the "alone" pages. */
-export function firstNav() {
-  try {
+/** What to draw until loadHubNav answers: the hub's last answer, or the built-in list without the "alone" pages.
+ *  The very first draw asks for the built-in list (kept = false), because the server drew the page with that one. */
+export function firstNav(kept = true) {
+  if (kept) try {
     const d = JSON.parse(sessionStorage.getItem(KEPT));
     if (validNav(d)) return { ...d, fromHub: true };
   } catch { /* none, or a private window */ }
