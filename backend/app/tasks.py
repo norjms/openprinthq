@@ -723,6 +723,13 @@ def _push_live(db, job):
     return push_live.send(db)
 
 
+@handler("farm.watch")
+def _farm_watch(db, job):
+    """A print that pauses is an alert (services/print_watch.py)."""
+    from .services import print_watch
+    return print_watch.look(db)
+
+
 @handler("maint.check")
 def _maint_check(db, job):
     from .services import maintenance
@@ -1045,6 +1052,7 @@ every("slicing.nightly", 1800, needs=_has_slices)
 every("farm.sync", 120, needs=_farm)
 every("farm.ready_check", 120, needs=_farm)
 every("push.live", 30, needs=_live_phones)
+every("farm.watch", 30, needs=_farm)
 every("farm.error_texts", 6 * 3600, needs=_ophq_farm)
 every("farm.sync_locations", 300, needs=_ophq_farm)
 every("farm.plate_scan", 60, needs=_ophq_farm)

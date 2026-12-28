@@ -37,7 +37,7 @@ from .loose_files import _known, _title
 
 router = APIRouter(prefix="/api/mobile/v1", tags=["mobile"])
 FEATURES = ("bulk", "controls", "objects", "load", "drying", "power", "motion", "queue_order", "projects", "collections",
-            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check")
+            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer")
 PENDING = "pending"
 KEEP_VIDEOS = 8            # recordings kept for the phone's player
 

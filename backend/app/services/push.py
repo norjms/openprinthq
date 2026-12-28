@@ -78,10 +78,38 @@ def seal(device_public: str, message: dict, *, _eph: X25519PrivateKey | None = N
     return b64e(b"\x01" + eph_pub + nonce + ct)
 
 
-def message(kind: str, title: str, body: str, link: str | None, ref: str | None, alert_id: int | None = None) -> dict:
-    m = {"k": kind, "t": (title or "")[:200], "b": body or "", "l": link or "", "id": ref or "", "ts": int(time.time())}
+# What a locked phone shows instead of a title with the print's name in it.
+NAMELESS = {"print_started": "{} started a print", "print_paused": "{} paused its print", "print_done": "{} finished a print",
+            "print_failed": "{}: a print failed"}
+
+
+# The alerts about a print that is on its printer now.
+ANSWERED = ("print_started", "print_paused", "alarm", "failure_detected")
+
+
+def nameless(kind: str, printer: str | None) -> str:
+    from .alerts import EVENTS
+    if printer and kind in NAMELESS:
+        return NAMELESS[kind].format(printer)
+    label = EVENTS[kind][0] if kind in EVENTS else "New from your hub"
+    return f"{printer}: {label[0].lower()}{label[1:]}" if printer else label
+
+
+def message(kind: str, title: str, body: str, link: str | None, ref: str | None, alert_id: int | None = None,
+            printer: str | None = None, job_name: str | None = None, now_: dict | None = None) -> dict:
+    """The opened message. `n` is the title without the print's name and `w` that name, so a locked phone can leave it
+    out; `p` the printer; `j` its print's code and `do` the buttons that fit it (print_watch.one), for someone who may
+    press them."""
+    m = {"k": kind, "t": (title or "")[:200], "b": body or "", "l": link or "", "id": ref or "", "ts": int(time.time()),
+         "n": nameless(kind, printer)[:120]}
     if alert_id:
         m["a"] = alert_id
+    if printer:
+        m["p"] = printer[:80]
+    if job_name:
+        m["w"] = str(job_name)[:120]
+    if now_ and now_.get("print") and now_.get("buttons"):
+        m["j"], m["do"] = now_["print"], list(now_["buttons"])
     while len(json.dumps(m, separators=(",", ":")).encode()) > MAX_PLAIN and m["b"]:
         m["b"] = m["b"][: max(0, len(m["b"]) - 100)].rstrip() + "…" if len(m["b"]) > 100 else ""
     return m
@@ -228,23 +256,56 @@ def send_one(url: str, d: PushDevice, sealed: str, urgent: bool, ref: str | None
     return f"failed: {r.status_code} {str(why)[:150]}"
 
 
+def _may_answer(db: Session, d: PushDevice, team: int) -> bool:
+    """Whether this phone's person, with this phone's key, may control printers now. Asked again when a button is pressed."""
+    from ..auth import _held
+    from ..models import ApiKey
+    from .teams import membership, perms_for_scopes
+    key = db.get(ApiKey, d.api_key_id) if d.api_key_id else None
+    m = membership(db, team, d.user_id) if d.user_id else None
+    return bool(key and not key.revoked and m and "farm_control" in perms_for_scopes(key.scopes or [])
+                and "farm_control" in _held(db, d.user_id, m))
+
+
+def _print_now(db: Session, kind: str, printer: str | None) -> dict | None:
+    """The print the alert's printer is on, for the notification's buttons; None when nobody can say, or it is over."""
+    if not printer or kind not in ANSWERED:
+        return None
+    try:
+        from ..clients import farm
+        from . import print_watch
+        return print_watch.one(db, farm(), printer)
+    except Exception as e:  # noqa: BLE001 - the alert goes out without buttons
+        log.info("no buttons for %s: %s", printer, e)
+        return None
+
+
 def deliver(db: Session, p: dict) -> str:
     """One alert to every phone that turned notifications on; by email to people who chose email (and to everyone
     with notifications on when the installation has them off or no relay is set). Answers a summary; raises when
     nothing reached anyone."""
     url, m = relay_url(db), mode(db)
     title, body, link = p.get("title") or "", p.get("message") or "", p.get("link")
-    msg = message(p.get("kind") or "", title, body, link, p.get("ref"), p.get("alert_id"))
+    from ..tenant import require_team
+    from . import printer_access
     from .alert_inbox import wants
-    kind = p.get("kind") or ""
+    kind, printer, team = p.get("kind") or "", p.get("printer"), require_team(db)
     users = [u for u in _members(db) if not kind or kind == "test" or wants(u, kind)]
+    if printer:       # a printer that isn't someone's own does not exist for them
+        users = [u for u in users if printer_access.may_use(db, {"user_id": u.id, "team_id": team}, printer)]
     on = {u.id for u in users if choice(u) == "on"}
     email_to = {u.email for u in users if u.email and choice(u) == "off"}
     sent = gone = failed = 0
     if m == "on" and url:
-        for d in db.execute(select(PushDevice).where(PushDevice.user_id.in_(on or {0}))).scalars().all():
+        phones = db.execute(select(PushDevice).where(PushDevice.user_id.in_(on or {0}))).scalars().all()
+        now_ = _print_now(db, kind, printer) if phones else None
+        plain = message(kind, title, body, link, p.get("ref"), p.get("alert_id"), printer, p.get("job_name"))
+        buttons = message(kind, title, body, link, p.get("ref"), p.get("alert_id"), printer, p.get("job_name"), now_)
+        urgent = p.get("urgent") or kind == "print_paused"      # it stands still until somebody answers
+        for d in phones:
             try:
-                res = send_one(url, d, seal(d.public_key, msg), p.get("urgent"), p.get("ref"))
+                res = send_one(url, d, seal(d.public_key, buttons if "do" in buttons and _may_answer(db, d, team) else plain),
+                               urgent, p.get("ref"))
             except Exception as e:  # noqa: BLE001
                 res = f"failed: {type(e).__name__}"
             if res == "sent":

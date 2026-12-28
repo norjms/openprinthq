@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -363,6 +363,29 @@ def printer_command(name: str, body: CommandIn, db: Session = Depends(get_db), p
     event(db, "farm", f"{name}: {body.command} from the mobile API", actor=_actor(p))
     db.commit()
     return {"ok": True, "result": out}
+
+
+class AnswerIn(BaseModel):
+    print: str = Field(min_length=1, max_length=40)          # the print's code, from the notification
+    do: str = Field(pattern="^(pause|resume|stop)$")
+
+
+@router.post("/printers/{name}/answer")
+def printer_answer(name: str, body: AnswerIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
+    """A button on a phone's notification: pause, resume or stop the print the notification was about. 409 when that
+    print is over or another one runs, and then nothing is sent to the printer."""
+    from ..services import print_watch
+    printer_access.require(db, p, name)
+    try:
+        did = print_watch.answer(db, _farm(), name, body.print, body.do)
+    except ValueError as e:
+        db.commit()
+        raise HTTPException(409, str(e))
+    except Exception as e:  # noqa: BLE001
+        _err(e)
+    event(db, "farm", f"{name}: {body.do} from a phone's notification", actor=_actor(p))
+    db.commit()
+    return {"ok": True, "did": did}
 
 
 # ---------------------------------------------------------------- queue

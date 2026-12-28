@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Alerts: a print that pauses is an alert now, whoever or whatever paused it. "Print paused" was in the list of alerts but was
+  never sent, because the farm's queue doesn't say it. An alert about a printer only goes to people who have that printer.
+- Phone app: Pause, Resume and Stop on a notification about a running print, for people who may control that printer. A button only
+  ever acts on the print it was shown for (docs/push.md, Answering a notification).
 - Phone app: printing has one page for everything: the plates, how many, which printer and when it could start, and the loaded spool
   each filament prints from. An earlier print can be printed again from it, and a product's new slice can be looked at and approved
   on the phone. The hub part is here; the app shows it from 0.21.0.
