@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- The app on a large iPad can look for printers on your network, add one, change what is kept about it, and keep printer groups.
 - The app on a large iPad can ask the hub for the whole shop: reports, the shopping list, new orders, shipping, a line's own print
   file, the price calculator and what quotes are priced with.
 - Prusa printers: the firmware list on the Printers page shows the version they run and links to the newest file, which goes in on

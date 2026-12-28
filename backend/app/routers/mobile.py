@@ -67,6 +67,7 @@ def me(request: Request, db: Session = Depends(get_db), p: Principal = Depends(n
     from ..services.connections import KINDS, is_connected
     key = db.get(ApiKey, p["key_id"]) if p.get("key_id") else None
     return {"api": API_VERSION, "actor": _actor(p), "kind": p.get("kind"), "owner": bool(p.get("platform_admin")),
+            "adds_printers": bool(p.get("platform_admin") or p.get("role") == "owner"),
             "team": {"id": p.team_id, "slug": p.get("team_slug"), "name": p.get("team_name")},
             "perms": perms_out(p.get("perms")), "no_printers": bool(p.get("no_printers")),
             "key": {"id": key.id, "name": key.name, "scopes": key.scopes, "expires_at": _iso(key.expires_at),
