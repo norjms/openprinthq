@@ -661,6 +661,15 @@ def report_profit(days: int = 30, db: Session = Depends(get_db), _: Principal = 
     return reports.profit(db, max(1, min(days, 366)))
 
 
+@router.get("/api/reports/orders")
+def report_orders(days: int = 30, by: str = "tag", db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+    """What sells and when: units ordered per tag, category or color, over the days, weeks or months of the period."""
+    from ..services import order_heat
+    if by not in order_heat.BY:
+        raise HTTPException(400, "Orders can be shown by tag, category or color.")
+    return order_heat.build(db, max(1, min(days, 366)), by)
+
+
 @router.get("/api/reports/{kind}.csv")
 def report_csv(kind: str, days: int = 30, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
     from fastapi.responses import Response

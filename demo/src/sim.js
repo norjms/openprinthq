@@ -253,6 +253,7 @@ export function createSim(data) {
       return m[2] ? { status: 200, headers: { 'content-type': m[2] === 'timelapse' ? 'video/mp4' : 'image/jpeg' }, blob: `timelapse-${x.id}.${m[2] === 'timelapse' ? 'mp4' : 'jpg'}` } : json(x);
     }
     if (path === '/api/reports/prints') return json(prints(num(q.get('days'), 30), now));
+    if (path === '/api/reports/orders') return json(sells(num(q.get('days'), 30), q.get('by') || 'tag', now));
     if (path === `${E}/archives/`) return json([...films(), ...raw(`${E}/archives/?limit=500`)].slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 60)));
     if (path === `${E}/print-log/`) {
       const d = raw(`${E}/print-log/?limit=500`), from = q.get('date_from'), to = q.get('date_to');
@@ -308,6 +309,25 @@ export function createSim(data) {
       return { id: a.id, name: a.print_name || a.filename, status: a.status, printer: NAMES[a.printer_id] || null, model_id: null, model: null, at: a.completed_at + 'Z', hours: Math.round(hours * 100) / 100, g, measured: true, cost: a.cost || 0, orders: [], tags, filaments: [{ type, color, name: null, g }] };
     }).sort((x, y) => (x.at < y.at ? 1 : -1));
     return { days, prints: rows, more: 0, colors: Object.values(colors).sort((x, y) => y.g - x.g), tags: Object.values(sums).sort((x, y) => y.jobs - x.jobs) };
+  }
+  /** Reports: units ordered per tag, category or color, by day, week or month (UTC here). */
+  function sells(days, by, now) {
+    const DAY = 86400e3, iso = (t) => new Date(t).toISOString().slice(0, 10), step = days <= 31 ? 'day' : days <= 120 ? 'week' : 'month';
+    const start = (t) => { const d = new Date(iso(t)); if (step === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); if (step === 'month') d.setUTCDate(1); return iso(d); };
+    const columns = [...new Set(Array.from({ length: days }, (_, i) => start(now - (days - 1 - i) * DAY)))], cells = {};
+    let total = 0, orders = 0, without = 0;
+    for (const o of raw('/api/orders')) {
+      const i = columns.indexOf(start(Date.parse(`${o.placed_at.slice(0, 19)}Z`)));
+      if (i < 0 || !['processing', 'completed', 'on-hold'].includes(o.status)) continue;
+      orders++;
+      for (const l of o.lines) {
+        const m = raw(`/api/models/${l.model_id}`), words = by === 'tag' ? m?.tags || [] : [by === 'category' ? m?.category : l.variant_id && l.name.split(' - ')[1]].filter(Boolean);
+        total += l.qty; if (!words.length) without += l.qty;
+        for (const w of words) (cells[w] ||= columns.map(() => 0))[i] += l.qty;
+      }
+    }
+    const rows = Object.entries(cells).map(([name, c]) => ({ name, cells: c, units: c.reduce((x, y) => x + y, 0) })).sort((x, y) => y.units - x.units || x.name.localeCompare(y.name));
+    return { days, by, step, columns, rows: rows.slice(0, 15), more: Math.max(0, rows.length - 15), total, orders, without };
   }
   /** Orders: every SKU of the example shop, and another SKU for some of its products. */
   const skuList = () => models().flatMap((x) => { const p = raw(`/api/models/${x.id}`)?.product; return p ? [{ sku: p.sku, title: p.title, color: null, product_id: p.id, variant_id: null }] : []; });
