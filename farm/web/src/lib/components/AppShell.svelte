@@ -7,6 +7,7 @@
   import { base as basePath } from '#lib/base.js';
   import { page } from '$app/state';
   import { onMount, tick } from 'svelte';
+  import { shouldPlay, playDone } from 'openprinthq-ui';
   import Icon from '#lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
   import { api } from '#lib/api.js';
@@ -39,8 +40,12 @@
     counts();
     const every = setInterval(counts, 30 * 1000);
     document.addEventListener('visibilitychange', counts);
-    fetch('/api/stats', { credentials: 'include', headers: { accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : null)).then((s) => (hubStats = s)).catch(() => {});
+    // The hub's counts, also while the page is in the background: the sound for a finished print is for then.
+    const hub = () => fetch('/api/stats', { credentials: 'include', headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => { if (!s) return; const was = hubStats?.last_done; hubStats = s; if (shouldPlay(was, s.last_done)) playDone(); }).catch(() => {});
+    hub();
+    const everyHub = setInterval(hub, 30 * 1000);
     // Session keep-alive: every 15 min, re-run forward-auth in a hidden iframe so
     // the proxy cookie is refreshed (through the still-valid SSO session) before
     // it expires. Background fetches cannot follow the sign-in redirect, but an
@@ -65,7 +70,7 @@
       if (e.key === 'Escape') { accountOpen = false; bellOpen = false; }
     }
     window.addEventListener('keydown', onkey);
-    return () => { clearInterval(every); document.removeEventListener('visibilitychange', counts); if (ka) clearInterval(ka); window.removeEventListener('keydown', onkey); };
+    return () => { clearInterval(every); clearInterval(everyHub); document.removeEventListener('visibilitychange', counts); if (ka) clearInterval(ka); window.removeEventListener('keydown', onkey); };
   });
 
   // On phones the sidebar collapses to a top bar with a menu.

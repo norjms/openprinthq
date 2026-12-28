@@ -85,6 +85,12 @@
     } catch (e) { msg = { kind: 'err', text: e.message || 'control failed' }; }
     finally { acting = false; confirmOff = false; }
   }
+  async function toggleCountEnergy() {
+    acting = true; msg = null;
+    try { plug = await api.plugUpdate(plug.id, { count_energy: !plug.count_energy }); }
+    catch (e) { msg = { kind: 'err', text: e.message || 'could not update' }; }
+    finally { acting = false; }
+  }
   async function toggleAutoOff() {
     acting = true; msg = null;
     try { plug = await api.plugUpdate(plug.id, { auto_off: !plug.auto_off }); }
@@ -166,6 +172,12 @@
       <input type="checkbox" checked={plug.auto_off} onchange={toggleAutoOff} disabled={acting} />
       <span>{autoOffLabel}</span>
     </label>
+    {#if plug.count_energy !== undefined}
+      <label class="opt" data-needs="control">
+        <input type="checkbox" checked={plug.count_energy} onchange={toggleCountEnergy} disabled={acting} />
+        <span>Count its electricity in print costs</span>
+      </label>
+    {/if}
     <button data-needs="control" class="link-btn" onclick={removePlug} disabled={acting}>Remove plug</button>
   {:else if adding}
     <div class="form">

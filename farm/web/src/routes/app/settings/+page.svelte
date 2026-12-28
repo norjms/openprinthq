@@ -2,6 +2,7 @@
   import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import DayTimes from '#lib/components/DayTimes.svelte';
   import { canChangePrinters } from '#lib/removePrinter.js';
   import { can } from '#lib/rights.js';
   import Locked from '#lib/components/Locked.svelte';
@@ -33,6 +34,7 @@
 
   // electricity rate (engine setting energy_cost_per_kwh)
   let rate = $state('');
+  let engine = $state(null);
   let currency = $state('USD');
   let rateSaving = $state(false);
   let rateMsg = $state(null);
@@ -66,6 +68,7 @@
       if (s) {
         rate = (s.energy_cost_per_kwh ?? '').toString();
         currency = s.currency || 'USD';
+        engine = s;
       }
       await loadCircuits();
       await loadToken();
@@ -249,6 +252,8 @@ scrape_configs:
   </div>
   {#if rateMsg}<p class={rateMsg.kind === 'ok' ? 'ok-msg' : 'err'}>{rateMsg.text}</p>{/if}
 </div>
+
+{#if engine}<DayTimes settings={engine} symbol={currencySymbol} />{/if}
 
 <div class="card card-pad circ-card">
   <span class="eyebrow">Power circuits</span>
