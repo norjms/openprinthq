@@ -1,11 +1,11 @@
 <script>
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import AppShell from '$lib/components/AppShell.svelte';
-  import { api } from '$lib/api';
-  import { warm } from '$lib/camcache.js';
-  import { cameraPresence } from '$lib/printerCameras.svelte.js';
-  import { sessionExpired, reauth } from '$lib/session.js';
+  import AppShell from '#lib/components/AppShell.svelte';
+  import { api } from '#lib/api.js';
+  import { warm } from '#lib/camcache.js';
+  import { cameraPresence } from '#lib/printerCameras.svelte.js';
+  import { sessionExpired, reauth } from '#lib/session.js';
   let { children } = $props();
 
   // Keep a small, recent still for every printer with a camera so any page that shows a camera
@@ -45,7 +45,7 @@
     timer = setTimeout(pass, 3000);
 
     // A tab left open long enough outlives its forward-auth session (see
-    // $lib/session.js). When the person comes back to it and the sign-in has
+    // #lib/session.js). When the person comes back to it and the sign-in has
     // expired, go through sign-in straight away rather than leave them looking at
     // "unreachable" cards. Only on return, never while they are using the page,
     // so nothing they are typing is thrown away.

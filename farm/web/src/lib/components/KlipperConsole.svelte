@@ -6,9 +6,9 @@
   // the printer's replies, "// echo", "!! error", temp reports, etc., so it's
   // a true console. Klipper transport only; lives in the Move & control area.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
   import { onMount } from 'svelte';
-  import { klipperConsoleMacros } from '$lib/klipperControls.js';
+  import { klipperConsoleMacros } from '#lib/klipperControls.js';
 
   // controls: status.klipper_controls, so the quick buttons are the ones this
   // printer's config supports.

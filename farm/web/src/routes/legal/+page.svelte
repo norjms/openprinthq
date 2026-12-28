@@ -3,9 +3,9 @@
   // Deliberately reachable WITHOUT login: license, attribution, and the
   // complete corresponding source must be available to every user of the
   // running instance.
-  import Header from '$lib/components/Header.svelte';
-  import Footer from '$lib/components/Footer.svelte';
-  import { branding } from '$lib/stores/appearance';
+  import Header from '#lib/components/Header.svelte';
+  import Footer from '#lib/components/Footer.svelte';
+  import { branding } from '#lib/stores/appearance.js';
 
   // AGPL §13 source offer, the complete corresponding source is published in the
   // public repositories (the app + the print engine). Linking them satisfies the

@@ -3,13 +3,13 @@
   // it) or Dismiss. Notifications and emails link here.
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api, ago } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { can, session } from '$lib/session.svelte.js';
-  import Page from '$lib/Page.svelte';
-  import FilamentFix from '$lib/alerts/FilamentFix.svelte';
-  import ReadyFix from '$lib/alerts/ReadyFix.svelte';
-  import GuidedFix from '$lib/alerts/GuidedFix.svelte';
+  import { api, ago } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { can, session } from '#lib/session.svelte.js';
+  import Page from '#lib/Page.svelte';
+  import FilamentFix from '#lib/alerts/FilamentFix.svelte';
+  import ReadyFix from '#lib/alerts/ReadyFix.svelte';
+  import GuidedFix from '#lib/alerts/GuidedFix.svelte';
 
   const id = $derived(page.params.id);
   let a = $state(null);

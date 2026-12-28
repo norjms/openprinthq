@@ -3,11 +3,11 @@
   // camera, say). Each can be labelled and switched off; added ones can be changed and removed. The list is the
   // same one the live view switches between (printerCameras.svelte.js), so the two always agree.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import CameraDialog from '$lib/components/CameraDialog.svelte';
-  import { printerCameras } from '$lib/printerCameras.svelte.js';
-  import { kindLabel } from '$lib/cameraChoice.js';
+  import { api } from '#lib/api.js';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import CameraDialog from '#lib/components/CameraDialog.svelte';
+  import { printerCameras } from '#lib/printerCameras.svelte.js';
+  import { kindLabel } from '#lib/cameraChoice.js';
 
   let { printerId, printerName = '' } = $props();
 

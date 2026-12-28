@@ -1,6 +1,6 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, print-cost & billing reports (#25).
   // Pulls the print log for a chosen period + printer, computes filament/energy
   // cost per job (falling back to grams × default filament cost when a job has
@@ -9,12 +9,12 @@
   // strips the app chrome, zero extra dependencies, reliable output.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { statusText } from '$lib/statusText.js';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import { branding } from '$lib/stores/appearance';
+  import { api } from '#lib/api.js';
+  import { statusText } from '#lib/statusText.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import { branding } from '#lib/stores/appearance.js';
 
   const CUR_SYM = { USD: '$', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$', JPY: '¥', CNY: '¥', INR: '₹', BRL: 'R$', MXN: 'MX$', CHF: 'CHF ', SEK: 'kr ', NOK: 'kr ', DKK: 'kr ', PLN: 'zł ', NZD: 'NZ$', ZAR: 'R ' };
 

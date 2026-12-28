@@ -4,9 +4,9 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import Icon from './AppIcon.svelte';
   import ModalShell from './ModalShell.svelte';
-  import { api } from '$lib/api';
-  import { read, collect, ACCEPT, ImportError } from '$lib/filamentImport.js';
-  import { newForm, body, short, fullName } from '$lib/filaments.js';
+  import { api } from '#lib/api.js';
+  import { read, collect, ACCEPT, ImportError } from '#lib/filamentImport.js';
+  import { newForm, body, short, fullName } from '#lib/filaments.js';
 
   let { info, onclose = () => {}, onedit = () => {}, ondone = () => {} } = $props();
   const keys = $derived(new Map(info.fields.map((f) => [f.key, f])));

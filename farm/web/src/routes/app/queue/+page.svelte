@@ -1,20 +1,20 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { statusText } from '$lib/statusText.js';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import { can } from '$lib/rights.js';
-  import { loadHubNav } from '$lib/hubnav.js';
-  import QueueProjectDialog from '$lib/components/QueueProjectDialog.svelte';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import PlateQuestion from '$lib/components/PlateQuestion.svelte';
-  import RequeueDialog from '$lib/components/RequeueDialog.svelte';
-  import { canRequeue, checkBody, copyToPrint, failure, notClear, requeueBody, stopsNow, wasPrinted } from '$lib/requeue.js';
-  import { queueCount } from '$lib/stores/queueCount';
+  import { api } from '#lib/api.js';
+  import { statusText } from '#lib/statusText.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import { can } from '#lib/rights.js';
+  import { loadHubNav } from '#lib/hubnav.js';
+  import QueueProjectDialog from '#lib/components/QueueProjectDialog.svelte';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import PlateQuestion from '#lib/components/PlateQuestion.svelte';
+  import RequeueDialog from '#lib/components/RequeueDialog.svelte';
+  import { canRequeue, checkBody, copyToPrint, failure, notClear, requeueBody, stopsNow, wasPrinted } from '#lib/requeue.js';
+  import { queueCount } from '#lib/stores/queueCount.js';
 
   let loading = $state(true);
   let error = $state(null);

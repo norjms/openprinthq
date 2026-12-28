@@ -1,7 +1,7 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import Logo from './Logo.svelte';
-  import { branding } from '$lib/stores/appearance';
+  import { branding } from '#lib/stores/appearance.js';
   // AGPL-3.0 §13: the running instance must offer its source to EVERY user,
   // without login. These point at the public /legal page (served ungated),
   // not the Authentik-gated git host. Hosts can add their own trademark line and

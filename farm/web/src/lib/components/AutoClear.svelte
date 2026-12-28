@@ -3,8 +3,8 @@
   // off as on. The engine says which alerts there are, and never offers one that could hurt a print or a person.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { alertTitle, clearedText, sortChoices, when } from '$lib/autoClear.js';
+  import { api } from '#lib/api.js';
+  import { alertTitle, clearedText, sortChoices, when } from '#lib/autoClear.js';
 
   let { printerId, onchange = () => {} } = $props();
   let info = $state(null), err = $state(''), missing = $state(false), busy = $state('');

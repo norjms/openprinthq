@@ -4,11 +4,11 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { Icon, Toggle } from 'openprinthq-ui';
-  import { api, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { session, loadMe, can, ROLE_LABEL, ROLE_HELP } from '$lib/session.svelte.js';
-  import PermPicker from '$lib/PermPicker.svelte';
-  import Page from '$lib/Page.svelte';
+  import { api, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session, loadMe, can, ROLE_LABEL, ROLE_HELP } from '#lib/session.svelte.js';
+  import PermPicker from '#lib/PermPicker.svelte';
+  import Page from '#lib/Page.svelte';
 
   const ROLES = ['viewer', 'member', 'admin', 'owner'];
   const owner = $derived(!!session.me?.user?.platform_admin);

@@ -1,8 +1,8 @@
 <script>
   // OpenPrintHQ Farm, per-printer maintenance (runtime-based reminders).
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import { maintStatus, leftText, everyText, hoursSourceText, hoursSourceTitle } from '$lib/maintenance.js';
+  import { api } from '#lib/api.js';
+  import { maintStatus, leftText, everyText, hoursSourceText, hoursSourceTitle } from '#lib/maintenance.js';
 
   let { printerId } = $props();
 

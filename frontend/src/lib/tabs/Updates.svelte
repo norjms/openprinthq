@@ -2,8 +2,8 @@
   // Settings, Updates (docs/updates.md): the release train, automatic updates, and how the last update went. The
   // hub keeps the answers; the OpenPrintHQ installer reads them, does the work and says how it stands.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
   let u = $state(null);
   let lost = $state(false);      // the hub is away, as it is for a few minutes of an update
   let firstVersion = null;

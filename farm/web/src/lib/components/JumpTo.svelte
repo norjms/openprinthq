@@ -1,11 +1,11 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // "Search or jump to": a small palette over the navigation and the printers.
   // Opens from the sidebar's search button or with Ctrl K.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { goto } from '$app/navigation';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { api } from '$lib/api';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { api } from '#lib/api.js';
 
   /** @type {{ open: boolean, items: { href: string, label: string, icon: string, external?: boolean, reload?: boolean }[], onclose: () => void }} */
   let { open, items, onclose } = $props();

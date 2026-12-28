@@ -2,7 +2,7 @@
   // Clear a paused printer's alerts: asks whether the print should go on too, as OrcaSlicer's error window does.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { clearAsk } from 'openprinthq-ui';
-  import ModalShell from '$lib/components/ModalShell.svelte';
+  import ModalShell from '#lib/components/ModalShell.svelte';
 
   /** act is what a status menu takes: again or resume, and clearAlerts. */
   let { name = '', why = [], act = {}, onclose = () => {} } = $props();

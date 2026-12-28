@@ -3,7 +3,7 @@
 // Talks to the control-plane (via the /api proxy) for account + instance data,
 // and, once provisioned, to the user's own engine instance.
 
-import { base as basePath } from '$app/paths';
+import { base as basePath } from '#lib/base.js';
 import { probeSession, isSessionExpired, authExpiredError, signedOut } from './session.js';
 import { printCoverPath } from './printPicture.js';
 import { learnRights } from './rights.js';

@@ -1,10 +1,10 @@
 <script>
-  import ToolHeads from '$lib/ToolHeads.svelte';
+  import ToolHeads from '#lib/ToolHeads.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import { ENGINE, MATERIALS } from '$lib/slicing.js';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import { ENGINE, MATERIALS } from '#lib/slicing.js';
 
   let st = $state(null);
   let found = $state([]);           // printers the team's farm software reports (hints only)

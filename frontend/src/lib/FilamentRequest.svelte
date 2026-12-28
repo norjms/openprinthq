@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
   let { m, onsaved } = $props();
 
   let f = $state(null);

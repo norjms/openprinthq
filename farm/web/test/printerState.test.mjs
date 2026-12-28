@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// displayState without $lib: the alias is the build's.
+// displayState without #lib: the name is the build's.
 const src = readFileSync(new URL('../src/lib/printerState.js', import.meta.url), 'utf8').replace(/^import .*$/m, 'const recentlyOnline = () => false;');
 const { displayState } = await import('data:text/javascript,' + encodeURIComponent(src));
 const key = (live) => displayState(1, { connected: true, ...live }).key;

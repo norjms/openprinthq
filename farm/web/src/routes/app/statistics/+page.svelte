@@ -1,12 +1,12 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { statusText } from '$lib/statusText.js';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
+  import { api } from '#lib/api.js';
+  import { statusText } from '#lib/statusText.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
 
   let loading = $state(true);
   let error = $state(null);

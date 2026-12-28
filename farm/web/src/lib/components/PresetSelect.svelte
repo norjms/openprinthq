@@ -1,5 +1,5 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, the searchable dropdown the farm's long lists use.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   // Native <select> is unusable for long lists (OrcaSlicer's filament list alone is ~1000 entries), so this is a

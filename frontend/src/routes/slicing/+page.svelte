@@ -1,13 +1,13 @@
 <script>
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api, fmtTime, fmtMoney } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import { stateLabel, stateCls, ENGINE } from '$lib/slicing.js';
-  import Page from '$lib/Page.svelte';
-  import { farmPage } from '$lib/nav.svelte.js';
-  import PrinterProfiles from '$lib/slicing/PrinterProfiles.svelte';
+  import { api, fmtTime, fmtMoney } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import { stateLabel, stateCls, ENGINE } from '#lib/slicing.js';
+  import Page from '#lib/Page.svelte';
+  import { farmPage } from '#lib/nav.svelte.js';
+  import PrinterProfiles from '#lib/slicing/PrinterProfiles.svelte';
 
   let view = $state(page.url.searchParams.get('tab') || page.url.searchParams.get('view') || 'review');
   function pick(k) { view = k; const u = new URL(location.href); u.searchParams.delete('view'); u.searchParams.set('tab', k); history.replaceState(history.state, '', u); if (k !== 'printers') load(); }

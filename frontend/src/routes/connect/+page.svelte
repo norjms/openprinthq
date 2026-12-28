@@ -4,7 +4,7 @@
   import { Mark } from 'openprinthq-ui';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api, comeBackTo } from '$lib/api.js';
+  import { api, comeBackTo } from '#lib/api.js';
 
   const ident = page.url.searchParams.get('request') || '';
   const own = `/connect?request=${encodeURIComponent(ident)}`;

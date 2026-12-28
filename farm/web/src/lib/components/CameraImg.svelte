@@ -9,15 +9,15 @@
   // live load leaves the cached frame in place (with a subtle "reconnecting"
   // hint) rather than blanking out.
   //
-  // The cache lives in $lib/camcache.js rather than here, because the same
+  // The cache lives in #lib/camcache.js rather than here, because the same
   // frames are warmed in the background from the app shell. That move is also
   // what fixed it: encoding happened at full sensor resolution and the result
   // was discarded above 300KB, which on real 1680x1080 and 1920x1056 cameras
   // meant two printers in three never cached a single frame and the instant-load
   // behaviour above simply never happened.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { readFrame, lastFrameOf, writeFrame } from '$lib/camcache.js';
+  import { api } from '#lib/api.js';
+  import { readFrame, lastFrameOf, writeFrame } from '#lib/camcache.js';
 
   let {
     printerId,

@@ -1,14 +1,14 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // A camera's live view. Pictures (CameraImg) show at once and whenever nothing moves; go2rtc's own player
-  // ($lib/cameraPlayer.js) or, for a camera the engine holds, the engine's MJPEG stream takes over when it plays.
+  // (#lib/cameraPlayer.js) or, for a camera the engine holds, the engine's MJPEG stream takes over when it plays.
   //
   // The rule that keeps this honest: the pictures are only given up once video MOVES. A connection, a track or a
   // `playing` event is not a picture, and treating them as one is what produced black tiles labelled LIVE.
   import { onMount, onDestroy, untrack } from 'svelte';
   import CameraImg from './CameraImg.svelte';
-  import { writeFrame } from '$lib/camcache.js';
-  import { engineStreamFor, engineStreamFirst, engineStreamUrl } from '$lib/cameraChoice.js';
+  import { writeFrame } from '#lib/camcache.js';
+  import { engineStreamFor, engineStreamFirst, engineStreamUrl } from '#lib/cameraChoice.js';
 
   let {
     printerId, tick = 0, alt = 'camera', title = '',
@@ -147,7 +147,7 @@
     if (!videoPossible) return;
     // STUN and, where the farm has it, a short-lived TURN relay; without this answer, the player's own STUN servers.
     const ice = fetch(basePath + '/api/camera/ice', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const [{ cameraPlayer }, servers] = await Promise.all([import('$lib/cameraPlayer.js'), ice]);
+    const [{ cameraPlayer }, servers] = await Promise.all([import('#lib/cameraPlayer.js'), ice]);
     if (destroyed) return;
     player = cameraPlayer(`${basePath}/api/camera/mse/${printerId}${streamQs}`, {
       iceServers: servers?.iceServers, className: mode,

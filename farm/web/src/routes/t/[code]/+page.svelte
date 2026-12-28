@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // What a phone sees when it scans a filament tag or a label's QR code.
   //
   // Deliberately reachable WITHOUT login. The code in the URL is the only
@@ -9,7 +9,7 @@
   //
   // Built for a phone held at a shelf: the material and what is left have to be
   // readable at arm's length, the print values without scrolling.
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
 
   let state = $state('loading');
@@ -17,7 +17,7 @@
   let filament = $state(null);
   let problem = $state('');
 
-  const code = $derived($page.params.code);
+  const code = $derived(page.params.code);
 
   onMount(async () => {
     try {

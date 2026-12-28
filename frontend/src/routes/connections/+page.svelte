@@ -1,10 +1,10 @@
 <script>
-  import Glyph from '$lib/Glyph.svelte';
-  import Page from '$lib/Page.svelte';
+  import Glyph from '#lib/Glyph.svelte';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { session, loadMe } from '$lib/session.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session, loadMe } from '#lib/session.svelte.js';
 
   let list = $state([]);
   let edit = $state(null);      // { kind, label, help, config, secrets: {field: ''}, has: {field: bool}, models, listing }

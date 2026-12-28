@@ -1,9 +1,9 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Header from '$lib/components/Header.svelte';
-  import Footer from '$lib/components/Footer.svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { branding } from '$lib/stores/appearance';
+  import { base as basePath } from '#lib/base.js';
+  import Header from '#lib/components/Header.svelte';
+  import Footer from '#lib/components/Footer.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { branding } from '#lib/stores/appearance.js';
 
   const printers = [
     { name: 'Bambu Lab', models: 'X1 · P1 · A1 · H2D', note: 'AMS, HMS, LAN & cloud' },

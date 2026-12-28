@@ -1,8 +1,8 @@
 <script>
-  import Page from '$lib/Page.svelte';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
 
   let ov = $state(null);
   let designers = $state([]);

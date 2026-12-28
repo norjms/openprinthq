@@ -4,7 +4,7 @@
   // route is requireOwner-gated server-side; a non-owner who somehow reaches this
   // just gets "not authorized" and no data.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let authorized = $state(false);
   let checked = $state(false);

@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
+  import { api } from '#lib/api.js';
 
   // A printer's tools as the hardware really is. A tool switcher (H2C: one fixed left nozzle, a right extruder that
   // swaps hotends from a rack) shows each extruder with its mounted nozzle and the rack. A tool changer (Prusa XL,

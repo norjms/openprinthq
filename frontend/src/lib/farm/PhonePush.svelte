@@ -2,9 +2,9 @@
   // Phone app notifications: how they work (the relay's own /status decides part of the text), each person's
   // choice, their phones, and for admins the installation switch and relay address.
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   let s = $state(null);
   let relayEdit = $state('');

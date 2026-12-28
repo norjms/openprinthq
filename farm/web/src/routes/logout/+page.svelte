@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
   onMount(async () => {
     // Clear the app session cookie, then end the Authentik SSO session via the

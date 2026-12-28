@@ -1,18 +1,18 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
-  import { can } from '$lib/rights.js';
-  import { api } from '$lib/api';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
+  import { can } from '#lib/rights.js';
+  import { api } from '#lib/api.js';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
   import { WidgetCard, ProgressBar } from 'openprinthq-ui';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { branding } from '$lib/stores/appearance';
-  import { printerLabel } from '$lib/models.js';
-  import { markSeen } from '$lib/online.js';
-  import { displayState, jobOf } from '$lib/printerState.js';
-  import { printerAlarms } from '$lib/printerErrors.js';
-  import PrinterStatus from '$lib/components/PrinterStatus.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { branding } from '#lib/stores/appearance.js';
+  import { printerLabel } from '#lib/models.js';
+  import { markSeen } from '#lib/online.js';
+  import { displayState, jobOf } from '#lib/printerState.js';
+  import { printerAlarms } from '#lib/printerErrors.js';
+  import PrinterStatus from '#lib/components/PrinterStatus.svelte';
 
   let loading = $state(true);
   let alarms = $state({});   // what each printer reports as wrong, in words

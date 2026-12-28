@@ -4,8 +4,8 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import Icon from './AppIcon.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { short, fullName, valueOf, setValue, ownCount, placeholder, body } from '$lib/filaments.js';
+  import { api } from '#lib/api.js';
+  import { short, fullName, valueOf, setValue, ownCount, placeholder, body } from '#lib/filaments.js';
 
   let { info, start, saved = null, onsaved = () => {}, onclose = () => {}, ondelete = null } = $props();
   // The parent mounts a new editor for every filament, so what it was opened with is taken once.

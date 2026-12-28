@@ -4,8 +4,8 @@
   // exposed as the public site branding. Edits preview live across the app and
   // save through the same path as the appearance settings.
   import { get } from 'svelte/store';
-  import { appearance, saveAppearance as persist } from '$lib/stores/appearance';
-  import { normalizeConfig, applyAppearance } from '$lib/theme';
+  import { appearance, saveAppearance as persist } from '#lib/stores/appearance.js';
+  import { normalizeConfig, applyAppearance } from '#lib/theme.js';
 
   let draft = $state(clone(get(appearance)));
   let saving = $state(false);

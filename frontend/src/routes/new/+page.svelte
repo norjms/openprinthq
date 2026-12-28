@@ -1,11 +1,11 @@
 <script>
-  import Page from '$lib/Page.svelte';
+  import Page from '#lib/Page.svelte';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import Dropzone from '$lib/Dropzone.svelte';
-  import SourceImport from '$lib/SourceImport.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import Dropzone from '#lib/Dropzone.svelte';
+  import SourceImport from '#lib/SourceImport.svelte';
   import { page } from '$app/state';
   const linkIn = page.url.searchParams.get('url') || '';
   let f = $state({ name: '', category: '', designer: '', source: 'own', source_url: '', summary: '', price: '', filament: '', grams: '', license: 'OWN' });

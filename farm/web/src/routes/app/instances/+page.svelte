@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // The instances admin console moved under Settings, Global Admin.
   // Keep this route so old links/bookmarks redirect instead of 404ing.
   import { onMount } from 'svelte';

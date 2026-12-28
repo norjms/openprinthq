@@ -1,14 +1,14 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, local connectors (#28/#29).
   // Manage outbound-tunnel agents that let this cloud instance reach printers
   // on a private LAN behind NAT/CGNAT/firewalls. Create a connector (token
   // shown once), install the agent on that network, revoke when done.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { connectorSubnet, defaultSubnet, printerList } from '$lib/subnet.js';
+  import { api } from '#lib/api.js';
+  import { connectorSubnet, defaultSubnet, printerList } from '#lib/subnet.js';
 
   let list = $state([]);
   let loading = $state(true);

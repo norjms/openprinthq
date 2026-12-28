@@ -1,9 +1,9 @@
 <script>
   // The farm's alarm feed: what every printer is reporting right now (OpenPrintHQ, capability "alarms").
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   let { onchange = () => {} } = $props();
   let rows = $state(null);

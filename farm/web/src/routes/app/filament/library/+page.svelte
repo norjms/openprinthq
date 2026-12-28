@@ -1,18 +1,18 @@
 <script>
   // The filaments the hub knows: added here once, they are on the printers' screens and in the slicer.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount, onDestroy } from 'svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { api } from '$lib/api';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import FilamentTabs from '$lib/components/FilamentTabs.svelte';
-  import FilamentEditor from '$lib/components/FilamentEditor.svelte';
-  import FilamentImport from '$lib/components/FilamentImport.svelte';
-  import { newForm, onScreens, matches, short, fullName, ownCount } from '$lib/filaments.js';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { api } from '#lib/api.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import FilamentTabs from '#lib/components/FilamentTabs.svelte';
+  import FilamentEditor from '#lib/components/FilamentEditor.svelte';
+  import FilamentImport from '#lib/components/FilamentImport.svelte';
+  import { newForm, onScreens, matches, short, fullName, ownCount } from '#lib/filaments.js';
 
   let info = $state(null), error = $state(null);
   let q = $state('');

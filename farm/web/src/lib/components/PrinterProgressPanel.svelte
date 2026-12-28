@@ -1,12 +1,12 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // Printing progress: plate thumbnail, what's running, how far in, and the
   // three job controls (skip objects / pause-resume / stop).
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import { clearedText } from '$lib/autoClear.js';
-  import PrintPicture from '$lib/components/PrintPicture.svelte';
-  import SkipObjectsModal from '$lib/components/SkipObjectsModal.svelte';
+  import { api } from '#lib/api.js';
+  import { clearedText } from '#lib/autoClear.js';
+  import PrintPicture from '#lib/components/PrintPicture.svelte';
+  import SkipObjectsModal from '#lib/components/SkipObjectsModal.svelte';
 
   let {
     printerId, status = null, isBambu = true, acting = null,

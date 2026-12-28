@@ -1,14 +1,14 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { api } from '$lib/api';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import { prettyModel } from '$lib/models.js';
-  import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '$lib/subnet.js';
-  import { VENDOR_PORT, vendorForRow, vendorForConnectionType, shouldProbe } from '$lib/addPrinter.js';
+  import { api } from '#lib/api.js';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import { prettyModel } from '#lib/models.js';
+  import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '#lib/subnet.js';
+  import { VENDOR_PORT, vendorForRow, vendorForConnectionType, shouldProbe } from '#lib/addPrinter.js';
 
   // Connection-type field sets (engine printer_capabilities.py is authoritative).
   const F = {
@@ -39,7 +39,7 @@
   ];
   const vendorByKey = Object.fromEntries(vendors.map((v) => [v.key, v]));
 
-  // VENDOR_PORT, the catalog mechanism mapping and vendorForRow live in $lib/addPrinter.js.
+  // VENDOR_PORT, the catalog mechanism mapping and vendorForRow live in #lib/addPrinter.js.
   const VENDOR_NAMES = {
     BBL: 'Bambu Lab', Creality: 'Creality', Prusa: 'Prusa', Voron: 'Voron', Ratrig: 'RatRig',
     Snapmaker: 'Snapmaker', Anycubic: 'Anycubic', Elegoo: 'Elegoo', Sovol: 'Sovol', Qidi: 'QIDI',

@@ -1,6 +1,6 @@
 <script>
-  import { can } from '$lib/rights.js';
-  import { base as basePath } from '$app/paths';
+  import { can } from '#lib/rights.js';
+  import { base as basePath } from '#lib/base.js';
   // OpenPrintHQ Farm - the tenant's model library.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   //
@@ -12,18 +12,18 @@
   // which is any deployment without the image. A missing library degrades to
   // the previous behaviour rather than to a broken tab.
   import { onMount } from 'svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import EngineFiles from '$lib/components/EngineFiles.svelte';
-  import LibraryBrowse from '$lib/components/LibraryBrowse.svelte';
-  import LibraryCollections from '$lib/components/LibraryCollections.svelte';
-  import LibrarySettings from '$lib/components/LibrarySettings.svelte';
-  import LibraryUpload from '$lib/components/LibraryUpload.svelte';
-  import HubTabs from '$lib/components/HubTabs.svelte';
-  import { firstNav, hubPageOf, loadHubNav } from '$lib/hubnav';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import EngineFiles from '#lib/components/EngineFiles.svelte';
+  import LibraryBrowse from '#lib/components/LibraryBrowse.svelte';
+  import LibraryCollections from '#lib/components/LibraryCollections.svelte';
+  import LibrarySettings from '#lib/components/LibrarySettings.svelte';
+  import LibraryUpload from '#lib/components/LibraryUpload.svelte';
+  import HubTabs from '#lib/components/HubTabs.svelte';
+  import { firstNav, hubPageOf, loadHubNav } from '#lib/hubnav.js';
   import { library, libraryAsset, objectKeyFor,
            addTagsTo, inBatches, copyLibraryObject, deleteLibraryObject,
-           libraryIntegrity, integrityForModel, describeFindings } from '$lib/library.js';
+           libraryIntegrity, integrityForModel, describeFindings } from '#lib/library.js';
 
   let state_ = $state('checking'); // checking | library | fallback
   let error = $state(null);

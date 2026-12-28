@@ -1,21 +1,21 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { displayState } from '$lib/printerState.js';
-  import { printerAlarms, errorOf } from '$lib/printerErrors.js';
-  import CameraImg from '$lib/components/CameraImg.svelte';
-  import PrinterStatus from '$lib/components/PrinterStatus.svelte';
-  import { cameraPresence } from '$lib/printerCameras.svelte.js';
-  import DownloadClient from '$lib/components/DownloadClient.svelte';
-  import { prettyModel, printerLabel } from '$lib/models.js';
-  import { markSeen, recentlyOnline } from '$lib/online.js';
-  import RemovePrinterDialog from '$lib/components/RemovePrinterDialog.svelte';
-  import { canRemovePrinters, withoutPrinter } from '$lib/removePrinter.js';
+  import { api } from '#lib/api.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { displayState } from '#lib/printerState.js';
+  import { printerAlarms, errorOf } from '#lib/printerErrors.js';
+  import CameraImg from '#lib/components/CameraImg.svelte';
+  import PrinterStatus from '#lib/components/PrinterStatus.svelte';
+  import { cameraPresence } from '#lib/printerCameras.svelte.js';
+  import DownloadClient from '#lib/components/DownloadClient.svelte';
+  import { prettyModel, printerLabel } from '#lib/models.js';
+  import { markSeen, recentlyOnline } from '#lib/online.js';
+  import RemovePrinterDialog from '#lib/components/RemovePrinterDialog.svelte';
+  import { canRemovePrinters, withoutPrinter } from '#lib/removePrinter.js';
 
   let loading = $state(true);
   let error = $state(null);

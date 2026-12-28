@@ -1,10 +1,10 @@
 <script>
-  import { farmName, FarmName } from '$lib/nav.svelte.js';
+  import { farmName, FarmName } from '#lib/nav.svelte.js';
   import { onMount } from 'svelte';
-  import { api, fmtBytes, fmtTime } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import Dropzone from '$lib/Dropzone.svelte';
+  import { api, fmtBytes, fmtTime } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import Dropzone from '#lib/Dropzone.svelte';
   let { m, onsaved } = $props();
   let busy = $state(false);
   let sl = $state(null);           // the model's slicing state: which printer prints which file

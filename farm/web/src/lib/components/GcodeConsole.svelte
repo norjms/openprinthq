@@ -5,7 +5,7 @@
   // response isn't streamed back, so the log records what was sent and whether
   // the transport accepted it; watch live status/temps for the effect.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let { printerId, kind = '', printing = false } = $props();
 

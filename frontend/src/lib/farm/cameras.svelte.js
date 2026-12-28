@@ -1,7 +1,7 @@
 // Whether each of the farm's printers has a camera, shared by every camera picture on the hub (CameraTile.svelte),
 // so a printer without one is never asked for pictures. Read when a tile opens and again at most every 30 s while
 // one is on screen, so a camera added on the farm shows up on its own.
-import { api } from '$lib/api.js';
+import { api } from '#lib/api.js';
 
 const AGAIN_MS = 30_000;
 

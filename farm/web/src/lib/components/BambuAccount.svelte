@@ -6,7 +6,7 @@
   // the account when the code box is left empty. Email and password go straight
   // to the engine's /cloud/login; the farm stores neither.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let status = $state(null);
   let loaded = $state(false);

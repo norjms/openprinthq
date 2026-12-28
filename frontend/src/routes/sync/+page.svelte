@@ -1,8 +1,8 @@
 <script>
-  import Page from '$lib/Page.svelte';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
   import { Icon } from 'openprinthq-ui';
   let jobs = $state([]);
   let state = $state('');

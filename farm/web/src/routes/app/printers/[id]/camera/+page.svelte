@@ -1,15 +1,15 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, standalone fullscreen camera view, opened in its own tab.
   // Intentionally minimal: just the live stream and a close button that closes
   // this tab. No zoom, no overlays, the tab that launched it is never touched.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { page } from '$app/stores';
-  import CameraStream from '$lib/components/CameraStream.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import { printerCameras } from '$lib/printerCameras.svelte.js';
+  import { page } from '$app/state';
+  import CameraStream from '#lib/components/CameraStream.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import { printerCameras } from '#lib/printerCameras.svelte.js';
 
-  const id = $derived($page.params.id);
+  const id = $derived(page.params.id);
   // The camera picked on the printer page (kept in this browser), else the printer's first one.
   const cams = $derived(printerCameras(id));
   const shown = $derived(cams.current);

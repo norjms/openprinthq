@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // Download + install instructions for the OpenPrintHQ Cloud Client, the
   // outbound-only connector that bridges this cloud instance to printers on a
   // private LAN. Buttons point at the public release page; Docker runs inline.

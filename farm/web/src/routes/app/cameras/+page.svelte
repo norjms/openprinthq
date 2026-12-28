@@ -5,12 +5,12 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
 
   onMount(() => {
     let timelapses = false;
     try { timelapses = new URLSearchParams(window.location.search).get('tab') === 'timelapses'; } catch { /* */ }
-    if (timelapses) goto(basePath + '/app/timelapses', { replaceState: true });
+    if (timelapses) goto(basePath + '/app/timelapses', { replace: true });
     else window.location.replace('/farm?view=cameras');
   });
 </script>

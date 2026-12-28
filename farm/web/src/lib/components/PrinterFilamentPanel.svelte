@@ -1,5 +1,5 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // Filament / Hotends. The filament tab is the AMS slot grid, pick a slot,
   // load it, edit what's in it, dry a unit. The hotends tab reports what nozzle
   // hardware is fitted.
@@ -7,11 +7,11 @@
   //
   // Hotends is read-only on purpose: the engine has no write path for nozzle
   // type, diameter or rack slot, so a control here would be a lie.
-  import { api } from '$lib/api';
-  import SlotEditModal from '$lib/components/SlotEditModal.svelte';
-  import { nozzleType } from '$lib/models.js';
-  import { filamentUnits, filamentExternals, filamentRack, isDarkColor } from '$lib/filamentSlots.js';
-  import { currentOf } from '$lib/slotPicker.js';
+  import { api } from '#lib/api.js';
+  import SlotEditModal from '#lib/components/SlotEditModal.svelte';
+  import { nozzleType } from '#lib/models.js';
+  import { filamentUnits, filamentExternals, filamentRack, isDarkColor } from '#lib/filamentSlots.js';
+  import { currentOf } from '#lib/slotPicker.js';
 
   let {
     printerId, status = null, isBambu = true, refresh = () => {}
@@ -23,7 +23,7 @@
   let tab = $state('filament');
 
   // ---- units ------------------------------------------------------------
-  // Tray ids and slot codes come from $lib/filamentSlots, which numbers them as
+  // Tray ids and slot codes come from #lib/filamentSlots, which numbers them as
   // Bambu Studio and the engine do (rack AMS, AMS-HT, per-hotend inputs).
   const units = $derived(filamentUnits(st));
   const externals = $derived(filamentExternals(st));

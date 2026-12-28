@@ -1,7 +1,7 @@
 <script>
   // An icon from openprinthq-ui's set or this app's few extras, same drawing rules.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { ICONS } from '$lib/icons.js';
+  import { ICONS } from '#lib/icons.js';
   /** @type {{ name: string, size?: number, label?: string }} */
   let { name, size = 18, label } = $props();
 </script>

@@ -6,7 +6,7 @@
 // An item with `farm_path` is a farm page: it links inside the farm, under the
 // base path (/apps/farm). Every other item is a hub page: its `href` is a path
 // at the hub's root (or a full address), so it is opened with a full page load.
-import { base } from '$app/paths';
+import { base } from '#lib/base.js';
 import FALLBACK from './hub-nav.json';
 
 // The farm's own pages. The hub's list names most of them in its Farm group

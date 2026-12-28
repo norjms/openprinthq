@@ -6,10 +6,10 @@
   // one that is ready). Every plate becomes its own job in the project. Queue management lives on the Queue page,
   // so this dialog opens from there.
   import { onMount } from 'svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import PresetSelect from '$lib/components/PresetSelect.svelte';
-  import { api } from '$lib/api';
-  import { prettyModel } from '$lib/models.js';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import PresetSelect from '#lib/components/PresetSelect.svelte';
+  import { api } from '#lib/api.js';
+  import { prettyModel } from '#lib/models.js';
 
   let { printers = [], projectId = null, onclose = () => {}, ondone = () => {} } = $props();
 

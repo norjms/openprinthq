@@ -59,3 +59,7 @@ test('a jpeg loses its metadata and anything after its end', () => {
   assert.ok(b.includes('JFIF') && !b.includes('Exif') && !b.includes('comment') && !b.includes('trailer'));
   assert.equal(bareJpeg(Buffer.from('<html>')), null);
 });
+test('an address is found, a longer row of numbers is not one', () => {
+  for (const t of ['at 10.11.12.13', 'http://10.0.0.5:3000/x', 'is 192.168.4.20.', '172.17.0.2,', '192.168.4']) assert.equal(findPrivate(t).length, 1, t);
+  assert.deepEqual(findPrivate('0e.0f.10.11.12.13.14.15.16.17'), []);
+});

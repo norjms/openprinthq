@@ -1,14 +1,14 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import FilamentTabs from '$lib/components/FilamentTabs.svelte';
-  import { branding } from '$lib/stores/appearance';
-  import { spoolSlotLabel, spoolSlotOptions } from '$lib/spoolSlots.js';
+  import { api } from '#lib/api.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import FilamentTabs from '#lib/components/FilamentTabs.svelte';
+  import { branding } from '#lib/stores/appearance.js';
+  import { spoolSlotLabel, spoolSlotOptions } from '#lib/spoolSlots.js';
 
   let loading = $state(true);
   let error = $state(null);

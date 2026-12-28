@@ -1,6 +1,6 @@
 <script>
-  import { can } from '$lib/rights.js';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { can } from '#lib/rights.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   // Control cluster: temperatures and machine toggles on the left, the XY jog
   // wheel and Z steps in the middle, extruder on the right.
   // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -10,16 +10,16 @@
   // whole panel. What survives on a Klipper machine is temps (one row per tool
   // its config defines), the wheel, Z, extrude/retract and, when its config has
   // a light the engine found or the user picked in Settings, the lamp.
-  import { api } from '$lib/api';
-  import { bambuIgnoresControl, UNSIGNED_CONTROL_NOTE } from '$lib/bambuControl.js';
-  import PrinterJogWheel from '$lib/components/PrinterJogWheel.svelte';
-  import PrintOptionsModal from '$lib/components/PrintOptionsModal.svelte';
-  import CalibrationModal from '$lib/components/CalibrationModal.svelte';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import PresetSelect from '$lib/components/PresetSelect.svelte';
-  import { hotendRequest, hotendOptions, hotendPrompt } from '$lib/hotendPicker.js';
-  import MaintenancePanel from '$lib/components/MaintenancePanel.svelte';
-  import { klipperToolRows } from '$lib/klipperControls.js';
+  import { api } from '#lib/api.js';
+  import { bambuIgnoresControl, UNSIGNED_CONTROL_NOTE } from '#lib/bambuControl.js';
+  import PrinterJogWheel from '#lib/components/PrinterJogWheel.svelte';
+  import PrintOptionsModal from '#lib/components/PrintOptionsModal.svelte';
+  import CalibrationModal from '#lib/components/CalibrationModal.svelte';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import PresetSelect from '#lib/components/PresetSelect.svelte';
+  import { hotendRequest, hotendOptions, hotendPrompt } from '#lib/hotendPicker.js';
+  import MaintenancePanel from '#lib/components/MaintenancePanel.svelte';
+  import { klipperToolRows } from '#lib/klipperControls.js';
 
   let {
     printerId, status = null, meta = null, printing = false,
@@ -170,7 +170,7 @@
   // endpoints still answer 200, so without a note a jog just looks like nothing
   // happened. The engine signs those commands when it can (signed_control), and
   // then the printer accepts them: the note is only for a printer it can't sign
-  // for. See $lib/bambuControl.js.
+  // for. See #lib/bambuControl.js.
   const devModeOff = $derived(bambuIgnoresControl(st, isBambu));
 
   async function jog(dx, dy, mm) {

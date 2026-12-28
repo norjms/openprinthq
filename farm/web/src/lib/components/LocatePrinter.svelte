@@ -1,9 +1,9 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, locate an offline printer on the network and relink it.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { relocate, relink, canAutoRelocate, markAutoRelocate } from '$lib/relocate.js';
-  import { api } from '$lib/api';
+  import { relocate, relink, canAutoRelocate, markAutoRelocate } from '#lib/relocate.js';
+  import { api } from '#lib/api.js';
 
   // `printer` must carry: id, name, ip_address, serial_number, mac_address,
   // connection_type. `auto` runs one scan automatically (rate-limited).

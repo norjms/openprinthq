@@ -1,9 +1,9 @@
 <script>
-  import { farmName, FarmName } from '$lib/nav.svelte.js';
+  import { farmName, FarmName } from '#lib/nav.svelte.js';
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   let m = $state(null);
   let parts = $state([]);

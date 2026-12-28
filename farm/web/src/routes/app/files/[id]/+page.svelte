@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // OpenPrintHQ Farm - a single model in the tenant's library.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   //
@@ -7,16 +7,16 @@
   // (three, loaded with this route); g-code reuses GcodeViewer, the canvas
   // parser the queue already uses, rather than a second implementation.
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { setCrumb } from '$lib/stores/crumb';
-  import ModelViewer from '$lib/components/ModelViewer.svelte';
-  import GcodeViewer from '$lib/components/GcodeViewer.svelte';
+  import { page } from '$app/state';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { setCrumb } from '#lib/stores/crumb.js';
+  import ModelViewer from '#lib/components/ModelViewer.svelte';
+  import GcodeViewer from '#lib/components/GcodeViewer.svelte';
   import { library, libraryAsset, previewFile, PREVIEWABLE,
            objectKeyFor, deleteLibraryObject, fileStates, setFileState,
-           libraryIntegrity, integrityForFile, describeFindings } from '$lib/library.js';
+           libraryIntegrity, integrityForFile, describeFindings } from '#lib/library.js';
   import { goto } from '$app/navigation';
 
   let materials = $state([]);
@@ -85,7 +85,7 @@
     }
   }
 
-  const id = $derived($page.params.id);
+  const id = $derived(page.params.id);
   const isGcode = $derived(selected && (selected.file_type === 'gcode' || selected.file_type === 'bgcode'));
 
   async function load() {

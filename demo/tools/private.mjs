@@ -1,8 +1,9 @@
 // What must never be in the demo's files: addresses inside a home or a container network, keys and tokens, people.
 // Used when the snapshot is made, when the site is built and in the tests.
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// An address has four numbers: a longer row of them is something else, such as the table of bytes a library carries.
 const RULES = [
-  ['an address on a private network', /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}(?:\.\d{1,3})?\b/g, /^10\.\d+\.\d+$/],
+  ['an address on a private network', /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}(?:\.\d{1,3})?\b(?!\.\d)/g, /^10\.\d+\.\d+$/],
   ['the recording computer', /127\.0\.0\.1[:/]\S{0,40}|\/home\/user\S{0,30}|\/root\/\S{0,30}/g],
   ['a name on a home network', /\b[\w-]+(?:\.[\w-]+)*\.(?:lan|internal|home\.arpa)\b(?!\w)/gi],
   ['a private domain', /\b[\w.-]*(?:nnlink|artisanprints|artisan-?hub)[\w.-]*/gi],

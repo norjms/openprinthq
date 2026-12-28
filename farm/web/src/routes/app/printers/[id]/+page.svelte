@@ -7,56 +7,56 @@
   // greyed-out version of it, the section is simply absent, decided by the
   // availability sets below rather than by probing the engine.
   //
-  // Every section is arrangeable (see $lib/printerSections).
+  // Every section is arrangeable (see #lib/printerSections).
   import { onMount } from 'svelte';
-  import { base as basePath } from '$app/paths';
-  import { page } from '$app/stores';
+  import { base as basePath } from '#lib/base.js';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
-  import { api } from '$lib/api';
-  import { inThisPrint } from '$lib/autoClear.js';
-  import { clearAlarms, printerAlarms } from '$lib/printerErrors.js';
-  import { againSteps, watchPaused } from '$lib/paused.svelte.js';
-  import ClearAlertsDialog from '$lib/components/ClearAlertsDialog.svelte';
-  import PrinterStatus from '$lib/components/PrinterStatus.svelte';
+  import { api } from '#lib/api.js';
+  import { inThisPrint } from '#lib/autoClear.js';
+  import { clearAlarms, printerAlarms } from '#lib/printerErrors.js';
+  import { againSteps, watchPaused } from '#lib/paused.svelte.js';
+  import ClearAlertsDialog from '#lib/components/ClearAlertsDialog.svelte';
+  import PrinterStatus from '#lib/components/PrinterStatus.svelte';
 
-  import CameraImg from '$lib/components/CameraImg.svelte';
-  import PrinterCameraPanel from '$lib/components/PrinterCameraPanel.svelte';
-  import PrinterCameras from '$lib/components/PrinterCameras.svelte';
-  import PrinterProgressPanel from '$lib/components/PrinterProgressPanel.svelte';
-  import PrinterControlPanel from '$lib/components/PrinterControlPanel.svelte';
-  import PrinterFilamentPanel from '$lib/components/PrinterFilamentPanel.svelte';
-  import PowerPanel from '$lib/components/PowerPanel.svelte';
-  import MaintenancePanel from '$lib/components/MaintenancePanel.svelte';
-  import KlipperTuning from '$lib/components/KlipperTuning.svelte';
-  import GcodeConsole from '$lib/components/GcodeConsole.svelte';
-  import KlipperConsole from '$lib/components/KlipperConsole.svelte';
-  import EjectPanel from '$lib/components/EjectPanel.svelte';
-  import PrinterSettingsModal from '$lib/components/PrinterSettingsModal.svelte';
-  import RemovePrinterDialog from '$lib/components/RemovePrinterDialog.svelte';
-  import { canRemovePrinters, canChangePrinters } from '$lib/removePrinter.js';
-  import { can } from '$lib/rights.js';
-  import Locked from '$lib/components/Locked.svelte';
-  import LocatePrinter from '$lib/components/LocatePrinter.svelte';
+  import CameraImg from '#lib/components/CameraImg.svelte';
+  import PrinterCameraPanel from '#lib/components/PrinterCameraPanel.svelte';
+  import PrinterCameras from '#lib/components/PrinterCameras.svelte';
+  import PrinterProgressPanel from '#lib/components/PrinterProgressPanel.svelte';
+  import PrinterControlPanel from '#lib/components/PrinterControlPanel.svelte';
+  import PrinterFilamentPanel from '#lib/components/PrinterFilamentPanel.svelte';
+  import PowerPanel from '#lib/components/PowerPanel.svelte';
+  import MaintenancePanel from '#lib/components/MaintenancePanel.svelte';
+  import KlipperTuning from '#lib/components/KlipperTuning.svelte';
+  import GcodeConsole from '#lib/components/GcodeConsole.svelte';
+  import KlipperConsole from '#lib/components/KlipperConsole.svelte';
+  import EjectPanel from '#lib/components/EjectPanel.svelte';
+  import PrinterSettingsModal from '#lib/components/PrinterSettingsModal.svelte';
+  import RemovePrinterDialog from '#lib/components/RemovePrinterDialog.svelte';
+  import { canRemovePrinters, canChangePrinters } from '#lib/removePrinter.js';
+  import { can } from '#lib/rights.js';
+  import Locked from '#lib/components/Locked.svelte';
+  import LocatePrinter from '#lib/components/LocatePrinter.svelte';
   // OpenPrintHQ Link gives printers at other sites an address in 198.18.0.0/15 (benchmarking, never a home network).
   const viaLink = (ip) => /^198\.1[89]\./.test(String(ip ?? ''));
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import SectionFrame from '$lib/components/SectionFrame.svelte';
-  import PrinterLayoutBar from '$lib/components/PrinterLayoutBar.svelte';
-  import CameraStream from '$lib/components/CameraStream.svelte';
-  import { printerCameras } from '$lib/printerCameras.svelte.js';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import { liveFeed } from '$lib/stores/feed';
-  import { setCrumb } from '$lib/stores/crumb';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import SectionFrame from '#lib/components/SectionFrame.svelte';
+  import PrinterLayoutBar from '#lib/components/PrinterLayoutBar.svelte';
+  import CameraStream from '#lib/components/CameraStream.svelte';
+  import { printerCameras } from '#lib/printerCameras.svelte.js';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import { liveFeed } from '#lib/stores/feed.js';
+  import { setCrumb } from '#lib/stores/crumb.js';
 
-  import { printerLabel, printerImage, printerTitle } from '$lib/models.js';
-  import { markSeen, recentlyOnline } from '$lib/online.js';
-  import { appearance, saveAppearance as persistAppearance } from '$lib/stores/appearance';
+  import { printerLabel, printerImage, printerTitle } from '#lib/models.js';
+  import { markSeen, recentlyOnline } from '#lib/online.js';
+  import { appearance, saveAppearance as persistAppearance } from '#lib/stores/appearance.js';
   import {
     orderedSections, resolveLayout, hasOverride, layoutFromDraft, mergeLayout
-  } from '$lib/printerSections';
+  } from '#lib/printerSections.js';
 
-  const id = $derived($page.params.id);
+  const id = $derived(page.params.id);
 
   let loading = $state(true);
   let error = $state(null);       // 'not-found' | 'no-instance' | string
@@ -188,7 +188,7 @@
   }
 
   // ---- what the printer reports as wrong, in words ------------------------
-  // Every kind of printer, from the farm's alarm feed ($lib/printerErrors.js).
+  // Every kind of printer, from the farm's alarm feed (#lib/printerErrors.js).
   let alarms = $state({});
   // Alerts this printer clears by itself: what it did in this print is said in the progress panel.
   let cleared = $state([]);

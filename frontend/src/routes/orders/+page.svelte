@@ -1,10 +1,10 @@
 <script>
-  import Page from '$lib/Page.svelte';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api, fmtMoney, ago } from '$lib/api.js';
-  import { statusText } from '$lib/statusText.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api, fmtMoney, ago } from '#lib/api.js';
+  import { statusText } from '#lib/statusText.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
   let orders = $state([]);
   let connected = $state([]);
   let shipping = $state(null);      // { order, company, number, url }

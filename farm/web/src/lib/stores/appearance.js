@@ -8,11 +8,11 @@
 // Footer, the hero, printed outputs, and page <title>s.
 
 import { writable, derived, get } from 'svelte/store';
-import { api } from '$lib/api';
+import { api } from '#lib/api.js';
 import {
   DEFAULT_CONFIG, DEFAULT_BRANDING, normalizeConfig,
   applyAppearance, writeAppearanceCookie, resolveLogo
-} from '$lib/theme';
+} from '#lib/theme.js';
 
 export const appearance = writable(normalizeConfig(DEFAULT_CONFIG));
 export const branding = derived(appearance, ($a) => $a.branding || { ...DEFAULT_BRANDING });

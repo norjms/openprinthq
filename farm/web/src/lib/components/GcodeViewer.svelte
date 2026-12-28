@@ -4,7 +4,7 @@
   // which unwraps .gcode.3mf), parses G0/G1 moves into layers, and renders a
   // top-down canvas with a layer slider. Self-contained (no WebGL / deps).
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   // Source is either an engine file id, or a URL that returns raw g-code text.
   // The library needs the second: its files are not engine library rows, and

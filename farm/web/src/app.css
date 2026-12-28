@@ -297,7 +297,7 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
 [data-tip]:disabled::after,
 [data-tip]:disabled::before { display: none; }
 
-/* ---- what a person may do ($lib/rights.js): <html> carries may-not-* for what their role on this farm leaves out ---- */
+/* ---- what a person may do (#lib/rights.js): <html> carries may-not-* for what their role on this farm leaves out ---- */
 [data-lacks] { display: none !important; }
 html.may-not-queue [data-needs='queue'] { display: none !important; }
 html.may-not-queue [data-lacks='queue'] { display: revert !important; }

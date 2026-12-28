@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
   let { m, onsaved } = $props();
   const L = m.license;
   let code = $state(L.code);

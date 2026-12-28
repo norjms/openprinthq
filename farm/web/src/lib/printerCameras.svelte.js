@@ -2,9 +2,9 @@
 // and the camera tab all read the same object, so a camera added, renamed or chosen in one shows in the others
 // at once. The choice of camera is kept per printer in this browser.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { api } from '$lib/api';
-import { camerasOf, currentCamera, hasCamera } from '$lib/cameraChoice.js';
-import { keepFrames } from '$lib/camcache.js';
+import { api } from '#lib/api.js';
+import { camerasOf, currentCamera, hasCamera } from '#lib/cameraChoice.js';
+import { keepFrames } from '#lib/camcache.js';
 
 const KEY = (id) => `ophq_cam_choice_${id}`;
 function choiceOf(id) { try { return localStorage.getItem(KEY(id)); } catch { return null; /* private mode */ } }

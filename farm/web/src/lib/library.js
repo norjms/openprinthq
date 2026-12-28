@@ -10,9 +10,9 @@
 //   /api/library/*        its API
 //   /api/library-file/*   file content
 //   /api/library-thumb/*  thumbnails
-import { base as basePath } from '$app/paths';
+import { base as basePath } from '#lib/base.js';
 
-import { api, putWithProgress } from '$lib/api.js';
+import { api, putWithProgress } from '#lib/api.js';
 
 const API = basePath + '/api/library';
 

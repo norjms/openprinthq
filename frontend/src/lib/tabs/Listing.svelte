@@ -1,7 +1,7 @@
 <script>
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import CopyButton from '$lib/CopyButton.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import CopyButton from '#lib/CopyButton.svelte';
   let { m, onsaved } = $props();
   const p = m.product || {};
   let f = $state({

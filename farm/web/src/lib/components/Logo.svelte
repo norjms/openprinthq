@@ -4,7 +4,7 @@
   // An uploaded logo replaces the mark and the name. Otherwise the built-in
   // mark (a hexagon holding stacked print layers) sits on an accent tile beside
   // the product name, which the owner can rename.
-  import { branding, activeLogo } from '$lib/stores/appearance';
+  import { branding, activeLogo } from '#lib/stores/appearance.js';
 
   let { size = 36, wordmark = true } = $props();
 

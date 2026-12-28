@@ -6,7 +6,7 @@
   // moves, heats, or writes config is confirm-gated. Shown only for Klipper
   // printers, and only while connected.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   // controls: status.klipper_controls, what this printer's own config offers
   // (engine services/klipper/controls.py). A button for a module the config

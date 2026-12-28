@@ -3,10 +3,10 @@
   // were the Browser add-on and Connect a TV pages and the phone part of Settings (old addresses redirect here).
   import { onMount } from 'svelte';
   import { Icon } from 'openprinthq-ui';
-  import { api, ago, comeBackTo } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import Page from '$lib/Page.svelte';
+  import { api, ago, comeBackTo } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import Page from '#lib/Page.svelte';
 
   const origin = typeof location !== 'undefined' ? location.origin : '';
   // Browser add-on

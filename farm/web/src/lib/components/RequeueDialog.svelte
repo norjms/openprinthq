@@ -2,10 +2,10 @@
   // Print a job on another printer: every other printer, and whether it can take the file or why not.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import PlateQuestion from '$lib/components/PlateQuestion.svelte';
-  import { checkBody, elsewhere, notClear, requeueBody } from '$lib/requeue.js';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import PlateQuestion from '#lib/components/PlateQuestion.svelte';
+  import { checkBody, elsewhere, notClear, requeueBody } from '#lib/requeue.js';
 
   /** job is the engine's queue item; from the copy of its file to print (requeue.js, copyToPrint); printers [{id, name, kind}];
    *  fromHub: the farm runs inside the hub, which can slice again; platesOf(job, printerId) the plates to ask about. */
