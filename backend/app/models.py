@@ -1077,6 +1077,16 @@ class PhonePairing(Base):
     key_id: Mapped[int | None] = mapped_column(ForeignKey("api_key.id", ondelete="SET NULL"))
 
 
+class PhoneAdmin(Base):
+    """The hub's admin pages open on one phone or tablet for a few minutes (services/phone_admin.py), after its person
+    typed their password on the hub's own sign-in page. Only the one-time code's hash is kept."""
+    __tablename__ = "phone_admin"
+    key_id: Mapped[int] = mapped_column(ForeignKey("api_key.id", ondelete="CASCADE"), primary_key=True)
+    code_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    code_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    open_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TvLink(Base):
     """A TV signing in (2026-11-08): the TV shows a short code, someone approves it on the hub or the phone app, and
     the TV, asking every few seconds, gets its own view-only key exactly once. The key is made when the TV collects

@@ -528,8 +528,22 @@ same permission. Code: `backend/app/routers/mobile_shop.py`.
 An app that has a whole page of the hub, such as the model page on an iPad, uses that page's calls: `/api/mobile/v1/web/X` is the
 hub's `/api/X`, with the same handler, answer and permission. `GET /me` has `web` in `features`. Open this way are `models`, `files`,
 `images`, `products`, `designers`, `categories`, `inventory`, `filaments`, `prints`, `slicing`, `slicer`, `slice-results`,
-`printer-profiles` and `evidence` (license records). Pictures an answer names as `/media/{id}/{size}` are at `/media/{id}/{size}` of this API. People, keys,
-connections and settings are not open. Code: `backend/app/services/web_pages.py`.
+`printer-profiles` and `evidence` (license records). Pictures an answer names as `/media/{id}/{size}` are at `/media/{id}/{size}` of this API. Code: `backend/app/services/web_pages.py`.
+
+### The admin pages [a person's own app, with their password]
+
+People, connections, devices and settings are under the same `/web/` address, but closed to every key: they answer 403 with
+the header `Admin-Closed: 1` until the person behind the key opens them on that device. `GET /me` has `admin` in `features` when
+they hold anything for that person.
+
+| | |
+|---|---|
+| `POST /admin` | `{url}`: an address good once and for 10 minutes. Open it in the device's browser. The person signs in on the hub's own sign-in page, says yes, and `openprinthq://admin` brings them back to the app. |
+| `GET /admin` | `{open_for}`: how many seconds the admin pages stay open on this device, 0 when they are closed. |
+| `DELETE /admin` | Closes them now. |
+
+They stay open for 10 minutes, for that key alone, with everything its person may do. The app never sees the password.
+Code: `backend/app/services/phone_admin.py`.
 
 ### The filament library [view, farm_control to change]
 

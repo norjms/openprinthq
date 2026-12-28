@@ -45,10 +45,12 @@ KEEP_VIDEOS = 8            # recordings kept for the phone's player
 def features() -> list[str]:
     """What this hub's farm can do for the app beyond the first version, for GET /me."""
     from ..clients import farm
+    from ..services import crafts
+    laser = ["laser"] if "laser" in crafts.chosen() else []
     try:
-        return list(FEATURES) if farm().kind == "openprinthq" else ["bulk", "shop", "web"]
+        return (list(FEATURES) if farm().kind == "openprinthq" else ["bulk", "shop", "web"]) + laser
     except Exception:  # noqa: BLE001  (no farm yet)
-        return ["bulk", "shop", "web"]
+        return ["bulk", "shop", "web", *laser]
 
 
 def _farm():

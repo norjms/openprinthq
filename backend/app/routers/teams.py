@@ -124,7 +124,7 @@ def team_info(db: Session = Depends(get_db), p: Principal = Depends(need("read")
     t = db.get(Team, p.team_id)
     rows = db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
                       .where(Membership.team_id == t.id).order_by(Membership.role.desc(), User.name)).all()
-    out = {"id": t.id, "slug": t.slug, "name": t.name, "personal": t.personal, "role": p.get("role"),
+    out = {"id": t.id, "slug": t.slug, "name": t.name, "personal": t.personal, "me": p.get("user_id"), "role": p.get("role"),
            "my_perms": p.get("perms") or [], "perm_catalog": PERMS, "role_perms": ROLE_PERMS,
            "members": [_member_view(m, u) for m, u in rows]}
     if "invite" in (p.get("perms") or []):

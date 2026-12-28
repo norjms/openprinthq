@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal, need, need_to_stop, new_api_key
 from ..db import get_db
-from ..services import signin
+from ..services import phone_admin, signin
 from ..services import printer_access
 from ..jobs import event
 from ..models import (LEGACY_PERMS, PERMS, ApiKey, Event, FarmJob, Membership, Order, PartCache, PlateCheck, Product,
@@ -73,7 +73,8 @@ def me(request: Request, db: Session = Depends(get_db), p: Principal = Depends(n
             "key": {"id": key.id, "name": key.name, "scopes": key.scopes, "expires_at": _iso(key.expires_at),
                     "instance_bound": bool(key.instance_id)} if key else None,
             "connected": {k: is_connected(k, p.team_id) for k in KINDS if k not in ("slicer",)},
-            "relay": _relay_allowed_apps(p), "farm": _farm_info(), "features": _features()}
+            "relay": _relay_allowed_apps(p), "farm": _farm_info(),
+            "features": _features() + (["admin"] if key and phone_admin.for_this(db, key) else [])}
 
 
 def _features() -> list[str]:
@@ -812,6 +813,33 @@ def tv_poll(body: TvPollIn, db: Session = Depends(get_db)):
     team = db.get(Team, t.team_id)
     db.commit()
     return {"state": "ready", "key": raw, "hub": _hub(), "team": team.name if team else None, "name": t.name}
+
+
+@router.get("/admin")
+def admin_state(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Whether the hub's admin pages are open on this phone, and for how many more seconds."""
+    return {"open_for": phone_admin.seconds(db, p.get("key_id"))}
+
+
+@router.post("/admin")
+def admin_ask(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """An address for the phone's browser, good once and for 10 minutes: its person signs in there with their password,
+    and the admin pages open on this phone for 10 minutes."""
+    from .phone_pages import _hub
+    k = db.get(ApiKey, p["key_id"]) if p.get("key_id") else None
+    if not k or not k.user_id or not k.instance_id:
+        raise HTTPException(403, "The admin pages open only in an app that is connected as a person. Connect it again on the hub's Devices page.")
+    code = phone_admin.ask(db, k)
+    db.commit()
+    return {"url": f"{_hub()}/phone-admin?code={code}"}
+
+
+@router.delete("/admin")
+def admin_close(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Closes the admin pages on this phone now."""
+    phone_admin.close(db, p.get("key_id"))
+    db.commit()
+    return {"open_for": 0}
 
 
 @router.post("/tv/approve")

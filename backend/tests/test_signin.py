@@ -443,7 +443,9 @@ def test_every_route_with_anything_in_it_needs_someone(service):
         "/.well-known/openid-configuration/mcp", "/.well-known/oauth-authorization-server",
         "/.well-known/oauth-authorization-server/mcp", "/api/mobile/v1/tv/start", "/api/mobile/v1/tv/poll",
         "/api/mobile/v1/desktop/hello", "/api/mobile/v1/desktop/signin/start", "/api/mobile/v1/desktop/signin/poll",
-        "/api/mobile/v1/pair/{code}", "/api/mobile/v1/pair/{code}/claim", "/pair", "/l/{code}", "/get-app",
+        "/api/mobile/v1/pair/{code}", "/api/mobile/v1/pair/{code}/claim", "/pair",
+        "/phone-admin",         # sends to sign in; opens the admin pages for the person of the phone only (services/phone_admin.py)
+        "/l/{code}", "/get-app",
         "/get-app/openprinthq.apk", "/get-app/artisan-hub.apk", "/.well-known/assetlinks.json",
         "/.well-known/apple-app-site-association", "/api/invites/{token}",
         # the look of the sign-in pages; an empty sidebar
