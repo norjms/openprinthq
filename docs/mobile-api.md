@@ -198,6 +198,8 @@ with `confirm: true`.
 | `POST /printers/{name}/power` `{"on", "confirm"}` | farm_control | The printer's plug. Off takes `confirm` while a job is on it or the nozzle is hot |
 | `PUT /queue/order` `{"ids", "moved"}` | farm_queue | The waiting jobs in their new order. The farm takes a higher priority first, so a job moved past one of another priority takes that priority (`priority`, `changed_priority`) |
 | `POST /queue/{id}/next` | farm_queue | To the front. It starts when a printer it can run on is free and its plate is clear |
+| `GET /queue/{id}/printers` | view | `printers` (`id`, `name`, `fits`, `why`): who could take a waiting job, and why the others can't; `printer`, the one it waits for now; `any` (`can`, `model`). `queue_printer` in `features` says the hub has this and the next one |
+| `POST /queue/{id}/printer` `{"printer_id"}` | farm_queue | Give a waiting job to that printer; null: the first free one of its model. 409 says why it can't print there, and it stays where it was |
 | `POST /queue/{id}/release` `{"anyway"}` | farm_queue | Let a held job go; 409 when the loaded filament falls short, `anyway` releases it all the same |
 | `GET /projects`, `/projects/{id}`, `/projects/{id}/versions/{version}` | view | Projects, one with its `versions` (sliced files, their plates and the `printers` they run on), `parts` and waiting `jobs`. Only the three newest versions carry plates; ask for an older one by itself |
 | `POST /projects/{id}/queue` `{"plates": [{"file_id", "plate"}], "printer_id", "copies", "hold"}` | farm_queue | One job a plate. Without a printer, the first free one of the model it was sliced for |

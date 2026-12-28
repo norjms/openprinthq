@@ -31,13 +31,13 @@ from ..db import get_db
 from ..jobs import event
 from ..models import FarmJob
 from ..services import phone_controls as pc
-from ..services import phone_slicing, printer_access
+from ..services import filament_mapping, phone_slicing, printer_access
 from . import mobile_library as ml
 from .loose_files import _known, _title
 
 router = APIRouter(prefix="/api/mobile/v1", tags=["mobile"])
 FEATURES = ("bulk", "controls", "objects", "load", "drying", "power", "motion", "queue_order", "projects", "collections",
-            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer")
+            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer", "queue_printer")
 PENDING = "pending"
 KEEP_VIDEOS = 8            # recordings kept for the phone's player
 
@@ -520,6 +520,87 @@ def queue_order(body: OrderIn, db: Session = Depends(get_db), p: Principal = Dep
 def queue_next(job_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """To the front: the farm starts it as soon as a printer it can run on is free and its plate is clear."""
     return _place(db, p, job_id, [job_id], "moved to the front of the queue")
+
+
+class PrinterIn(BaseModel):
+    printer_id: int | None = None                # none: the first free printer of the model it was sliced for
+
+
+def _waits(db: Session, p: Principal, job: int) -> dict:
+    row = next((i for i in _mine(db, p, _ask(_waiting)) if i["id"] == job), None)
+    if not row:
+        raise HTTPException(409, "That job is not waiting any more")
+    return row
+
+
+def _source_needs(row: dict) -> list[dict]:
+    """The filaments a waiting job's file uses, each with the nozzle it was sliced for; none when the farm can't say."""
+    path = f"/library/files/{row['library_file_id']}" if row.get("library_file_id") else f"/archives/{row['archive_id']}" if row.get("archive_id") else None
+    if not path:
+        return []
+    try:
+        return (_farm().e("GET", f"{path}/filament-requirements", retries=1, params={"plate_id": row["plate_id"]} if row.get("plate_id") else None) or {}).get("filaments") or []
+    except ApiError:
+        return []
+
+
+def _why_not(row: dict, printer: dict, needs: list[dict]) -> str | None:
+    """Why a waiting job can't go to this printer, or None. The farm looks at the filament when the job's turn comes."""
+    if row.get("printer_id") == printer["id"]:
+        return None
+    if row.get("variants"):
+        return "This job has a file for more than one model, so the farm picks its printer"
+    if phone_slicing.runs_on(row.get("sliced_for_model"), printer) is False:
+        return f"This was sliced for the {row['sliced_for_model']}, not for {printer['name']}"
+    try:
+        return filament_mapping.nozzle_problem(printer["name"], needs, _farm().e("GET", f"/printers/{printer['id']}/nozzles", retries=1) or {}, row.get("nozzle_diameter"))
+    except ApiError:
+        return None                              # the farm looks again before it starts anything
+
+
+def _any_of(db: Session, p: Principal, row: dict, fits: int) -> dict:
+    model = row.get("sliced_for_model")
+    return {"can": bool(model and fits > 1 and not row.get("variants") and printer_access.allowed(db, p) is None), "model": model}
+
+
+@router.get("/queue/{job_id}/printers")
+def queue_printers(job_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """The printers a waiting job could go to, and why the others can't take it."""
+    row = _waits(db, p, job_id)
+    needs = _source_needs(row)
+    out = [{"id": x["id"], "name": x["name"], "why": _why_not(row, x, needs)} for x in ml._printers(db, p)]
+    return {"printer": row.get("printer_id"), "printers": [{**x, "fits": not x["why"]} for x in out],
+            "any": _any_of(db, p, row, sum(1 for x in out if not x["why"]))}
+
+
+@router.post("/queue/{job_id}/printer")
+def queue_printer(job_id: int, body: PrinterIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Give a waiting job to a printer, or to the first free one of its model. 409 with the reason when it can't print
+    there; it stays where it was then. What was picked for the old printer's spools goes with that printer."""
+    row, printer = _waits(db, p, job_id), None
+    if body.printer_id is None:
+        if not _any_of(db, p, row, 2)["can"]:
+            raise HTTPException(409, "Choose a printer for this job")
+        to = {"printer_id": None, "target_model": row["sliced_for_model"], "target_group_id": None}
+    else:
+        printer = ml._printer(db, p, body.printer_id)
+        why = _why_not(row, printer, _source_needs(row))
+        if why:
+            raise HTTPException(409, why)
+        to = {"printer_id": printer["id"], "target_model": None, "target_group_id": None}
+    where = printer["name"] if printer else f"any {row['sliced_for_model']}"
+    if printer is None or row.get("printer_id") != printer["id"]:
+        try:
+            _farm().e("PATCH", f"/queue/{job_id}", retries=1, json=to)
+        except ApiError as e:
+            if e.status == 409:
+                raise HTTPException(409, "The farm is starting this job right now, so it can't be moved")
+            raise HTTPException(e.status if e.status in (400, 403, 404) else 502, ml._said(e))
+        fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(job_id))).scalar()
+        if fj:
+            fj.printer_name = printer["name"] if printer else None
+        _did(db, p, "farm:queue", f"{row.get('library_file_name') or row.get('archive_name') or f'Job {job_id}'}: given to {where}")
+    return {"ok": True, "printer": printer["name"] if printer else None, "any": None if printer else row["sliced_for_model"]}
 
 
 class ReleaseIn(BaseModel):
