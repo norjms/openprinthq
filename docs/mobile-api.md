@@ -523,6 +523,14 @@ same permission. Code: `backend/app/routers/mobile_shop.py`.
 | `GET /quotes/calculate/{id}` | `{status: slicing \| ready \| failed, error, size_mm, time_s, printer, previews, materials: [{label, grams, material_cost, machine_cost, price_per_kg}], markup, setup_fee, minimum}`. `previews` are paths under this API. |
 | `GET` / `PUT /quotes/settings` | What the store's quotes are priced with. |
 
+### The web pages' own calls [each call's own permission]
+
+An app that has a whole page of the hub, such as the model page on an iPad, uses that page's calls: `/api/mobile/v1/web/X` is the
+hub's `/api/X`, with the same handler, answer and permission. `GET /me` has `web` in `features`. Open this way are `models`, `files`,
+`images`, `products`, `designers`, `categories`, `inventory`, `filaments`, `prints`, `slicing`, `slicer`, `slice-results` and
+`printer-profiles`. Pictures an answer names as `/media/{id}/{size}` are at `/media/{id}/{size}` of this API. People, keys,
+connections and settings are not open. Code: `backend/app/services/web_pages.py`.
+
 ## Push
 
 The hub publishes alerts to its own ntfy server. On the phone install the ntfy app, then:
