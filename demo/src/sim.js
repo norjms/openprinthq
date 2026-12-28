@@ -205,6 +205,9 @@ export function createSim(data) {
     if (path === `${E}/inventory/spools`) return json([...raw(path).filter((x) => !x.archived_at || q.get('include_archived') === 'true'), ...loadedSpools(w).map((x) => x.spool)]);
     if (path === `${E}/filament-matching/aliases`) return json([]);
     if (path === `${M}/filaments`) return json({ filaments: [] });
+    if (path === `${M}/labels/address`) return json({ address: 'https://your-hub.example', own: 'https://your-hub.example' });
+    if (path === `${M}/labels/printers`) return json({ printers: [], formats: [] });
+    if (path === `${M}/labels/file`) return { status: 200, headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' }, body: LABEL };
     if (path === `${E}/inventory/assignments`) return json(loadedSpools(w).map(({ a, spool }, i) => ({ id: i + 1, spool_id: spool.id, printer_id: a.printer, printer_name: NAMES[a.printer], ams_id: a.ams_id, tray_id: a.tray_id, fingerprint_color: a.rgba, fingerprint_type: a.material, extruder_index: null, created_at: spool.created_at, spool, configured: true, pending_config: false, ams_label: null, printer_model: NAMES[a.printer] })));
     if (path === `${M}/spools`) { const t = (q.get('q') || '').toLowerCase(); return json({ source: 'farm', spools: [...loadedSpools(w).map((x) => mobileSpool(x.spool, x.a)), ...raw(`${E}/inventory/spools`).filter((s) => !s.archived_at).map((s) => mobileSpool(s, null))].filter((s) => !t || JSON.stringify(s).toLowerCase().includes(t)) }); }
     if (path === '/api/nav/v1') { const d = raw('/api/nav/v1'), hidden = raw('/api/me')?.prefs?.hidden_pages || []; return json({ ...d, hidden, groups: q.get('all') ? d.groups : d.groups.map((g) => ({ ...g, items: g.items.filter((i) => !hidden.includes(i.id)) })).filter((g) => g.items.length) }); }
@@ -396,6 +399,8 @@ export function createSim(data) {
   };
 }
 
+// What a label's preview and file are here: the hub draws the real ones.
+const LABEL = '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300" viewBox="0 0 500 300"><rect width="500" height="300" fill="#fff"/><rect x="20" y="20" width="200" height="200" fill="none" stroke="#111" stroke-width="6"/><text x="120" y="130" text-anchor="middle" font-family="sans-serif" font-size="24">QR code</text><text x="245" y="60" font-family="sans-serif" font-size="30">Example label</text><text x="245" y="100" font-family="sans-serif" font-size="20">Your own hub draws</text><text x="245" y="128" font-family="sans-serif" font-size="20">the real one.</text></svg>';
 // Two short lines: a phone shows only the middle of it, behind the printer page.
 const sign = (words, line, color) => `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" fill="#1c262f"/><g fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><rect x="360" y="115" width="170" height="120" rx="16"/><path d="M530 160l70-35v100l-70-35${line}"/></g><g text-anchor="middle" font-family="sans-serif" font-size="56" fill="#a9bac7"><text x="480" y="335">Camera</text><text x="480" y="400">${words}</text></g></svg>`;
 const CAMERA_OFF = sign('off', 'M345 100l270 150', '#5f7383'), CAMERA_STARTING = sign('starting', '', '#8fb3cc');

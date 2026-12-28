@@ -140,6 +140,7 @@ test('a waiting job takes a note, and two of them a name', () => {
   assert.equal(list().find((q) => q.id === two[0]).note, 'Order 7');
   assert.equal(send('POST', `${E}/queue/batches`, { name: '', item_ids: two }).status >= 400, true);
 });
+test('a label is an example, and says so', () => { const { get } = fresh(); assert.match(get('/api/mobile/v1/labels/file?targets=spool:1&format=png_50x30').body, /Example label/); assert.equal(JSON.parse(get('/api/mobile/v1/labels/address').body).own, 'https://your-hub.example'); });
 test('spools can be changed, archived, put back, added and deleted', () => {
   const { get, send } = fresh(), I = `${E}/inventory/spools`, list = (q = '') => JSON.parse(get(I + q).body), n = list().length, two = list().slice(0, 2).map((x) => x.id);
   assert.equal(send('POST', `${I}/bulk-update`, { ids: two, update: { cost_per_kg: 19.5, id: 7 } }).status, 200);

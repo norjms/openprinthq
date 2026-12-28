@@ -102,3 +102,49 @@ test('a material that counts as another', async ({ page }) => {
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect.poll(() => sent.at(-1)).toEqual(['PUT', '/filament-matching/settings', { material_groups: { 'PLA TOUGH 2': 'PLA', 'PETG CF LITE': 'PETG' } }]);
 });
+
+/** The hub's part of the page: which rolls are sealed, and its labels. */
+async function hub(page) {
+  const sent = [];
+  await page.route(/\/api\/mobile\/v1\/(spools|labels)/, (r) => {
+    const q = r.request(), u = new URL(q.url());
+    if (u.pathname.endsWith('/labels/file')) return r.fulfill({ path: __dirname + '/label.png', contentType: 'image/png' });
+    if (q.method() !== 'GET') { sent.push([q.method(), u.pathname, q.postDataJSON()]); return r.fulfill({ json: u.pathname.endsWith('/address') ? { address: q.postDataJSON().address, own: 'https://hub.example.com' } : {} }); }
+    if (u.pathname.endsWith('/labels/address')) return r.fulfill({ json: { address: 'https://hub.example.com', own: 'https://hub.example.com' } });
+    if (u.pathname.endsWith('/labels/printers')) return r.fulfill({ json: { printers: [{ id: null, name: 'PDF', kind: 'pdf' }] } });
+    return r.fulfill({ json: { spools: [{ id: 205, sealed: true }, { id: 201, sealed: false }] } });
+  });
+  return sent;
+}
+
+test('labels take any size, and their address can be chosen', async ({ page, context }) => {
+  const sent = await hub(page);
+  await open(page);
+  await page.getByLabel('More for Bambu Lab PLA Basic White').click();
+  await page.getByRole('menuitem', { name: 'Print label' }).click();
+  const box = page.getByRole('dialog');
+  await box.getByLabel('Label size').selectOption('own');
+  await box.getByLabel('Width (mm)').fill('5');
+  await expect(box.getByText('Each side is 12 to 210 mm.')).toBeVisible();
+  await expect(box.getByRole('button', { name: 'Open the file' })).toBeDisabled();
+  await box.getByLabel('Width (mm)').fill('50');
+  await expect(box.getByRole('img')).toBeVisible();
+  await box.getByLabel('The code leads to').fill('https://prints.example.com');
+  await box.getByRole('button', { name: 'Use this address' }).click();
+  expect(sent).toEqual([['PUT', '/api/mobile/v1/labels/address', { address: 'https://prints.example.com' }]]);
+  await expect(box.getByRole('button', { name: 'Use this address' })).toHaveCount(0);
+  await shot(page, 'labels');
+  await box.getByLabel('File').selectOption('png');
+  await context.route(/labels\/file/, (r) => r.fulfill({ body: 'ok', contentType: 'text/plain' }));
+  const [file] = await Promise.all([context.waitForEvent('page'), box.getByRole('button', { name: 'Open the file' }).click()]);
+  expect(file.url()).toContain('targets=spool:201&format=png_50x30&copies=1');
+});
+
+test('a sealed roll says so, and can be opened', async ({ page }) => {
+  const sent = await hub(page);
+  await open(page);
+  await expect(row(page, 'Prusament PETG, Jungle green')).toContainText('Sealed');
+  await page.getByLabel('More for Prusament PETG Jungle green').click();
+  await page.getByRole('menuitem', { name: 'I opened this roll' }).click();
+  await expect.poll(() => sent).toEqual([['POST', '/api/mobile/v1/spools/205/open', { opened: true }]]);
+});

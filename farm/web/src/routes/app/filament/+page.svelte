@@ -11,8 +11,10 @@
   import FilamentTabs from '#lib/components/FilamentTabs.svelte';
   import ModalShell from '#lib/components/ModalShell.svelte';
   import SpoolForm from '#lib/components/SpoolForm.svelte';
+  import LabelDialog from '#lib/components/LabelDialog.svelte';
   import SpoolImport from '#lib/components/SpoolImport.svelte';
   import PresetPick from '#lib/components/PresetPick.svelte';
+  import { hubSpoolOpen, hubSpools } from '#lib/hubSpools.js';
   import { loadHubNav } from '#lib/hubnav.js';
   import { branding } from '#lib/stores/appearance.js';
   import { can } from '#lib/rights.js';
@@ -38,7 +40,12 @@
       picked = picked.filter((id) => all.some((s) => s.id === id));
     } catch (e) { if (!quiet) error = e.status === 409 ? 'no-instance' : e.message || 'The farm did not answer.'; }
     finally { loading = false; }
+    marks();
   }
+  // Which rolls are still in their bag: the hub works it out and keeps who opened one.
+  let sealed = $state([]);
+  async function marks() { sealed = await hubSpools().catch(() => sealed); }
+  const opened = (s) => run(() => hubSpoolOpen(s.id), `${s.name} is open now.`);
   onMount(async () => {
     load();
     try { fromHub = !!(await loadHubNav())?.fromHub; } catch { /* a farm without a hub */ }
@@ -115,8 +122,9 @@
   async function remove() { const list = box.list; close(); await many('delete', list, undefined, `${names(list)} deleted.`); }
 
   // ---- on paper, and in a file ----
-  let labels = $state(null), sheet = $state(false);
-  function print(what) { labels = what === 'list' ? null : what; sheet = what === 'list'; setTimeout(() => window.print(), 60); }
+  let sheet = $state(false);
+  function printList() { sheet = true; setTimeout(() => window.print(), 60); }
+  const label = (list) => (box = { is: 'labels', list });
   function exportCsv() {
     const url = URL.createObjectURL(new Blob([toCsv(chosen.length ? chosen : rows)], { type: 'text/csv' }));
     Object.assign(document.createElement('a'), { href: url, download: `spools-${new Date().toISOString().slice(0, 10)}.csv` }).click();
@@ -124,13 +132,13 @@
   }
 </script>
 
-<svelte:window onafterprint={() => { labels = null; sheet = false; }} onclick={(e) => { if (menu && !e.target.closest?.('[aria-haspopup="menu"]')) menu = null; }} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} />
+<svelte:window onafterprint={() => { sheet = false; }} onclick={(e) => { if (menu && !e.target.closest?.('[aria-haspopup="menu"]')) menu = null; }} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} />
 <PageTitle page="Filament" />
 
 <div class="page no-print">
 <PageHead title="Filament">
   {#snippet actions()}
-    <button class="btn" onclick={() => print('list')} disabled={!rows.length} title="Print the list as it is shown"><Icon name="file-text" size={16} />Print list</button>
+    <button class="btn" onclick={() => printList()} disabled={!rows.length} title="Print the list as it is shown"><Icon name="file-text" size={16} />Print list</button>
     <button class="btn" onclick={exportCsv} disabled={!rows.length} title="A CSV file of the selected spools, or of all shown">Export</button>
     <button data-needs="spools" class="btn" onclick={() => (box = { is: 'import' })} title="Add spools from a CSV file">Import</button>
     <button data-needs="spools" class="btn btn-primary" onclick={() => (box = { is: 'form', mode: 'add', spools: [] })}><Icon name="plus" size={16} />Add spool</button>
@@ -164,7 +172,7 @@
       {#if !archived}
         <button data-needs="spools" class="btn btn-sm btn-primary" onclick={() => (box = { is: 'form', mode: chosen.length === 1 ? 'edit' : 'several', spools: chosen })}>Change</button>
         <button data-needs="spools" class="btn btn-sm" onclick={() => dried(chosen)}>Dried today</button>
-        <button class="btn btn-sm" onclick={() => print(chosen)}>Labels</button>
+        <button class="btn btn-sm" onclick={() => label(chosen)}>Labels</button>
         <button data-needs="spools" class="btn btn-sm" onclick={() => archive(chosen)}>Archive</button>
       {:else}<button data-needs="spools" class="btn btn-sm btn-primary" onclick={() => restore(chosen)}>Put back in stock</button>{/if}
       <button data-needs="spools" class="btn btn-sm danger-text" onclick={() => (box = { is: 'delete', list: chosen })}>Delete</button>
@@ -194,7 +202,7 @@
           <span class="name">{s.name}<small>#{s.id}{s.presetName ? ` · ${s.presetName}` : ''}</small>{#if s.note}<small class="note">{s.note}</small>{/if}</span>
           <span class="col"><i style="background:{s.color || 'transparent'}"></i>{s.colorName}</span>
           <span class="left">
-            {#if s.remaining != null}<span>{s.remaining ? fmtWeight(s.remaining) : 'Empty'}{#if s.total && s.remaining}<small>{' '}of {fmtWeight(s.total)}</small>{/if}</span>
+            {#if s.remaining != null}<span>{s.remaining ? fmtWeight(s.remaining) : 'Empty'}{#if s.total && s.remaining}<small>{' '}of {fmtWeight(s.total)}</small>{/if}{#if sealed.includes(s.id)}<small class="sealed">Sealed</small>{/if}</span>
               {#if s.pct != null}<span class="meter"><span class={{ low: s.pct <= 15 }} style="width:{s.pct}%"></span></span>{/if}{/if}
           </span>
           <span>{#each bindings(s) as a}<small class="on">{slotName(a)}{#if $can.spools}<button class="x" onclick={() => run(() => api.unassignSpool(a), 'Taken out of its slot.')} aria-label="Take out of {slotName(a)}"><Icon name="x" size={11} /></button>{/if}</small>{/each}{s.location}</span>
@@ -216,7 +224,8 @@
               {#if printers.length}<button data-needs="spools" role="menuitem" onclick={() => openLoad(s)}>Say where it is loaded</button>{/if}
               {#if gfBase}<button data-needs="spools" role="menuitem" onclick={() => (box = { is: 'preset', s })}>Slicer preset</button>{/if}
             {/if}
-            <button role="menuitem" onclick={() => print([s])}>Print label</button>
+            {#if sealed.includes(s.id)}<button data-needs="spools" role="menuitem" onclick={() => opened(s)}>I opened this roll</button>{/if}
+            <button role="menuitem" onclick={() => label([s])}>Print label</button>
             {#if !s.archived}<button data-needs="spools" role="menuitem" onclick={() => archive([s])}>Archive</button>{/if}
             <button data-needs="spools" role="menuitem" class="danger-text" onclick={() => (box = { is: 'delete', list: [s] })}>Delete</button>
           </div>
@@ -235,6 +244,8 @@
   <SpoolForm mode={box.mode} spools={box.spools} {all} {sym} {gfBase} {fromHub} onclose={close} ondone={async (text, bad) => { close(); picked = []; say(text, bad); await load(true); }} />
 {:else if box?.is === 'import'}
   <SpoolImport onclose={close} ondone={async (text, bad, stay) => { if (!stay) close(); say(text, bad); await load(true); }} />
+{:else if box?.is === 'labels'}
+  <LabelDialog spools={box.list} onclose={close} ondone={(text) => { close(); if (text) say(text); }} />
 {:else if box?.is === 'weigh'}
   <ModalShell title="Weigh with the reel on" subtitle="{box.s.name} {box.s.colorName}" width="420px" {busy} onclose={close}>
     <div class="two">
@@ -278,17 +289,7 @@
   </ModalShell>
 {/if}
 
-{#if labels}
-  <div class="paper labels">
-    {#each labels as s (s.id)}
-      <div class="label">
-        <div class="lt"><i style="background:{s.color || '#ccc'}"></i><b>{s.name}</b></div>
-        <div>{s.colorName}</div><div class="lr"><span>#{s.id}</span><span>{s.total ? s.total + ' g' : ''}</span></div>
-        {#if s.location}<div>{s.location}</div>{/if}<div class="lf">{$branding.siteName}</div>
-      </div>
-    {/each}
-  </div>
-{:else if sheet}
+{#if sheet}
   <div class="paper">
     <h1>Filament</h1>
     <p>{$branding.siteName}, {new Date().toLocaleDateString()}. {sum.n} spools, {(sum.g / 1000).toFixed(2)} kg{sum.value != null ? `, ${money(sum.value)}` : ''}</p>
@@ -317,12 +318,13 @@
   .num { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
   .name { font-weight: 500; overflow-wrap: anywhere; }
   small { display: block; font-size: 12px; font-weight: 400; color: var(--ah-text-2); }
+  .left .sealed { margin-left: 0.5rem; padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.65rem; }
   .left small { display: inline; white-space: pre; }
   .note { border-left: 2px solid var(--ah-accent); padding-left: 0.4rem; margin-top: 2px; }
   .on { color: var(--ah-text); }
   .x { all: unset; cursor: pointer; padding: 2px 5px; vertical-align: middle; }
   .col { display: flex; align-items: center; gap: 0.5rem; }
-  .col i, td i, .lt i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--ah-field-line); flex: none; display: inline-block; }
+  .col i, td i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--ah-field-line); flex: none; display: inline-block; }
   .meter { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--ah-row-line); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--ah-accent); } .meter .low { background: var(--ophq-warn, #ffb74d); }
   .acts { display: flex; justify-content: flex-end; gap: 5px; }
@@ -349,9 +351,6 @@
     .no-print { display: none !important; } @page { margin: 1cm; }
     h1 { font-size: 16pt; margin: 0; } p { font-size: 9pt; margin: 2mm 0 4mm; }
     table { width: 100%; border-collapse: collapse; font-size: 9pt; } th { text-align: left; } th, td { border-bottom: 0.2mm solid #999; padding: 1.4mm 1mm; } thead { display: table-header-group; } tr { break-inside: avoid; }
-    td i, .lt i { width: 3.4mm; height: 3.4mm; border: 0.2mm solid #333; print-color-adjust: exact; -webkit-print-color-adjust: exact; } td:last-child { min-width: 22mm; }
-    .labels { display: flex !important; flex-wrap: wrap; gap: 4mm; }
+    td i { width: 3.4mm; height: 3.4mm; border: 0.2mm solid #333; print-color-adjust: exact; -webkit-print-color-adjust: exact; } td:last-child { min-width: 22mm; }
   }
-  .label { width: 62mm; border: 1px solid #333; border-radius: 3mm; padding: 3mm 4mm; font-size: 3.2mm; break-inside: avoid; }
-  .lt { display: flex; align-items: center; gap: 2mm; font-size: 4mm; } .lr { display: flex; justify-content: space-between; margin-top: 1.5mm; } .lf { margin-top: 2mm; font-size: 2.6mm; color: #777; text-align: right; }
 </style>
