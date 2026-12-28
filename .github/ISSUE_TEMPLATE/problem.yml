@@ -1,0 +1,26 @@
+name: Report a problem
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read what you write here. Leave out addresses, keys and customers' names, also in pictures and logs. Found a security hole? Use "Report a vulnerability" on the Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      description: The page you were on and what you pressed, one step per line.
+  - type: input
+    id: version
+    attributes:
+      label: Which version?
+      description: On your hub under Settings, Updates.
+  - type: input
+    id: printer
+    attributes:
+      label: Which printer, if it is about one?
