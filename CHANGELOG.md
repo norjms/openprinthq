@@ -15,6 +15,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm pages: the menu has the right pictures beside its pages again, and a long file name in the queue stays in its column.
 - Phone API: an app with a whole page of the hub, such as slice reviews or the model page on an iPad, can use that page's own calls. The farm's filaments
   and their print settings can be read and changed there too.
+- Help: links to suggest an idea, report a problem, and see and vote on what others asked for, on the project's public page.
 - Printers: a button that can't work right now, because the printer is offline or nothing prints, is gray and says why, instead of being
   gone. What you have no right to use stays hidden.
 - Filament: a spool can go to the archive by itself when a weight you set, or less, is left. It is off until you turn it on, and a spool
