@@ -13,6 +13,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - The app on a large iPad can manage people, connections, devices, hub settings and sync health. It asks for your password on the hub's own
   sign-in page first, and the pages close again after 10 minutes. The app never sees the password.
 - Farm pages: the menu has the right pictures beside its pages again, and a long file name in the queue stays in its column.
+- Sending to the farm: PrusaSlicer can pick PrusaLink, the only choice it gives for Prusa printers, with the same address and key as before.
 - Phone API: an app with a whole page of the hub, such as slice reviews or the model page on an iPad, can use that page's own calls. The farm's filaments
   and their print settings can be read and changed there too.
 - Printers: a button that can't work right now, because the printer is offline or nothing prints, is gray and says why, instead of being

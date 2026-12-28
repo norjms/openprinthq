@@ -58,6 +58,7 @@ import {
   migrateCameras, cameraList, forApi, scopeFor as cameraScope, addCamera, getCamera, updateCamera, deleteCamera,
   setOwnCamera, registerCamera, keepOpen, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
+import { fileName, wantsPrint, asForm, STORAGE } from './prusalink.js';
 import { playerMessage, connectorSession } from './cameraSocket.js';
 import { cameraSource } from './camera-address.js';
 
@@ -105,6 +106,7 @@ await app.register(websocket, { options: { maxPayload: 4 * 1024 * 1024 } });
 // (multipart) and binary verbatim, preserving the original content-type/boundary.
 app.addContentTypeParser(/^multipart\/form-data/, { parseAs: 'buffer' }, (req, body, done) => done(null, body));
 app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (req, body, done) => done(null, body));
+app.addContentTypeParser('text/x.gcode', { parseAs: 'buffer' }, (req, body, done) => done(null, body));     // PrusaLink's upload
 
 function setSession(reply, email) {
   reply.setCookie(COOKIE, email, {
@@ -637,7 +639,8 @@ app.get('/printhost/printers', printHostPrinters);
 // Returning OctoPrint's shape is what makes the connection test pass.
 const printHostVersion = async (req, reply) => {
   const who = await printHostUser(req, reply); if (!who) return;
-  return { api: '0.1', server: '1.3.10', text: 'OctoPrint 1.3.10 (OpenPrintHQ)' };
+  // The last part is for PrusaLink: send the bare file with PUT.
+  return { api: '0.1', server: '1.3.10', text: 'OctoPrint 1.3.10 (OpenPrintHQ)', capabilities: { 'upload-by-put': true } };
 };
 app.get('/printhost/api/version', printHostVersion);
 app.get('/printhost/p/:pid/api/version', printHostVersion);
@@ -779,6 +782,29 @@ const printHostUpload = async (req, reply) => {
 };
 app.post('/printhost/api/files/local', printHostUpload);
 app.post('/printhost/p/:pid/api/files/local', printHostUpload);
+
+// PrusaLink beside it (prusalink.js), at the same address with the same key. PrusaSlicer offers nothing else for a Prusa
+// printer. "Print after upload" queues, as above.
+const printHostStorage = async (req, reply) => {
+  const who = await printHostUser(req, reply); if (!who) return;
+  return STORAGE;
+};
+app.get('/printhost/api/v1/storage', printHostStorage);
+app.get('/printhost/p/:pid/api/v1/storage', printHostStorage);
+
+const printHostPut = async (req, reply) => {
+  const name = fileName(req.params['*']);
+  if (!name || !Buffer.isBuffer(req.body)) {
+    const who = await printHostUser(req, reply); if (!who) return;
+    return reply.code(400).send({ title: 'Upload', text: 'expected a file with a name' });
+  }
+  const form = asForm(name, req.body, wantsPrint(req.headers['print-after-upload']));
+  req.headers = { 'content-type': form.type };        // added to the request's own
+  req.body = form.body;
+  return printHostUpload(req, reply);
+};
+app.put('/printhost/api/v1/files/:storage/*', printHostPut);
+app.put('/printhost/p/:pid/api/v1/files/:storage/*', printHostPut);
 
 // A Moonraker-compatible upload endpoint, sitting beside the OctoPrint one.
 //
