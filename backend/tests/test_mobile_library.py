@@ -382,6 +382,7 @@ def test_a_model_from_a_site_lands_in_the_library_and_makes_no_product(c, fake, 
     f = next(x for x in c.get(f"{L}/files").json()["files"] if x["id"] == out["files"][0]["id"])
     assert f["from"] == {"site": "Thingiverse", "title": "Boat", "designer": "Ann", "license": f["from"]["license"], "sellable": True, "pictures": 1}
     assert f["from"]["license"] and f["has_picture"] and f["can_slice"]
+    assert c.get(f"{L}/files/{f['id']}/slice-options").json()["file"]["from"]["designer"] == "Ann"
     got = c.get(f"{L}/files/{f['id']}/picture?n=1")
     assert got.headers["content-type"] == "image/jpeg" and c.get(f"{L}/files/{f['id']}/picture?n=2").status_code == 404
     known = c.get(f"{L}/known", params={"url": "http://thingiverse.com/thing:763622/files"}).json()

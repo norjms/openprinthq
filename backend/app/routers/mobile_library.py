@@ -336,7 +336,7 @@ def slice_options(fid: int, printer_id: int | None = None, plate: int | None = N
     if not _shape(f)["can_slice"]:
         raise HTTPException(400, "Only an STL or 3MF model can be sliced")
     printers = _printers(db, p)
-    out = {"file": _shape(f), "printers": [{"id": x["id"], "name": x["name"], "can_slice": bool(phone_slicing.orca_printer(x))} for x in printers],
+    out = {"file": _shape(f, None, library_site.origins(db)), "printers": [{"id": x["id"], "name": x["name"], "can_slice": bool(phone_slicing.orca_printer(x))} for x in printers],
            "may": _may(p)}
     if printer_id is None:
         printer_id = next((x["id"] for x in out["printers"] if x["can_slice"]), None)
