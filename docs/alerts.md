@@ -37,6 +37,13 @@ approved or refused, a print that ends after the camera saw a failure.
 
 Updates (print started, order shipped, ...) have no fix: **Fix it** opens the page where they are dealt with.
 
+## An open door
+
+A printer with a sensor in its door (Bambu Lab's X1 series, for one) says when it stands open. The hub makes a yellow alert when that lasts
+5 minutes while ABS, ASA, PC, nylon, PPA or PPS prints, and closes it when the door is shut or the print ends. The
+minutes and the filaments are under Farm overview, Settings; 0 minutes turns it off. A printer without the sensor, or
+one that doesn't say what it is printing, never makes this alert.
+
 ## What reaches each person
 
 `/alerts?tab=choices` (and the app's Settings): each person turns kinds on or off for their own phone and email,

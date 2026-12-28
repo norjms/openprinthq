@@ -16,5 +16,6 @@ export { default as Banner } from './components/Banner.svelte';
 export { default as Icon } from './components/Icon.svelte';
 export { default as Mark } from './components/Mark.svelte';
 export { printerMenu, clearAsk } from './printerMenu.js';
+export { shouldPlay, playDone } from './doneSound.js';
 export { ICONS } from './icons.js';
 export { THEMES, DEFAULT_THEME, resolveTheme, applyTheme } from './themes.js';

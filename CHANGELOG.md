@@ -18,6 +18,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm settings: choose when the photo at the end of a print is taken: with the print in view, at the last layer, or some seconds
   after the end.
 - Settings: take pages you don't use out of your sidebar.
+- Alerts: a printer's door that stands open while ABS, ASA, PC or nylon prints. After how many minutes and for which filaments is set
+  under Farm overview, Settings. Printers without a door sensor never say it.
+- Farm settings: other electricity prices at times of the day, and hours in which no job starts. A printer's plug can be left out of the
+  print costs.
+- Settings: a sound in the browser when a print is done, for the people who turn it on.
 - The bell and the Alerts badge are red only when an open alert is urgent, and yellow while there are only warnings. The farm's bell
   counts the open alerts too.
 - Messages show at the top of the page and never cover a button. Lists to choose from show more at once.

@@ -80,6 +80,8 @@ class PrefsIn(BaseModel):
     tables: dict[str, list[SortBy]] | None = None
     # Pages of the sidebar they don't use, by the ids in /api/nav/v1. The list replaces the one before.
     hidden_pages: list[Annotated[str, Field(max_length=60)]] | None = Field(None, max_length=100)
+    # A sound in the browser when a print is done, on any page of the hub or the farm that is open.
+    done_sound: bool | None = None
     # Sent by apps from before themes (a skin and a light/dark mode). Accepted and ignored: every look is a theme now.
     skin: str | None = None
     mode: str | None = None
@@ -108,6 +110,8 @@ def set_prefs(body: PrefsIn, db: Session = Depends(get_db), p: Principal = Depen
         prefs["tables"] = dict(list(kept.items())[-TABLES:])
     if body.hidden_pages is not None:
         prefs["hidden_pages"] = sorted(set(body.hidden_pages) - nav.ALWAYS)
+    if body.done_sound is not None:
+        prefs["done_sound"] = body.done_sound
     u.prefs = prefs
     db.commit()
     return {"saved": True, "prefs": prefs}
@@ -128,7 +132,7 @@ def unresolved_failures(db: Session) -> int:
 
 
 @router.get("/api/stats")
-def stats(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read"))):
     models = db.execute(select(func.count(Model.id)).where(Model.status != "archived")).scalar()
     live = db.execute(select(func.count(Product.id)).where(Product.live.is_(True))).scalar()
     on_woo = db.execute(select(func.count(Product.id)).where(Product.woo_product_id.is_not(None))).scalar()
@@ -146,8 +150,19 @@ def stats(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
             "licenses_attention": _license_attention(db),
             "plate_checks": _plate_checks(db),
             **_alerts_open(db),
-            "quotes_waiting": _quotes_waiting(db),
+            "quotes_waiting": _quotes_waiting(db), "last_done": _last_done(db, me_),
             "images": db.execute(select(func.count(Image.id))).scalar()}
+
+
+def _last_done(db: Session, p) -> int | None:
+    """The print that finished last, for the sound in the browser: only for people who turned that on, else None. A
+    page plays it when this changes."""
+    from ..models import FarmJob, User
+    u = db.get(User, p["user_id"]) if p.get("user_id") else None
+    if not u or not (u.prefs or {}).get("done_sound"):
+        return None
+    return db.execute(select(FarmJob.id).where(FarmJob.status == "completed", FarmJob.completed_at.is_not(None))
+                      .order_by(FarmJob.completed_at.desc(), FarmJob.id.desc()).limit(1)).scalar() or 0
 
 
 def _quotes_waiting(db: Session) -> int:

@@ -28,6 +28,7 @@ EVENTS = {
     "failure_detected": ("Camera saw a failure", True),
     "alarm": ("Printer alarm", True),
     "printer_offline": ("Printer went offline", False),
+    "door_open": ("Door open during a print that needs it shut", False),
     "waiting_filament": ("Job waiting for filament", False),
     "filament_low": ("Filament running low in a printer", False),
     "filament_short": ("Not enough filament for the queue", False),
