@@ -45,7 +45,7 @@
     <tbody>
       {#each orders as o}
         <tr data-testid="order-{o.number}">
-          <td>{#if o.store_url}<a class="font-medium underline" target="_blank" href={o.store_url}>#{o.number}</a>{:else}<span class="font-medium">#{o.number}</span>{/if}{#if o.is_test} <span class="chip warn">test</span>{/if}</td>
+          <td class="whitespace-nowrap">{#if o.store_url}<a class="font-medium underline" target="_blank" href={o.store_url}>{isNaN(o.number) ? '' : '#'}{o.number}</a>{:else}<span class="font-medium">{isNaN(o.number) ? '' : '#'}{o.number}</span>{/if}{#if o.is_test} <span class="chip warn">test</span>{/if}</td>
           <td class="text-sm">{o.store}</td>
           <td class="text-xs muted">{ago(o.placed_at)}</td>
           <td>{o.customer || ''}</td>
@@ -60,7 +60,7 @@
           <td class="text-right">{fmtMoney(o.total)}</td>
           <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad" title={o.print.errors.join('; ')}>not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length && o.print.jobs}<div class="text-xs text-red-600">{o.print.errors.join('; ')}</div>{/if}{/if}</td>
           <td>{#if o.consumed}<span class="chip ok">deducted</span>{:else if o.status === 'completed'}<span class="chip warn">pending</span>{:else}<span class="chip">reserved</span>{/if}</td>
-          <td class="whitespace-nowrap">{#if can('store') && o.channel === 'hub' && o.status === 'on-hold'}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button> <button class="btn sm" onclick={() => setStatus(o, 'cancelled', `${o.number} is canceled`)}>Cancel</button> {/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</td>
+          <td><div class="flex flex-wrap gap-1">{#if can('store') && o.channel === 'hub' && o.status === 'on-hold'}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button><button class="btn sm" onclick={() => setStatus(o, 'cancelled', `${o.number} is canceled`)}>Cancel</button>{/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</div></td>
         </tr>
       {:else}<tr><td colspan="10" class="muted text-center py-6">No orders yet.</td></tr>{/each}
     </tbody>
