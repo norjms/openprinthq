@@ -10,7 +10,7 @@
   import SourceImport from '$lib/SourceImport.svelte';
 
   const sp = page.url.searchParams;
-  let platform = $state(sp.get('platform') || 'makerworld');
+  let platform = $state(sp.get('platform') || 'thingiverse');
   let q = $state(sp.get('q') || '');
   let sort = $state(sp.get('sort') || 'downloads');
   let lic = $state(sp.get('lic') || 'sellable');
@@ -25,10 +25,9 @@
   let sentinel = $state();
   let accts = $state(null);
 
-  const PLATFORMS = [['makerworld', 'MakerWorld'], ['printables', 'Printables'], ['thingiverse', 'Thingiverse'], ['creality', 'Creality Cloud']];
+  const PLATFORMS = [['thingiverse', 'Thingiverse'], ['creality', 'Creality Cloud'], ['makerworld', 'MakerWorld'], ['printables', 'Printables']];
   const LICS = {
-    makerworld: [['CC0', 'CC0'], ['BY', 'CC BY'], ['BY-SA', 'CC BY-SA'], ['BY-ND', 'CC BY-ND']],
-    printables: [['CC0', 'CC0'], ['BY', 'CC BY'], ['BY-SA', 'CC BY-SA'], ['BY-ND', 'CC BY-ND'], ['PR-COMMERCIAL', 'Commercial Use'], ['PR-COMMERCIAL-ND', 'Commercial, no derivatives'], ['GPL', 'GPL'], ['BSD', 'BSD']],
+    makerworld: [], printables: [],          // the person searches these there
     thingiverse: [['CC0', 'Public domain'], ['BY', 'CC BY'], ['BY-SA', 'CC BY-SA'], ['BY-ND', 'CC BY-ND'], ['GPL', 'GPL'], ['BSD', 'BSD']],
     creality: [['CC0', 'CC0'], ['BY', 'CC BY'], ['BY-SA', 'CC BY-SA'], ['BY-ND', 'CC BY-ND']]
   };
@@ -52,11 +51,14 @@
   const common = LICENSE_CHOICES.map(([k]) => k);
   function switchTo(p) { platform = p; if (![...common, ...LICS[p].map(([k]) => k)].includes(lic)) lic = 'sellable'; picked = null; items = []; search(); }
   onMount(() => {
-    // start: the site this page opens on when the address names none (the demo's, the one it can really search).
-    const known = api.get('/api/sources/status').then((s) => { accts = s; if (!sp.get('platform') && LICS[s.start]) platform = s.start; }).catch(() => {});
+    // The site this page opens on when the address names none: the demo's choice (start), else one the hub can search.
+    const known = api.get('/api/sources/status').then((s) => { accts = s; if (!sp.get('platform')) platform = LICS[s.start] ? s.start : s.thingiverse?.connected ? 'thingiverse' : 'creality'; }).catch(() => {});
     if (sp.get('platform')) search(); else known.then(() => search());
+  });
+  $effect(() => {                  // the list's end comes and goes with the site
+    if (!sentinel) return;
     const io = new IntersectionObserver((e) => { if (e[0].isIntersecting && items.length && !done) search(false); }, { rootMargin: '600px' });
-    if (sentinel) io.observe(sentinel);
+    io.observe(sentinel);
     return () => io.disconnect();
   });
   async function pick(it) {
@@ -69,10 +71,14 @@
   const about = $derived(lic === 'any' ? 'Every license. Models marked "Personal use" can\'t be sold.'
     : lic === 'personal' ? "Models to print for yourself. Their licenses don't allow selling prints."
     : oneName ? `Only ${oneName}, which allows selling prints.` : 'Only licenses that allow selling prints.');
+  // A site only a person reads: the search opens there, in a tab of its own.
+  const byHand = $derived(accts?.[platform]?.search_page);
+  const wordsField = $derived(byHand ? [...new URL(byHand).searchParams.keys()][0] : 'q');
+  const siteName = $derived(PLATFORMS.find((p) => p[0] === platform)?.[1]);
   const needToken = $derived(platform === 'thingiverse' && accts && !accts.thingiverse?.connected);
 </script>
 
-<Page title="Find models" description={`${about}${total ? ` ${Number(total).toLocaleString()} matches.` : ''}`}>
+<Page title="Find models" description={byHand ? `You search ${siteName} yourself, then bring the model here.` : `${about}${total ? ` ${Number(total).toLocaleString()} matches.` : ''}`}>
 <div class="ah-tabs" role="tablist" aria-label="Model sites">
   {#each PLATFORMS as [k, l]}
     <button role="tab" aria-selected={platform === k} onclick={() => switchTo(k)}>{l}</button>
@@ -81,6 +87,20 @@
 {#if needToken}
   <div class="panel p-4 mb-4 text-sm">Thingiverse only works with an App Token. Create a free app at <a class="underline" target="_blank" href="https://www.thingiverse.com/apps/create">thingiverse.com/apps/create</a> (choose Web App), copy its App Token and paste it in <a class="underline" href="/settings">Settings</a>.</div>
 {/if}
+{#if byHand}
+  <form class="panel p-3 flex flex-wrap gap-2 mb-4" action={byHand.split('?')[0]} method="get" target="_blank">
+    <input class="input flex-1 min-w-[200px]" name={wordsField} placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
+    <button class="btn primary">Search on {siteName}</button>
+  </form>
+  <div class="panel p-5 mb-4 text-sm">
+    <p>{siteName} asks that only people read its site, so the hub doesn't search it or load its pictures. The search opens on {siteName} in a new tab. When you have found a model there:</p>
+    <ol class="list-decimal pl-5 mt-2 space-y-1">
+      <li>With the <a class="underline" href="/devices">browser add-on</a>, press <b>Add to hub</b> on the model's page. It brings the name, designer and license. Then download the files and press <b>Send files</b>.</li>
+      <li>Without it, paste the model's link below, then drop your download on the model's Files tab.</li>
+    </ol>
+  </div>
+  <SourceImport compact />
+{:else}
 <form class="panel p-3 flex flex-wrap gap-2 mb-4" onsubmit={(e) => { e.preventDefault(); search(); }}>
   <input class="input flex-1 min-w-[200px]" placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
   <select class="input w-auto" aria-label="License" bind:value={lic} onchange={() => search()}>
@@ -138,4 +158,5 @@
     </div>
   {/if}
 </div>
+{/if}
 </Page>

@@ -612,10 +612,12 @@ def test_store_from_the_phone(farm, key, monkeypatch):
     monkeypatch.setattr(srcs, "search", lambda db, platform, q, lics, sort, offset, limit: {
         "total": 2, "items": [{"id": "1", "title": "Vase", "license_raw": "CC BY"},
                               {"id": "2", "title": "Cup", "license_raw": "CC BY-NC"}]})
-    d = c.get("/api/mobile/v1/sources/search?platform=printables&q=vase", headers=H(key)).json()
+    d = c.get("/api/mobile/v1/sources/search?platform=thingiverse&q=vase", headers=H(key)).json()
     assert [x["title"] for x in d["items"]] == ["Vase"] and d["items"][0]["sellable"] is True
-    assert len(c.get("/api/mobile/v1/sources/search?platform=printables&q=vase&sellable=false",
+    assert len(c.get("/api/mobile/v1/sources/search?platform=thingiverse&q=vase&sellable=false",
                      headers=H(key)).json()["items"]) == 2
+    d = c.get("/api/mobile/v1/sources/search?platform=printables&q=vase", headers=H(key)).json()     # older apps
+    assert d["items"] == [] and d["by_hand"]
     assert c.get("/api/mobile/v1/sources/search?platform=etsy", headers=H(key)).status_code == 422
     assert "printables" in c.get("/api/mobile/v1/sources/status", headers=H(key)).json()
     r = c.post("/api/mobile/v1/sources/import", headers=H(key), json={"url": "https://www.printables.com/model/123456-vase"})

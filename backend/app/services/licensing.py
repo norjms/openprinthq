@@ -61,7 +61,6 @@ LICENSES = {
     "UNKNOWN":    {"label": "Unknown / not recorded", "sell": False, "credit": False, "derivatives": False, "url": None},
 }
 SELLABLE = [k for k, v in LICENSES.items() if v["sell"] and k not in ("OWN", "COMMERCIAL")]
-SELLABLE_MAKERWORLD = ["CC0", "BY", "BY-SA", "BY-ND"]
 PERSONAL = [k for k, v in LICENSES.items() if not v["sell"]]        # print for yourself, never for sale
 
 
@@ -435,40 +434,6 @@ def render_pdf(path: Path, model: Model, ev: dict, cover: bytes | None):
     c.save()
 
 
-def capture_makerworld(db: Session, model: Model, design: dict, page_html: str | None, cover: bytes | None,
-                       do_wayback: bool = True) -> LicenseEvidence:
-    now = datetime.now(timezone.utc)
-    stamp = now.strftime("%Y%m%dT%H%M%SZ")
-    d = evidence_dir(model.id)
-    raw = json.dumps(design, ensure_ascii=False, indent=1).encode()
-    (d / f"{stamp}_makerworld.json").write_bytes(raw)
-    html_sha = None
-    if page_html:
-        hb = page_html.encode()
-        (d / f"{stamp}_page.html").write_bytes(hb)
-        html_sha = _sha(hb)
-    lic_raw = design.get("license")
-    code = normalize(lic_raw)
-    li = design.get("licenseDescriptionInfo") or {}
-    api_url = f"https://makerworld.com/api/v1/design-service/design/{design['id']}"
-    wb = wayback(api_url) if do_wayback else None
-    ev = {"captured_at": now.isoformat(timespec="seconds"), "source_url": model.source_url, "license_raw": lic_raw,
-          "license_code": code, "license_title": li.get("title"), "license_text": li.get("content"),
-          "designer": (design.get("designCreator") or {}).get("name"), "design_updated": design.get("updateTime"),
-          "wayback_url": wb, "json_sha256": _sha(raw), "html_sha256": html_sha}
-    pdf = d / f"{stamp}_license-record.pdf"
-    render_pdf(pdf, model, ev, cover)
-    row = LicenseEvidence(model_id=model.id, kind="makerworld_snapshot", source_url=model.source_url,
-                          license_code=code, license_raw=lic_raw, license_text=(li.get("title") or "") + "\n" + (li.get("content") or ""),
-                          json_rel=str((d / f"{stamp}_makerworld.json").relative_to(settings().data_dir)),
-                          html_rel=str((d / f"{stamp}_page.html").relative_to(settings().data_dir)) if page_html else None,
-                          pdf_rel=str(pdf.relative_to(settings().data_dir)), wayback_url=wb,
-                          sha256=_sha(pdf.read_bytes()), captured_at=now)
-    db.add(row)
-    db.flush()
-    return row
-
-
 def add_uploaded(db: Session, model: Model, filename: str, data: bytes, note: str | None, code: str | None) -> LicenseEvidence:
     now = datetime.now(timezone.utc)
     d = evidence_dir(model.id)
@@ -486,7 +451,7 @@ def add_uploaded(db: Session, model: Model, filename: str, data: bytes, note: st
 def capture_generic(db: Session, model: Model, platform: str, raw: dict, page_html: str | None, cover: bytes | None,
                     license_raw: str | None, license_text: str | None, api_url: str | None, page_url: str | None,
                     designer: str | None = None, design_updated: str | None = None, do_wayback: bool = True) -> LicenseEvidence:
-    """Same evidence set as MakerWorld: raw data + page HTML with hashes, a PDF record, an Internet Archive copy."""
+    """The license record: raw data + page HTML with hashes, a PDF record, an Internet Archive copy."""
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
     d = evidence_dir(model.id)

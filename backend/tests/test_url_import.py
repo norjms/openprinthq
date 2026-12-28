@@ -54,45 +54,68 @@ def test_detect_any_other_link_is_web_and_stable():
 
 
 # ---------------------------------------------------------------- parsers
-def test_printables_fixture(monkeypatch):
-    from app.sources import printables
-    d = fx("printables_3161.json")
-    monkeypatch.setattr(printables, "gql", lambda q, v=None, cache_s=0: d["data"])
-    n = printables.fetch("3161")
-    assert n["title"] == "3D BENCHY" and n["license_raw"] == "CC0" and n["platform"] == "printables"
-    assert n["designer"]["handle"] and n["photos"] and n["files"]
-    assert n["url"].startswith("https://www.printables.com/model/3161")
-    from app.services.licensing import normalize
-    assert normalize(n["license_raw"], "printables") == "CC0"
+@pytest.fixture()
+def no_network(monkeypatch):
+    """Any request to a site, for a picture or to the Internet Archive fails the test."""
+    from app.services import licensing, safe_fetch
+    from app.sources import base
+
+    def refuse(*a, **k):
+        raise AssertionError(f"the hub made a request: {a[1:3]}")
+    for name in ("request", "bytes"):
+        monkeypatch.setattr(base.Http, name, refuse)
+    monkeypatch.setattr(safe_fetch, "image_bytes", refuse)
+    monkeypatch.setattr(licensing, "wayback", refuse)
 
 
-def test_printables_asks_for_a_person(monkeypatch, env):
-    """Since December 2026 Printables answers the hub's own download with a human check: the import still works, and
-    says to send the files from a browser instead of showing the site's error."""
-    from app import sources as srcs_mod
+CAPTURE = {"title": "3D Benchy", "designer": {"name": "Prusa Fan", "url": "https://www.printables.com/@fan"}, "license": "CC BY",
+           "license_url": "https://creativecommons.org/licenses/by/4.0/", "images": ["https://media.printables.com/a.webp"],
+           "tags": ["boat"], "description": "A boat."}
+
+
+@pytest.mark.parametrize("platform,url,page", [
+    ("printables", "https://www.printables.com/de/model/903161-3d-benchy/files?utm_source=x",
+     "https://www.printables.com/model/903161-3d-benchy"),
+    ("makerworld", "https://makerworld.com/de/models/903161-3d-benchy?from=search#profileId-7",
+     "https://makerworld.com/en/models/903161-3d-benchy")])
+def test_sites_that_only_a_person_reads(env, no_network, platform, url, page):
+    """Their terms ask that only people read them: a link or the add-on's page capture is all the hub uses."""
+    from app import sources as srcs
     from app.clients.base import ApiError
     from app.db import SessionLocal
-    from app.services import licensing
-    from app.sources import printables
-    d = fx("printables_3161.json")
-    said = ["turnstile_verification_failed"]
-    monkeypatch.setattr(licensing, "wayback", lambda url: None)
-    monkeypatch.setattr(printables, "gql", lambda q, v=None, cache_s=0: {"getDownloadLink": {
-        "ok": False, "errors": [{"messages": said}], "output": None}} if "getDownloadLink" in q else d["data"])
-    monkeypatch.setattr(printables, "page_html", lambda n: None)
-    monkeypatch.setattr(printables.HTTP, "bytes", lambda *a, **k: (_ for _ in ()).throw(ApiError("printables", 404, "no photo in this test")))
+    from app.jobs import PermanentError
+    from app.models import Job
+    from app.tasks import _lic_recheck, _lic_snapshot
+    label = srcs.PLATFORM_LABEL[platform]
     db = SessionLocal()
     try:
-        m, rep = srcs_mod.run_import(db, "printables", "3161")
-        assert m.extra["printables"]["files_in_browser"] is True
-        assert rep["files"] == 0 and rep["files_in_browser"] and "printables.com/model/3161" in rep["download_page"]
-        assert not any("turnstile" in w for w in rep["warnings"]) and any("Send files" in w for w in rep["warnings"])
+        pv = srcs.preview(db, url)
+        assert pv["title"] == "3d benchy" and pv["url"] == page
+        assert pv["by_hand"] and pv["files_in_browser"] and pv["license"] == "UNKNOWN" and not pv["license_raw"]
+        m, rep = srcs.run_import(db, platform, "903161", url=url)
+        assert m.makerworld_id == (903161 if platform == "makerworld" else None)
+        assert rep["created"] and rep["files_in_browser"] and m.license_code == "UNKNOWN" and not m.images
+        assert any("Send files" in w for w in rep["warnings"]) and any("License tab" in w for w in rep["warnings"])
+
+        pv = srcs.preview(db, url, CAPTURE)           # from the add-on: the browser shows the picture, not the hub
+        assert pv["cover"] == CAPTURE["images"][0] and pv["photos"] == 0 and pv["existing_model_id"] == m.id
+        m, rep = srcs.run_import(db, platform, "903161", url=url, capture=CAPTURE)
+        assert not rep["created"] and (m.name, m.license_code, m.designer.name) == ("3D Benchy", "BY", "Prusa Fan")
+
+        m, rep = srcs.run_import(db, platform, "903161", url=url)     # the link again empties nothing
+        assert (m.name, m.license_code, m.designer.name, m.description) == ("3D Benchy", "BY", "Prusa Fan", "A boat.")
+        srcs.run_import(db, platform, "903161", url=url, capture={"title": "3D Benchy"})   # a page without its license
+        assert m.license_code == "BY"
+
+        with pytest.raises(PermanentError, match=f"doesn't read {label}"):
+            _lic_snapshot(db, Job(kind="license.snapshot", payload={"model_id": m.id}))
+        _lic_recheck(db, Job(kind="license.recheck", payload={}, created_by="test"))
+        for call in (lambda: srcs.fetch(db, platform, "903161"), lambda: srcs.search(db, platform, "x", None, "likes", 0, 9)):
+            with pytest.raises(ApiError, match="only people do"):
+                call()
     finally:
         db.rollback()
         db.close()
-    said[0] = "Only for club members"
-    with pytest.raises(ApiError, match="Only for club members"):
-        printables.files_for({"id": "3161", "title": "x", "packs": [{"id": "1", "fileType": "MODEL_FILES"}]})
 
 
 def test_thingiverse_fixture(monkeypatch):

@@ -930,7 +930,7 @@ def sources_import(body: ImportIn, db: Session = Depends(get_db), p: Principal =
     except ValueError as e:
         raise HTTPException(400, str(e))
     have = db.execute(select(Model.id).where(Model.source_platform == platform, Model.source_ext_id == str(ext))).scalar()
-    if not have and platform not in ("makerworld",):
+    if not have:
         found = srcs.base.find_existing(db, platform, ext, body.url.strip())
         have = found.id if found else None
     r = sourcing.sources_import(sourcing.SourceImportIn(url=body.url, profile_id=body.profile_id, category=body.category,

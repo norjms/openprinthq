@@ -102,7 +102,7 @@ Adult and private things are left out. Import still says that this is only a dem
   memory for 10 minutes and never stored. Past a limit the page says so and shows the example models.
 - Thingiverse's API terms (February 19, 2026) allow a search inside an application. They ask that its content is
   credited, stands apart from other sites' results and is not stored or used in advertising.
-- MakerWorld, Printables and Creality Cloud show example models with a line that says so: their terms don't allow a
+- Printables and MakerWorld open their own search, as on every hub. Creality Cloud shows example models with a line that says so: its terms don't allow a
   public page to search them automatically.
 
 ## Timelapses

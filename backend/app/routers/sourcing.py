@@ -1,4 +1,4 @@
-"""MakerWorld browsing/import, license records, designers."""
+"""Model sites (search, preview, import), license records, designers."""
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
@@ -9,73 +9,23 @@ from sqlalchemy.orm import Session
 
 from ..auth import need, Principal
 from ..clients.base import ApiError
-from ..clients.makerworld_api import parse_design_id, parse_profile_id
 from ..config import settings
 from ..db import get_db
 from ..jobs import enqueue, event
 from ..models import Model, Designer, LicenseEvidence, Setting
-from ..services import licensing, makerworld as mwsvc
+from ..services import licensing
 from ..kv import setting_row, set_setting  # noqa: F401
 
 router = APIRouter(prefix="/api")
 
 
-# ---------- account ----------
+# ---------- the MakerWorld sign-in from before the hub stopped reading that site: only to see and remove it ----------
 @router.get("/makerworld/status")
 def mw_status(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
     row = setting_row(db, "mw_auth")
     v = row.value if row and row.value else {}
     return {"connected": bool(v.get("access_token")), "account": v.get("account"), "name": v.get("name"),
             "connected_at": v.get("connected_at")}
-
-
-class LoginIn(BaseModel):
-    email: str
-    password: str | None = None
-    code: str | None = None
-    tfa_key: str | None = None
-
-
-def _save_token(db: Session, email: str, token: str, refresh: str | None = None):
-    from datetime import datetime, timezone
-    name = None
-    try:
-        prof = mwsvc.MakerWorldClient(token).profile()
-        name = prof.get("name") or prof.get("handle")
-    except ApiError:
-        pass
-    row = setting_row(db, "mw_auth") or Setting(key="mw_auth")
-    row.value = {"access_token": token, "refresh_token": refresh, "account": email, "name": name,
-                 "connected_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    db.merge(row)
-    db.commit()
-    return {"status": "connected", "name": name}
-
-
-@router.post("/makerworld/login")
-def mw_login(body: LoginIn, db: Session = Depends(get_db), _: Principal = Depends(need("admin"))):
-    c = mwsvc.MakerWorldClient()
-    try:
-        if body.tfa_key and body.code:
-            tok = c.tfa(body.tfa_key, body.code)
-            if not tok:
-                raise HTTPException(400, "2FA code was not accepted")
-            return _save_token(db, body.email, tok)
-        if not body.password and not body.code:
-            c.send_email_code(body.email)
-            return {"status": "code_sent", "message": "Bambu Lab emailed you a login code. Enter it to finish."}
-        data = c.login(body.email, body.password, body.code)
-    except ApiError as e:
-        raise HTTPException(400, f"Bambu Lab login failed: {e.message}")
-    if data.get("accessToken"):
-        return _save_token(db, body.email, data["accessToken"], data.get("refreshToken"))
-    lt = data.get("loginType")
-    if lt == "verifyCode":
-        c.send_email_code(body.email)
-        return {"status": "code_sent", "message": "Bambu Lab emailed you a login code. Enter it to finish."}
-    if lt == "tfa":
-        return {"status": "tfa", "tfa_key": data.get("tfaKey"), "message": "Enter the code from your authenticator app."}
-    raise HTTPException(400, f"Unexpected login response: {str(data)[:200]}")
 
 
 @router.delete("/makerworld/login")
@@ -87,90 +37,11 @@ def mw_logout(db: Session = Depends(get_db), _: Principal = Depends(need("admin"
     return {"ok": True}
 
 
-# ---------- browse / preview / import ----------
-def _hit(h: dict, imported: dict) -> dict:
-    lic = licensing.normalize(h.get("license"))
-    c = h.get("designCreator") or {}
-    return {"id": h["id"], "title": h.get("title"), "cover": h.get("coverPortrait") or h.get("cover"),
-            "creator": c.get("name"), "creator_handle": c.get("handle"), "license": lic,
-            "license_label": licensing.info(lic)["label"], "sellable": licensing.info(lic)["sell"],
-            "downloads": h.get("downloadCount"), "likes": h.get("likeCount"), "prints": h.get("printCount"),
-            "url": f"https://makerworld.com/en/models/{h['id']}" + (f"-{h['slug']}" if h.get("slug") else ""),
-            "needs_parts": bool(h.get("bomsNeeded")), "imported_model_id": imported.get(h["id"]),
-            "ip_flags": licensing.ip_flags(h.get("title"), " ".join(h.get("tags") or []))}
-
-
-@router.get("/makerworld/search")
-def mw_search(q: str = "", licenses: str = "sellable", sort: str = "relevance", offset: int = 0, limit: int = 40,
-              db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
-    lics = licensing.wanted(licenses)
-    lics = licensing.SELLABLE_MAKERWORLD if lics is None else [mwsvc.LICENSE_NAMES.get(c, c) for c in lics]
-    order = {"downloads": "downloadCount", "likes": "likeCount", "newest": "createTime", "prints": "printCount"}.get(sort)
-    try:
-        r = mwsvc.client(db).search(q, lics, offset, min(limit, 60), order)
-    except ApiError as e:
-        raise HTTPException(502, f"MakerWorld: {e.message}")
-    hits = r.get("hits") or []
-    ids = [h["id"] for h in hits]
-    imported = dict(db.execute(select(Model.makerworld_id, Model.id).where(Model.makerworld_id.in_(ids))).all()) if ids else {}
-    items = [_hit(h, imported) for h in hits]
-    return {"total": r.get("total"), "offset": offset, "items": _allowed(items, licenses)}
-
-
 def _allowed(items: list[dict], licenses: str) -> list[dict]:
     """A last look at what a site answered: nothing that can't be sold among those that can, and the other way round."""
     if licenses not in ("sellable", "personal"):
         return items
     return [i for i in items if bool(i["sellable"]) == (licenses == "sellable")]
-
-
-@router.get("/makerworld/preview")
-def mw_preview(url: str, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
-    try:
-        did = parse_design_id(url)
-        d = mwsvc.client(db).design(did)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    except ApiError as e:
-        raise HTTPException(502, f"MakerWorld: {e.message}")
-    lic = licensing.normalize(d.get("license"))
-    existing = db.execute(select(Model.id).where(Model.makerworld_id == did)).scalar()
-    ext = d.get("designExtension") or {}
-    return {"id": did, "title": d.get("title"), "cover": d.get("coverPortrait") or d.get("coverUrl"),
-            "creator": (d.get("designCreator") or {}).get("name"), "license": lic, "license_label": licensing.info(lic)["label"],
-            "sellable": licensing.info(lic)["sell"], "needs_credit": licensing.info(lic)["credit"],
-            "license_text": (d.get("licenseDescriptionInfo") or {}).get("content"),
-            "photos": len(ext.get("design_pictures") or []) + len(ext.get("real_pictures") or []),
-            "supplies": mwsvc.supplies_from(d), "summary": mwsvc.html_to_text(d.get("summary"))[:600],
-            "profiles": [{"id": i["id"], "profileId": i.get("profileId"), "title": i.get("title"),
-                          "printer": (((i.get("extention") or {}).get("modelInfo") or {}).get("compatibility") or {}).get("devProductName"),
-                          "time_s": i.get("prediction"), "grams": i.get("weight"), "filaments": i.get("instanceFilaments"),
-                          "default": i["id"] == d.get("defaultInstanceId")} for i in d.get("instances") or []],
-            "selected_profile": parse_profile_id(url), "existing_model_id": existing,
-            "ip_flags": licensing.ip_flags(d.get("title"), " ".join(d.get("tags") or []), mwsvc.html_to_text(d.get("summary"))[:3000]),
-            "logged_in": bool(mwsvc.client(db).token)}
-
-
-class ImportIn(BaseModel):
-    url: str
-    instance_id: int | None = None
-    download_files: bool = True
-    category: str | None = None
-    overrides: dict | None = None          # English name, summary, description, tags (from the phone)
-
-
-@router.post("/makerworld/import")
-def mw_import(body: ImportIn, db: Session = Depends(get_db), p: Principal = Depends(need("write"))):
-    try:
-        did = parse_design_id(body.url)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    j = enqueue(db, "makerworld.import", ref=f"makerworld:{did}",
-                payload={"design_id": did, "instance_id": body.instance_id, "profile_id": parse_profile_id(body.url),
-                         "download_files": body.download_files, "category": body.category,
-                         "overrides": body.overrides}, actor=p.actor, max_attempts=4)
-    db.commit()
-    return {"job": j.id, "design_id": did}
 
 
 # ---------- import language and categories ----------
@@ -260,8 +131,10 @@ async def upload_evidence(model_id: int, file: UploadFile = File(...), note: str
 @router.post("/models/{model_id}/evidence/snapshot")
 def snapshot(model_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("licenses"))):
     m = db.get(Model, model_id)
-    if not m or not (m.makerworld_id or m.source_platform in ("printables", "thingiverse", "creality", "thangs",
-                                                              "myminifactory", "web")):
+    if m and m.source_platform in srcs.BY_HAND:
+        raise HTTPException(400, f"the hub doesn't read {srcs.PLATFORM_LABEL[m.source_platform]}, because its terms ask that "
+                                 "only people do. Save the model's page as a PDF and upload it here instead")
+    if not m or m.source_platform not in ("thingiverse", "creality", "thangs", "myminifactory", "web"):
         raise HTTPException(400, "only models imported from a model site can be snapshotted automatically; upload a PDF instead")
     j = enqueue(db, "license.snapshot", ref=f"model:{m.id}:license", payload={"model_id": m.id}, actor=p.actor)
     db.commit()
@@ -324,7 +197,7 @@ def update_designer(designer_id: int, body: DesignerIn, db: Session = Depends(ge
     return designer(d)
 
 
-# ---------- all model sites (MakerWorld, Printables, Thingiverse, Creality Cloud) ----------
+# ---------- all model sites ----------
 from .. import sources as srcs  # noqa: E402
 from ..sources.base import save_account  # noqa: E402
 
@@ -369,7 +242,7 @@ def source_login(platform: str, body: SourceLoginIn, db: Session = Depends(get_d
             return {"status": "connected", "name": a.get("name")}
     except ApiError as e:
         raise HTTPException(400, f"{srcs.PLATFORM_LABEL.get(platform, platform)}: {e.message}")
-    raise HTTPException(404, "use the MakerWorld login for MakerWorld; Printables needs no account")
+    raise HTTPException(404, "that site needs no account here")
 
 
 @router.delete("/sources/{platform}/login")
@@ -383,22 +256,22 @@ def source_logout(platform: str, db: Session = Depends(get_db), _: Principal = D
 
 
 def _norm_hit(platform: str, h: dict, imported: dict) -> dict:
-    code = h.get("license") if platform == "makerworld" else licensing.normalize(h.get("license_raw"), platform)
+    code = licensing.normalize(h.get("license_raw"), platform)
     li = licensing.info(code)
     return {**h, "platform": platform, "license": code, "license_label": li["label"], "sellable": li["sell"],
             "imported_model_id": imported.get(str(h["id"])), "ip_flags": h.get("ip_flags") or licensing.ip_flags(h.get("title"))}
 
 
 @router.get("/sources/search")
-def sources_search(platform: str = "makerworld", q: str = "", licenses: str = "sellable", sort: str = "downloads",
+def sources_search(platform: str = "thingiverse", q: str = "", licenses: str = "sellable", sort: str = "downloads",
                    offset: int = 0, limit: int = 40, db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
     """licenses: "sellable" (the default), "any", "personal" (those that don't allow selling) or codes, comma apart."""
-    if platform == "makerworld":
-        r = mw_search(q, licenses, sort, offset, limit, db, p)
-        r["next_offset"] = offset + limit
-        r["items"] = [_norm_hit("makerworld", {**i, "id": str(i["id"])}, {str(k): v for k, v in
-                      ((i["id"], i["imported_model_id"]) for i in r["items"]) if v}) for i in r["items"]]
-        return r
+    if platform in srcs.BY_HAND:         # nothing to show: the person searches there (older phone apps still ask here)
+        from urllib.parse import quote
+        label = srcs.PLATFORM_LABEL[platform]
+        return {"total": 0, "offset": 0, "next_offset": 0, "items": [], "by_hand": True,
+                "open_url": srcs.SEARCH_PAGE[platform] + quote(q),
+                "note": f"Search on {label} itself: its terms ask that only people read it, so the hub doesn't."}
     lics = licensing.wanted(licenses)
     try:
         r = srcs.search(db, platform, q, lics, sort, offset, min(limit, 40))
@@ -419,9 +292,6 @@ def sources_preview(url: str, db: Session = Depends(get_db), p: Principal = Depe
         platform, _ = srcs.detect(url)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    if platform == "makerworld":
-        d = mw_preview(url, db, p)
-        return {**d, "platform": "makerworld", "platform_label": "MakerWorld", "id": str(d["id"]), "files_need_login": True}
     try:
         return srcs.preview(db, url)
     except ApiError as e:
@@ -443,10 +313,6 @@ def sources_import(body: SourceImportIn, db: Session = Depends(get_db), p: Princ
         platform, ext_id = srcs.detect(body.url)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    if platform == "makerworld":
-        return mw_import(ImportIn(url=body.url, instance_id=int(body.profile_id) if (body.profile_id or "").isdigit() else None,
-                                  download_files=body.download_files, category=body.category,
-                                  overrides=body.overrides), db, p)
     j = enqueue(db, "source.import", ref=f"{platform}:{ext_id}",
                 payload={"platform": platform, "id": ext_id, "url": body.url.strip(), "profile_id": body.profile_id,
                          "download_files": body.download_files, "category": body.category, "overrides": body.overrides},

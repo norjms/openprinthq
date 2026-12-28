@@ -132,7 +132,7 @@ SECTION = re.compile(r"(hardware|bill of materials|bom|parts? (?:list|needed|req
 
 def supplies_from_text(html_or_text: str | None) -> list[dict]:
     """Pull hardware lines (with counts) out of a description: '4x M3x8 screws', 'Magnets 6x3mm x 8'."""
-    from ..services.makerworld import parse_qty_line
+    from ..services.import_text import parse_qty_line
     if not html_or_text:
         return []
     soup = BeautifulSoup(html_or_text, "html.parser")
@@ -165,7 +165,7 @@ def supplies_from_text(html_or_text: str | None) -> list[dict]:
 
 
 def html_text(html: str | None) -> str:
-    from ..services.makerworld import html_to_text
+    from ..services.import_text import html_to_text
     return html_to_text(html)
 
 
@@ -199,7 +199,7 @@ def find_existing(db: Session, platform: str, ext_id: str, url: str | None = Non
     code = f"{CODE_PREFIX[platform]}-{ext_id}"[:40]
     m = db.execute(select(Model).where(Model.source_platform == platform, Model.source_ext_id == str(ext_id))).scalar()
     m = m or db.execute(select(Model).where(Model.code == code)).scalar()
-    if not m and url and platform != "makerworld":
+    if not m and url:
         m = db.execute(select(Model).where(Model.source_url == url)).scalars().first()
     return m
 
@@ -294,7 +294,7 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
                       fetch_bytes=None, actor: str | None = None) -> tuple[Model, dict]:
     """n: normalized dict. fetch_files(profile) -> [(filename, bytes)]. fetch_bytes(url) -> bytes (photos)."""
     from ..services import importer, licensing
-    from ..services.makerworld import ensure_part
+    from ..services.import_text import ensure_part
     platform = n["platform"]
     report = {"warnings": [], "platform": platform}
     model = find_existing(db, platform, n["id"], n.get("url"))
@@ -306,7 +306,12 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
         db.add(model)
         db.flush()
     model.source_platform, model.source_ext_id = platform, str(n["id"])
-    model.name = n["title"][:300]
+    if platform == "makerworld":
+        model.makerworld_id = int(n["id"])
+    # A site only a person reads says less than what the model may already have: that is kept, never emptied.
+    keep = bool(n.get("by_hand")) and not created
+    if not (keep and n.get("link_only")):
+        model.name = n["title"][:300]
     model.source = platform
     model.source_url = n["url"]
     desc = html_text(n.get("description_html"))
@@ -318,11 +323,16 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
     report["source_category"] = n.get("category")
     model.tags = sorted(set((model.tags or []) + [t for t in (n.get("tags") or []) if t][:20]))
     new_code = licensing.normalize(n.get("license_raw"), platform)
-    if model.license_code and model.license_code not in (new_code, "COMMERCIAL"):
+    known = bool(n.get("license_raw")) or not keep or not model.license_code
+    if known and model.license_code and model.license_code not in (new_code, "COMMERCIAL"):
         report["warnings"].append(f"license changed on {PLATFORM_LABEL[platform]} from {model.license_code} to {new_code}")
-    if model.license_code != "COMMERCIAL":
+    if known and model.license_code != "COMMERCIAL":
         licensing.apply(model, new_code)
-    model.license_checked_at = datetime.now(timezone.utc)
+    if n.get("license_raw") or not n.get("by_hand"):
+        model.license_checked_at = datetime.now(timezone.utc)
+    elif not model.license_code or model.license_code == "UNKNOWN":
+        report["warnings"].append(f"read the license on the model's {PLATFORM_LABEL[platform]} page and set it on the "
+                                  "License tab; until then the model can't be sold")
 
     profiles = n.get("profiles") or []
     prof = next((p for p in profiles if profile_id is not None and str(p["id"]) == str(profile_id)), None) \
@@ -333,7 +343,8 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
               "supports": prof.get("supports"), "print_time_s": prof.get("time_s"), "filament_grams": prof.get("grams"),
               "filament": ", ".join(f"{f.get('type') or ''} {f.get('color') or ''}".strip() for f in prof.get("filaments") or [])}
         model.print_settings = {k: v for k, v in ps.items() if v not in (None, "", [])}
-    model.extra = {**(model.extra or {}), platform: {
+    before = (model.extra or {}).get(platform) if keep else None
+    model.extra = {**(model.extra or {}), platform: {**before, "files_in_browser": not model.files} if before else {
         "id": n["id"], "stats": n.get("stats"), "updated": n.get("updated"),
         "profiles": [{k: p.get(k) for k in ("id", "title", "printer", "time_s", "grams", "filaments")} for p in profiles],
         "files": n.get("files"), "files_in_browser": bool(n.get("files_in_browser")),
@@ -427,9 +438,10 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
             report["warnings"].append(f"supply '{s['title'][:40]}' not added: {str(e)[:100]}")
     db.flush()
 
-    licensing.capture_generic(db, model, platform, n.get("raw") or {}, page_html, cover_bytes, n.get("license_raw"),
-                              n.get("license_text"), n.get("api_url"), n["url"], designer=dz.get("name"),
-                              design_updated=n.get("updated"))
+    if not n.get("link_only"):           # a link alone says nothing about the license
+        licensing.capture_generic(db, model, platform, n.get("raw") or {}, page_html, cover_bytes, n.get("license_raw"),
+                                  n.get("license_text"), n.get("api_url"), n["url"], designer=dz.get("name"),
+                                  design_updated=n.get("updated"), do_wayback=not n.get("by_hand"))
     report.update({"model_id": model.id, "code": model.code, "license": model.license_code, "created": created,
                    "images": len(model.images)})
     return model, report

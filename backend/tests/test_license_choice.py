@@ -13,19 +13,6 @@ def test_wanted():
     assert "BY-NC" in personal and "SDFL" in personal and not set(personal) & set(li.SELLABLE)
 
 
-def test_printables_licenses(monkeypatch):
-    from app.services import licensing as li
-    from app.sources import printables as s
-    asked = []
-    monkeypatch.setattr(s, "gql", lambda q, v=None, cache_s=0: asked.append(v["lic"]) or {"searchPrints2": {"totalCount": 0, "items": []}})
-    s.search("x", None, "downloads", 0, 10)
-    s.search("x", [], "downloads", 0, 10)
-    s.search("x", li.PERSONAL, "downloads", 0, 10)
-    assert asked[0] == s.SELLABLE_IDS and asked[1] == []
-    assert {"3", "4", "6", "13", "16"} <= set(asked[2]) and not set(asked[2]) & set(s.SELLABLE_IDS)
-    assert s.search("x", ["ARR"], "downloads", 0, 10)["items"] == [] and len(asked) == 3      # not asked: no ids would mean all
-
-
 def test_creality_licenses(monkeypatch):
     from app.services import licensing as li
     from app.sources import creality as s
@@ -54,30 +41,28 @@ def api(env, monkeypatch):
     from fastapi.testclient import TestClient
     from app import sources as srcs
     from app.main import app
-    from app.services import makerworld as mw
     asked = {}
     monkeypatch.setattr(srcs, "search", lambda db, platform, q, lics, sort, offset, limit: asked.update(site=lics) or {
         "total": 3, "items": [{"id": str(i), "title": f"M{i}", "license_raw": raw} for i, raw in enumerate(ANY_RAW)]})
-
-    class Site:
-        def search(self, q, lics, offset, limit, order):
-            asked["mw"] = lics
-            return {"total": 3, "hits": [{"id": 11, "title": "A", "license": "BY"}, {"id": 12, "title": "B", "license": "BY-NC"},
-                                         {"id": 13, "title": "C", "license": "Standard Digital File License"}]}
-    monkeypatch.setattr(mw, "client", lambda db: Site())
     return TestClient(app), asked
 
 
-@pytest.mark.parametrize("platform", ["printables", "thingiverse", "creality", "makerworld"])
+@pytest.mark.parametrize("platform", ["thingiverse", "creality"])
 def test_search_follows_the_choice(api, platform):
     c, asked = api
     get = lambda lic: c.get(f"/api/sources/search?platform={platform}{lic}").json()["items"]  # noqa: E731
     assert [x["sellable"] for x in get("")] == [True]                          # as before
     assert [x["sellable"] for x in get("&licenses=any")] == [True, False, False]
-    assert (asked["mw"] if platform == "makerworld" else asked["site"]) == []
+    assert asked["site"] == []
     assert [x["sellable"] for x in get("&licenses=personal")] == [False, False]
-    if platform == "makerworld":
-        assert "Standard Digital File License" in asked["mw"] and "SDFL" not in asked["mw"]
+
+
+@pytest.mark.parametrize("platform,label", [("printables", "Printables"), ("makerworld", "MakerWorld")])
+def test_some_sites_are_searched_by_the_person(api, platform, label):
+    c, asked = api
+    d = c.get(f"/api/sources/search?platform={platform}&q=desk lamp").json()
+    assert d["items"] == [] and d["by_hand"] and d["open_url"].endswith("=desk%20lamp") and label in d["note"]
+    assert not asked
 
 
 def test_a_personal_use_model_is_not_sold(env):

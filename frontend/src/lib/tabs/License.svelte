@@ -68,7 +68,7 @@
       {#if code === 'BY-ND'}<p class="text-sm muted">No derivatives: sell prints of the file as published. Don't remix, rescale with changes, or re-share modified files.</p>{/if}
       {#if code === 'BY-SA'}<p class="text-sm muted">Share-alike: if you remix this model, your remix files must be released under CC BY-SA too. Selling prints is fine.</p>{/if}
       <div><label class="lbl" for="ln">Note (where the license came from, membership, permission email…)</label><input id="ln" class="input" bind:value={note} /></div>
-      {#if L.checked_at}<p class="text-xs muted">Last checked on MakerWorld {ago(L.checked_at)}. The hub re-checks weekly and emails you if the designer changes it.</p>{/if}
+      {#if L.checked_at}<p class="text-xs muted">License last read {ago(L.checked_at)}.{#if ['makerworld', 'printables'].includes(m.source_platform)} The hub doesn't check it again, because the site asks that only people read it.{:else} The hub checks it again every week and emails you if the designer changes it.{/if}</p>{/if}
       {#if L.commercial}
         <div class="text-sm p-3 rounded-lg border line">
           {#if !L.commercial.recorded}No commercial license recorded for {m.designer || 'this designer'} yet. <a class="underline" href="/licenses">Record it</a> so you're reminded before it lapses.
@@ -119,7 +119,7 @@
   <div class="panel p-5">
     <div class="flex items-center justify-between mb-3">
       <h3 class="font-semibold">License records</h3>
-      {#if m.makerworld_id || ['printables', 'thingiverse', 'creality'].includes(m.source_platform)}<button class="btn sm" onclick={snapshot}>Snapshot now</button>{/if}
+      {#if ['thingiverse', 'creality'].includes(m.source_platform)}<button class="btn sm" onclick={snapshot}>Snapshot now</button>{/if}
     </div>
     <p class="text-sm muted mb-3">Each model-site import saves the raw license data and page exactly as served (with SHA-256 fingerprints), a PDF record, and an Internet Archive copy that proves the date independently.</p>
     {#each ev as r}

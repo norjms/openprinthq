@@ -19,10 +19,6 @@
   let created = $state('');
   let createdNote = $state('');
   let mw = $state(null);
-  let mwf = $state({ email: '', password: '', code: '', tfa_key: null });
-  let mwStep = $state('creds');
-  let mwMsg = $state('');
-  let mwBusy = $state(false);
   let crafts = $state(null);
   async function loadCrafts() { try { crafts = await api.get('/api/crafts/v1'); } catch { crafts = null; } }
   // What may move between people's computers and the desktop apps (docs/apps.md, Files): kept here, set on the
@@ -68,18 +64,7 @@
     s = await api.get('/api/settings'); mw = await api.get('/api/makerworld/status');
     try { keys = (await api.get('/api/mobile/v1/keys')).keys; conns = await api.get('/api/oauth/connections'); } catch { keys = []; conns = []; }
   }
-  async function mwLogin() {
-    mwBusy = true;
-    try {
-      const body = { email: mwf.email, password: mwStep === 'creds' ? mwf.password : null, code: mwStep !== 'creds' ? mwf.code : null, tfa_key: mwf.tfa_key };
-      if (mwStep === 'code') body.password = null;
-      const r = await attempt(() => api.post('/api/makerworld/login', body));
-      if (r.status === 'connected') { toast(`Connected${r.name ? ' as ' + r.name : ''}`); mwf = { email: '', password: '', code: '', tfa_key: null }; mwStep = 'creds'; mwMsg = ''; load(); }
-      else if (r.status === 'code_sent') { mwStep = 'code'; mwMsg = r.message; }
-      else if (r.status === 'tfa') { mwStep = 'tfa'; mwf.tfa_key = r.tfa_key; mwMsg = r.message; }
-    } finally { mwBusy = false; }
-  }
-  async function mwLogout() { if (confirm('Disconnect MakerWorld?')) { await api.del('/api/makerworld/login'); load(); } }
+  async function mwLogout() { if (confirm('Remove the saved MakerWorld sign-in from the hub?')) { await api.del('/api/makerworld/login'); load(); } }
   let srcs = $state(null);
   let tvTok = $state('');
   let cr = $state({ email: '', password: '' });
@@ -94,7 +79,7 @@
   let bl = $state(null);
   async function loadBl() { bl = await api.get('/api/import-blocklist'); }
   async function unblock(code) { bl = await attempt(() => api.post('/api/import-blocklist/remove', { code }), `${code} can be imported again`); }
-  async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking every MakerWorld model license; you get an email if any changed'); }
+  async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking the license of every model from a site the hub may read; you get an email if any changed'); }
   onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); });
   async function matchAll() { await attempt(() => api.post('/api/filaments/match-all'), 'Matching every model in the background'); }
   async function save() { s = await attempt(() => api.put('/api/settings', s), 'Saved'); }
@@ -241,33 +226,24 @@
   {:else if tab === 'sites'}
     <div class="ah-cols">
       <section class="ah-glass ah-card">
-        <h2 class="ah-card-title">MakerWorld account</h2>
-        <p class="ah-muted" style="margin-top:-6px">Needed to download model files (3MF) when importing. Browsing, photos, details and license records work without it. Uses your Bambu Lab login; the password is sent once to Bambu Lab and only the session token is stored.</p>
+        <h2 class="ah-card-title">Printables and MakerWorld</h2>
+        <p class="ah-muted" style="margin-top:-6px">Their terms ask that only people read these sites, so the hub never does and needs no account. Open a model there and use the browser add-on, or paste its link and drop your download on the model's Files tab.</p>
         {#if mw?.connected}
-          <div class="ah-kv"><div><span class="chip ok">Connected{mw.name ? ` as ${mw.name}` : ''}</span> <span class="ah-muted">{mw.account}, {ago(mw.connected_at)}</span></div>
-            <button class="btn sm danger" onclick={mwLogout}>Disconnect</button></div>
-        {:else}
-          <form class="flex flex-col gap-2" onsubmit={(e) => { e.preventDefault(); mwLogin(); }}>
-            <input class="input" type="email" placeholder="Bambu Lab email" aria-label="Bambu Lab email" bind:value={mwf.email} autocomplete="username" />
-            {#if mwStep === 'creds'}<input class="input" type="password" placeholder="Password (leave blank to get an email code)" aria-label="Password" bind:value={mwf.password} autocomplete="current-password" />
-            {:else}<input class="input" inputmode="numeric" placeholder={mwStep === 'tfa' ? 'Authenticator code' : 'Code from email'} aria-label="Code" bind:value={mwf.code} autocomplete="one-time-code" />{/if}
-            {#if mwMsg}<p class="ah-muted">{mwMsg}</p>{/if}
-            <button class="btn primary" style="align-self:flex-start" disabled={mwBusy || !mwf.email}>{mwStep === 'creds' ? 'Connect' : 'Verify'}</button>
-          </form>
+          <div class="ah-kv"><div class="ah-muted">A MakerWorld sign-in{mw.account ? ` (${mw.account})` : ''} from before is still saved. The hub doesn't use it anymore.</div>
+            <button class="btn sm danger" onclick={mwLogout}>Remove</button></div>
         {/if}
-        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (all sites) still carry the license you recorded.</div></div>
+        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse, Creality Cloud, Thangs and MyMiniFactory) still carry the license you recorded.</div></div>
           <button class="btn sm" onclick={recheck}>Check now</button></div>
         {#if bl?.codes?.length}
           <div class="panel flex flex-col gap-2" style="padding:12px 16px">
             <div style="font-weight:600">Deleted models (not imported again)</div>
-            <p class="ah-muted">The library scanner skips these. Remove one to let it import again on the next scan. Importing a MakerWorld model by hand also clears it.</p>
+            <p class="ah-muted">The library scanner skips these. Remove one to let it import again on the next scan. Adding a model again by its link also clears it.</p>
             <div class="flex flex-wrap gap-2">{#each bl.codes as c}<span class="chip">{c} <button class="muted hover:underline" style="background:none;border:0;cursor:pointer" onclick={() => unblock(c)}>Allow</button></span>{/each}</div>
           </div>
         {/if}
       </section>
       <section class="ah-glass ah-card">
         <h2 class="ah-card-title">Other model sites</h2>
-        <div class="panel" style="padding:12px 16px"><div class="ah-kv"><b>Printables</b><span class="chip ok">No account needed</span></div><div class="ah-muted">Free models download directly.</div></div>
         <div class="panel" style="padding:12px 16px"><div class="ah-kv"><b>Thangs and MyMiniFactory</b><span class="chip ok">No account needed</span></div><div class="ah-muted">Details, photos and license import from the link. Their downloads need you signed in, so the files come from your browser: the OpenPrintHQ add-on's <i>Send files</i>, or drop them on the model's Files tab.</div></div>
         <div class="panel flex flex-col gap-2" style="padding:12px 16px">
           <div class="ah-kv"><b>Cults3D</b>
