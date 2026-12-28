@@ -174,7 +174,7 @@ Slicing never queues anything. The farm starts a queued job when that printer is
 
 What the farm's own pages do with a printer, for an OpenPrintHQ farm. `GET /me` answers `features`, the names of what this
 hub has, and an app hides the screens whose name is not in it: `bulk`, `controls`, `objects`, `load`, `drying`, `power`,
-`motion`, `queue_order`, `projects`, `collections`, `remove_files`, `timelapses`, `history`. Code:
+`motion`, `queue_order`, `projects`, `collections`, `remove_files`, `timelapses`, `history`, `shop`. Code:
 `backend/app/routers/mobile_farm.py`, `backend/app/services/phone_controls.py`.
 
 The hub looks at the printer's live state before every command, so a stale screen cannot get past these: nothing loads,
@@ -489,6 +489,24 @@ print is over or another one runs. Answers `{"ok", "did"}`, what was done in wor
 | `POST /orders/{id}/status` | `{"status": "processing" \| "completed" \| "on-hold"}` [store]: set in WooCommerce, then here. |
 
 Quotes (`GET /quotes`) carry `customer_name` and `customer_email` from the store order when there is one.
+
+### The shop on a big screen [view to read, store to change orders, slice to price a file, settings for the prices]
+
+`GET /me` has `shop` in `features` when the hub answers these. Each one is the web page's own call, with the same answer and the
+same permission. Code: `backend/app/routers/mobile_shop.py`.
+
+| Call | What |
+|---|---|
+| `GET /reports?days=30` | `{days, farm, filament, prints: {colors, tags}, profit}`: the four reports of the web page. `profit.rows` has the first 200 products, best first. |
+| `GET /shopping-list?include=live\|all` | `{filament, parts}`: what open orders, the print queue and each product's buffer need, what is here, and what to buy. |
+| `GET /skus` | `{skus: [{sku, title, color, product_id, variant_id}]}`, to pick the items of a new order. |
+| `POST /orders` | An order that is in no store: `{customer: {first_name, last_name, email, phone}, address?, lines: [{product_id, variant_id, quantity}], total, paid, due_date, note, print_now}`. A paid one goes to the farm; an unpaid one waits. |
+| `POST /orders/{id}/ship` | `{company, number, url}`, all optional. Marks it shipped in its store, which tells the buyer. |
+| `GET /print-files` | `{files: [{id, name}]}`: the farm's sliced files, newest first. |
+| `PUT /orders/{id}/lines/{line}/file` | `{file_id}` (null takes it off): the print file made for this line alone. |
+| `POST /quotes/calculate` | Multipart `file` (STL, 3MF or OBJ). Slices it to say what it costs. |
+| `GET /quotes/calculate/{id}` | `{status: slicing \| ready \| failed, error, size_mm, time_s, printer, previews, materials: [{label, grams, material_cost, machine_cost, price_per_kg}], markup, setup_fee, minimum}`. `previews` are paths under this API. |
+| `GET` / `PUT /quotes/settings` | What the store's quotes are priced with. |
 
 ## Push
 

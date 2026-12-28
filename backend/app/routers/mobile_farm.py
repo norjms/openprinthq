@@ -37,7 +37,7 @@ from .loose_files import _known, _title
 
 router = APIRouter(prefix="/api/mobile/v1", tags=["mobile"])
 FEATURES = ("bulk", "controls", "objects", "load", "drying", "power", "motion", "queue_order", "projects", "collections",
-            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer", "queue_printer")
+            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer", "queue_printer", "shop")
 PENDING = "pending"
 KEEP_VIDEOS = 8            # recordings kept for the phone's player
 
@@ -46,9 +46,9 @@ def features() -> list[str]:
     """What this hub's farm can do for the app beyond the first version, for GET /me."""
     from ..clients import farm
     try:
-        return list(FEATURES) if farm().kind == "openprinthq" else ["bulk"]
+        return list(FEATURES) if farm().kind == "openprinthq" else ["bulk", "shop"]
     except Exception:  # noqa: BLE001  (no farm yet)
-        return ["bulk"]
+        return ["bulk", "shop"]
 
 
 def _farm():
