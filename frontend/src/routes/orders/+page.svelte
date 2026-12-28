@@ -5,7 +5,15 @@
   import { statusText } from '#lib/statusText.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
+  import NewOrder from '#lib/orders/NewOrder.svelte';
+  import OtherSkus from '#lib/orders/OtherSkus.svelte';
+  import OwnFile from '#lib/orders/OwnFile.svelte';
   let orders = $state([]);
+  let skus = $state([]);
+  let open = $state(null);          // { what: 'new' | 'skus' | 'file', ... }
+  async function show(what, more = {}) { open = { what, ...more }; if (what !== 'file' && !skus.length) skus = await api.get('/api/skus').catch(() => []); }
+  async function setStatus(o, status, said) { if (await attempt(() => api.post(`/api/orders/${o.id}/status`, { status }), said)) load(); }
+  const saved = (n) => { if (n) toast(n === 1 ? '1 open order line was fixed' : `${n} open order lines were fixed`); load(); };
   let connected = $state([]);
   let shipping = $state(null);      // { order, company, number, url }
   const POLL = { woo: 'poll-orders', shopify: 'poll-shopify-orders', etsy: 'poll-etsy-orders' };
@@ -22,31 +30,37 @@
   }
   async function ship() {
     const { order, ...tracking } = shipping;
-    const r = await attempt(() => api.post(`/api/orders/${order.id}/ship`, tracking), `Marked shipped on ${order.store}`);
+    const r = await attempt(() => api.post(`/api/orders/${order.id}/ship`, tracking), order.channel === 'hub' ? 'Marked shipped' : `Marked shipped on ${order.store}`);
     if (r) { shipping = null; load(); }
   }
   const storeNames = $derived(connected.map((c) => LABEL[c]).join(', ') || 'your stores');
 </script>
 
 <Page title="Orders" description={`From ${storeNames} (webhooks and a 10 minute check). The farm receives them from the hub when the Farm overview says so. Stock is one pool across every store.`}>
-{#snippet actions()}<button class="btn" onclick={poll} disabled={!connected.length}>Check stores now</button>{/snippet}
+{#snippet actions()}{#if can('store')}<button class="btn primary" onclick={() => show('new')}>New order</button>{/if}<button class="btn" onclick={() => show('skus')}>Other SKUs</button><button class="btn" onclick={poll} disabled={!connected.length}>Check stores now</button>{/snippet}
 <section class="ah-glass ah-card ah-scroll" style="flex:1">
   <h2 class="ah-card-title">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</h2>
   <table class="grid">
     <thead><tr><th>Order</th><th>Store</th><th>Placed</th><th>Customer</th><th>Status</th><th>Items</th><th class="text-right">Total</th><th>Printing</th><th>Parts</th><th></th></tr></thead>
     <tbody>
       {#each orders as o}
-        <tr>
+        <tr data-testid="order-{o.number}">
           <td>{#if o.store_url}<a class="font-medium underline" target="_blank" href={o.store_url}>#{o.number}</a>{:else}<span class="font-medium">#{o.number}</span>{/if}{#if o.is_test} <span class="chip warn">test</span>{/if}</td>
           <td class="text-sm">{o.store}</td>
           <td class="text-xs muted">{ago(o.placed_at)}</td>
           <td>{o.customer || ''}</td>
           <td><span class="chip {o.status === 'completed' ? 'ok' : o.status === 'processing' ? 'warn' : ''}">{statusText(o.status)}</span></td>
-          <td class="text-sm">{#each o.lines as l}<div>{#if l.model_id}<a class="hover:underline" href={`/models/${l.model_id}`}>{l.qty} x {l.name}</a>{:else}<span>{l.qty} x {l.name}</span> <span class="chip bad">Unknown SKU {l.sku || '(none)'}</span>{/if}</div>{/each}</td>
+          <td class="text-sm">{#each o.lines as l}<div class="py-0.5">
+              {#if l.model_id && !l.parts}<a class="hover:underline" href={`/models/${l.model_id}`}>{l.qty} x {l.name}</a>{:else}<span>{l.qty} x {l.name}</span>{/if}
+              {#if l.parts}<div class="text-xs muted">{#each l.parts as p, i}{i ? ', ' : 'Prints '}{p.qty} x {p.title}{p.color ? ` (${p.color})` : ''}{/each}</div>
+              {:else if !l.model_id}<span class="chip bad">Unknown SKU {l.sku || '(none)'}</span>{#if l.sku && can('store')} <button class="btn sm" onclick={() => show('skus', { start: l.sku })}>Say what it is</button>{/if}{/if}
+              {#each l.options || [] as x}<div class="text-xs"><span class="muted">{x.name}:</span> {x.value}</div>{/each}
+              {#if can('store') && !l.farm_job_ids.length && (l.file_id || l.options?.length) && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('file', { order: o, line: l })}>{l.file_id ? 'Has its own file' : 'Give it its own file'}</button>{/if}
+            </div>{/each}{#if o.note}<div class="text-xs muted" title="Note from the buyer">"{o.note}"</div>{/if}</td>
           <td class="text-right">{fmtMoney(o.total)}</td>
           <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad" title={o.print.errors.join('; ')}>not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length && o.print.jobs}<div class="text-xs text-red-600">{o.print.errors.join('; ')}</div>{/if}{/if}</td>
           <td>{#if o.consumed}<span class="chip ok">deducted</span>{:else if o.status === 'completed'}<span class="chip warn">pending</span>{:else}<span class="chip">reserved</span>{/if}</td>
-          <td>{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</td>
+          <td class="whitespace-nowrap">{#if can('store') && o.channel === 'hub' && o.status === 'on-hold'}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button> <button class="btn sm" onclick={() => setStatus(o, 'cancelled', `${o.number} is canceled`)}>Cancel</button> {/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</td>
         </tr>
       {:else}<tr><td colspan="10" class="muted text-center py-6">No orders yet.</td></tr>{/each}
     </tbody>
@@ -58,7 +72,7 @@
   <div class="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" role="presentation" onclick={(e) => e.target === e.currentTarget && (shipping = null)}>
     <div class="panel p-5 w-full max-w-md" role="dialog" aria-modal="true" aria-label="Mark order shipped">
       <h3 class="font-semibold text-lg mb-1">Ship order #{shipping.order.number}</h3>
-      <p class="text-sm muted mb-4">Marks it shipped on {shipping.order.store}{shipping.order.channel === 'woo' ? ' (completed)' : ''} and tells the customer. Tracking is optional, but Etsy asks for it on US orders over $10.</p>
+      <p class="text-sm muted mb-4">{#if shipping.order.channel === 'hub'}This order is in no store, so nobody is told: only its status changes here.{:else}Marks it shipped on {shipping.order.store}{shipping.order.channel === 'woo' ? ' (completed)' : ''} and tells the customer. Tracking is optional, but Etsy asks for it on US orders over $10.{/if}</p>
       <form class="space-y-3" onsubmit={(e) => { e.preventDefault(); ship(); }}>
         <label class="block text-sm"><span class="font-medium">Carrier</span><input class="input w-full mt-1" bind:value={shipping.company} placeholder="USPS, UPS, FedEx…" /></label>
         <label class="block text-sm"><span class="font-medium">Tracking number</span><input class="input w-full mt-1" bind:value={shipping.number} /></label>
@@ -71,3 +85,7 @@
     </div>
   </div>
 {/if}
+
+{#if open?.what === 'new'}<NewOrder list={skus} onclose={() => (open = null)} onsaved={() => { open = null; load(); }} />
+{:else if open?.what === 'skus'}<OtherSkus start={open.start ?? null} list={skus} onclose={() => (open = null)} onsaved={saved} />
+{:else if open?.what === 'file'}<OwnFile order={open.order} line={open.line} onclose={() => (open = null)} onsaved={() => { open = null; load(); }} />{/if}

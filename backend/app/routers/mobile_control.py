@@ -1219,6 +1219,11 @@ def order_status(order_id: int, body: OrderStatusIn, db: Session = Depends(get_d
         raise HTTPException(404)
     if (o.channel or "woo") != "woo":
         if body.status != "completed":
+            if o.channel == stores.HUB:
+                from ..services.manual_orders import set_status
+                out = set_status(db, o, body.status, _actor(p))
+                db.commit()
+                return {**out, "number": o.number}
             raise HTTPException(400, f"{stores.LABEL[o.channel]} orders can only be marked shipped from the hub")
         old = o.status
         try:

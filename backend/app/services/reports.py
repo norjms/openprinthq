@@ -282,11 +282,15 @@ def _profit(db: Session, days: int) -> dict:
     prof = slicing.default_profile(db)
     results = {r.model_id: r for r in db.execute(select(SliceResult).where(SliceResult.profile_id == prof.id)).scalars()} \
         if prof else {}
+    from .skus import items_of
     sold = defaultdict(int)
     for o in db.execute(select(Order).where(Order.status.in_(SOLD), Order.is_test.is_(False),
                                             Order.placed_at >= since)).scalars():
         for ln in o.lines:
-            if ln.sku:
+            items = items_of(db, ln)
+            for prod, v, n in items:
+                sold[(v or prod).sku] += n
+            if ln.sku and not items:
                 sold[ln.sku] += ln.qty
     from .filament_use import model_ratios
     ratios = model_ratios(db)

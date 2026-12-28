@@ -265,6 +265,8 @@ class Product(TenantMixin, Base):
     woo_error: Mapped[str | None] = mapped_column(Text)
     woo_stock_pushed: Mapped[dict] = mapped_column(JSON, default=dict)   # {variant_id|"p": qty}
     farm_error: Mapped[str | None] = mapped_column(Text)
+    # Made for each buyer (an engraving): an order line waits for a file of its own
+    personalized: Mapped[bool | None] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -443,7 +445,21 @@ class OrderLine(TenantMixin, Base):
     variant_id: Mapped[int | None] = mapped_column(ForeignKey("variant.id", ondelete="SET NULL"))
     farm_job_ids: Mapped[list] = mapped_column(JSON, default=list)       # farm jobs printing this line
     farm_error: Mapped[str | None] = mapped_column(Text)
+    options: Mapped[list | None] = mapped_column(JSON)       # what the buyer picked or typed: [{name, value}]
+    parts: Mapped[list | None] = mapped_column(JSON)         # a set: [{product_id, variant_id, qty}] (services.skus)
+    file_ref: Mapped[str | None] = mapped_column(String(80))   # the farm's file made for this line, in place of the product's
     order: Mapped[Order] = relationship(back_populates="lines")
+
+
+class SkuAlias(TenantMixin, Base):
+    """Another SKU for products of yours: a second name for one, or a set of several (services.skus)."""
+    __tablename__ = "sku_alias"
+    __table_args__ = (UniqueConstraint("team_id", "sku", name="uq_sku_alias_team_sku"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sku: Mapped[str] = mapped_column(String(80))
+    items: Mapped[list] = mapped_column(JSON, default=list)   # [{product_id, variant_id, qty}]
+    note: Mapped[str | None] = mapped_column(String(300))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 
 class Job(TenantMixin, Base):

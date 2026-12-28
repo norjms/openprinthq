@@ -84,8 +84,8 @@ class FarmBackend:
         self._no("files")
 
     def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, max_retries=None,
-                   printer=None, start=False):
-        """Queue a library file. printer pins it to one farm printer; start (with printer) asks the farm to start
+                   printer=None, start=False, filaments=None):
+        """Queue a library file. filaments: what to print it with, per slot, in place of the file's own. printer pins it to one farm printer; start (with printer) asks the farm to start
         it there now when that printer is free and its bed is clear."""
         self._no("jobs")
 

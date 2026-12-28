@@ -28,12 +28,14 @@ from ..jobs import PermanentError, enqueue, event
 from ..kv import set_setting, setting
 from ..models import Image, Order, OrderLine, Product, StoreListing, Variant
 from . import availability
+from .skus import options
 
 log = logging.getLogger("hub.stores")
 
 CHANNELS = ("shopify", "etsy")              # stores this module drives; Woo stays in services/shop.py
 ALL = ("woo",) + CHANNELS
 LABEL = {"woo": "WooCommerce", "shopify": "Shopify", "etsy": "Etsy"}
+HUB = "hub"                                 # an order made in the hub, in no store
 OPEN = ("pending", "processing", "on-hold")
 ETSY_COLOR = 513                            # Etsy's first custom variation property: values are free text
 ETSY_TOKENS, ETSY_SHOP, ETSY_PENDING = "etsy_tokens", "etsy_shop", "etsy_oauth_pending"
@@ -665,7 +667,9 @@ def normalize_shopify(o: dict) -> dict:
             "raw": {"name": o.get("name"), "legacy_id": o.get("legacyResourceId"), "note": o.get("note"),
                     "financial": o.get("displayFinancialStatus"), "fulfillment": o.get("displayFulfillmentStatus")},
             "lines": [{"ext_line_id": li["id"], "sku": li.get("sku"), "name": li.get("name"), "qty": int(li.get("quantity") or 1),
-                       "variant_ext_id": (li.get("variant") or {}).get("id"), "product_ext_id": (li.get("product") or {}).get("id")}
+                       "variant_ext_id": (li.get("variant") or {}).get("id"), "product_ext_id": (li.get("product") or {}).get("id"),
+                       "options": options([("Option", li.get("variantTitle"))] if li.get("variantTitle") not in (None, "Default Title") else [])
+                       + options((a.get("key"), a.get("value")) for a in li.get("customAttributes") or [])}
                       for li in ((o.get("lineItems") or {}).get("nodes") or [])]}
 
 
@@ -679,28 +683,25 @@ def normalize_etsy(r: dict) -> dict:
                     "is_gift": r.get("is_gift")},
             "lines": [{"ext_line_id": str(t["transaction_id"]), "sku": t.get("sku"), "name": t.get("title"),
                        "qty": int(t.get("quantity") or 1), "product_ext_id": str(t.get("listing_id") or ""),
-                       "variant_ext_id": t.get("product_id")} for t in r.get("transactions") or []]}
+                       "variant_ext_id": t.get("product_id"),
+                       # the variation picked and what the buyer typed for a personalized listing
+                       "options": options((v.get("formatted_name"), v.get("formatted_value")) for v in t.get("variations") or [])}
+                      for t in r.get("transactions") or []]}
 
 
 def _match_line(db: Session, ln: OrderLine, li: dict, channel: str):
-    """Find the hub product for an order line: by SKU, else by the listing the store says it came from."""
-    ln.product_id = ln.variant_id = None
-    sku = li.get("sku")
-    v = db.execute(select(Variant).where(Variant.sku == sku)).scalar() if sku else None
-    if v:
-        ln.variant_id, ln.product_id = v.id, v.product_id
-        return
-    pr = db.execute(select(Product).where(Product.sku == sku)).scalar() if sku else None
-    if not pr and li.get("product_ext_id"):
+    """Find the hub's products for an order line: by SKU, else by the listing the store says it came from."""
+    from . import skus
+    ln.options = li.get("options") or []
+    items = skus.find(db, li.get("sku"))
+    if not items and li.get("product_ext_id"):
         row = db.execute(select(StoreListing).where(StoreListing.channel == channel,
                                                     StoreListing.ext_id == str(li["product_ext_id"]))).scalar()
         if row:
-            pr = row.product
             vmap = {str(x): k for k, x in ((row.refs or {}).get("variants") or {}).items()}
             vid = vmap.get(str(li.get("variant_ext_id")))
-            ln.variant_id = int(vid) if vid else None
-    if pr:
-        ln.product_id = pr.id
+            items = [{"product_id": row.product_id, "variant_id": int(vid) if vid else None, "qty": 1}]
+    skus.put(db, ln, items)
 
 
 def upsert_order(db: Session, n: dict) -> Order:
@@ -810,7 +811,7 @@ def mark_shipped(db: Session, order: Order, tracking: dict | None = None, actor:
         client("etsy").ship_receipt(order.ext_id, tracking.get("number"), tracking.get("company"))
     prev = order.status
     order.status = "completed"
-    event(db, f"order:{order.id}", f"Order #{order.number} marked shipped on {LABEL[order.channel]}", actor=actor)
+    event(db, f"order:{order.id}", f"Order #{order.number} marked shipped{f' on {LABEL[order.channel]}' if order.channel in LABEL else ''}", actor=actor)
     if not order.consumed:
         enqueue(db, "order.consume", ref=f"order:{order.id}", payload={"order_id": order.id})
     from .farm import on_order
@@ -821,6 +822,8 @@ def mark_shipped(db: Session, order: Order, tracking: dict | None = None, actor:
 def order_links(order: Order) -> dict:
     """Where to open the order in its store."""
     from .connections import get
+    if order.channel == HUB:
+        return {"store_url": None}
     if order.channel == "woo":
         url = ((get("woo", required=False) or {}).get("url") or "").rstrip("/")
         return {"store_url": f"{url}/wp-admin/post.php?post={order.woo_order_id}&action=edit" if url and order.woo_order_id else None}

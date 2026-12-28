@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import time
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import unquote, urlsplit
@@ -347,20 +348,31 @@ def make_pos(db: Session = Depends(get_db), p: Principal = Depends(need("invento
 
 # ---------- orders ----------
 @router.get("/api/orders")
-def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), status: str | None = None, updated_since: datetime | None = None):
+    """The last 200 orders. status (one or several, with commas) and updated_since keep a program's list short."""
     from ..services.farm import order_print_state, routing
-    rows = db.execute(select(Order).order_by(Order.placed_at.desc().nullslast(), Order.id.desc()).limit(200)).scalars()
+    from ..services.skus import items_of
+    q = select(Order).order_by(Order.placed_at.desc().nullslast(), Order.id.desc()).limit(200)
+    if status:
+        q = q.where(Order.status.in_([x.strip() for x in status.split(",")]))
+    if updated_since:
+        q = q.where(Order.updated_at >= updated_since)
+    rows = db.execute(q).scalars()
     hub = routing(db) == "hub"
     from ..services import stores
     return [{"id": o.id, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
-             "channel": o.channel or "woo", "store": stores.LABEL.get(o.channel or "woo"), "ext_id": o.ext_id,
+             "channel": o.channel or "woo", "store": stores.LABEL.get(o.channel or "woo", "Made here"), "ext_id": o.ext_id,
              "number": o.number, "status": o.status, "customer": o.customer,
              "total": o.total, "currency": o.currency, "is_test": o.is_test, "consumed": o.consumed,
              "placed_at": o.placed_at.isoformat() if o.placed_at else None,
              **stores.order_links(o),
              "woo_url": f"{_pub('woo', 'url')}/wp-admin/post.php?post={o.woo_order_id}&action=edit"
                         if _pub('woo', 'url') and (o.channel or "woo") == "woo" else None,
-             "lines": [{"sku": ln.sku, "name": ln.name, "qty": ln.qty, "product_id": ln.product_id,
+             "note": (o.raw or {}).get("customer_note") or (o.raw or {}).get("note") or (o.raw or {}).get("message_from_buyer"),
+             "lines": [{"id": ln.id, "options": ln.options or [], "file_id": int(ln.file_ref) if (ln.file_ref or "").isdigit() else None,
+                        "parts": [{"sku": (v or p).sku, "title": p.title, "color": v.color_name if v else None, "qty": n, "model_id": p.model_id}
+                                  for p, v, n in items_of(db, ln)] if ln.parts else None,
+                        "sku": ln.sku, "name": ln.name, "qty": ln.qty, "product_id": ln.product_id,
                         "variant_id": ln.variant_id, "farm_job_ids": ln.farm_job_ids or [], "farm_error": ln.farm_error,
                         "model_id": db.get(Product, ln.product_id).model_id if ln.product_id else None}
                        for ln in o.lines]} for o in rows]
