@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Phone app: printing has one page for everything: the plates, how many, which printer and when it could start, and the loaded spool
+  each filament prints from. An earlier print can be printed again from it, and a product's new slice can be looked at and approved
+  on the phone. The hub part is here; the app shows it from 0.21.0.
 - Phone app: a model found on Thingiverse, or a link to a model file, goes straight into the library with its designer, license and
   pictures, ready to slice. No draft product is made of it. The hub also says when a model is there already, and reads the designer
   and license a 3MF carries when it is added from a phone.

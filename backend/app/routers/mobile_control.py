@@ -1233,7 +1233,8 @@ def product_print_options(product_id: int, quantity: int = 1, db: Session = Depe
             st = r.approved_stats or {}
             out.append({"profile_id": prof.id, "printer": prof.name, "is_default": prof.is_default,
                         "time_s": st.get("time_s"), "grams": st.get("per_unit_g") or st.get("grams")})
-    return {"model_id": m.id, "printers": out, "can_print_now": farm.can_pin(),
+    from .mobile_print import to_check
+    return {"model_id": m.id, "printers": out, "to_check": to_check(db, m), "can_print_now": farm.can_pin(),
             "price": manual_orders.suggest(db, m, quantity)}
 
 
