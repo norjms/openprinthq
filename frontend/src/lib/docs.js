@@ -29,7 +29,7 @@ export function findGuides(q) {
 }
 
 const REPO = 'https://github.com/norjms/openprinthq/blob/main/';
-export const anchor = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+export const anchor = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
 /** Where a link in a guide goes: another guide opens here, anything else of the repository on GitHub. */
 export function linkTo(href) {
@@ -44,7 +44,7 @@ const md = new Marked({
   renderer: {
     heading({ tokens, depth }) {
       const html = this.parser.parseInline(tokens);
-      return `<h${depth} id="${anchor(html)}">${html}</h${depth}>\n`;
+      return `<h${depth} id="${anchor(tokens.map((x) => x.text ?? x.raw).join(''))}">${html}</h${depth}>\n`;
     },
     link({ href, tokens }) {
       const to = linkTo(href);
