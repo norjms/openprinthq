@@ -32,6 +32,7 @@
   import GcodeConsole from '#lib/components/GcodeConsole.svelte';
   import KlipperConsole from '#lib/components/KlipperConsole.svelte';
   import EjectPanel from '#lib/components/EjectPanel.svelte';
+  import PlateCheckPanel from '#lib/components/PlateCheckPanel.svelte';
   import PrinterSettingsModal from '#lib/components/PrinterSettingsModal.svelte';
   import RemovePrinterDialog from '#lib/components/RemovePrinterDialog.svelte';
   import { canRemovePrinters, canChangePrinters } from '#lib/removePrinter.js';
@@ -297,6 +298,7 @@
     if (isKlipper) { if ($can.control) a.add('klipper-tuning'); if (!live || online) a.add('console'); }
     // Panels that only send commands are no use to someone who watches.
     if (showBedEjection && $can.control) a.add('eject');
+    if ($can.owner && meta && 'plate_check_ignore' in meta) a.add('plate-check');
     if (!isKlipper && $can.control && (!live || online)) a.add('gcode');
     return a;
   }
@@ -434,6 +436,8 @@
     <KlipperTuning printerId={id} connected={online} printing={isPrinting} controls={st?.klipper_controls || null} />
   {:else if s.key === 'eject'}
     <EjectPanel printerId={id} connected={online} kind={meta?.connection_type} status={st} />
+  {:else if s.key === 'plate-check'}
+    <PlateCheckPanel printer={meta} />
   {:else if s.key === 'gcode'}
     <GcodeConsole printerId={id} kind={meta?.connection_type} printing={isPrinting} />
   {/if}

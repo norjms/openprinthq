@@ -82,11 +82,12 @@ test('only an owner adds, changes or removes a printer, even for someone with ev
   const all = (method, path) => checkEngineRequest('all', { method, path: engineReads(path), body: {} });
   for (const [method, path] of [['POST', '/api/v1/printers/'], ['POST', '/api/v1/printers'], ['PATCH', '/api/v1/printers/1'], ['PUT', '/api/v1/printers/1/'],
     ['DELETE', '/api/v1/printers/1?delete_archives=false'], ['PATCH', '/api/v1/printers/%31'], ['PATCH', '/api/v1/printers%2F1'], ['PATCH', '/api/v1//printers/1'],
-    ['PATCH', '/api/v1/queue/../printers/1'], ['PATCH', '/api/v1/queue/%2e%2e/printers/1'], ['PATCH', '/api/v1/printers/%2B1'], ['POST', '/api/v1/settings/restore'], ['POST', '/api/v1/settings/reset']]) {
+    ['PATCH', '/api/v1/queue/../printers/1'], ['PATCH', '/api/v1/queue/%2e%2e/printers/1'], ['PATCH', '/api/v1/printers/%2B1'], ['POST', '/api/v1/settings/restore'], ['POST', '/api/v1/settings/reset'],
+    ['POST', '/api/v1/ejection-profiles'], ['PATCH', '/api/v1/ejection-profiles/2'], ['POST', '/api/v1/printers/1/camera/plate-detection/calibrate'], ['DELETE', '/api/v1/printers/1/camera/plate-detection/references/0']]) {
     assert.equal(all(method, path).status, 403, `${method} ${path}`);
     assert.equal(checkEngineRequest('all', { method, path: engineReads(path), body: {}, owner: true }).ok, true, `an owner: ${method} ${path}`);
   }
-  for (const [method, path] of [['GET', '/api/v1/printers/'], ['GET', '/api/v1/printers/1'], ['POST', '/api/v1/printers/1/print/pause'], ['POST', '/api/v1/printers/1/temperature/bed?target=60'],
+  for (const [method, path] of [['GET', '/api/v1/printers/'], ['GET', '/api/v1/printers/1'], ['POST', '/api/v1/printers/1/print/pause'], ['POST', '/api/v1/printers/1/eject'], ['GET', '/api/v1/ejection-profiles'], ['POST', '/api/v1/printers/1/temperature/bed?target=60'],
     ['POST', '/api/v1/queue/'], ['PATCH', '/api/v1/queue/4'], ['POST', '/api/v1/library/files/7/slice'], ['PATCH', '/api/v1/settings'], ['POST', '/api/v1/projects/']]) {
     assert.equal(all(method, path).ok, true, `${method} ${path}`);
   }
