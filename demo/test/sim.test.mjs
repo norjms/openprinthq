@@ -154,3 +154,14 @@ test('spools can be changed, archived, put back, added and deleted', () => {
   assert.equal(send('POST', `${I}/bulk-delete`, { ids: [999999] }).status, 404);
   assert.equal(JSON.parse(send('PUT', `${E}/filament-matching/settings`, { material_groups: { 'PLA X': 'PLA' } }).body).material_groups['PLA X'], 'PLA');
 });
+test('files take a note and tags, and the list shows them', () => {
+  const { get, send } = fresh(), F = `${E}/library/files`, list = () => JSON.parse(get(F + '?include_root=false').body), [a, b] = list();
+  assert.ok(list().length > 1); assert.deepEqual(JSON.parse(get(`${E}/library/folders`).body), []);
+  assert.equal(JSON.parse(send('PUT', `${F}/${a.id}`, { notes: 'Hook side down', external_url: 'javascript:alert(1)' }).body).notes, 'Hook side down');
+  assert.ok(!list()[0].external_url);
+  const tag = JSON.parse(send('POST', `${E}/library/tags`, { name: 'Shop' }).body);
+  assert.equal(JSON.parse(send('POST', `${E}/library/tags/bulk-assign`, { file_ids: [a.id, b.id], tag_ids: [tag.id], action: 'add' }).body).files_updated, 2);
+  assert.deepEqual(list().slice(0, 2).map((f) => f.tags.map((t) => t.name)), [['Shop'], ['Shop']]);
+  assert.equal(JSON.parse(get(`${E}/library/tags`).body).find((t) => t.name === 'Shop').file_count, 2);
+  send('POST', `${E}/library/tags/bulk-assign`, { file_ids: [a.id], tag_ids: [tag.id], action: 'remove' }); assert.deepEqual(list()[0].tags, []);
+});
