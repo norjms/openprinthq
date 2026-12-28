@@ -492,7 +492,7 @@ Quotes (`GET /quotes`) carry `customer_name` and `customer_email` from the store
 
 ### Setting up printers [farm_control; adding needs an owner]
 
-`setup` in `features`. An access code or key goes to the farm and never comes back. Code: `backend/app/routers/mobile_setup.py`.
+`setup` in `features`; `adds_printers` in `GET /me` says whether this person may add one. An access code or key goes to the farm and never comes back. Code: `backend/app/routers/mobile_setup.py`.
 
 | Call | What |
 |---|---|

@@ -89,10 +89,11 @@ def test_groups(c, setup, monkeypatch):  # noqa: F811
 
 
 def test_only_an_owner_adds(c, setup, monkeypatch):  # noqa: F811
+    assert c.get(f"{M}/me").json()["adds_printers"] is True
     from app import auth
     dev = auth._dev_principal
     monkeypatch.setattr(auth, "_dev_principal", lambda db: auth.Principal(**{**dev(db), "role": "member", "platform_admin": False}))
-    assert c.get(f"{M}/printers/H2C/setup").status_code == 200
+    assert c.get(f"{M}/me").json()["adds_printers"] is False and c.get(f"{M}/printers/H2C/setup").status_code == 200
     for r in (c.get(f"{M}/printer-kinds"), c.get(f"{M}/printer-finder"), c.post(f"{M}/printer-finder", json={"network": "192.168.7.0/24"}), c.post(f"{M}/printers", json=NEW)):
         assert r.status_code == 403
     _as(monkeypatch, "view")
