@@ -128,7 +128,7 @@ The same features as the web, over the same services, so the app and the web nev
 | `GET /printers/{name}/plate` | view | Fitted plate (with `slices_as` for this printer), usual plate, whether it is a Bambu, and the catalog |
 | `PUT /printers/{name}/plate` `{"plate_id"}` | farm_control | Record a swap (null clears it): engine plate check, Bambu marker detection, maintenance log |
 | `POST /printers/{name}/service` `{"down", "reason"}` | farm_control | Out of service (no new jobs) or back in service |
-| `GET /products/{id}/print-options` | view | Printers with an approved slice (time, grams), `can_print_now`, suggested order `price` |
+| `GET /products/{id}/print-options` | view | Printers with an approved slice (time, grams), `can_print_now`, suggested order `price`, and `to_check`: the slices that wait for a yes first (The print step, below) |
 | `POST /products/{id}/print` `{"profile_id", "quantity"}` | farm_queue | Print now: the approved slice pinned to that printer |
 | `POST /products/{id}/order` | store | Create order (same body as the web's `POST /api/models/{id}/order`): pending WooCommerce order, `payment_url`, invoice when `send_invoice`, the farm now when `print_now` |
 | `POST /orders/{id}/invoice` | store | Email Woo's invoice (with the Pay link) again |
@@ -218,6 +218,26 @@ apply, `fans` (`key`, `label`, `percent`), `objects` (how many there are to skip
 the number to load it by, `label`, `material`, `color`, `percent`, `loaded`) and `dry` (`on`, `minutes_left`, `blocked`,
 the reason it cannot dry now, `suggest`, `min`, `max`); `filament.outside` is the spool holders. `motion` says what the
 printer can do: `home`, `move`, `extrude`, the step sizes, `sides` for two nozzles, and `calibrate`.
+
+### The print step
+
+Everything about one print on one page, the same for a sliced file of the library and for an earlier print (`features`:
+`print_step`, `print_again`, `slice_check`).
+
+| Endpoint | Permission | What it does |
+|---|---|---|
+| `GET /library/files/{id}/print-options?printer_id=&any=` | view | What can be chosen (below). `any=true` looks at it for any printer of the model |
+| `POST /library/files/{id}/print` `{"printer_id", "plates", "copies", "now", "hold", "spools": [{"slot", "key"}]}` | farm_queue | One job for each plate. Without a printer, the first free one of the model it was sliced for. `now` puts it ahead of the jobs that wait. Leave `spools` out unless somebody picked them: the farm matches the filament when the job's turn comes |
+| `GET /prints/last?printer=` | view | The newest prints that can be printed again, each model once, as in `/history` |
+| `GET /prints/{id}/print-options`, `POST /prints/{id}/print` | view, farm_queue | The same for an earlier print, with `last` (`printer_id`, `plates`, `copies`) to fill the page in. A Bambu Lab printer prints from the farm's own copy; any other one only while the same file is still in the library |
+| `GET /slices/{id}`, `/slices/{id}/picture/{n}` | view | A product's slice: `state`, `pictures` (how many, from 1), `time_s`, `grams`, `filaments`, `warnings`, `process`, `slicer`, `may.approve` |
+| `POST /slices/{id}/approve`, `/slices/{id}/again` | slice | Its printer uses it from now on, or it is sliced once more with the same settings |
+
+The choices: `plates` (`index`, `name`, `has_picture`, `time_s`, `grams`, and the `filaments` each uses), `printers` (`fits`, or `why`
+not, and `state`, when it could start, in words), `any` (`can`, `model`, `count`), `printer`, the one the rest is about, `filaments`
+(`slot`, `type`, `color`, `grams`, the loaded spools it `can` print from, and `pick`, the nearest), `loaded` (the spools: `key`,
+`label`, `type`, `name`, `color`, `left_g`) and `may.queue`. The print answers `queued`, `jobs`, `printer` or `any`, `copies`, `held`,
+`spools`, and `failed` with the plates that could not be queued and why; it is an error only when none could.
 
 ## For the phone app
 

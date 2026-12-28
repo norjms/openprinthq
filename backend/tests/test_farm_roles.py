@@ -13,6 +13,7 @@ from tests.test_printer_access import farm  # noqa: F401  (fixture)
 from tests.test_teams import as_user, client, people, real_auth  # noqa: F401  (fixtures)
 
 QUEUE = {
+    "/api/mobile/v1/library/files/{fid}/print", "/api/mobile/v1/prints/{aid}/print",
     "/api/farm/sync", "/api/farm/jobs/{job_id}/priority", "/api/farm/jobs/{job_id}/cancel", "/api/orders/{order_id}/due",
     "/api/orders/{order_id}/prioritise", "/api/models/{model_id}/print", "/api/quotes/{qid}/approve", "/api/quotes/{qid}/refuse",
     "/api/farm/jobs/{job_id}/move", "/api/farm/jobs/{job_id}/filament", "/api/farm/jobs/{job_id}/match-level",

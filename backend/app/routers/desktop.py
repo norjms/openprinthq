@@ -42,6 +42,7 @@ from ..services import connections, filament_mapping, phone_slicing, printer_acc
 from . import mobile_library as ml
 from .loose_files import MAX_UPLOAD, _title
 from .mobile import KeyBody, _aware, _iso, _make_key, _pair_limit
+from .mobile_print import Sliced, queue_job
 
 router = APIRouter(prefix="/api/mobile/v1/desktop", tags=["desktop app"])
 pages = APIRouter(include_in_schema=False)
@@ -571,45 +572,8 @@ class JobIn(BaseModel):
 def queue(body: JobIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
     """Queue one sliced plate. The farm starts it when a printer is free and its plate is clear; hold leaves it waiting
     until someone releases it. With spools it prints from those, whatever their color."""
-    f = _e("GET", f"/library/files/{body.file_id}") or {}
-    if not ml._is_sliced(f):
-        raise HTTPException(400, "Slice it first: only a sliced file can be printed")
-    made_for = f.get("sliced_for_model") or (f.get("file_metadata") or f.get("metadata") or {}).get("sliced_for_model")
+    what = Sliced.file({**(_e("GET", f"/library/files/{body.file_id}") or {}), "id": body.file_id})
     printer = ml._printer(db, p, body.printer_id) if body.printer_id is not None else None
-    if printer and phone_slicing.runs_on(made_for, printer) is False:
-        raise HTTPException(409, f"This was sliced for {made_for}, not for {printer['name']}")
-    if not printer:
-        if printer_access.allowed(db, p) is not None:
-            raise HTTPException(400, "Choose one of your printers")
-        if not made_for:
-            raise HTTPException(409, "The file does not say which printer it was sliced for: choose one")
-    mapping, needs = None, {}
-    if printer and (body.spools or body.now):
-        needs = _e("GET", f"/library/files/{body.file_id}/filament-requirements", params={"plate_id": body.plate} if body.plate else None) or {}
-    if printer and body.now and not body.hold:
-        # Asked to start now, on nozzles that don't fit it, a printer would take the plate and never start.
-        size = (f.get("file_metadata") or f.get("metadata") or {}).get("nozzle_diameter")
-        why = filament_mapping.nozzle_problem(printer["name"], needs.get("filaments") or [], _e("GET", f"/printers/{printer['id']}/nozzles") or {},
-                                              float(size) if isinstance(size, (int, float)) else None)
-        if why:
-            raise HTTPException(409, why)
-    if body.spools:
-        if not printer:
-            raise HTTPException(400, "Choose a printer to pick its spools")
-        loaded = _e("GET", f"/printers/{printer['id']}/loaded") or {}
-        try:
-            mapping = filament_mapping.chosen(printer["name"], needs.get("filaments") or [], _e("GET", f"/printers/{printer['id']}/status") or {},
-                                              loaded.get("slots") or [], [s.model_dump() for s in body.spools], bool(loaded.get("tool_map")))
-        except filament_mapping.MappingError as e:
-            raise HTTPException(e.status, e.detail)
-    job = {"library_file_id": body.file_id, "quantity": body.copies, **({"plate_id": body.plate} if body.plate else {}),
-           **({"project_id": body.project_id} if body.project_id else {}), **({"manual_start": True} if body.hold else {}),
-           **({"insert_at_top": True} if body.now and not body.hold else {}), **({"ams_mapping": mapping} if mapping else {}),
-           **({"filament_confirmed": False} if mapping and not body.settled else {}),
-           **({"nozzle_rack_choice": body.hotends} if body.hotends and printer else {}), **body.settings.job(),
-           **({"printer_id": printer["id"]} if printer else {"target_model": made_for})}
-    made = _e("POST", "/queue/", json=job) or {}
-    event(db, "farm:queue", f"{f.get('filename')} queued for {printer['name'] if printer else 'any ' + str(made_for)}"
-          + (f", {body.copies} copies" if body.copies > 1 else "") + (", held" if body.hold else "") + " from the desktop app", actor=p.actor)
-    db.commit()
+    made = queue_job(db, p, what, printer=printer, plate=body.plate, copies=body.copies, hold=body.hold, now=body.now, spools=[s.model_dump() for s in body.spools],
+                     settled=body.settled, project_id=body.project_id, hotends=body.hotends, settings=body.settings.job(), via="the desktop app")
     return {"job_id": made.get("id"), "printer": printer["name"] if printer else None, "held": body.hold}
