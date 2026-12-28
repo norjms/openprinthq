@@ -38,6 +38,19 @@ test('a person chooses the buttons and parts of their tiles', async ({ page }) =
   await shot(page, 'tiles');
 });
 
+test('the firmware list links to the file for a Prusa printer', async ({ page }) => {
+  const row = { model: 'MK4S', update_available: true, latest_version: '9.2.0', download_url: 'https://example.com/MK4S.bbf', release_notes: "Copy the file to a USB stick. PrusaLink doesn't take firmware." };
+  await page.route(`${E}/firmware/updates`, (r) => r.fulfill({ json: { updates_available: 2, updates: [{ ...row, printer_id: 2, printer_name: 'MK4S-01', current_version: '8.0.3' }, { ...row, printer_id: 1, printer_name: 'H2D-01', model: 'H2D', current_version: '01.02.00.00', latest_version: '01.03.00.00', release_notes: 'Fixes' }] } }));
+  await page.goto(HUB + '/app/printers', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Check firmware' }).click();
+  const list = page.getByRole('region', { name: 'Firmware' });
+  await expect(list.getByText('Update to 9.2.0')).toBeVisible();
+  await expect(list.getByRole('link', { name: 'Get the file' })).toHaveCount(1);
+  await expect(list.getByRole('link', { name: 'Get the file' })).toHaveAttribute('href', row.download_url);
+  await list.scrollIntoViewIfNeeded();
+  await shot(page, 'firmware');
+});
+
 test('two tiles side by side on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(HUB + '/app/printers', { waitUntil: 'networkidle' });

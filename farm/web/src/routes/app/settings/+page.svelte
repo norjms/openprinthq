@@ -19,6 +19,8 @@
   import GlobalAdmin from '#lib/components/GlobalAdmin.svelte';
   import PrinterNames from '#lib/components/PrinterNames.svelte';
   import InstanceLogging from '#lib/components/InstanceLogging.svelte';
+  import SensorsPanel from '#lib/components/SensorsPanel.svelte';
+  import SystemPanel from '#lib/components/SystemPanel.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
 
@@ -187,6 +189,8 @@ scrape_configs:
     <div class="ah-seg" role="tablist" aria-label="Settings sections">
       <button type="button" role="tab" aria-selected={tab === 'general'} onclick={() => (tab = 'general')}>General</button>
       <button type="button" role="tab" aria-selected={tab === 'printers'} onclick={() => (tab = 'printers')}>Printers</button>
+      <button type="button" role="tab" aria-selected={tab === 'sensors'} onclick={() => (tab = 'sensors')}>Sensors</button>
+      <button type="button" role="tab" aria-selected={tab === 'system'} onclick={() => (tab = 'system')}>System</button>
       <button data-needs="owner" type="button" role="tab" aria-selected={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
       {#if isOwner}
         <button type="button" role="tab" aria-selected={tab === 'admin'} onclick={() => (tab = 'admin')}>Global admin</button>
@@ -198,6 +202,10 @@ scrape_configs:
 
 {#if tab === 'printers'}
   <Locked needs="control"><FinishPhoto /><Connectors /></Locked>
+{:else if tab === 'sensors'}
+  <Locked needs="control"><SensorsPanel /></Locked>
+{:else if tab === 'system'}
+  <Locked needs="control"><SystemPanel /></Locked>
 {:else if tab === 'names' && isOwner}
   <PrinterNames />
 {:else if tab === 'look'}
@@ -212,7 +220,7 @@ scrape_configs:
     <div class="kv mono">
       <div><span>email</span>{me?.email ?? ''}</div>
       <div><span>name</span>{me?.displayName ?? ''}</div>
-      <div><span>auth</span>Authentik SSO</div>
+      <div><span>signed in</span>{basePath.startsWith('/apps/') ? 'through the hub' : 'with your login'}</div>
     </div>
     <a href={signOut} class="btn btn-ghost btn-sm" data-sveltekit-reload>Sign out</a>
   </div>

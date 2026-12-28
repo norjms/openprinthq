@@ -59,6 +59,9 @@ export function refusal(path) {
   return 'other';
 }
 
+// Two example sensors: one of a printer, one of a place without a name of its own.
+const SENSOR = { printer_id: null, location_id: null, device_class: null, unit: null, value: null, alerting: false, reachable: true, block_print: false, notify_on_alert: false, alert_state: null, alert_above: null, alert_below: null, last_changed: null, shown: true };
+const SENSORS = [{ ...SENSOR, id: 1, printer_id: 1, name: 'Enclosure door', entity_id: 'binary_sensor.enclosure_door', kind: 'binary', device_class: 'door', state: 'off', alert_state: 'on', block_print: true }, { ...SENSOR, id: 1, location_id: 1, name: 'Dry box humidity', entity_id: 'mqtt:shelf/box#humidity', kind: 'numeric', unit: '%', state: '18', value: 18, alert_above: 30 }];
 const json = (d, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'application/json', ...headers }, body: typeof d === 'string' ? d : JSON.stringify(d) });
 const refuse = (kind) => (kind ? json({ detail: REFUSALS[kind][1], error: REFUSALS[kind][1] }, 403, { 'x-ophq-demo': kind }) : json({ detail: 'not in the demo', error: 'not in the demo' }, 404));
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
@@ -173,6 +176,9 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${F}/camera/capability/(\\d+)$`)))) return json({ ...raw(key), cameras: m[1] === '2' ? 0 : 1, stream_name: m[1] === '2' ? null : `p${m[1]}` });
     if (path === '/api/farm/cameras') return json({ cameras: Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n === 2 ? 'none' : 'on'])) });
     if (path === `${E}/queue/`) return json(queueList(w, now));
+    if (path === `${E}/ha-sensors/overview`) return json(SENSORS);
+    if (path === `${E}/system/live`) { const wave = (n) => Math.round((Math.sin(now / 9000 + n) + 1) * 80) / 10; return json({ cpu: { percent: 14 + wave(0), count: 8, load: 0.9, temperature_c: 48 + wave(1) / 4 }, memory: { total_bytes: 16e9, used_bytes: 6.1e9, percent_used: 38 }, disk: { total_bytes: 5e11, used_bytes: 1.7e11, free_bytes: 3.3e11, percent_used: 34 }, network: { scope: 'container', received_per_second: 9e5 + wave(2) * 4e4, sent_per_second: 6e4 + wave(3) * 2e3 } }); }
+    if (path === `${E}/system/info`) return json({ app: { version: 'demo' }, system: { platform: 'Linux', platform_release: '6.8', architecture: 'x86_64', uptime_formatted: '12d 3h' }, database: { version: 'PostgreSQL 16' }, storage: { database_size_formatted: '84.0 MB', archive_size_formatted: '2.1 GB' }, printers: { connected: Object.keys(NAMES).length, total: Object.keys(NAMES).length } });
     if (path === '/api/skus') return json(skuList());
     if (path === '/api/sku-aliases') return json(raw(path) || []);
     if (path === '/api/orders/print-files') return json((raw(`${E}/library/files`) || []).filter((x) => /\.(gcode|gcode\.3mf)$/i.test(x.filename || '')).map((x) => ({ id: x.id, name: x.filename })));

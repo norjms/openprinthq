@@ -122,3 +122,8 @@ test('another SKU for a set of the example products', () => {
   const [row] = JSON.parse(get('/api/sku-aliases').body); assert.equal(row.items[0].qty, 2); assert.equal(row.items[1].title, list[1].title);
   send('DELETE', `/api/sku-aliases/${row.id}`); assert.deepEqual(JSON.parse(get('/api/sku-aliases').body), []);
 });
+test('sensors and the machine answer', () => {
+  const { get } = fresh(), E = '/apps/farm/api/engine/api/v1';
+  assert.equal(JSON.parse(get(`${E}/ha-sensors/overview`).body).length, 2);
+  assert.ok(JSON.parse(get(`${E}/system/live`).body).cpu.temperature_c > 40);
+});
