@@ -154,15 +154,11 @@ def transition(db: Session, fj: FarmJob, prev: str | None, live: bool):
             if c.external_job_id != fj.external_id and _aware(c.created_at) <= since:
                 c.state, c.note = "skipped", "The plate was cleared in the farm and another print started"
                 c.checked_at, c.checked_by = now(), "farm"
-    if fj.status in ("printing", "paused") and prev is not None and (live or prev in ACTIVE):
+    # A print that pauses is seen at the printer (print_watch): no farm's queue says it.
+    if fj.status == "printing" and prev is not None and prev not in ("paused", "resuming") and (live or prev in ACTIVE):
         from .alerts import notify
-        who = fj.printer_name or "A printer"
-        if fj.status == "printing" and prev not in ("paused", "resuming"):
-            notify(db, "print_started", f"{who} started {fj.name or 'a print'}", "", link=_link("/farm"),
-                   ref=f"alert:job:{fj.external_id}")
-        elif fj.status == "paused":
-            notify(db, "print_paused", f"{who} paused {fj.name or 'a print'}", fj.waiting_reason or "",
-                   link=_link("/farm"), ref=f"alert:job:{fj.external_id}")
+        notify(db, "print_started", f"{fj.printer_name or 'A printer'} started {fj.name or 'a print'}", "", link=_link("/farm"),
+               ref=f"alert:job:{fj.external_id}", subject={"printer": fj.printer_name, "job_name": fj.name})
     if prev in ("printing", "paused", "resuming") and fj.status not in ("printing", "paused", "resuming") and fj.printer_name:
         from .alert_inbox import resolve
         resolve(db, f"alert:failure_detected:{fj.printer_name}", f"the print {fj.status}")
@@ -177,7 +173,7 @@ def transition(db: Session, fj: FarmJob, prev: str | None, live: bool):
                f"{'Filament needs mapping' if unmatched else 'Waiting for filament'}: {fj.name}",
                (fj.waiting_reason or "") + (" Tap to choose which loaded filament prints it." if unmatched else ""),
                link=_link(f"/farm/jobs/{fj.external_id}/filament"), ref=f"alert:wf:{fj.external_id}",
-               subject={"job": fj.external_id, "printer": fj.printer_name})
+               subject={"job": fj.external_id, "printer": fj.printer_name, "job_name": fj.name})
     if prev == "waiting_filament" and fj.status != "waiting_filament":
         from .alert_inbox import resolve
         resolve(db, f"alert:wf:{fj.external_id}", "the job is no longer waiting for filament")
@@ -426,7 +422,7 @@ def ready_alerts(db: Session, at: float | None = None) -> dict:
         notify(db, "waiting_ready", f"{name}: {n} job{'s' if n != 1 else ''} waiting",
                f"{first}{f' and {n - 1} more' if n > 1 else ''} can't start on {name}: {why}",
                link=_link(f"/farm/printers/{quote(name, safe='')}/ready"), ref=f"alert:ready:{name}",
-               subject={"printer": name, "jobs": [j.external_id for j in waiting]})
+               subject={"printer": name, "jobs": [j.external_id for j in waiting], "job_name": first})
         st["sent"] = True
         sent.append(name)
     set_setting(db, "farm_ready_alerts", state)

@@ -23,6 +23,24 @@ relay ([openprinthq-push-relay](https://github.com/norjms/openprinthq-push-relay
 The hub keeps each phone's public key and push token (`push_device`) and forgets them when the person turns
 notifications off, removes the phone, or the push service says the token is gone.
 
+## Answering a notification
+
+An alert about a print that is on its printer now (started, paused, a printer alarm, a failure the camera saw) can carry
+buttons: Pause and Stop while it prints, Resume and Stop while it stands still.
+
+- The hub looks at the printers every 30 seconds (`farm.watch`, `services/print_watch.py`). A print that pauses is an
+  alert, whoever or whatever paused it, and one that goes on or ends closes that alert. The farm's queue doesn't say it.
+- Only a phone whose person may control printers and has that printer gets buttons, and only if its key may too. An alert
+  about a printer somebody doesn't have isn't sent to them at all, by push or by email.
+- A button sends `POST /api/mobile/v1/printers/{name}/answer` `{"print", "do": "pause"|"resume"|"stop"}` with the app's
+  own key, straight to the hub. The hub checks the permission and the printer again. `print` is the code of the print the
+  notification was about: when that print is over, or another one runs, the hub answers 409 and sends nothing to the
+  printer. Resume uses the step the printer itself offers for its error, as the printer's page does.
+
+The opened message of an alert: `k` the event, `t` the title, `b` the text, `l` the link, `id` what it is about, `ts`, `a`
+the alert's number; `n` a title without the print's name and `w` that name, so a locked phone can leave it out; `p` the
+printer; and for someone who may answer, `j` the print's code and `do` the buttons.
+
 ## The live print status
 
 The Android app can show how the prints are going as one notification that stays on the lock screen, and on the home

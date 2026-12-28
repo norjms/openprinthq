@@ -140,7 +140,8 @@ def notify(db, kind: str, title: str, message: str, link: str | None = None, pho
         return []
     enqueue(db, "alerts.send", ref=ref, payload={"kind": kind, "title": title, "message": message, "link": link,
                                                  "photo": photo, "channels": chans, "urgent": urgent, "ref": ref,
-                                                 "alert_id": rec.id},
+                                                 "alert_id": rec.id, "printer": (subject or {}).get("printer"),
+                                                 "job_name": (subject or {}).get("job_name")},
             max_attempts=2)
     return chans
 

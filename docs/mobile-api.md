@@ -47,7 +47,7 @@ Make keys in the hub (Settings, API keys) or with `POST /keys`:
 |---|---|
 | Account | `GET /me`, `GET /overview` |
 | App | `GET /look`, `GET /tiles` |
-| Printers | `GET /printers`, `GET /printers/{name}`, `GET /printers/{name}/snapshot` (JPEG), `GET /printers/{name}/cover` (PNG), `POST /printers/{name}/command`, nozzles, filament paths, loaded (below) |
+| Printers | `GET /printers`, `GET /printers/{name}`, `GET /printers/{name}/snapshot` (JPEG), `GET /printers/{name}/cover` (PNG), `POST /printers/{name}/command`, `POST /printers/{name}/answer`, nozzles, filament paths, loaded (below) |
 | Queue | `GET /queue`, `POST /queue/{id}/priority`, `POST /queue/{id}/cancel` |
 | Plate checks | `GET /plate-checks`, `GET /plate-checks/{id}/photo`, `POST /plate-checks/{id}/pass`, `/fail`, `/skip` |
 | Spools | `GET /spools`, `GET/PATCH/DELETE /spools/{id}`, `POST /spools`, `/use`, `/move`, `/assign`, `/unassign` (below) |
@@ -462,6 +462,10 @@ is at most 30 seconds old, so a camera added later shows up on its own. A printe
 `POST /printers/{name}/command` on OpenPrintHQ maps `set_ready`, `pause`, `resume`, `stop`/`cancel`, `light_on`,
 `light_off` (chamber light), `home`, `set_temperature` (`args`: `nozzle`, `bed`, `chamber`, `extruder_index`),
 `preheat` (`args`: `material`, or `nozzle` and `bed`) and `cooldown`. Others answer "not supported by this farm".
+
+`POST /printers/{name}/answer` `{"print", "do": "pause" | "resume" | "stop"}` [farm_control] is a notification's button
+(`features`: `answer`). `print` is the code the notification carried. 409, with nothing sent to the printer, when that
+print is over or another one runs. Answers `{"ok", "did"}`, what was done in words. See [push.md](push.md).
 
 ### Store [view to read, models to import and edit, store to push and change orders]
 
