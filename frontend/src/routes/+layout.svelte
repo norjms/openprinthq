@@ -132,6 +132,7 @@
           {#if shell.crumb}<a class="plain" href={here.item.href}>{here.item.label}</a> <span class="ah-muted" style="font-size:14px">/</span> <b>{shell.crumb}</b>{:else}<b>{here.item.label}</b>{/if}
         {:else}<b>{shell.crumb || shell.title}</b>{/if}
       </nav>
+      <a class="ah-round-btn" style="width:38px;height:38px;margin:0" href="/help" aria-label="Help" title="Help"><Icon name="help" size={18} /></a>
       <div style="position:relative">
         <button class="ah-round-btn" style="width:38px;height:38px;margin:0" aria-label="Notifications" aria-expanded={bell}
           onclick={() => { bell = !bell; userMenu = false; }}><Icon name="bell" size={17} />{#if alerts.length}<span class="ah-badge ah-badge--{alertTone}" style="position:absolute;top:-4px;right:-6px;margin:0">{alerts.reduce((a, b) => a + b[0], 0)}</span>{/if}</button>

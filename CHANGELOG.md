@@ -54,6 +54,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm settings: other electricity prices at times of the day, and hours in which no job starts. A printer's plug can be left out of the
   print costs.
 - Settings: a sound in the browser when a print is done, for the people who turn it on.
+- Help: the question mark at the top opens the guides, with search, in the hub itself. They are the ones for the version you run and
+  open without the internet.
 - The bell and the Alerts badge are red only when an open alert is urgent, and yellow while there are only warnings. The farm's bell
   counts the open alerts too.
 - Messages show at the top of the page and never cover a button. Lists to choose from show more at once.
