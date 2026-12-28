@@ -54,7 +54,7 @@
   .list nav > * { flex: none; }
   .t { display: flex; flex-direction: column; min-width: 0; }
   .hit { font-size: 12px; color: var(--ah-text-3); line-height: 1.35; }
-  .list :global(a[aria-current]) .hit { color: inherit; }
+  .list a[aria-current] .hit { color: inherit; }
   .doc { padding: 26px 34px 40px; overflow-y: auto; min-height: 0; line-height: 1.6; font-size: 15px; scrollbar-width: thin; }
   .doc :global(> *) { max-width: 860px; }
   .doc :global(h1) { font: 600 26px/1.25 var(--ah-font-display); margin: 0 0 14px; }
