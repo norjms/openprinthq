@@ -37,7 +37,7 @@ from .loose_files import _known, _title
 
 router = APIRouter(prefix="/api/mobile/v1", tags=["mobile"])
 FEATURES = ("bulk", "controls", "objects", "load", "drying", "power", "motion", "queue_order", "projects", "collections",
-            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer", "queue_printer", "shop", "web", "setup")
+            "remove_files", "timelapses", "history", "print_step", "print_again", "slice_check", "answer", "queue_printer", "shop", "web", "filament_library", "setup")
 PENDING = "pending"
 KEEP_VIDEOS = 8            # recordings kept for the phone's player
 
@@ -1034,3 +1034,55 @@ def maintenance_many(body: UpkeepIn, db: Session = Depends(get_db), p: Principal
     if body.action == "done":
         return _each(body.ids, lambda i: fr.maint_task_done(i, fr.DoneIn(notes=body.notes), db, p))
     return _each(body.ids, lambda i: fr.maint_task_dismiss(i, db, p))
+
+
+# ---------------------------------------------------------------- the filament library
+
+class LibraryFilament(BaseModel):
+    vendor: str = Field(max_length=60)
+    name: str = Field(max_length=80)
+    type: str = Field(max_length=40)
+    base: str | None = Field(default=None, max_length=120)
+    support: bool = False
+    to_bambu: bool = True
+    source: dict | None = None
+    settings: dict = {}                          # what differs from the slicer's own, "hf" inside for high-flow nozzles
+    printers: dict[str, dict] = {}               # the same for one printer model alone
+
+
+def _library(method: str, path: str = "", **kw):
+    return _ask(_farm().request, method, f"/api/filaments{path}", retries=1, timeout=60, **kw)
+
+
+@router.get("/filament-library")
+def filament_library(_: Principal = Depends(need("view"))):
+    """The filaments of the farm's Filament page with their print settings, and what can be set: {fields, groups, types,
+    bases, printers, bambu, filaments}."""
+    return _library("GET")
+
+
+@router.get("/filament-library/defaults")
+def filament_library_defaults(type: str, base: str = "", _: Principal = Depends(need("view"))):
+    """What the slicer itself uses for a material on each printer model."""
+    return _library("GET", "/defaults", params={"type": type, "base": base})
+
+
+@router.post("/filament-library")
+def add_library_filament(body: LibraryFilament, _: Principal = Depends(need("farm_control"))):
+    return _library("POST", json=body.model_dump())
+
+
+@router.post("/filament-library/send")
+def send_library_filaments(_: Principal = Depends(need("farm_control"))):
+    """Tries again to put them on the printers' screens."""
+    return _library("POST", "/send")
+
+
+@router.put("/filament-library/{filament_id}")
+def change_library_filament(filament_id: int, body: LibraryFilament, _: Principal = Depends(need("farm_control"))):
+    return _library("PUT", f"/{filament_id}", json=body.model_dump())
+
+
+@router.delete("/filament-library/{filament_id}")
+def remove_library_filament(filament_id: int, _: Principal = Depends(need("farm_control"))):
+    return _library("DELETE", f"/{filament_id}")
