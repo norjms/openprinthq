@@ -86,10 +86,10 @@
     if (!wrap || !open) return;
     const r = wrap.getBoundingClientRect();
     const vh = window.innerHeight;
-    const gap = 4, edge = 8, want = 280;
+    const gap = 4, edge = 8, want = 520;
     const below = vh - r.bottom - gap - edge;
     const above = r.top - gap - edge;
-    const up = below < Math.min(want, 180) && above > below;
+    const up = below < 300 && above > below;
     const h = Math.max(96, Math.min(want, up ? above : below));
     menuStyle = `left:${r.left}px;width:${r.width}px;max-height:${h}px;` +
       (up ? `bottom:${vh - r.top + gap}px;` : `top:${r.bottom + gap}px;`);
@@ -171,7 +171,7 @@
   .sw.lead { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
   .menu {
     position: fixed; z-index: 1000;
-    max-height: 280px; overflow-y: auto; box-sizing: border-box;
+    max-height: 520px; overflow-y: auto; box-sizing: border-box;
     border-radius: var(--radius-sm); padding: 0.3rem;
   }
   .opt {

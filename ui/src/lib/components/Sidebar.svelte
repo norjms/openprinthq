@@ -1,8 +1,8 @@
 <script>
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
-  /** Nav groups: [{ label, items: [{ label, href, icon, badge?, current? }] }]. One list feeds the hub, the Farm and any app sharing the sidebar. */
-  /** @type {{ product: string, homeHref?: string, groups: { label: string, items: { label: string, href: string, icon: string, badge?: string|number, current?: boolean }[] }[], onsearch?: () => void, children?: import('svelte').Snippet }} */
+  /** Nav groups: [{ label, items: [{ label, href, icon, badge?, tone?, current? }] }]. One list feeds the hub, the Farm and any app sharing the sidebar. */
+  /** @type {{ product: string, homeHref?: string, groups: { label: string, items: { label: string, href: string, icon: string, badge?: string|number, tone?: 'warn'|'bad', current?: boolean }[] }[], onsearch?: () => void, children?: import('svelte').Snippet }} */
   let { product, homeHref = '/', groups, onsearch, children } = $props();
 </script>
 
@@ -15,7 +15,7 @@
     {#each groups as g (g.label)}
       <div class="ah-group-label">{g.label}</div>
       {#each g.items as it (it.href)}
-        <a class="ah-nav" href={it.href} aria-current={it.current ? 'page' : undefined}><Icon name={it.icon} size={17} />{it.label}{#if it.badge != null}<span class="ah-badge">{it.badge}</span>{/if}</a>
+        <a class="ah-nav" href={it.href} aria-current={it.current ? 'page' : undefined}><Icon name={it.icon} size={17} />{it.label}{#if it.badge != null}<span class="ah-badge {it.tone ? `ah-badge--${it.tone}` : ''}">{it.badge}</span>{/if}</a>
       {/each}
     {/each}
   </nav>
