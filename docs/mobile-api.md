@@ -527,9 +527,21 @@ same permission. Code: `backend/app/routers/mobile_shop.py`.
 
 An app that has a whole page of the hub, such as the model page on an iPad, uses that page's calls: `/api/mobile/v1/web/X` is the
 hub's `/api/X`, with the same handler, answer and permission. `GET /me` has `web` in `features`. Open this way are `models`, `files`,
-`images`, `products`, `designers`, `categories`, `inventory`, `filaments`, `prints`, `slicing`, `slicer`, `slice-results` and
-`printer-profiles`. Pictures an answer names as `/media/{id}/{size}` are at `/media/{id}/{size}` of this API. People, keys,
+`images`, `products`, `designers`, `categories`, `inventory`, `filaments`, `prints`, `slicing`, `slicer`, `slice-results`,
+`printer-profiles` and `evidence` (license records). Pictures an answer names as `/media/{id}/{size}` are at `/media/{id}/{size}` of this API. People, keys,
 connections and settings are not open. Code: `backend/app/services/web_pages.py`.
+
+### The filament library [view, farm_control to change]
+
+The farm's filaments with their print settings, as on its Filament page. `GET /me` has `filament_library` in `features`.
+
+| | |
+|---|---|
+| `GET /filament-library` | `{fields, groups, types, bases, printers, bambu, filaments}`: what can be set, and what there is. |
+| `GET /filament-library/defaults?type=&base=` | What the slicer itself uses for that material on each printer model. |
+| `POST /filament-library`, `PUT /filament-library/{id}` | `{vendor, name, type, base, support, to_bambu, settings, printers, source}`. `settings` holds only what differs from the slicer's own, with `hf` inside for high-flow nozzles; `printers` the same for one printer model. |
+| `DELETE /filament-library/{id}` | Takes it out of the hub, the slicer and the printers' screens. |
+| `POST /filament-library/send` | Tries again to put them on the printers' screens. |
 
 ## Push
 

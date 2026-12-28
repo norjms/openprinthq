@@ -8,7 +8,7 @@ password on the web, which a key can't give.
 import re
 
 PREFIX = "/api/mobile/v1/web/"
-OPEN = re.compile(r"(models|files|images|products|designers|categories|inventory|filaments|prints|slicing|slicer|slice-results|printer-profiles)(/|$)")
+OPEN = re.compile(r"(models|files|images|products|designers|categories|inventory|filaments|prints|slicing|slicer|slice-results|printer-profiles|evidence)(/|$)")
 
 
 class WebPages:
