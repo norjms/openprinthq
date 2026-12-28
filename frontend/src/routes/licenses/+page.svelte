@@ -1,7 +1,7 @@
 <script>
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api } from '#lib/api.js';
+  import { api, fmtMoney } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
 
   let ov = $state(null);
@@ -12,13 +12,13 @@
   let pickDesigner = $state('');
 
   const blank = () => ({ name: '', kind: 'membership', starts_on: '', expires_on: '', auto_renews: true, renew_url: '', covers_all: true,
-    model_codes: '', sales_need_active: true, terms: '' });
+    model_codes: '', sales_need_active: true, terms: '', price: null, price_per: 'month' });
   async function load() {
     [ov, designers] = await Promise.all([api.get('/api/licenses'), api.get('/api/designers/full')]);
   }
   onMount(load);
   const payload = (f) => ({ ...f, starts_on: f.starts_on || null, expires_on: f.expires_on || null, renew_url: f.renew_url || null,
-    terms: f.terms || null, model_codes: typeof f.model_codes === 'string' ? f.model_codes.split(/[\s,]+/).filter(Boolean) : f.model_codes });
+    terms: f.terms || null, price: f.price === '' || f.price == null ? null : Number(f.price), price_per: f.price_per || 'month', model_codes: typeof f.model_codes === 'string' ? f.model_codes.split(/[\s,]+/).filter(Boolean) : f.model_codes });
   async function save(did) {
     if (editing) await attempt(() => api.patch(`/api/grants/${editing}`, payload(form)), 'Saved');
     else await attempt(() => api.post(`/api/designers/${did}/grants`, payload(form)), 'License recorded');
@@ -27,7 +27,7 @@
   function startAdd(did) { adding = did; editing = null; form = blank(); }
   function startEdit(did, g) {
     adding = did; editing = g.id;
-    form = { ...g, starts_on: g.starts_on || '', expires_on: g.expires_on || '', renew_url: g.renew_url || '', terms: g.terms || '', model_codes: (g.model_codes || []).join(', ') };
+    form = { ...g, starts_on: g.starts_on || '', expires_on: g.expires_on || '', renew_url: g.renew_url || '', terms: g.terms || '', price_per: g.price_per || 'month', model_codes: (g.model_codes || []).join(', ') };
   }
   async function remove(g) { if (confirm(`Remove the record of '${g.name}'?`)) { await api.del(`/api/grants/${g.id}`); load(); } }
   async function upload(g, e) {
@@ -37,6 +37,7 @@
       .then(async (r) => { if (!r.ok) throw new Error((await r.json()).detail || r.statusText); }), 'Document attached');
     load();
   }
+  const PER = { month: 'a month', year: 'a year', once: 'once' };
   const chip = { active: 'ok', expiring: 'warn', expired: 'bad', not_started: 'warn', none: '' };
   const label = (g) => g.state === 'active' ? (g.expires_on ? `active until ${g.expires_on}` : 'active, no end date')
     : g.state === 'expiring' ? `ends in ${g.days_left} day${g.days_left === 1 ? '' : 's'}` : g.state === 'expired' ? `ended ${g.expires_on}` : 'starts later';
@@ -66,6 +67,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <b>{g.name}</b><span class="chip">{g.kind}</span><span class="chip {chip[g.state]}">{label(g)}</span>
               {#if g.auto_renews}<span class="chip">auto-renews</span>{/if}
+              {#if g.price != null}<span class="chip">{fmtMoney(g.price)} {PER[g.price_per] || PER.month}</span>{/if}
               {#if !g.covers_all}<span class="chip">only {g.model_codes.length} model(s)</span>{/if}
               {#if !g.sales_need_active}<span class="chip">right to sell continues after end date</span>{/if}
               <span class="ml-auto flex gap-1.5">
@@ -89,6 +91,11 @@
               <div><label class="lbl" for="gs">Started</label><input id="gs" type="date" class="input" bind:value={form.starts_on} /></div>
               <div><label class="lbl" for="ge">Ends / renews on</label><input id="ge" type="date" class="input" bind:value={form.expires_on} /></div>
               <div><label class="lbl" for="gu">Renewal link</label><input id="gu" class="input" placeholder="https://www.patreon.com/…" bind:value={form.renew_url} /></div>
+            </div>
+            <div class="flex flex-wrap items-end gap-3">
+              <div style="width: 9rem"><label class="lbl" for="gp">What it costs</label><input id="gp" type="number" min="0" step="0.01" class="input" placeholder="10.00" bind:value={form.price} /></div>
+              <div style="width: 9rem"><label class="lbl" for="gpp">How often</label><select id="gpp" class="input" bind:value={form.price_per}>{#each Object.entries(PER) as [k, l]}<option value={k}>{l}</option>{/each}</select></div>
+              <span class="text-xs muted pb-2">Reports, Profit counts it against what the designer's models earn.</span>
             </div>
             <div class="flex flex-wrap gap-4">
               <label class="flex items-center gap-2"><input type="checkbox" bind:checked={form.auto_renews} /> Auto-renews</label>

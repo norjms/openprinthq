@@ -110,6 +110,8 @@ class LicenseGrant(TenantMixin, Base):
     model_codes: Mapped[list] = mapped_column(JSON, default=list)
     sales_need_active: Mapped[bool] = mapped_column(Boolean, default=True)  # prints may be sold only while active
     terms: Mapped[str | None] = mapped_column(Text)
+    price: Mapped[float | None] = mapped_column(Float)                   # what it costs, for the reports
+    price_per: Mapped[str | None] = mapped_column(String(8))             # month | year | once
     doc_rel: Mapped[str | None] = mapped_column(String(500))             # uploaded terms / receipt, under data_dir
     doc_sha256: Mapped[str | None] = mapped_column(String(64))
     last_alert: Mapped[str | None] = mapped_column(String(40))
@@ -844,13 +846,14 @@ class FarmJob(TenantMixin, Base):
     order_refs: Mapped[list] = mapped_column(JSON, default=list)
     material: Mapped[str | None] = mapped_column(String(40))
     filament_g: Mapped[float | None] = mapped_column(Float)            # the slicer's estimate for the whole job
-    fil_plan: Mapped[list | None] = mapped_column(JSON)                # [{type, color, g}] per filament, from the file
+    fil_plan: Mapped[list | None] = mapped_column(JSON)                # [{type, color, g, name}] per filament, from the file
     spools: Mapped[list | None] = mapped_column(JSON)                  # [{sm, wt, g}] spools loaded when it started
     used_g: Mapped[float | None] = mapped_column(Float)                # best known filament actually used
     used_source: Mapped[str | None] = mapped_column(String(12))        # printer | weighed | progress | estimate
     est_time_s: Mapped[int | None] = mapped_column(Integer)
     progress: Mapped[float | None] = mapped_column(Float)
     waiting_reason: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list | None] = mapped_column(JSON)                    # words people put on it, for the reports
     # plate reslicer state: {"state": slicing|swapped|review|unsuitable|no_source|failed, "printer", "plate",
     # "plate_slice_id", "msg", "at"} (services/plate_reslice.py)
     plate_reslice: Mapped[dict | None] = mapped_column(JSON)
@@ -957,6 +960,7 @@ class Quote(TenantMixin, Base):
     bytes: Mapped[int | None] = mapped_column(Integer)
     sha256: Mapped[str | None] = mapped_column(String(64))
     ip: Mapped[str | None] = mapped_column(String(64))
+    internal: Mapped[bool] = mapped_column(Boolean, default=False)       # from the hub's own price calculator, not the store
     printer_profile_id: Mapped[int | None] = mapped_column(ForeignKey("printer_profile.id", ondelete="SET NULL"))
     size_mm: Mapped[list | None] = mapped_column(JSON)
     grams: Mapped[float | None] = mapped_column(Float)                     # as sliced (first offered material)

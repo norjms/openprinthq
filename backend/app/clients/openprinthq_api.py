@@ -596,7 +596,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         md = {"quantity_required": 1, "file_uuid": str(item["library_file_id"]) if item.get("library_file_id") else None,
               "print_time_seconds": item.get("print_time_seconds"), "filament_used_g": item.get("filament_used_grams"),
               "soft_assign_printer": item.get("printer_name"), "source": "openprinthq",
-              "waiting_reason": item.get("waiting_reason")}
+              "waiting_reason": item.get("waiting_reason"), "filaments": item.get("filaments") or []}
         if st == "waiting_filament":
             md["filament_rejection"] = item.get("waiting_reason")
         return {"id": item.get("id"), "name": _name(item), "status": st, "printer_id": item.get("printer_name"),

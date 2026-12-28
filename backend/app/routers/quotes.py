@@ -93,12 +93,34 @@ def store_preview(token: str, name: str, db: Session = Depends(get_db), _: Princ
 
 @router.get("/api/quotes")
 def list_quotes(status: str | None = None, limit: int = 100, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
-    s = select(Quote).order_by(Quote.id.desc()).limit(max(1, min(limit, 500)))
+    s = select(Quote).where(Quote.internal.is_not(True)).order_by(Quote.id.desc()).limit(max(1, min(limit, 500)))
     if status:
         s = s.where(Quote.status.in_([x.strip() for x in status.split(",")]))
     rows = list(db.execute(s).scalars())
     waiting = db.execute(select(Quote).where(Quote.status == "ordered").order_by(Quote.id)).scalars().all()
     return {"waiting": [quotes.admin_dict(db, q) for q in waiting], "quotes": [quotes.admin_dict(db, q) for q in rows]}
+
+
+@router.post("/api/quotes/calculate")
+async def calculate(file: UploadFile = File(...), db: Session = Depends(get_db), _: Principal = Depends(need("slice"))):
+    """Work out what a file of your own costs to print. The answer's id is asked for until it is ready."""
+    data = await file.read(200 * 1024 * 1024 + 1)
+    if len(data) > 200 * 1024 * 1024:
+        raise HTTPException(413, "The file is larger than 200 MB")
+    try:
+        q = quotes.calculate(db, file.filename or "model", data)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.commit()
+    return quotes.calc_dict(db, q)
+
+
+@router.get("/api/quotes/calculate/{qid}")
+def calculated(qid: int, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+    q = db.get(Quote, qid)
+    if not q or not q.internal:
+        raise HTTPException(404, "That price is gone. Pick the file again")
+    return quotes.calc_dict(db, q)
 
 
 @router.get("/api/quotes/settings")

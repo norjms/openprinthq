@@ -578,6 +578,28 @@ def report_farm(days: int = 30, db: Session = Depends(get_db), _: Principal = De
     return reports.farm(db, max(1, min(days, 366)))
 
 
+@router.get("/api/reports/prints")
+def report_prints(days: int = 30, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+    """The prints that ended with grams per filament and tags, and totals per color and per tag."""
+    from ..services import reports
+    return reports.prints(db, max(1, min(days, 366)))
+
+
+class TagsIn(BaseModel):
+    jobs: list[int]
+    add: list[str] = []
+    remove: list[str] = []
+
+
+@router.post("/api/farm/jobs/tags")
+def job_tags(body: TagsIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_queue"))):
+    """Put words on jobs, or take them off. `jobs` are the hub's own numbers, as /api/reports/prints lists them."""
+    from ..services import reports
+    n = reports.set_tags(db, body.jobs, body.add, body.remove)
+    db.commit()
+    return {"changed": n}
+
+
 @router.get("/api/reports/filament")
 def report_filament(days: int = 30, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
     """Filament really used vs estimated: by source (printer, weighed, progress, estimate) and recent weigh-ins."""

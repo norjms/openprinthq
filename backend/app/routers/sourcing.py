@@ -1,9 +1,10 @@
 """Model sites (search, preview, import), license records, designers."""
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -333,6 +334,7 @@ def grant_dict(g: LicenseGrant) -> dict:
             "expires_on": g.expires_on.isoformat() if g.expires_on else None, "auto_renews": g.auto_renews,
             "renew_url": g.renew_url, "covers_all": g.covers_all, "model_codes": g.model_codes or [],
             "sales_need_active": g.sales_need_active, "terms": g.terms, "state": st["state"], "days_left": st["days_left"],
+            "price": g.price, "price_per": g.price_per,
             "document": f"/api/grants/{g.id}/document" if g.doc_rel else None}
 
 
@@ -371,6 +373,8 @@ class GrantIn(BaseModel):
     model_codes: list[str] | None = None
     sales_need_active: bool | None = None
     terms: str | None = None
+    price: float | None = Field(None, ge=0)
+    price_per: Literal["month", "year", "once"] | None = None
 
 
 @router.post("/designers/{designer_id}/grants")

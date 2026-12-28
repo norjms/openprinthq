@@ -143,6 +143,118 @@ def _farm(db: Session, days: int) -> dict:
             "models": out_models[:25]}
 
 
+def clean_tags(tags) -> list[str]:
+    """Words for a job: trimmed, each once however it is capitalized, 12 at most."""
+    out = {}
+    for t in tags or []:
+        t = " ".join(str(t).split())[:40]
+        if t:
+            out.setdefault(t.lower(), t)
+    return list(out.values())[:12]
+
+
+def prints(db: Session, days: int = 30, show: int = 300) -> dict:
+    """The prints that ended: each with its grams per filament and its tags, and what they add up to per color and tag."""
+    from ..kv import read_cache
+    from .filament_use import by_filament
+    with read_cache():
+        since = now() - timedelta(days=days)
+        rates, default_rate = _rates(db)
+        jobs = list(db.execute(select(FarmJob).where(FarmJob.status.in_(("completed", "failed", "cancelled")),
+                                                     FarmJob.completed_at >= since)
+                               .order_by(FarmJob.completed_at.desc(), FarmJob.id.desc())).scalars())
+        models = {m.id: m for m in db.execute(select(Model).where(Model.id.in_({j.model_id for j in jobs if j.model_id}))).scalars()} \
+            if jobs else {}
+        price: dict = {}
+
+        def cost_g(material):
+            k = (material or "PLA").upper()
+            if k not in price:
+                price[k] = slicing.price_per_kg(db, k)[0] / 1000
+            return price[k]
+
+        rows, colors, tags = [], {}, {}
+        for fj in jobs:
+            n = _job_numbers(fj)
+            if fj.status == "cancelled" and n["share"] == 0:
+                continue                      # canceled before it started
+            fils = by_filament(fj, n["grams"])
+            cost = sum(f["g"] * cost_g(f["type"]) for f in fils) + n["hours"] * rates.get(fj.printer_name, default_rate)
+            for f in fils:
+                c = colors.setdefault((f["type"], f["color"]), {"type": f["type"], "color": f["color"], "names": [], "jobs": set(),
+                                                                "g": 0.0, "failed_g": 0.0, "cost": 0.0})
+                if f["name"] and f["name"] not in c["names"]:
+                    c["names"].append(f["name"])
+                c["jobs"].add(fj.id)
+                c["g"] += f["g"]
+                c["failed_g"] += f["g"] if fj.status != "completed" else 0
+                c["cost"] += f["g"] * cost_g(f["type"])
+            for t in fj.tags or []:
+                x = tags.setdefault(t.lower(), {"tag": t, "jobs": 0, "ok": 0, "g": 0.0, "hours": 0.0, "cost": 0.0})
+                x["jobs"] += 1
+                x["ok"] += fj.status == "completed"
+                x["g"] += n["grams"]
+                x["hours"] += n["hours"]
+                x["cost"] += cost
+            if len(rows) < show:
+                m = models.get(fj.model_id)
+                rows.append({"id": fj.id, "name": fj.name, "status": fj.status, "printer": fj.printer_name,
+                             "model_id": fj.model_id, "model": m.name if m else None, "at": fj.completed_at.isoformat(),
+                             "hours": round(n["hours"], 2), "g": round(n["grams"], 1), "measured": n["measured"],
+                             "cost": round(cost, 2), "orders": fj.order_refs or [], "tags": fj.tags or [],
+                             "filaments": [{**f, "g": round(f["g"], 1)} for f in fils]})
+        return {"days": days, "prints": rows, "more": max(0, len(jobs) - show),
+                "colors": sorted(({"type": c["type"], "color": c["color"], "name": ", ".join(c["names"][:3]) or None, "jobs": len(c["jobs"]),
+                                   "g": round(c["g"], 1), "failed_g": round(c["failed_g"], 1), "cost": round(c["cost"], 2)}
+                                  for c in colors.values()), key=lambda x: -x["g"]),
+                "tags": sorted(({**x, "g": round(x["g"], 1), "hours": round(x["hours"], 1), "cost": round(x["cost"], 2)}
+                                for x in tags.values()), key=lambda x: (-x["jobs"], x["tag"].lower()))}
+
+
+def set_tags(db: Session, ids: list[int], add: list[str], remove: list[str]) -> int:
+    drop, n = {t.lower() for t in clean_tags(remove)}, 0
+    for fj in db.execute(select(FarmJob).where(FarmJob.id.in_(ids[:500]))).scalars():
+        fj.tags = clean_tags([t for t in fj.tags or [] if t.lower() not in drop] + list(add)) or None
+        n += 1
+    return n
+
+
+def grant_cost(g, days: int) -> float:
+    """What a license cost in the last `days`: a monthly or yearly price for the time it ran, a purchase on its day."""
+    from datetime import date
+    if not g.price:
+        return 0.0
+    today, first = date.today(), date.today() - timedelta(days=days)
+    start = g.starts_on or (_aware(g.created_at).date() if g.created_at else first)
+    if (g.price_per or "month") == "once":
+        return float(g.price) if first < start <= today else 0.0
+    end = today if g.auto_renews or not g.expires_on else min(today, g.expires_on)
+    ran = (end - max(start, first)).days
+    return max(0, ran) * float(g.price) / (365.25 if g.price_per == "year" else 30.4375)
+
+
+def license_costs(db: Session, days: int, rows: list[dict]) -> list[dict]:
+    """Per designer: what their licenses cost and what the models under them earned in the same time."""
+    from ..models import LicenseGrant
+    grants = defaultdict(list)
+    for g in db.execute(select(LicenseGrant)).scalars():
+        grants[g.designer_id].append(g)
+    if not grants:
+        return []
+    of = dict(db.execute(select(Model.id, Model.designer_id).where(Model.license_code == "COMMERCIAL",
+                                                                   Model.designer_id.in_(grants))).all())
+    out = []
+    for did, gs in grants.items():
+        mine = [r for r in rows if of.get(r["model_id"]) == did]
+        cost, earned = sum(grant_cost(g, days) for g in gs), sum(r["profit"] or 0 for r in mine)
+        out.append({"designer_id": did, "designer": gs[0].designer.name if gs[0].designer else None,
+                    "licenses": ", ".join(g.name for g in gs), "priced": any(g.price is not None for g in gs),
+                    "cost": round(cost, 2), "units": sum(r["units_sold"] for r in mine),
+                    "revenue": round(sum(r["revenue"] or 0 for r in mine), 2), "profit": round(earned, 2),
+                    "left": round(earned - cost, 2)})
+    return sorted(out, key=lambda x: (-x["cost"], x["designer"] or ""))
+
+
 def _part_cost(db: Session, cache: dict, part_id: int) -> float | None:
     if part_id not in cache:
         pc = db.execute(select(PartCache).where(PartCache.inventree_part_id == part_id)).scalar()
@@ -232,13 +344,18 @@ def _profit(db: Session, days: int) -> dict:
                          "profit": round(units * margin, 2) if margin is not None else None})
     rows.sort(key=lambda x: (-(x["profit"] or 0), -(x["margin"] if x["margin"] is not None else -1e9), x["sku"] or ""))
     sold_rows = [x for x in rows if x["units_sold"]]
-    return {"days": days, "printer": prof.name if prof else None, "rows": rows,
-            "totals": {"units": sum(x["units_sold"] for x in rows), "revenue": round(sum(x["revenue"] or 0 for x in sold_rows), 2),
+    licenses = license_costs(db, days, rows)
+    return {"days": days, "printer": prof.name if prof else None, "rows": rows, "licenses": licenses,
+            "totals": {"license_cost": round(sum(x["cost"] for x in licenses), 2), "units": sum(x["units_sold"] for x in rows), "revenue": round(sum(x["revenue"] or 0 for x in sold_rows), 2),
                        "profit": round(sum(x["profit"] or 0 for x in sold_rows), 2),
                        "priced": len(rows) - unpriced, "unpriced": unpriced, "uncosted": uncosted}}
 
 
 CSV = {
+    "colors": ("colors", ["type", "color", "name", "jobs", "g", "failed_g", "cost"]),
+    "tags": ("tags", ["tag", "jobs", "ok", "g", "hours", "cost"]),
+    "prints": ("prints", ["at", "name", "model", "printer", "status", "hours", "g", "filaments", "tags", "cost"]),
+    "licenses": ("licenses", ["designer", "licenses", "cost", "units", "revenue", "profit", "left"]),
     "printers": ("printers", ["printer", "jobs", "ok", "failed", "success_rate", "print_hours", "utilisation", "waste_g",
                               "waste_hours", "waste_cost"]),
     "reasons": ("reasons", ["reason", "count", "waste_g", "waste_hours"]),
@@ -252,7 +369,12 @@ def csv_text(db: Session, kind: str, days: int) -> str:
     import csv
     import io
     key, cols = CSV[kind]
-    data = profit(db, days) if kind == "profit" else farm(db, days)
+    data = profit(db, days) if kind in ("profit", "licenses") else prints(db, days, 20000) if kind in ("colors", "tags", "prints") \
+        else farm(db, days)
+    if kind == "prints":
+        data["prints"] = [{**r, "tags": ", ".join(r["tags"]), "filaments": "; ".join(
+            f"{f['name'] or f['type'] or 'Filament'}{' #' + f['color'] if f['color'] else ''}: {f['g']} g" for f in r["filaments"])}
+            for r in data["prints"]]
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(cols)

@@ -5,8 +5,10 @@
   import { api, fmtMoney, fmtTime, fmtBytes, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
+  import { page } from '$app/state';
+  import PriceCalculator from '#lib/PriceCalculator.svelte';
 
-  let view = $state('review');
+  let view = $state(page.url.searchParams.get('view') === 'calculator' ? 'calculator' : 'review');
   let d = $state(null);
   let cfg = $state(null);
   let store = $state(null);
@@ -44,7 +46,7 @@
 {/snippet}
 
 <div class="ah-tabs" role="tablist">
-  {#each [['review', `To review${d?.waiting.length ? ` (${d.waiting.length})` : ''}`], ['all', 'All quotes'], ['settings', 'Settings']] as [k, l]}
+  {#each [['review', `To review${d?.waiting.length ? ` (${d.waiting.length})` : ''}`], ['all', 'All quotes'], ['calculator', 'Price calculator'], ['settings', 'Settings']] as [k, l]}
     <button role="tab" aria-selected={view === k} onclick={() => (view = k)}>{l}</button>
   {/each}
 </div>
@@ -73,6 +75,9 @@
     {:else}<div class="panel p-6 muted text-center" style="grid-column: 1 / -1">No paid quotes waiting.</div>{/each}
   </div>
   <p class="text-xs muted mt-3">Approving slices the model again in the customer's material and color, uploads it to {farmName()} and queues the pieces on their order. Refusing puts the order on hold with a note to the customer; refund it in WooCommerce.</p>
+
+{:else if view === 'calculator'}
+  <PriceCalculator />
 
 {:else if view === 'all'}
   <div class="panel p-4 scroll-x">
