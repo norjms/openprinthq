@@ -224,6 +224,7 @@ export function createSim(data) {
       const x = films().find((y) => y.id === Number(m[1])); if (!x) return json({ detail: 'not found' }, 404);
       return m[2] ? { status: 200, headers: { 'content-type': m[2] === 'timelapse' ? 'video/mp4' : 'image/jpeg' }, blob: `timelapse-${x.id}.${m[2] === 'timelapse' ? 'mp4' : 'jpg'}` } : json(x);
     }
+    if (path === '/api/reports/prints') return json(prints(num(q.get('days'), 30), now));
     if (path === `${E}/archives/`) return json([...films(), ...raw(`${E}/archives/?limit=500`)].slice(num(q.get('offset'), 0), num(q.get('offset'), 0) + num(q.get('limit'), 60)));
     if (path === `${E}/print-log/`) {
       const d = raw(`${E}/print-log/?limit=500`), from = q.get('date_from'), to = q.get('date_to');
@@ -267,7 +268,21 @@ export function createSim(data) {
   // ---- this visitor's own changes: a short list of small ones, kept in their browser until the next reset ----
   const SIMPLE = ['favorite', 'status', 'name', 'summary', 'description', 'notes', 'price', 'sale_price', 'short_description', 'target_buffer', 'stock_cap', 'title', 'priority', 'quantity_acquired', 'quantity_needed', 'due_date', 'color'];
   const small = (b, allow = SIMPLE) => Object.fromEntries(Object.entries(b && typeof b === 'object' ? b : {}).filter(([k, v]) => allow.includes(k) && (v === null || ['string', 'number', 'boolean'].includes(typeof v)) && String(v).length <= 2000));
+  /** Reports, Finished prints: from the example farm's own print history. A few carry tags, and a visitor can put more on. */
+  const tagged = () => { if (!A.has('demo:tags')) A.set('demo:tags', { 1: ['Market day'], 3: ['Market day'], 6: ['Test'] }); return A.get('demo:tags'); };
+  function prints(days, now) {
+    const r1 = (v) => Math.round(v * 10) / 10, colors = {}, sums = {}, since = now - days * 86400e3, OVER = ['completed', 'failed', 'cancelled'];
+    const rows = raw(`${E}/archives/?limit=500`).filter((a) => OVER.includes(a.status) && a.completed_at && Date.parse(a.completed_at + 'Z') >= since).map((a) => {
+      const g = a.filament_used_grams || 0, hours = (a.actual_time_seconds || a.print_time_seconds || 0) / 3600, type = (a.filament_type || 'PLA').split(',')[0].trim(), color = (a.filament_color || '808080').split(',')[0].trim().replace('#', ''), tags = tagged()[a.id] || [];
+      const c = (colors[type + color] ||= { type, color, name: null, jobs: 0, g: 0, failed_g: 0, cost: 0 });
+      c.jobs++; c.g = r1(c.g + g); c.cost = Math.round((c.cost + g * 0.02) * 100) / 100; if (a.status !== 'completed') c.failed_g = r1(c.failed_g + g);
+      for (const t of tags) { const x = (sums[t] ||= { tag: t, jobs: 0, ok: 0, g: 0, hours: 0, cost: 0 }); x.jobs++; x.ok += a.status === 'completed'; x.g = r1(x.g + g); x.hours = r1(x.hours + hours); x.cost = Math.round((x.cost + (a.cost || 0)) * 100) / 100; }
+      return { id: a.id, name: a.print_name || a.filename, status: a.status, printer: NAMES[a.printer_id] || null, model_id: null, model: null, at: a.completed_at + 'Z', hours: Math.round(hours * 100) / 100, g, measured: true, cost: a.cost || 0, orders: [], tags, filaments: [{ type, color, name: null, g }] };
+    }).sort((x, y) => (x.at < y.at ? 1 : -1));
+    return { days, prints: rows, more: 0, colors: Object.values(colors).sort((x, y) => y.g - x.g), tags: Object.values(sums).sort((x, y) => y.jobs - x.jobs) };
+  }
   const WRITES = [
+    ['POST', /^\/api\/farm\/jobs\/tags$/, (_, b) => { const t = tagged(), clean = (l) => (Array.isArray(l) ? l : []).filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 12), off = clean(b?.remove).map((x) => x.toLowerCase()), ids = (Array.isArray(b?.jobs) ? b.jobs : []).slice(0, 500).map(Number).filter(Number.isInteger); for (const id of ids) t[id] = [...new Set([...(t[id] || []).filter((x) => !off.includes(x.toLowerCase())), ...clean(b?.add)])]; return { changed: ids.length }; }],
     ['PATCH', /^\/api\/models\/(\d+)$/, (id, b) => { const c = small(b), d = raw(`/api/models/${id}`), card = models().find((x) => x.id === id); if (!d) return null; Object.assign(d, c); if (card) for (const k of ['favorite', 'status', 'name']) if (k in c) card[k] = c[k]; return d; }],
     ['PATCH', /^\/api\/products\/(\d+)$/, (id, b) => { for (const x of models()) { const d = raw(`/api/models/${x.id}`); if (d?.product?.id === id) { Object.assign(d.product, small(b)); if ('price' in b) x.price = d.price = d.product.price; return d.product; } } return null; }],
     ['DELETE', /^\/api\/models\/(\d+)$/, (id) => { const x = models().find((y) => y.id === id), d = raw(`/api/models/${id}`); if (!x) return null; x.status = d.status = 'archived'; return { ok: true, status: 'archived' }; }],

@@ -103,3 +103,11 @@ test('Find models follows the license choice, and says that these are examples',
   assert.equal(JSON.parse(get('/api/sources/status').body).start, 'thingiverse');
   for (const p of ['printables', 'makerworld']) assert.deepEqual(ask('any', p).items, []); assert.match(JSON.parse(get('/api/sources/status').body).printables.search_page, /^https:\/\/www\.printables\.com\//);
 });
+
+test('finished prints come from the example history, and a tag can be put on and taken off', () => {
+  const { get, send } = fresh(), read = () => JSON.parse(get('/api/reports/prints?days=365').body);
+  const p = read().prints[0]; assert.ok(p.name && p.filaments[0].g >= 0 && read().colors.length);
+  assert.equal(send('POST', '/api/farm/jobs/tags', { jobs: [p.id], add: ['Gift'] }).status, 200);
+  assert.equal(read().tags.find((t) => t.tag === 'Gift').jobs, 1);
+  send('POST', '/api/farm/jobs/tags', { jobs: [p.id], remove: ['gift'] }); assert.ok(!read().tags.some((t) => t.tag === 'Gift'));
+});
