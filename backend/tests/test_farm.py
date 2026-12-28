@@ -429,3 +429,20 @@ def test_sync_now_moves_synced_at_with_an_empty_queue(env, farm_fake):
         assert farm.sync(db)["jobs"] == 0
         synced = datetime.fromisoformat(farm.overview(db, live_printers=False)["synced_at"])
         assert synced >= before
+
+
+def test_a_waiting_job_says_the_farms_own_reason(farm_fake):
+    from app.db import session_scope
+    from app.services import farm
+    why = "Hardware: X1C (needs a 0.6mm nozzle (has 0.4mm))"
+    farm_fake.active = [_priv(8801, "queued", metadata={"waiting_reason": why}), _priv(8802, "queued")]
+    with session_scope() as s:
+        farm.sync(s)
+        q = {j["external_id"]: j["blocked"] for j in farm.overview(s)["queue"]}
+        assert q["8801"] == why
+        assert q["8802"].startswith("No printer is Ready")         # the farm gave none: what the printers say
+    farm_fake.active = [_priv(8801, "queued"), _priv(8802, "queued")]
+    with session_scope() as s:
+        farm.sync(s)
+        q = {j["external_id"]: j["blocked"] for j in farm.overview(s)["queue"]}
+        assert q["8801"].startswith("No printer is Ready")         # gone at the farm, gone here

@@ -49,12 +49,23 @@ COMMANDS = {"set_ready": "clear-plate", "clear_plate": "clear-plate", "pause": "
 PREHEAT = {"PLA": (215, 60), "PETG": (240, 70), "ABS": (250, 100), "ASA": (255, 100), "TPU": (225, 45), "PC": (270, 110)}
 
 
+# How the engine's reasons about filament begin, for an engine that doesn't say what a job waits for in one word yet.
+FILAMENT_REASONS = ("filament doesn't match", "waiting for filament", "no matching material", "needs ")
+
+
+def waits_for_filament(item: dict) -> bool:
+    """Not every reason with the word "filament" in it is about a spool: "needs a hardened nozzle for PLA-CF filament"."""
+    if "waiting_on" in item:
+        return item["waiting_on"] == "filament"
+    why = str(item.get("waiting_reason") or "").lower()
+    return bool(item.get("filament_unmatched") or item.get("filament_short")) or why.startswith(FILAMENT_REASONS)
+
+
 def hub_status(item: dict) -> str:
     st = item.get("status") or "pending"
     if st != "pending":
         return STATUS.get(st, st)
-    why = str(item.get("waiting_reason") or "").lower()
-    if "filament" in why or item.get("filament_short"):
+    if waits_for_filament(item):
         return "waiting_filament"
     if item.get("manual_start"):
         return "held"
@@ -563,7 +574,8 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         st = hub_status(item)
         md = {"quantity_required": 1, "file_uuid": str(item["library_file_id"]) if item.get("library_file_id") else None,
               "print_time_seconds": item.get("print_time_seconds"), "filament_used_g": item.get("filament_used_grams"),
-              "soft_assign_printer": item.get("printer_name"), "source": "openprinthq"}
+              "soft_assign_printer": item.get("printer_name"), "source": "openprinthq",
+              "waiting_reason": item.get("waiting_reason")}
         if st == "waiting_filament":
             md["filament_rejection"] = item.get("waiting_reason")
         return {"id": item.get("id"), "name": _name(item), "status": st, "printer_id": item.get("printer_name"),

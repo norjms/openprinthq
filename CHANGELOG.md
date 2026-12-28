@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Print queue: a waiting job says the farm's own reason, such as the nozzle it needs. The hub took every reason with the word "filament" in
+  it for a filament problem and sent an alert to map one. How a person sorts a table can be kept with their other choices.
 - Phone app: a waiting job can be given to another printer. One it was not sliced for, or whose nozzle doesn't fit, says so, and the
   job stays where it was. The hub part is here; the app's part follows.
 - Phone app: an order says how far each of its items has printed, and a camera picture can be asked for smaller, so a wall of cameras

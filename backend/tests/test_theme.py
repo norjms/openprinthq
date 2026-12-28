@@ -98,3 +98,16 @@ def test_look_defaults(monkeypatch):
     email, _ = _user({"theme": "bogus", "reduce_transparency": "bogus"})
     assert c.get("/api/theme/look", headers={**h, "x-theme-user": email}).json() == \
         {"theme": "glass-dark", "reduce_transparency": "auto"}
+
+
+def test_prefs_keep_how_each_table_is_sorted(real_auth):  # noqa: F811
+    _, uid = _user({"theme": "glass-dark"}, team_role="member")
+    c = as_user(uid, 1)
+    by_printer = [{"by": "printer", "down": False}, {"by": "time", "down": True}]
+    assert c.put("/api/me/prefs", json={"tables": {"queue": by_printer}}).status_code == 200
+    assert c.put("/api/me/prefs", json={"theme": "glass-dark", "tables": {"files": [{"by": "name"}]}}).status_code == 200
+    assert _prefs(uid)["tables"] == {"queue": by_printer, "files": [{"by": "name", "down": False}]}
+    assert c.put("/api/me/prefs", json={"tables": {"queue": []}}).json()["prefs"]["tables"] == {"files": [{"by": "name", "down": False}]}
+    assert c.put("/api/me/prefs", json={"tables": {"queue": [{"by": "<b>"}]}}).status_code == 422
+    c.put("/api/me/prefs", json={"tables": {f"t{i}": [{"by": "name"}] for i in range(60)}})
+    assert len(_prefs(uid)["tables"]) == 40

@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, Response
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -63,9 +63,19 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
                       "inventree": public_url("inventree"), "spoolman": public_url("spoolman")}}
 
 
+TABLES = 40
+
+
+class SortBy(BaseModel):
+    by: str = Field(max_length=40, pattern=r"^[a-z_]+$")
+    down: bool = False
+
+
 class PrefsIn(BaseModel):
     theme: str | None = None
     reduce_transparency: str | None = None
+    # How they sort the tables they use: {"queue": [{"by": "printer", "down": false}, ...]}, at most TABLES of them.
+    tables: dict[str, list[SortBy]] | None = None
     # Sent by apps from before themes (a skin and a light/dark mode). Accepted and ignored: every look is a theme now.
     skin: str | None = None
     mode: str | None = None
@@ -85,6 +95,13 @@ def set_prefs(body: PrefsIn, db: Session = Depends(get_db), p: Principal = Depen
     prefs = themes.normalize(u.prefs)
     prefs.update({k: v for k, v in (("theme", body.theme), ("reduce_transparency", body.reduce_transparency))
                   if v is not None})
+    if body.tables is not None:
+        kept = dict(prefs.get("tables") or {})
+        for name, order in body.tables.items():
+            kept.pop(name, None)              # the newest last, so the oldest is what goes when there are too many
+            if order:
+                kept[name[:40]] = [s.model_dump() for s in order[:4]]
+        prefs["tables"] = dict(list(kept.items())[-TABLES:])
     u.prefs = prefs
     db.commit()
     return {"saved": True, "prefs": prefs}
