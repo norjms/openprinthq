@@ -467,3 +467,14 @@ def test_reconnect_says_when_the_printer_still_does_not_answer():
     answer = {"connected": False}
     with pytest.raises(ApiError):
         c.command("H2C", "reconnect")
+
+
+def test_a_nozzle_is_not_a_filament_problem():
+    from app.clients.openprinthq_api import hub_status
+    nozzle = "Hardware: X1C (needs a hardened nozzle for PLA-CF filament (has brass))"
+    assert hub_status({"waiting_on": "hardware", "waiting_reason": nozzle}) == "queued"
+    assert hub_status({"waiting_reason": nozzle}) == "queued"                      # an engine without waiting_on
+    assert hub_status({"waiting_on": "filament", "waiting_reason": "x"}) == "waiting_filament"
+    assert hub_status({"waiting_reason": "Waiting for filament: X1C (needs PETG)"}) == "waiting_filament"
+    assert hub_status({"filament_short": True, "printer_id": 1}) == "waiting_filament"
+    assert hub_status({"waiting_on": "busy", "waiting_reason": "Busy: X1C", "printer_id": 1}) == "assigned"

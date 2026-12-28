@@ -84,6 +84,8 @@ def fields_private(j: dict) -> dict:
         reason = md.get("filament_rejection") or "Waiting for a printer with the right filament"
     elif st == "held":
         reason = "Held in the farm"
+    elif st in ("queued", "assigned"):
+        reason = md.get("waiting_reason")
     return {"name": j.get("name"), "status": st, "printer_name": j.get("printer_id") or md.get("soft_assign_printer"),
             "priority": j.get("priority"), "quantity": md.get("quantity_required"),
             "source": j.get("source") or md.get("source"), "file_ref": fr,
@@ -132,7 +134,7 @@ def upsert(db: Session, ext_id, fields: dict, last_event: str | None = None) -> 
             continue          # a late event never reopens a finished job
         setattr(fj, k, v)
     if fj.status != "waiting_filament" and fj.status != "held":
-        fj.waiting_reason = None
+        fj.waiting_reason = fields.get("waiting_reason") if fj.status in ("queued", "assigned") else None
     if last_event:
         fj.last_event = last_event
     fj.seen_at = now()
@@ -649,7 +651,8 @@ def _iso(d):
 
 
 def blocked_reasons(jobs: list[FarmJob], printers: list[dict] | None, waiting_checks: list[PlateCheck]) -> dict:
-    """Why each waiting job hasn't started."""
+    """Why each waiting job hasn't started: the farm's own reason, or what the printers and plate checks say when it
+    gives none."""
     out = {}
     pending = {c.printer_name for c in waiting_checks}
     if printers is not None:
@@ -673,10 +676,12 @@ def blocked_reasons(jobs: list[FarmJob], printers: list[dict] | None, waiting_ch
     for fj in jobs:
         if fj.status in ("waiting_filament", "held"):
             out[fj.id] = fj.waiting_reason
-        elif fj.status == "queued" and no_ready:
-            out[fj.id] = no_ready
         elif fj.status == "assigned" and fj.printer_name in pending:
             out[fj.id] = f"{fj.printer_name} is waiting for its plate check"
+        elif fj.status in ("queued", "assigned") and fj.waiting_reason:
+            out[fj.id] = fj.waiting_reason
+        elif fj.status == "queued" and no_ready:
+            out[fj.id] = no_ready
     return out
 
 
