@@ -482,6 +482,14 @@ export const api = {
   queueStop: (id) => req('/engine/api/v1/queue/' + id + '/stop', { method: 'POST' }),
   queueReorder: (items) =>
     req('/engine/api/v1/queue/reorder', { method: 'POST', body: JSON.stringify({ items }) }),
+  // Several waiting jobs under one name.
+  queueGroup: (name, item_ids) => req('/engine/api/v1/queue/batches', { method: 'POST', body: JSON.stringify({ name, item_ids }) }),
+  queueGroupRename: (id, name) => req('/engine/api/v1/queue/batches/' + id, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  queueUngroup: (id) => req('/engine/api/v1/queue/batches/' + id + '/ungroup', { method: 'POST' }),
+  // The same job sliced for different printers: the files that belong together. null when a file stands alone.
+  fileGroup: (id) => req('/engine/api/v1/library/variant-groups/by-file/' + id).catch((e) => { if (e.status === 404) return null; throw e; }),
+  fileGroupCreate: (ids) => req('/engine/api/v1/library/variant-groups', { method: 'POST', body: JSON.stringify({ members: ids.map((library_file_id) => ({ library_file_id })) }) }),
+  fileGroupAdd: (group, library_file_id) => req('/engine/api/v1/library/variant-groups/' + group + '/members', { method: 'POST', body: JSON.stringify({ library_file_id }) }),
   files: () => req('/engine/api/v1/library/files'),
   // ---- library file preview (#17): thumbnails, 3MF plates, raw g-code ----
   fileThumbUrl: (id) => base + '/engine/api/v1/library/files/' + id + '/thumbnail',

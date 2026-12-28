@@ -15,7 +15,11 @@
   import JobObjectsDialog from '#lib/components/JobObjectsDialog.svelte';
   import QueueRulesDialog from '#lib/components/QueueRulesDialog.svelte';
   import RequeueDialog from '#lib/components/RequeueDialog.svelte';
-  import { canRequeue, checkBody, copyToPrint, failure, notClear, requeueBody, stopsNow, wasPrinted } from '#lib/requeue.js';
+  import { canRequeue, checkBody, copyToPrint, duplicateBody, failure, notClear, requeueBody, stopsNow, wasPrinted } from '#lib/requeue.js';
+  import QueueEditDialog from '#lib/components/QueueEditDialog.svelte';
+  import OtherFileDialog from '#lib/components/OtherFileDialog.svelte';
+  import { alternateFor, filamentNames, fmtWeight, madeFor, nextOrder, priorityText, readOrder, sortRows, waitingText } from '#lib/queueTable.js';
+  import { savedOrder, saveOrder } from '#lib/tableOrder.js';
   import { queueCount } from '#lib/stores/queueCount.js';
 
   let loading = $state(true);
@@ -39,7 +43,7 @@
     ['any', 'Any color']
   ];
   onMount(() => {
-    loadHubNav().then((n) => (fromHub = !!n?.fromHub)).catch(() => {});
+    loadHubNav().then((n) => (fromHub = !!n?.fromHub)).catch(() => {}).then(async () => { order = readOrder(await savedOrder('queue', fromHub)); });
     api.filamentMatchSettings().then((s) => (matchLevel = s?.level || 'close')).catch(() => {});
   });
   async function saveLevel(level) {
@@ -89,6 +93,7 @@
   }
   // What stops a job now, other than waiting its turn: offline, out of service, filament, nozzle, plate, model.
   const WAITING = /^(busy|plate not cleared)$/i;
+  const releaseNow = (q) => release(q);
   async function release(q) {
     busyId = q.id;
     try {
@@ -178,6 +183,100 @@
         : liveItems.filter((q) => String(q.printerId) === String(filterPrinter))
   );
 
+  // ---- sorting: a click on a column, Shift for a second one. Kept for the person. ----
+  let order = $state([]);
+  const rows = $derived(sortRows(shownItems, order));
+  const inOrder = $derived(!filtered && !order.length);     // the rows are the queue's own order, so they can be moved
+  function sortBy(ev, by) {
+    order = by ? nextOrder(order, by, ev.shiftKey) : [];
+    saveOrder('queue', order, fromHub);
+  }
+  const sorted = (by) => order.find((o) => o.by === by);
+  const COLUMNS = [['job', 'Job'], ['printer', 'Printer'], ['status', 'Status'], ['time', 'Time', 'num'], ['weight', 'Weight', 'num']];
+
+  // ---- a job's menu, editing and copying it ----
+  let menu = $state(null);         // { id, top, right }
+  let editing = $state(null);      // the row being edited
+  let otherFile = $state(null);    // { q, p }: the row moved to a printer its file isn't for
+  function openMenu(ev, q) {
+    const b = ev.currentTarget.getBoundingClientRect();
+    menu = menu?.id === q.id ? null : { id: q.id, right: innerWidth - b.right, ...(b.bottom > innerHeight - 260 ? { bottom: innerHeight - b.top + 4 } : { top: b.bottom + 4 }) };
+  }
+  async function saveEdit(changes, printerId, release) {
+    const q = editing;
+    if (Object.keys(changes).length) await api.queueUpdate(q.id, changes);
+    let stays = false;
+    if (printerId !== undefined) stays = !(await moveTo(q, printerId, true));
+    editing = null;
+    await load(true);
+    if (stays) return;                       // the file for that printer is asked for first
+    if (release) await releaseNow(items.find((x) => x.id === q.id) || q);
+    else showToast('ok', 'Saved.');
+  }
+  const duplicate = (q) => act(q.id, () => api.queueAdd(duplicateBody(q.raw)), q.held ? 'Copied. The copy is held too.' : 'Copied. The copy is last in the queue.');
+
+  // ---- another printer: by the list, or by dragging the job onto it. A printer of another model gets its own file. ----
+  async function moveTo(q, printerId, quiet = false) {
+    const p = printers.find((x) => x.id === printerId);
+    if (printerId != null && q.raw.sliced_for_model && p?.model && q.raw.library_file_id && !madeFor(q.raw, p.model)) {
+      const rows = (await api.queueCheck({ ...checkBody(q.raw), printer_id: printerId }).catch(() => null))?.printers;
+      if ((rows?.[0]?.reasons || []).some((x) => /^file sliced for/i.test(x))) {
+        const other = alternateFor(await api.fileGroup(q.raw.library_file_id), p.model);
+        if (!other) { otherFile = { q, p }; return false; }
+        await api.queueUpdate(q.id, { printer_id: printerId, library_file_id: other.library_file_id });
+        showToast('ok', `Moved to ${p.name}, with its file for the ${p.model}.`);
+        return true;
+      }
+    }
+    await api.queueUpdate(q.id, { printer_id: printerId });
+    if (!quiet) showToast('ok', printerId ? `Moved to ${p?.name || 'the printer'}.` : 'Set to unassigned.');
+    return true;
+  }
+  async function pickedFile(fileId) {
+    const { q, p } = otherFile, mine = q.raw.library_file_id;
+    await api.queueUpdate(q.id, { printer_id: p.id, library_file_id: fileId });
+    otherFile = null;
+    showToast('ok', `Moved to ${p.name}, with its file for the ${p.model}.`);
+    // Kept together for the next time. One of them may be in a group with others already; then it stays as it is.
+    try { const g = await api.fileGroup(mine); await (g ? api.fileGroupAdd(g.id, fileId) : api.fileGroupCreate([mine, fileId])); } catch { /* the job has moved all the same */ }
+    await load(true);
+  }
+  let dragging = $state(null), over = $state(null);      // over: 'p' + printer id, or the row it is dropped on
+  function dragStart(ev, q) {
+    if (!isPending(q.status) || !$can.queue) { ev.preventDefault(); return; }
+    ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', q.name);
+    setTimeout(() => (dragging = q));        // after the picture of the row is taken
+  }
+  async function drop(ev, target) {
+    ev.preventDefault();
+    const q = dragging; dragging = over = null;
+    if (!q) return;
+    if (target.printer !== undefined) {
+      if (target.printer !== q.printerId) { busyId = q.id; try { await moveTo(q, target.printer); await load(true); } catch (e) { showToast('err', e.message || 'It could not be moved.'); } finally { busyId = null; } }
+    } else if (inOrder && target.row.id !== q.id) {
+      const list = liveItems.filter((x) => x.id !== q.id), at = liveItems.findIndex((x) => x.id === target.row.id);
+      list.splice(at, 0, q);
+      await act(q.id, () => api.queueReorder(list.map((it, i) => ({ id: it.id, position: i + 1 }))));
+    }
+  }
+
+  // ---- several jobs under one name ----
+  let picked = $state([]);
+  let naming = $state(null);       // { id: group to rename or null, name }
+  const pickedNow = $derived(picked.filter((id) => items.some((q) => q.id === id && isPending(q.status))));
+  const pick = (id) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  async function nameGroup(ev) {
+    ev.preventDefault();
+    const name = naming.name.trim(), id = naming.id;
+    if (!name) return;
+    try {
+      if (id) await api.queueGroupRename(id, name); else await api.queueGroup(name, pickedNow);
+      naming = null; picked = [];
+      showToast('ok', id ? 'Renamed.' : `Grouped as "${name}".`);
+      await load(true);
+    } catch (e) { showToast('err', e.message || 'It could not be saved.'); }
+  }
+
   function showToast(kind, text) {
     toast = { kind, text };
     clearTimeout(toastTimer);
@@ -199,6 +298,14 @@
       targetModel: q.target_model ?? null,
       held: !!q.manual_start,
       projectId: q.project_id ?? null,
+      groupId: q.batch_id ?? null,
+      group: q.batch_name ?? '',
+      grams: q.filament_used_grams || null,
+      priority: q.priority ?? 50,
+      note: q.note || '',
+      filaments: filamentNames(q),
+      waiting: waitingText(q),
+      fileId: q.library_file_id && q.library_file_name ? q.library_file_id : null,
       plateId: q.plate_id ?? null,
       reqMaterials: Array.isArray(q.required_filament_types) ? q.required_filament_types.map((m) => String(m).toUpperCase()) : [],
       unmatched: unmatchedOf(q),
@@ -335,9 +442,10 @@
 
   async function assign(item, ev) {
     const v = ev.target.value;
-    const printer_id = v === '' ? null : Number(v);
-    await act(item.id, () => api.queueUpdate(item.id, { printer_id }),
-      printer_id ? 'Assigned to printer.' : 'Set to unassigned.');
+    busyId = item.id;
+    try { if (!(await moveTo(item, v === '' ? null : Number(v)))) ev.target.value = item.printerId ?? ''; else await load(true); }
+    catch (e) { ev.target.value = item.printerId ?? ''; showToast('err', e.message || 'It could not be moved.'); }
+    finally { busyId = null; }
   }
 
   // ---- smart routing (#18): auto-assign unassigned jobs to the best printer ----
@@ -507,8 +615,10 @@
         </div>
         {#each g.items as q (q.id)}
           <div class="hrow" class:busy={busyId === q.id}>
-            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span>{#if q.raw.skip_objects?.length}<span class="sub">Leaves out {q.raw.skip_objects.length} object{q.raw.skip_objects.length === 1 ? '' : 's'}</span>{/if}</span>
+            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : '', fmtWeight(q.grams), q.priority !== 50 ? `${priorityText(q.priority).toLowerCase()} priority` : ''].filter(Boolean).join(' · ')}</span>
+              {@render extras(q)}</span>
             <span class="acts">
+              <button data-needs="queue" class="btn btn-sm" onclick={() => (editing = q)} disabled={busyId === q.id}>Edit</button>
               <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: false })} disabled={busyId === q.id}>Objects</button>
               <button data-needs="queue" class="btn btn-primary btn-sm" onclick={() => release(q)} disabled={busyId === q.id}>Release</button>
               {#if confirmDel === q.id}
@@ -563,6 +673,34 @@
   </ModalShell>
 {/if}
 
+{#snippet extras(q)}
+  {#if q.filaments.length || q.groupId}
+    <span class="tags">
+      {#if q.groupId}<span class="tag group">{q.group || 'Group'}</span>{/if}
+      {#each q.filaments as f}<span class="tag">{#if f.color}<i style="background:{f.color}"></i>{/if}{f.name}</span>{/each}
+    </span>
+  {/if}
+  {#if q.raw.skip_objects?.length}<span class="sub">Leaves out {q.raw.skip_objects.length} object{q.raw.skip_objects.length === 1 ? '' : 's'}</span>{/if}
+  {#if q.note}<span class="note" data-testid="note">{q.note}</span>{/if}
+{/snippet}
+
+<svelte:window onclick={(e) => { if (menu && !e.target.closest?.('[aria-haspopup="menu"]')) menu = null; }} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} />
+
+{#if editing}
+  <QueueEditDialog job={editing.raw} {printers} levels={LEVELS} farmLevel={matchLevel} onclose={() => (editing = null)} onsave={saveEdit} />
+{/if}
+
+{#if otherFile}
+  <OtherFileDialog job={otherFile.q.raw} printer={otherFile.p} {fromHub} onclose={() => (otherFile = null)} onpick={pickedFile} />
+{/if}
+
+{#if naming}
+  <ModalShell title={naming.id ? 'Rename group' : `Group ${pickedNow.length} job${pickedNow.length === 1 ? '' : 's'}`} width="420px" onclose={() => (naming = null)}>
+    <form id="q-group" onsubmit={nameGroup}><div class="field"><label for="q-group-name">Name</label><input id="q-group-name" maxlength="255" bind:value={naming.name} placeholder="For example: Restock, week 2" /></div></form>
+    {#snippet footer()}<button class="btn btn-ghost" onclick={() => (naming = null)}>Cancel</button><button class="btn btn-primary" form="q-group" disabled={!naming.name.trim()}>{naming.id ? 'Rename' : 'Group'}</button>{/snippet}
+  </ModalShell>
+{/if}
+
 {#if queueProject}
   <QueueProjectDialog {printers} projectId={queueProject.projectId} onclose={() => (queueProject = null)} ondone={queuedProject} />
 {/if}
@@ -588,62 +726,104 @@
     <button class="btn btn-ghost btn-sm" onclick={() => (filterPrinter = 'all')}>Show all</button>
   </div>
 {:else}
-  <div class="card list">
-    <div class="row head-row"><span>#</span><span>Job</span><span>Printer</span><span>Status</span><span class="ar">Actions</span></div>
-    {#each shownItems as q, i (q.id)}
-      <div class="row" class:busy={busyId === q.id}>
-        <span class="muted pos num">{i + 1}</span>
+  {#if pickedNow.length}
+    <div class="card pickbar" data-needs="queue">
+      <span>{pickedNow.length} job{pickedNow.length === 1 ? '' : 's'} selected</span>
+      <button class="btn btn-sm btn-primary" onclick={() => (naming = { id: null, name: '' })}>Group them</button>
+      <button class="btn btn-ghost btn-sm" onclick={() => (picked = [])}>Clear</button>
+    </div>
+  {/if}
+  {#if dragging}
+    <div class="card drops" data-testid="drop-printers">
+      <span class="muted tiny">Drop on a printer to move the job there{inOrder ? ', or on a row to change the order' : ''}.</span>
+      <div class="flex gap wrap">
+        {#each printers as p (p.id)}
+          <div class="drop" class:over={over === 'p' + p.id} class:here={p.id === dragging.printerId} role="listitem"
+            ondragover={(e) => { e.preventDefault(); over = 'p' + p.id; }} ondragleave={() => (over = null)} ondrop={(e) => drop(e, { printer: p.id })}>{p.name}</div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+  <div class="card list" onscroll={() => (menu = null)}>
+    <div class="row head-row">
+      <button class="th num" onclick={(e) => sortBy(e, null)} title="Sort by the queue's order">#</button>
+      {#each COLUMNS as [by, label, cls] (by)}
+        <button class="th {cls || ''}" data-col={by} onclick={(e) => sortBy(e, by)} title="Sort by this. Hold Shift to add it to the sorting." aria-label="{label}{sorted(by) ? (sorted(by).down ? ', sorted down' : ', sorted up') : ''}">
+          {label}{#if sorted(by)}<Icon name={sorted(by).down ? 'down' : 'up'} size={12} />{#if order.length > 1}<sup>{order.indexOf(sorted(by)) + 1}</sup>{/if}{/if}
+        </button>
+      {/each}
+      <span></span>
+    </div>
+    {#each rows as q, i (q.id)}
+      <div class="row" class:busy={busyId === q.id} class:over={over === q.id} class:lifted={dragging?.id === q.id} role="group" aria-label={q.name} draggable={isPending(q.status) && $can.queue}
+        ondragstart={(e) => dragStart(e, q)} ondragend={() => (dragging = over = null)}
+        ondragover={(e) => { if (dragging && inOrder && isPending(q.status)) { e.preventDefault(); over = q.id; } }} ondrop={(e) => drop(e, { row: q })}>
+        <span class="muted pos num">{i + 1}{#if isPending(q.status)}<input data-needs="queue" type="checkbox" checked={picked.includes(q.id)} onchange={() => pick(q.id)} aria-label="Select {q.name}" />{/if}</span>
         <span class="name">
-          {q.name}
-          <span class="sub">{[q.qty > 1 ? `${q.qty} copies` : '', q.filament, fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : ''].filter(Boolean).join(' · ')}</span>
-          {#if q.raw.skip_objects?.length}<span class="sub">Leaves out {q.raw.skip_objects.length} object{q.raw.skip_objects.length === 1 ? '' : 's'}</span>{/if}
+          <span>{#if q.fileId}<a href="{basePath}/app/files/{q.fileId}">{q.name}</a>{:else}{q.name}{/if}</span>
+          {#if q.plateId || q.qty > 1 || q.priority !== 50 || q.raw.max_retries}<span class="sub">{[q.plateId ? `plate ${q.plateId}` : '', q.qty > 1 ? `${q.qty} copies` : '', q.priority !== 50 ? `${priorityText(q.priority).toLowerCase()} priority` : '', q.raw.retry_count ? `try ${q.raw.retry_count + 1} of ${q.raw.max_retries + 1}` : q.raw.max_retries && isPending(q.status) ? `${q.raw.max_retries} ${q.raw.max_retries === 1 ? 'retry' : 'retries'} if it fails` : ''].filter(Boolean).join(' · ')}</span>{/if}
+          {@render extras(q)}
           {#if /fail/i.test(q.status)}
             {#each failure(q.raw.error_message).slice(0, 2) as f}
               <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)}{' '}<span class="code">Code {f.code}</span>{/if}</span>
             {/each}
           {/if}
           {#if canRequeue(q.raw) && again(q)}<span class="sub">It is in the queue again.</span>{/if}
-          {#if q.unmatched}
-            <span class="fwarn">Filament doesn't match on {q.unmatched}.
-              {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
-            </span>
-          {/if}
         </span>
         <span>
-          {#if isActive(q.status) || ended(q.status)}
-            <span>{q.printer || ''}</span>
+          {#if isActive(q.status) || ended(q.status) || q.raw.variants?.length}
+            <span>{q.printer || (q.raw.variants?.length ? 'Any ' + q.raw.variants.map((v) => v.target_model).join(' or ') : '')}</span>
           {:else}
-            <select data-needs="queue" class="input sel" value={q.printerId ?? ''} onchange={(e) => assign(q, e)} disabled={busyId === q.id}>
-              <option value="">Unassigned (auto)</option>
+            <select data-needs="queue" class="input sel" value={q.printerId ?? ''} onchange={(e) => assign(q, e)} disabled={busyId === q.id} aria-label="Printer for {q.name}">
+              <option value="">{q.raw.target_group_name ? 'Any in ' + q.raw.target_group_name : q.targetModel ? 'Any ' + q.targetModel : 'Unassigned (auto)'}</option>
               {#each printers as p}<option value={p.id}>{p.name}</option>{/each}
             </select>
             <span data-lacks="queue">{q.printer || 'Any compatible printer'}</span>
           {/if}
         </span>
-        <span><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span></span>
+        <span class="st"><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span>
+          {#if q.unmatched}
+            <span class="fwarn">Filament doesn't match on {q.unmatched}.
+              {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
+            </span>
+          {:else if q.waiting}<span class="sub" data-testid="waiting">{q.waiting}</span>{/if}
+        </span>
+        <span class="num cell">{fmtTime(q.timeSec)}</span>
+        <span class="num cell">{fmtWeight(q.grams)}</span>
         <span class="acts">
-          {#if isPending(q.status)}
-            <button data-needs="queue" class="ib" title={filtered ? 'Clear filter to reorder' : 'Move up'} onclick={() => move(i, -1)} disabled={busyId === q.id || i === 0 || filtered} aria-label="Move up"><Icon name="up" size={14} /></button>
-            <button data-needs="queue" class="ib" title={filtered ? 'Clear filter to reorder' : 'Move down'} onclick={() => move(i, 1)} disabled={busyId === q.id || i === shownItems.length - 1 || filtered} aria-label="Move down"><Icon name="down" size={14} /></button>
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: false })} disabled={busyId === q.id} title="Leave some objects out">Objects</button>
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => act(q.id, () => api.queueStart(q.id), 'Print started.')} disabled={busyId === q.id}>Start</button>
-          {/if}
-          {#if isActive(q.status)}
-            <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
-          {/if}
-          {#if canRequeue(q.raw) && confirmDel !== q.id && !again(q)}
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">{wasPrinted(q.raw) ? 'Reprint' : 'Requeue'}</button>
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => elsewhereFor(q)} disabled={busyId === q.id}>Another printer</button>
-            <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: true })} disabled={busyId === q.id} title="Print only some of its objects again">Some of it</button>
-          {/if}
           {#if confirmDel === q.id}
-            <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Confirm</button>
+            <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Remove</button>
             <button class="btn btn-ghost btn-sm" onclick={() => (confirmDel = null)}>Keep</button>
           {:else}
-            <button data-needs="queue" class="ib" title="Remove" onclick={() => (confirmDel = q.id)} disabled={busyId === q.id} aria-label="Remove"><Icon name="x" size={14} /></button>
+            {#if isPending(q.status)}
+              <button data-needs="queue" class="btn btn-sm" onclick={() => act(q.id, () => api.queueStart(q.id), 'Print started.')} disabled={busyId === q.id}>Print</button>
+            {:else if isActive(q.status)}
+              <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
+            {:else if canRequeue(q.raw) && !again(q)}
+              <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">{wasPrinted(q.raw) ? 'Reprint' : 'Requeue'}</button>
+            {/if}
+            <button data-needs="queue" class="ib" onclick={(e) => openMenu(e, q)} disabled={busyId === q.id} aria-label="More for {q.name}" aria-haspopup="menu" aria-expanded={menu?.id === q.id}><Icon name="dots" size={14} /></button>
           {/if}
         </span>
       </div>
+      {#if menu?.id === q.id}
+        <div class="menu" role="menu" style="right:{menu.right}px;{menu.top != null ? `top:${menu.top}px` : `bottom:${menu.bottom}px`}">
+          {#if isPending(q.status)}
+            <button data-needs="queue" role="menuitem" onclick={() => (editing = q)}>Edit</button>
+            <button data-needs="queue" role="menuitem" onclick={() => duplicate(q)}>Duplicate</button>
+            <button data-needs="queue" role="menuitem" onclick={() => (objectsOf = { q, again: false })}>Leave objects out</button>
+            <button data-needs="queue" role="menuitem" onclick={() => move(i, -1)} disabled={!inOrder || i === 0}>Move up</button>
+            <button data-needs="queue" role="menuitem" onclick={() => move(i, 1)} disabled={!inOrder || i === rows.length - 1}>Move down</button>
+          {/if}
+          {#if canRequeue(q.raw) && !again(q)}<button data-needs="queue" role="menuitem" onclick={() => elsewhereFor(q)}>Print on another printer</button>{/if}
+          {#if canRequeue(q.raw) && !again(q)}<button data-needs="queue" role="menuitem" onclick={() => (objectsOf = { q, again: true })}>Print some of it again</button>{/if}
+          {#if q.groupId}
+            <button data-needs="queue" role="menuitem" onclick={() => (naming = { id: q.groupId, name: q.group })}>Rename group</button>
+            {#if isPending(q.status)}<button data-needs="queue" role="menuitem" onclick={() => act(q.id, () => api.queueUngroup(q.groupId), 'The jobs are on their own again.')}>Ungroup</button>{/if}
+          {/if}
+          <button data-needs="queue" role="menuitem" class="danger-text" onclick={() => (confirmDel = q.id)}>Remove</button>
+        </div>
+      {/if}
     {/each}
   </div>
   {#if printers.length === 0 && $can.owner}
@@ -669,11 +849,40 @@
   .empty .ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty p { max-width: 46ch; margin: 0.6rem auto 1.4rem; }
   .list { overflow: auto; min-height: 0; flex: 0 1 auto; padding: 4px 6px; }
-  .row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 200px 110px 264px; gap: 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--ah-row-line); }
+  .row { display: grid; grid-template-columns: 46px minmax(0, 1.6fr) minmax(130px, 170px) minmax(120px, 1fr) 62px 62px 128px; gap: 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--ah-row-line); }
   .row:last-child { border-bottom: none; }
   .row.busy { opacity: 0.55; }
   .head-row { position: sticky; top: 0; z-index: 1; background: var(--ah-table-head); font-size: 12px; font-weight: 600; color: var(--ah-text-2); border-radius: 12px 12px 0 0; }
-  .ar { text-align: right; }
+  .th { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; }
+  .th:hover { color: var(--ah-text); }
+  .th:focus-visible { box-shadow: var(--ah-focus); border-radius: 4px; }
+  .th.num { justify-content: flex-end; }
+  .th.num:first-child { justify-content: flex-start; }
+  .cell { text-align: right; font-size: 13px; white-space: nowrap; }
+  .pos { display: flex; align-items: center; gap: 0.4rem; }
+  .row.lifted { opacity: 0.4; }
+  .row.over { box-shadow: inset 0 2px 0 var(--ah-accent); }
+  .row[draggable='true'] { cursor: grab; }
+  .st { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .st .sub { font-size: 12px; color: var(--ah-text-2); }
+  .name a { color: inherit; }
+  .name a:not(:hover) { text-decoration: none; }
+  .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; }
+  .tag { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 11.5px; padding: 1px 7px; border: 1px solid var(--ah-field-line); border-radius: 999px; color: var(--ah-text-2); }
+  .tag i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ah-field-line); }
+  .tag.group { color: var(--ah-text); border-color: var(--ah-chip-live-line); }
+  .note { font-size: 12.5px; font-weight: 400; padding-left: 0.5rem; border-left: 2px solid var(--ah-accent); white-space: pre-line; overflow-wrap: anywhere; }
+  .menu { position: fixed; z-index: 40; min-width: 180px; padding: 6px; display: flex; flex-direction: column; background: var(--ah-solid-panel); border: 1px solid var(--ah-field-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+  .menu button { all: unset; cursor: pointer; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; }
+  .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--ah-glass); }
+  .menu button:disabled { opacity: 0.4; cursor: default; }
+  .menu .danger-text { color: var(--ophq-danger); }
+  .pickbar { display: flex; align-items: center; gap: 0.7rem; padding: 10px 14px; flex: none; }
+  .drops { padding: 12px 14px; flex: none; border-color: var(--ah-chip-live-line); }
+  .drops .wrap { flex-wrap: wrap; margin-top: 0.5rem; }
+  .drop { padding: 0.6rem 1rem; border: 1px dashed var(--ah-field-line); border-radius: var(--ah-radius-btn-sm); font-size: 0.9rem; }
+  .drop.over { border-color: var(--ah-accent); background: var(--ah-chip-live-bg); }
+  .drop.here { opacity: 0.5; }
   .name { font-weight: 500; display: flex; flex-direction: column; gap: 0.15rem; }
   .name .sub { font-size: 12px; color: var(--ah-text-3); font-weight: 400; }
   .now { margin: 0 0 0.9rem; font-size: 0.92rem; }
@@ -709,9 +918,13 @@
   .toast { padding: 0.7rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1.1rem; font-size: 0.9rem; border: 1px solid; }
   .toast.ok { color: var(--ophq-success); border-color: rgba(155,226,143,0.3); background: rgba(155,226,143,0.08); }
   .toast.err { color: var(--ophq-danger); border-color: rgba(230,103,103,0.3); background: rgba(230,103,103,0.08); }
+  @media (max-width: 1100px) { .row { grid-template-columns: 46px minmax(0, 1fr) 150px 130px 58px 58px 120px; gap: 10px; } }
   @media (max-width: 780px) {
-    .row { grid-template-columns: 24px 1fr 120px; row-gap: 0.5rem; }
-    .row > :nth-child(4), .head-row > :nth-child(4) { display: none; }
-    .acts { grid-column: 1 / -1; justify-content: flex-start; }
+    .row { grid-template-columns: 46px minmax(0, 1fr) auto auto; row-gap: 0.5rem; }
+    .row:not(.head-row) > :nth-child(n + 3) { grid-column: 2 / -1; }
+    .row:not(.head-row) > .cell { grid-column: auto; text-align: left; }
+    .row:not(.head-row) > .cell:nth-child(5) { grid-column: 2; }
+    .head-row { display: flex; flex-wrap: wrap; }
+    .acts { justify-content: flex-start; }
   }
 </style>

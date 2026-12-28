@@ -132,3 +132,11 @@ test('the stock at which a part counts as low can be changed', () => {
   assert.ok(p); assert.equal(send('PATCH', `/api/inventory/parts/${p.id}`, { minimum_stock: 12 }).status, 200);
   assert.equal(read()[0].minimum_stock, 12);
 });
+test('a waiting job takes a note, and two of them a name', () => {
+  const { get, send } = fresh(), list = () => JSON.parse(get(`${E}/queue/`).body), two = list().filter((q) => q.status === 'pending').slice(0, 2).map((q) => q.id);
+  assert.equal(send('PATCH', `${E}/queue/${two[0]}`, { note: 'Order 7', max_retries: 2 }).status, 200);
+  assert.equal(send('POST', `${E}/queue/batches`, { name: 'Restock', item_ids: two }).status, 200);
+  assert.deepEqual(list().filter((q) => two.includes(q.id)).map((q) => q.batch_name), two.map(() => 'Restock'));
+  assert.equal(list().find((q) => q.id === two[0]).note, 'Order 7');
+  assert.equal(send('POST', `${E}/queue/batches`, { name: '', item_ids: two }).status >= 400, true);
+});
