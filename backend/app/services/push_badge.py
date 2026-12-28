@@ -38,7 +38,7 @@ def send(db: Session) -> dict:
         key, user = db.get(ApiKey, d.api_key_id) if d.api_key_id else None, people.get(d.user_id)
         if user is None or (key is not None and key.revoked):
             continue
-        n = count(db, user, team) if push.choice(user) == "on" else 0
+        n = count(db, user, team)
         if n == (d.badge or 0) and d.badge is not None:
             continue
         try:

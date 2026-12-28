@@ -78,9 +78,10 @@ def _register(body: DeviceIn, db: Session = Depends(get_db), p: Principal = Depe
     if not body.tv and not push.public_key_ok(body.public_key):
         raise HTTPException(422, "public_key is not an X25519 public key (32 bytes, base64url)")
     d = push.register(db, u.id, p.get("key_id"), body.model_dump())
-    if push.choice(u) != "on":
+    if not body.tv and push.choice(u) != "on":
         push.set_choice(db, u, "on")
-    event(db, "push", f"{u.label} turned on phone notifications ({d.label or d.platform})", actor=u.label)
+    what = "connected an Apple TV for the number of open alerts" if body.tv else "turned on phone notifications"
+    event(db, "push", f"{u.label} {what} ({d.label or d.platform})", actor=u.label)
     db.commit()
     return _state(db, p)
 
