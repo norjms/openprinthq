@@ -59,3 +59,33 @@ test('an order in no store', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Make the order' }).click();
   await expect.poll(() => sent.find((x) => x[1] === '/api/orders')?.[2].lines).toEqual([{ sku: 'HOOK', quantity: 1, options: [{ name: 'Text', value: 'Hello' }] }]);
 });
+
+test('steps before shipping: ticked off, something wrong, and asked about when it ships', async ({ page }, info) => {
+  const steps = (done) => [{ id: 'a1', name: 'Check the prints', done, by: done ? 'Robin' : null, at: done ? new Date().toISOString() : null }, { id: 'b2', name: 'Pack', done: false, by: null, at: null }];
+  const sent = [], note = (r) => sent.push([r.request().method(), new URL(r.request().url()).pathname, r.request().postDataJSON()]);
+  await page.route('**/api/orders', (r) => r.fulfill({ json: ORDERS.map((o, i) => ({ ...o, steps: i === 3 ? [] : steps(i === 0), problem: i === 1 ? 'The pen holder has a crack' : null })) }));
+  await page.route('**/api/orders/**', (r) => { note(r); return r.fulfill({ json: { ok: true } }); });
+  await page.route('**/api/order-steps', (r) => { if (r.request().method() === 'PUT') note(r); return r.fulfill({ json: r.request().method() === 'PUT' ? [{ id: 'a1', name: 'Pack' }] : [] }); });
+  await page.goto('/orders');
+  const first = page.getByTestId('steps-3301');
+  await expect(first.getByLabel('Check the prints')).toBeChecked();
+  await shot(page, 'order-steps', info);
+  await first.getByLabel('Pack').click();
+  await expect.poll(() => sent).toContainEqual(['POST', '/api/orders/1/steps/b2', { done: true }]);
+  await first.getByRole('button', { name: 'Something is wrong' }).click();
+  await first.getByLabel('What is wrong with order 3301').fill('Wrong color');
+  await first.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent).toContainEqual(['PUT', '/api/orders/1/problem', { text: 'Wrong color' }]);
+  await page.getByTestId('order-1002').getByRole('button', { name: 'Mark shipped' }).click();
+  await expect(page.getByTestId('not-ready')).toContainText('The pen holder has a crack Still to do: Check the prints, Pack.');
+  await expect(page.getByRole('button', { name: 'Ship it anyway' })).toBeVisible();
+  await shot(page, 'order-not-ready', info);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Steps', exact: true }).click();
+  await page.getByRole('button', { name: 'Use check, clean up, pack' }).click();
+  await page.getByRole('button', { name: 'Remove step 2' }).click();
+  await page.getByRole('button', { name: 'Move step 2 up' }).click();
+  await shot(page, 'steps-window', info);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent).toContainEqual(['PUT', '/api/order-steps', { steps: [{ id: null, name: 'Pack' }, { id: null, name: 'Check the prints' }] }]);
+});

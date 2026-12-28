@@ -5,6 +5,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 ## Unreleased: first public release
 
 - Print queue: the hub's shorter list is gone; the farm's page is the one print queue.
+- Orders: Steps names what you do by hand before an order ships, such as checking the prints and packing. Each open order shows them to tick
+  off, with who did it, and what is wrong with it. Shipping an order that isn't ready asks once more.
 - The app on a large iPad can manage people, connections, devices, hub settings and sync health. It asks for your password on the hub's own
   sign-in page first, and the pages close again after 10 minutes. The app never sees the password.
 - Farm pages: the menu has the right pictures beside its pages again, and a long file name in the queue stays in its column.
