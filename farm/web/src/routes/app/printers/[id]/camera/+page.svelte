@@ -1,10 +1,12 @@
 <script>
   import Icon from '#lib/components/AppIcon.svelte';
-  // OpenPrintHQ Farm, standalone fullscreen camera view, opened in its own tab.
-  // Intentionally minimal: just the live stream and a close button that closes
-  // this tab. No zoom, no overlays, the tab that launched it is never touched.
+  // OpenPrintHQ Farm, standalone fullscreen camera view, opened in its own tab: the live stream, which can be zoomed
+  // into, and under it what the printer is doing. A double-click leaves full screen, or closes the tab.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { page } from '$app/state';
+  import { ZoomStage, PrintLine } from 'openprinthq-ui';
+  import { api } from '#lib/api.js';
+  import { displayState, jobOf } from '#lib/printerState.js';
   import CameraStream from '#lib/components/CameraStream.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import { printerCameras } from '#lib/printerCameras.svelte.js';
@@ -25,6 +27,25 @@
     return () => clearInterval(t);
   });
 
+  let live = $state(null);
+  let label = $state('');
+  let whole = $state(false);     // the browser itself is full screen
+  $effect(() => {
+    const pid = id;
+    const read = () => api.printerStatus(pid).then((s) => { live = s; }).catch(() => {});
+    api.printer(pid).then((p) => { label = p?.name || ''; }).catch(() => {});
+    read();
+    const t = setInterval(read, 10000);
+    return () => clearInterval(t);
+  });
+  const doing = $derived(displayState(id, live));
+  const job = $derived(jobOf(live));
+  const working = $derived(['printing', 'paused'].includes(doing.key));
+  const deg = (what, v) => (v == null ? '' : `${what} ${Math.round(v)}°C`);
+
+  function fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+  function leave() { if (document.fullscreenElement) document.exitFullscreen(); else closeTab(); }
+
   function closeTab() {
     // This view is always opened via window.open(), so it can close itself.
     window.close();
@@ -33,7 +54,11 @@
 
 <PageTitle page="Camera" />
 
+<svelte:document onfullscreenchange={() => (whole = !!document.fullscreenElement)} />
+
 <div class="cam-full">
+  <div class="cam-stage">
+  <button class="cam-x cam-f" type="button" onclick={fullScreen} aria-label={whole ? 'Leave full screen' : 'Full screen'} title={whole ? 'Leave full screen (or double-click)' : 'Full screen'}><Icon name="expand" size={18} /></button>
   <button class="cam-x" type="button" onclick={closeTab} aria-label="Close camera tab" title="Close tab"><Icon name="x" size={18} /></button>
   {#if cams.has === false}
     <div class="cam-msg">{cams.list?.length ? "This printer's camera is switched off. You can switch it on" : 'This printer has no camera. You can add one'} on the printer's page, under Cameras.</div>
@@ -47,10 +72,19 @@
         {/each}
       </div>
     {/if}
+    <ZoomStage label="Camera picture. Zoom with the wheel or two fingers, drag to move, double-click to leave." ondblclick={leave}>
     {#key shown?.stream_name}
       <CameraStream printerId={id} camera={shown} {tick} mode="contain" alt="printer camera live view"
                     onerror={() => (failing = true)} onframe={() => (failing = false)} />
     {/key}
+    </ZoomStage>
+  {/if}
+  </div>
+  {#if live}
+    <PrintLine name={live.name || label || 'Printer'} state={doing.label} tone={doing.tone} job={working ? job.name : ''}
+               progress={working ? job.progress : null} left={working && job.eta ? `${job.eta} left` : ''}
+               layer={working && live.total_layers ? `Layer ${live.layer_num ?? 0} of ${live.total_layers}` : ''}
+               temps={[deg('Nozzle', live.temperatures?.nozzle), deg('Bed', live.temperatures?.bed), deg('Chamber', live.temperatures?.chamber)]} />
   {/if}
 </div>
 
@@ -59,17 +93,19 @@
   :global(body:has(.cam-full)) { margin: 0; }
   .cam-full {
     position: fixed; inset: 0; z-index: 100;
-    background: var(--ah-page); display: flex; align-items: center; justify-content: center;
+    background: var(--ah-page); display: flex; flex-direction: column;
     overflow: hidden;
   }
+  .cam-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
   .cam-full :global(video), .cam-full :global(img) {
-    max-width: 100vw; max-height: 100vh; width: auto; height: auto; object-fit: contain;
+    max-width: none; max-height: none; width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain;
     border: 0; border-radius: 0; box-shadow: none; background: transparent;
   }
   /* Hide the snapshot fallback's "reconnecting" chip / skeleton frame in the
      fullscreen tab, the stream fills the whole viewport on its own. */
   .cam-full :global(.recon) { display: none; }
-  .cam-full :global(.wrap) { max-width: 100vw; max-height: 100vh; }
+  .cam-full :global(.wrap) { display: block; width: 100%; height: 100%; }
+  .cam-x.cam-f { right: 4.2rem; }
   .cam-x {
     position: fixed; top: 1rem; right: 1rem; z-index: 101;
     width: 44px; height: 44px; border-radius: 50%;

@@ -1,4 +1,5 @@
 <script>
+  import SidebarPages from '#lib/SidebarPages.svelte';
   import { onMount } from 'svelte';
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
@@ -166,6 +167,7 @@
           {#each Object.entries(REDUCE) as [k, l]}<button type="button" aria-pressed={look.reduce === k} onclick={() => setLook(null, k)}>{l}</button>{/each}
         </div></div>
     </section>
+    <SidebarPages />
     {#if s}
       <section class="ah-glass ah-card">
         <h2 class="ah-card-title">Automation</h2>

@@ -9,7 +9,7 @@ const hubOnly = NAV.groups
   .filter((g) => !g.craft)
   .map((g) => ({ ...g, items: g.items.filter((i) => !i.app || i.app === 'hub').map((i) => ({ ...i, app: 'hub' })) }))
   .filter((g) => g.items.length);
-export const nav = $state({ groups: hubOnly, farm: null, installation: null });
+export const nav = $state({ groups: hubOnly, farm: null, installation: null, hidden: [] });
 
 export async function loadNav() {
   try {
@@ -17,6 +17,7 @@ export async function loadNav() {
     nav.groups = d.groups;
     nav.farm = d.farm;
     nav.installation = d.installation;
+    nav.hidden = d.hidden || [];
   } catch {}
 }
 

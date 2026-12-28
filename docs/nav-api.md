@@ -39,6 +39,7 @@ farm's own links. Anyone else gets the same shape with no groups and no name.
 | `farm_match` | Farm pages that are a tab of this hub page, so the farm shows the item as current there: `/app/files` (loose files) for Models and `/app/slicer` (settings) for Slicing. |
 | `installation` | The installation's name, or `null` when the caller is not signed in. |
 | `groups[].craft` | The optional craft the group belongs to (`docs/crafts.md`). Groups without it are always there. |
+| `hidden` | The ids of the pages this person took out of their sidebar (Settings, General, Your sidebar). The groups leave them out; with `?all=true` they have every page, for choosing. Farm overview and Settings always stay. |
 | `farm` | The installation's farm: `kind` (`openprinthq`, or `null` before first-run setup), a display `label`, and `app`, the farm's own address or `null`. |
 
 The **Farm** group, after Print, holds the pages only the farm has: Projects, Statistics, Print

@@ -6,6 +6,7 @@
   import { api } from '#lib/api.js';
   import { removePrinter, removeQuestion, removeErrorText, REMOVE_EXPLAINER } from '#lib/removePrinter.js';
   import PresetSelect from '#lib/components/PresetSelect.svelte';
+  import PrinterHardware from '#lib/components/PrinterHardware.svelte';
   import AutoClear from '#lib/components/AutoClear.svelte';
   import { klipperPickOptions } from '#lib/klipperControls.js';
 
@@ -15,12 +16,13 @@
     // Klipper: what the printer's own config offers (live status) and the
     // user's saved picks. The light / chamber sensor are only chosen without
     // asking when the config has exactly one; otherwise they are picked here.
-    klipperControls = null, klipperOverrides = null,
+    klipperControls = null, klipperOverrides = null, notes = '',
     onclose, onsave, ondelete, onalerts = () => {}
   } = $props();
 
   // Local editable copy, seeded from the record's current values.
   let cfg = $state({
+    notes: notes || '',
     chamberHeater: !!chamberHeater,
     showFilamentPanel: showFilamentPanel !== false,
     showBedEjection: !!showBedEjection,
@@ -41,7 +43,8 @@
       const body = {
         chamber_heater: cfg.chamberHeater,
         show_filament_panel: cfg.showFilamentPanel,
-        show_bed_ejection: cfg.showBedEjection
+        show_bed_ejection: cfg.showBedEjection,
+        notes: cfg.notes.trim() || null
       };
       // Only sent when the user changed a pick: saving reconnects the printer
       // so the new light / sensor is subscribed.
@@ -52,6 +55,7 @@
       }
       await api.updatePrinter(printerId, body);
       onsave?.({
+        notes: body.notes,
         chamber_heater: cfg.chamberHeater, show_filament_panel: cfg.showFilamentPanel, show_bed_ejection: cfg.showBedEjection,
         ...(body.klipper_overrides ? { klipper_overrides: body.klipper_overrides } : {})
       });
@@ -85,6 +89,14 @@
     </div>
 
     <div class="mbody">
+      <section>
+        <h4>Note</h4>
+        <label class="sr-only" for="pnote">Note about this printer</label>
+        <textarea id="pnote" class="input" rows="2" maxlength="2000" placeholder="What the next person should know, such as a spare nozzle or a plate that lifts" bind:value={cfg.notes}></textarea>
+      </section>
+
+      <PrinterHardware {printerId} />
+
       {#if isKlipper}
         <section data-testid="klipper-picks">
           <h4>Light and chamber sensor</h4>

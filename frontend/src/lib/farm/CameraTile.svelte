@@ -6,8 +6,9 @@
   import { onMount, untrack } from 'svelte';
   import { farmCameras } from '#lib/farm/cameras.svelte.js';
 
-  /** @type {{ name: string, tick: number }} */
-  let { name, tick } = $props();
+  /** `whole` shows all of the picture instead of filling the box with it (the full screen view).
+   *  @type {{ name: string, tick: number, whole?: boolean }} */
+  let { name, tick, whole = false } = $props();
 
   const KEY = `ahub_cam_${name}`;
   const MAX_W = 640;           // the cached copy: wide enough for a tile, a few tens of KB
@@ -102,7 +103,7 @@
   {#if none}
     <span class="ah-muted empty">{camera === 'off' ? `The camera on ${name} is switched off` : `${name} has no camera`}</span>
   {:else if src}
-    <img {src} alt="Camera on {name}" class:stale={failed} />
+    <img {src} alt="Camera on {name}" class:stale={failed} class:whole />
   {:else if failed}
     <span class="ah-muted empty">No camera frame from {name}</span>
   {:else}
@@ -120,6 +121,7 @@
 <style>
   .cam { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
   img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 0.3s; }
+  img.whole { object-fit: contain; }
   img.stale { filter: saturate(0.6) brightness(0.85); }
   .empty { padding: 0 16px; text-align: center; }
   .skel {

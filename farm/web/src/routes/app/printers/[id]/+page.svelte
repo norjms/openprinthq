@@ -551,6 +551,8 @@
     </div>
   </div>
 
+  {#if meta?.notes}<p class="pnote" data-testid="printer-note"><Icon name="file-text" size={16} /><span>{meta.notes}</span></p>{/if}
+
   <p class="ah-muted" data-lacks="control" data-testid="watch-only">You can watch this printer. Controlling it needs the permission "Print farm: Control"; an owner gives it on the People page.</p>
 
   <div class="switcher">
@@ -616,6 +618,7 @@
     showBedEjection={!!meta?.show_bed_ejection}
     klipperControls={st?.klipper_controls || null}
     klipperOverrides={meta?.klipper_overrides || null}
+    notes={meta?.notes || ''}
     onclose={() => (settingsOpen = false)}
     onalerts={loadAlarms}
     onsave={(cfg) => { meta = { ...meta, ...cfg }; if (cfg.klipper_overrides) setTimeout(() => loadStatus(false), 4000); }}
@@ -629,6 +632,7 @@
 {/if}
 
 <style>
+  .pnote { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; color: var(--ah-text-2); white-space: pre-line; }
   /* ---- the live view behind everything ---- */
   .feed-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
              background: radial-gradient(80% 75% at 46% 42%, var(--ah-page-top) 0%, var(--ah-page-mid) 45%, var(--ah-page) 100%); }

@@ -14,6 +14,7 @@
   import Filament from '#lib/farm/Filament.svelte';
   import Alarms from '#lib/farm/Alarms.svelte';
   import PhonePush from '#lib/farm/PhonePush.svelte';
+  import CameraFull from '#lib/farm/CameraFull.svelte';
   import CameraTile from '#lib/farm/CameraTile.svelte';
 
   const VIEWS = { printers: ['Printers', 'Every printer in the farm. Click one to control it.'], cameras: ['Cameras', "A picture from each printer's camera, refreshed every 2 seconds."],
@@ -166,6 +167,9 @@
   const statusLabel = (s) => (s || '').replace('_', ' ');
   const outcomeCls = (s) => (s === 'completed' ? 'ok' : s === 'failed' ? 'bad' : 'warn');
 
+  let big = $state(null);      // the camera shown full screen
+  const bigOne = $derived(big && d ? d.printers.find((p) => p.name === big) : null);
+
   onMount(() => {
     load();
     if (view === 'settings') loadSettings();     // opened straight at ?view=settings
@@ -177,6 +181,10 @@
     return () => { clearInterval(t); clearInterval(c); };
   });
 </script>
+
+{#if bigOne}
+  <CameraFull printer={bigOne} {tick} onclose={() => (big = null)} />
+{/if}
 
 <Page title={VIEWS[view]?.[0] || 'Farm overview'} description={VIEWS[view]?.[1] || `${d?.farm_label || 'The farm'}'s queue as the hub sees it, and a plate check after every print. Passing a plate sets the printer Ready in ${farmName}. Click a printer to control it.`}>
 {#snippet actions()}
@@ -230,8 +238,11 @@
           <div class="flex items-center gap-[10px]"><span class="ah-card-title" style="flex:1">{p.name}</span>
             <span class="chip {p.busy ? 'live' : p.online ? 'ok' : ''}">{p.busy ? `Printing${p.progress != null ? ` ${Math.round(p.progress)}%` : ''}` : p.online ? 'Idle' : 'Offline'}</span></div>
           <div class="panel" style="padding:0;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center">
-            <CameraTile name={p.name} {tick} />
+            <button type="button" class="cam-open" aria-label="Open the camera on {p.name} full screen" onclick={() => (big = p.name)}><CameraTile name={p.name} {tick} /></button>
           </div>
+          <div class="ah-progress{(p.state || '').includes('pause') ? ' ah-progress--attention' : ''}" role="progressbar" aria-label="{p.name} progress" aria-valuemin="0" aria-valuemax="100"
+               aria-valuenow={p.busy ? Math.round(p.progress || 0) : 0}><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
+          <div class="ah-muted truncate">{p.busy ? `${p.job || 'Printing'}${p.eta_minutes != null ? `, ${fmtTime(p.eta_minutes * 60)} left` : ''}` : p.online ? (p.ready ? 'Ready for the next job' : 'Waiting for the plate to be cleared') : 'Not reachable'}</div>
         </section>
       {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</div>{/each}
     </div>
@@ -517,3 +528,7 @@
   <p class="ah-muted">Loading...</p>
 {/if}
 </Page>
+
+<style>
+  .cam-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }
+</style>

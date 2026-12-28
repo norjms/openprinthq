@@ -1,4 +1,5 @@
 <script>
+  import { withSides } from '#lib/nozzles.js';
   import Icon from '#lib/components/AppIcon.svelte';
   // Filament / Hotends. The filament tab is the AMS slot grid, pick a slot,
   // load it, edit what's in it, dry a unit. The hotends tab reports what nozzle
@@ -130,11 +131,11 @@
       return (t && t !== 'N/A') || Number(n.nozzle_diameter) > 0;
     };
     let list = rack.length ? head.filter(real) : head.filter(known);
-    if (!rack.length && !list.length && st.nozzles?.length) {
+    // A printer that names only one of its two nozzles here still lists both among its nozzles.
+    if (!rack.length && (st.nozzles?.length || 0) > list.length) {
       list = st.nozzles.map((n, i) => ({ id: i, nozzle_type: n.nozzle_type, nozzle_diameter: n.nozzle_diameter }));
     }
-    const dual = list.length > 1;
-    return list.map((n) => ({ ...n, side: dual ? (Number(n.id) === 1 ? 'Right' : 'Left') : '' }));
+    return withSides(list);
   });
   const hasHotendInfo = $derived(toolhead.length > 0 || rack.length > 0 || !!rackView);
 

@@ -111,3 +111,23 @@ def test_prefs_keep_how_each_table_is_sorted(real_auth):  # noqa: F811
     assert c.put("/api/me/prefs", json={"tables": {"queue": [{"by": "<b>"}]}}).status_code == 422
     c.put("/api/me/prefs", json={"tables": {f"t{i}": [{"by": "name"}] for i in range(60)}})
     assert len(_prefs(uid)["tables"]) == 40
+
+
+def test_pages_taken_out_of_the_sidebar(real_auth):  # noqa: F811
+    """Each person's own, for the hub and the farm, which draw the same list; two pages always stay."""
+    _, uid = _user(None, team_role="member")
+    c = as_user(uid, 1)
+    ids = lambda q="": [i["id"] for g in c.get("/api/nav/v1" + q).json()["groups"] for i in g["items"]]  # noqa: E731
+    before = ids()
+    assert "orders" in before and "settings" in before
+    r = c.put("/api/me/prefs", json={"hidden_pages": ["orders", "quotes", "inventory", "shopping-list", "reports", "settings", "farm"]})
+    assert r.status_code == 200 and r.json()["prefs"]["hidden_pages"] == ["inventory", "orders", "quotes", "reports", "shopping-list"]
+    d = c.get("/api/nav/v1").json()
+    assert "Shop" not in [g["label"] for g in d["groups"]] and "settings" in ids() and "farm" in ids()
+    assert d["hidden"] == ["inventory", "orders", "quotes", "reports", "shopping-list"]
+    assert ids("?all=true") == before
+    c.put("/api/me/prefs", json={"theme": "glass-dark"})                # another choice leaves the list as it was
+    assert "orders" not in ids()
+    c.put("/api/me/prefs", json={"hidden_pages": []})
+    assert ids() == before
+    assert c.put("/api/me/prefs", json={"hidden_pages": ["x" * 61]}).status_code == 422

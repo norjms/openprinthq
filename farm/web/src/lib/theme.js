@@ -10,6 +10,7 @@
 
 import { resolveTheme, applyTheme, DEFAULT_THEME } from 'openprinthq-ui/themes';
 import { normalizePrinterSections } from '#lib/printerSections.js';
+import { normalizeTiles } from '#lib/printerTiles.js';
 
 export { THEMES, DEFAULT_THEME } from 'openprinthq-ui/themes';
 
@@ -94,7 +95,8 @@ export function normalizeConfig(raw) {
       logos: { ...DEFAULT_BRANDING.logos, ...((c.branding && c.branding.logos) || {}) }
     },
     nav: normalizeNav(c.nav),
-    printerSections: normalizePrinterSections(c.printerSections)
+    printerSections: normalizePrinterSections(c.printerSections),
+    printerTiles: normalizeTiles(c.printerTiles)
   };
 }
 

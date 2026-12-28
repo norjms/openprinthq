@@ -33,7 +33,7 @@
     position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
     background: rgba(0,0,0,0.55); backdrop-filter: blur(3px); padding: 1rem;
   }
-  .modal { width: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); }
+  .modal { background: var(--ah-solid-panel); width: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); }
   .mhead {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
     padding: 1rem 1.1rem 0.8rem; border-bottom: 1px solid var(--ophq-border-soft);

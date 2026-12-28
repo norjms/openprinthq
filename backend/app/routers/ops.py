@@ -11,6 +11,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, Response
@@ -23,6 +24,7 @@ from ..auth import need, Principal, new_api_key, current
 from ..clients import inventree, woo
 from ..config import settings
 from ..db import get_db
+from . import nav
 from ..services import signin
 from ..jobs import enqueue, event
 from ..models import (Model, Image, Product, PartCache, SpoolCache, FilamentCatalog, Order, Job, ApiKey, Setting,
@@ -76,6 +78,8 @@ class PrefsIn(BaseModel):
     reduce_transparency: str | None = None
     # How they sort the tables they use: {"queue": [{"by": "printer", "down": false}, ...]}, at most TABLES of them.
     tables: dict[str, list[SortBy]] | None = None
+    # Pages of the sidebar they don't use, by the ids in /api/nav/v1. The list replaces the one before.
+    hidden_pages: list[Annotated[str, Field(max_length=60)]] | None = Field(None, max_length=100)
     # Sent by apps from before themes (a skin and a light/dark mode). Accepted and ignored: every look is a theme now.
     skin: str | None = None
     mode: str | None = None
@@ -102,6 +106,8 @@ def set_prefs(body: PrefsIn, db: Session = Depends(get_db), p: Principal = Depen
             if order:
                 kept[name[:40]] = [s.model_dump() for s in order[:4]]
         prefs["tables"] = dict(list(kept.items())[-TABLES:])
+    if body.hidden_pages is not None:
+        prefs["hidden_pages"] = sorted(set(body.hidden_pages) - nav.ALWAYS)
     u.prefs = prefs
     db.commit()
     return {"saved": True, "prefs": prefs}
