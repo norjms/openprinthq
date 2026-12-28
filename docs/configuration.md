@@ -131,6 +131,7 @@ The print farm is the farm. First-run setup records it, and its connection is ma
 | `HUB_SPOOLMAN_URL` | empty | Spoolman address the hub calls. |
 | `HUB_SPOOLMAN_PUBLIC_URL` | empty | Spoolman address for links. Seeds new teams. |
 | `HUB_SLICER_URL` | empty | A slicer service that runs OrcaSlicer or PrusaSlicer for the hub, for example `http://slicer:8090`. Empty turns slicing off. |
+| `HUB_OPENSCAD_URL` | `http://openscad:8000` | The OpenSCAD container (`openscad/`), which makes adjustable models (`.scad` files). Empty turns that off. |
 | `HUB_SLICER_TOKEN` | empty | *Secret.* Token the slicer service expects. |
 
 ## Reading spool labels (AI)

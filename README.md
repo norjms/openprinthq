@@ -13,6 +13,7 @@ Licence: [GNU AGPL-3.0](LICENSE).
 |---|---|
 | `backend/`, `frontend/`, `woocommerce/` | The hub: FastAPI backend, SvelteKit frontend and the WooCommerce connector |
 | `farm/` | The print farm, served under the hub's name at `/apps/farm` (web app, control plane, router, slicing service) |
+| `openscad/` | OpenSCAD in a container of its own, for models that can be adjusted before printing |
 | `laser/` | OpenPrintHQ Laser, the Laser Crafting tools at `/apps/laser` |
 | `caddy/` | The web server in front of an installation: Caddy with two modules, built with current libraries |
 | `outside/` | The database, the store's database, Spoolman and the directory of people: their makers' images with current system updates |

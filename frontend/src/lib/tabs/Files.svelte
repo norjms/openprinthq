@@ -5,12 +5,15 @@
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
   import Dropzone from '#lib/Dropzone.svelte';
+  import Adjust from './Adjust.svelte';
   let { m, onsaved } = $props();
   let busy = $state(false);
   let sl = $state(null);           // the model's slicing state: which printer prints which file
   let pick = $state({});           // file id -> printer chosen in its "Print on" menu
   let replaceFor = $state(null);   // the file a replacement is being picked for
   let picker;
+  let adjusting = $state(null);    // the OpenSCAD script being adjusted
+  const script = (f) => /\.scad$/i.test(f.filename);
   const kinds = { stl: 'STL', '3mf_project': '3MF project', '3mf_sliced': 'Sliced 3MF', gcode: 'G-code', step: 'STEP', f3d: 'Fusion 360', obj: 'OBJ', other: 'Other' };
   const sliced = (f) => f.kind === '3mf_sliced' || f.kind === 'gcode';
 
@@ -80,7 +83,7 @@
   }
 </script>
 
-<input type="file" class="hidden" bind:this={picker} accept=".3mf,.gcode,.stl,.step,.stp,.f3d,.obj" onchange={replace} />
+<input type="file" class="hidden" bind:this={picker} accept=".3mf,.gcode,.stl,.step,.stp,.f3d,.obj,.scad" onchange={replace} />
 
 <div class="panel p-5">
   <p class="text-sm muted mb-3">Source files live in Manyfold. Slice and approve on the <b>Print</b> tab, or pick a sliced file here and choose which printer prints it: it is approved and locked to that printer at once (re-slicing won't replace it). The file the default printer prints is the production file.</p>
@@ -91,7 +94,7 @@
         {#each m.files_all as f (f.id)}
           <tr>
             <td class="max-w-[280px] truncate" title={f.filename}>{f.filename}{#if f.settings?.geometry?.bbox_mm}<div class="text-xs muted">{f.settings.geometry.bbox_mm.join(' x ')} mm{f.settings.geometry.est_grams ? ` · about ${Math.round(f.settings.geometry.est_grams)} g` : ''}</div>{/if}</td>
-            <td><span class="chip {sliced(f) ? 'ok' : ''}">{kinds[f.kind] || f.kind}</span></td>
+            <td><span class="chip {sliced(f) ? 'ok' : ''}">{script(f) ? 'Adjustable' : kinds[f.kind] || f.kind}</span></td>
             <td class="text-xs">{f.slicer || ''}<div class="muted">{f.printer || ''}</div></td>
             <td>{f.plates || ''}</td>
             <td>{fmtTime(f.print_seconds)}</td>
@@ -120,6 +123,7 @@
             <td class="whitespace-nowrap">
               <a class="btn sm" href={f.download}>Download</a>
               {#if can('write')}
+                {#if script(f)}<button class="btn sm" onclick={() => (adjusting = f)} title="Change its settings and save the result as an STL">Adjust</button>{/if}
                 <button class="btn sm" onclick={() => askReplace(f)} disabled={busy} title="Upload a new version; it takes this file's place everywhere">Replace</button>
                 <button class="btn sm danger" onclick={() => del(f)} disabled={busy}>Delete</button>
               {/if}
@@ -129,5 +133,7 @@
       </tbody>
     </table>
   </div>
-  <div class="mt-4"><Dropzone onfiles={upload} {busy} label="Drop STL, 3MF (project or sliced), G-code, STEP or F3D files" /></div>
+  <div class="mt-4"><Dropzone onfiles={upload} {busy} label="Drop STL, 3MF (project or sliced), G-code, STEP, F3D or OpenSCAD files" /></div>
 </div>
+
+{#if adjusting}<Adjust file={adjusting} onclose={() => (adjusting = null)} onsaved={() => { adjusting = null; done(); }} />{/if}

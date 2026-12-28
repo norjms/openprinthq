@@ -107,6 +107,8 @@ class Settings(BaseSettings):
     spoolman_url: str = ""
     slicer_url: str = ""                 # slicer service, for example http://slicer:8090; empty = slicing off
     slicer_token: str = ""
+    # OpenSCAD's own container (openscad/), which makes adjustable models (.scad). Empty turns that off.
+    openscad_url: str = "http://openscad:8000"
     spoolman_public_url: str = ""
 
     # Alerts
