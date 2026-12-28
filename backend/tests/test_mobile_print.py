@@ -185,7 +185,7 @@ def slice_(farm, env):
     from app.services import slicing
     with SessionLocal() as db:
         prof = PrinterProfile(name="H2C check", farm_printer="H2C", machine_preset="Bambu Lab H2C 0.4 nozzle", active=True)
-        m = Model(code="CHK-1", name="Check me")
+        m = Model(code="CHK-1", name="Check me", slug="check-me")
         db.add_all([prof, m])
         db.flush()
         r = SliceResult(model_id=m.id, profile_id=prof.id, state="review", engine="orca", engine_version="v2.4.0", file_ids=[901], previews=["preview_plate_1.png"],
@@ -227,11 +227,16 @@ def test_a_slice_waits_for_a_look(c, slice_, monkeypatch):  # noqa: F811
 
 def test_an_approved_slice_is_not_approved_twice(c, slice_):  # noqa: F811
     from app.db import SessionLocal
-    from app.models import SliceResult
+    from app.models import Model, SliceResult
+    from app.routers.mobile_print import to_check
+    with SessionLocal() as db:
+        assert to_check(db, db.get(Model, slice_[1])) == [
+            {"id": slice_[0], "profile_id": slice_[2], "printer": "H2C check", "time_s": 4000, "grams": 31.5, "warnings": 1}]
     with SessionLocal() as db:
         r = db.get(SliceResult, slice_[0])
         r.state, r.approved_file_ids = "approved", [901]
         db.commit()
+        assert to_check(db, db.get(Model, slice_[1])) == []
     assert c.post(f"{M}/slices/{slice_[0]}/approve").status_code == 409
 
 
