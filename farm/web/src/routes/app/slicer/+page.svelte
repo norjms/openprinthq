@@ -198,9 +198,9 @@
   {/if}
 
   <details class="card card-pad send other">
-    <summary><span class="eyebrow">Other slicers: an OctoPrint print host</span></summary>
-    <p class="muted">PrusaSlicer, SuperSlicer and other slicers that upload to OctoPrint can send to the queue too:
-      under <b>Physical printer</b> or <b>Connection</b>, choose OctoPrint, enter the address below as the host, and
+    <summary><span class="eyebrow">Other slicers: PrusaSlicer, SuperSlicer and more</span></summary>
+    <p class="muted">Slicers that upload to OctoPrint or to a Prusa printer (PrusaLink) can send to the queue too:
+      under <b>Physical printer</b> or <b>Connection</b>, choose OctoPrint or PrusaLink with an API key, enter the address below as the host, and
       paste the key. Upload and Print adds the plate to the queue; Upload only adds it to {slicing ? 'the loose files' : 'Files'}.</p>
     {#if info.desktop_print_host}
       <p class="muted small">From the desktop in the browser:</p>

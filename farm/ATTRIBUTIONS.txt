@@ -114,6 +114,12 @@ OctoPrint — https://octoprint.org
   interoperability, not affiliation, and no endorsement by the OctoPrint project
   is implied.
 
+PrusaLink -- https://github.com/prusa3d/Prusa-Link
+  Copyright (C) Prusa Research. OpenPrintHQ contains NO PrusaLink code. The same
+  print host answers the few PrusaLink requests PrusaSlicer makes to send a
+  plate (version, storage, upload), so that a profile for a Prusa printer can
+  use it. No affiliation or endorsement is implied.
+
 
 Moonraker -- https://github.com/Arksine/moonraker
   Copyright (C) Eric Callahan and the Moonraker contributors. OpenPrintHQ

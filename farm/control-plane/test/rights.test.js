@@ -83,7 +83,8 @@ test('every farm route that changes something is on this list', () => {
   assert.deepEqual(got.queue.sort(), ['all /api/library/*', 'post /api/batch', 'post /api/batch/:id/advance', 'post /api/batch/:id/cancel', 'post /api/pub/v1/ingest/metadata',
     'post /api/pub/v1/storage/presign', 'post /api/pub/v1/storage/rescan', 'post /api/slicer/addon-key', 'post /api/slicer/desktop-connect', 'post /api/slicer/desktop-open',
     'post /api/slicer/printhost-key', 'post /api/storage/copy', 'post /api/storage/presign', 'post /api/storage/rescan', 'post /printhost/api/files/local',
-    'post /printhost/p/:pid/api/files/local', 'post /printhost/p/:pid/server/files/upload', 'post /printhost/server/files/upload']);
+    'post /printhost/p/:pid/api/files/local', 'post /printhost/p/:pid/server/files/upload', 'post /printhost/server/files/upload',
+    'put /printhost/api/v1/files/:storage/*', 'put /printhost/p/:pid/api/v1/files/:storage/*']);
   assert.ok(got.control.length > 25 && !got['control|inventory']);
   assert.deepEqual([farmNeeds('POST', '/printhost/tags/link'), farmNeeds('PUT', '/printhost/genfilament/filaments/:id'), farmNeeds('GET', '/printhost/tags/spools'), farmNeeds('POST', '/api/anything/new')],
     [['control', 'inventory'], ['control', 'inventory'], ['watch'], ['control']]);
@@ -109,7 +110,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
   const url = DB && Object.assign(new URL(DB), { pathname: '/' + name }).href;
   const sql = async (at, ...q) => { const c = new pg.Client({ connectionString: at }); await c.connect(); try { return await c.query(...q); } finally { await c.end(); } };
   const keys = {};
-  let seen = [];
+  let seen = [], sent = null;
   let log = '';
   const PEOPLE = { [VIEWER]: 'all', [SENDER]: 'all', [RUNNER]: 'all', [STOCK]: 'all', [OLD]: 'all', [GONE]: 'all' };
   const GIVEN = { [VIEWER]: ['watch'], [SENDER]: ['watch', 'queue'], [RUNNER]: ['watch', 'queue', 'control'], [STOCK]: ['watch', 'inventory'], [GONE]: ['watch', 'queue', 'control'] };
@@ -169,7 +170,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     engine.get('/api/v1/queue/:id', async (req, reply) => JOBS.find((j) => j.id === Number(req.params.id)) || reply.code(404).send({}));
     for (const kind of ['alarms', 'smart-plugs', 'archives']) engine.get(`/api/v1/${kind}/:id`, async (req) => ({ id: Number(req.params.id), printer_id: Number(req.params.id) }));
     engine.get('/api/v1/maintenance/overview', async () => [1, 2].map((n) => ({ printer_id: n, maintenance_items: [{ id: n, printer_id: n }] })));
-    engine.post('/api/v1/library/files', async (req) => { seen.push(req.url); return { id: 9, name: 'cube.gcode' }; });
+    engine.post('/api/v1/library/files', async (req) => { seen.push(req.url); sent = req.body.toString('latin1'); return { id: 9, name: 'cube.gcode' }; });
     engine.setNotFoundHandler(async (req, reply) => { if (req.method !== 'GET') seen.push(`${req.method} ${req.url}`); return reply.code(200).send({ ok: true }); });
     const engineUrl = await engine.listen({ host: '127.0.0.1', port: 0 });
     const port = 20000 + Math.floor(Math.random() * 20000);
@@ -252,6 +253,26 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     for (const [method, path] of [['GET', `${E}/printers/`], ['POST', `${E}/printers/1/print/pause`]]) assert.equal((await ask(keys[GONE], method, path)).status, 403);
     await push(GIVEN);
     assert.equal((await ask(keys.ext, 'POST', '/printhost/api/files/local', plate())).status, 201);
+  });
+
+  test('PrusaSlicer sends to it as to a Prusa printer', async () => {
+    const put = (who, path, more = {}) => fetch(base + path, { method: 'PUT', body: Buffer.from([0x47, 0x43, 0x44, 0x45, 0, 13, 10, 0xff]),
+      headers: { ...as(who), 'content-type': 'text/x.gcode', overwrite: '?1', ...more }, signal: AbortSignal.timeout(20000) });
+    assert.equal((await (await ask(keys.ext, 'GET', '/printhost/api/version')).json()).capabilities['upload-by-put'], true);
+    const [place] = (await (await ask(keys.ext, 'GET', '/printhost/p/1/api/v1/storage')).json()).storage_list;
+    assert.deepEqual([place.path, place.read_only, place.available], ['/local', false, true]);
+    seen = []; sent = null;
+    const up = await put(keys.ext, '/printhost/p/1/api/v1/files/local/parts/Cube%20%232.bgcode');
+    assert.equal(up.status, 201); assert.deepEqual((await up.json()).openprinthq, { file_id: 9, queued: false, queue_error: null, printer_id: 1 });
+    assert.deepEqual(seen, ['/api/v1/library/files']);
+    assert.ok(sent.includes('filename="Cube #2.bgcode"') && sent.includes('GCDE\0\r\n\xff\r\n--ophq-'));
+    assert.equal((await (await put(keys.ext, '/printhost/api/v1/files/local/a.gcode', { 'print-after-upload': '?1' })).json()).openprinthq.queued, true);
+    assert.equal(seen.at(-1), 'POST /api/v1/library/files/add-to-queue');
+    seen = [];
+    for (const who of [keys.read, keys.feed]) assert.equal((await put(who, '/printhost/api/v1/files/local/a.gcode')).status, 403);
+    assert.equal((await put('ophqk_wrong', '/printhost/api/v1/files/local/a.gcode')).status, 401);
+    assert.equal((await put(keys.ext, '/printhost/api/v1/files/local/')).status, 400);
+    assert.deepEqual(seen, []);
   });
 
   test('a read key and a feed key send nothing through the print host', async () => {

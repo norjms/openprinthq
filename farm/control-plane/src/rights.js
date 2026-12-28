@@ -122,6 +122,7 @@ const FARM = [
   ['POST', /^\/api\/pub\/v1\/ingest\/metadata$/, QUEUE],
   ['POST', /^\/api\/batch(\/|$)/, QUEUE],
   ['POST', /^\/printhost\/(p\/[^/]+\/)?(api\/files\/local|server\/files\/upload)$/, QUEUE],
+  ['PUT', /^\/printhost\/(p\/[^/]+\/)?api\/v1\/files\/./, QUEUE],
   // The model library: adding and sorting is getting work ready; deleting is control, also when it comes as a POST.
   ['POST', /^\/api\/library\/(.*\/)?bulk-delete$/, CONTROL],
   ['POST PUT PATCH', /^\/api\/library\//, QUEUE],
