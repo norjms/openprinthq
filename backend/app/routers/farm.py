@@ -149,12 +149,13 @@ class FarmSettings(BaseModel):
     ship_within_days: float | None = None
     turnaround_minutes: float | None = None
     max_retries: int | None = None
+    filament_low_g: float | None = None
 
 
 def _settings_view(db) -> dict:
     from ..kv import setting
-    from ..services import alerts, schedule
-    return {"plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
+    from ..services import alerts, filament_stock, schedule
+    return {"filament_low_g": filament_stock.low_g(db), "plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
             "order_routing": farm.routing(db), "route_test_orders": bool(setting(db, "route_test_orders", False)),
             "alert_rules": alerts.rules(db), "alert_events": {k: v[0] for k, v in alerts.EVENTS.items()},
             "urgent_events": [k for k, v in alerts.EVENTS.items() if v[1]],
@@ -190,6 +191,10 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
         if not 0 <= body.max_retries <= 10:
             raise HTTPException(400, "retries are 0 to 10")
         set_setting(db, "farm_max_retries", body.max_retries)
+    if body.filament_low_g is not None:
+        if not 0 <= body.filament_low_g <= 5000:
+            raise HTTPException(400, "low filament is 0 to 5000 g")
+        set_setting(db, "filament_low_g", body.filament_low_g)
     if body.route_test_orders is not None:
         set_setting(db, "route_test_orders", body.route_test_orders)
     if body.order_routing is not None:

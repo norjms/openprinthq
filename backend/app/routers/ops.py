@@ -290,7 +290,7 @@ def planner_csv(include: str = "live", db: Session = Depends(get_db), _: Princip
     w = csv.writer(buf)
     w.writerow(["type", "item", "required", "on_hand", "on_order", "short", "buy", "product", "supplier", "link", "used_by"])
     for f in plan["filament"]:
-        if f["short_g"] > 0:
+        if f["buy_spools"]:
             c, shop = f["catalog"] or {}, f["shop"] or {}
             w.writerow(["filament", f["label"], f"{f['required_g']} g", f"{f['on_hand_g']} g", "", f"{f['short_g']} g",
                         f"{f['buy_spools']} spool(s)", " ".join(x for x in (c.get("vendor"), c.get("name")) if x), shop.get("name") or "",

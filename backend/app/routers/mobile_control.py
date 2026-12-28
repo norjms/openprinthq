@@ -236,6 +236,72 @@ def spool_archive(spool_id: int, db: Session = Depends(get_db), p: Principal = D
     return out
 
 
+class OpenIn(BaseModel):
+    opened: bool = True
+
+
+@router.post("/spools/{spool_id}/open")
+def spool_open(spool_id: int, body: OpenIn | None = None, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    """A sealed roll was opened (or, with opened false, it is sealed after all)."""
+    from ..services import filament_stock
+    opened = body.opened if body else True
+    try:
+        out = filament_stock.mark_opened(db, spool_id, opened)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        return _lib_error(e)
+    event(db, "spools", f"Spool #{spool_id} {'opened' if opened else 'marked as sealed'}", actor=_actor(p))
+    db.commit()
+    return out
+
+
+# ---------------------------------------------------------------- your own QR codes and NFC tags
+
+def _own(x) -> dict:
+    return {"id": x.id, "code": x.code, "spool_id": x.spool_id, "filament_id": x.filament_id, "title": x.title,
+            "created_by": x.created_by}
+
+
+@router.get("/codes")
+def own_codes(db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    from ..models import OwnCode
+    return {"codes": [_own(x) for x in db.execute(select(OwnCode).order_by(OwnCode.id.desc()).limit(2000)).scalars()]}
+
+
+class OwnCodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=500)
+    spool_id: int | None = None
+    filament_id: int | None = None
+
+
+@router.post("/codes")
+def learn_code(body: OwnCodeIn, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    """Remember what a QR code or NFC tag of your own stands for: a spool or a filament. A code that is already known
+    moves to the new one."""
+    from ..services import scan as sc
+    try:
+        row = sc.learn(db, body.code, body.spool_id, body.filament_id, _actor(p))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        return _lib_error(e)
+    event(db, "spools", f"A code of your own now stands for {row.title}", actor=_actor(p))
+    db.commit()
+    return _own(row)
+
+
+@router.delete("/codes/{code_id}")
+def forget_code(code_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    from ..models import OwnCode
+    row = db.get(OwnCode, code_id)
+    if not row:
+        raise HTTPException(404, "That code isn't known any more")
+    db.delete(row)
+    db.commit()
+    return {"ok": True}
+
+
 class MoveIn(BaseModel):
     location_code: str
 
@@ -533,6 +599,11 @@ def _spool_label(s: dict) -> dict:
 
 
 def _items(db: Session, targets: list[dict]) -> list[dict]:
+    base = _labels().label_base(db)
+    return [{**x, "base": base} for x in _label_items(db, targets)]
+
+
+def _label_items(db: Session, targets: list[dict]) -> list[dict]:
     L = _labels()
     out = []
     locs = None
@@ -596,6 +667,9 @@ class TargetIn(BaseModel):
     id: int | str
 
 
+_LABEL_SIZES = "A label is 12 to 210 mm on each side, for example pdf_50x30 or png_50x30"
+
+
 class LabelsIn(BaseModel):
     targets: list[TargetIn]
     format: str = "pdf_62x29"
@@ -608,8 +682,8 @@ def labels(body: LabelsIn, db: Session = Depends(get_db), p: Principal = Depends
     """Labels for spools and locations: a PDF or PNG (ZIP for several PNGs), or format printer to print them on a
     label printer (answers {"printed": n})."""
     L = _labels()
-    if body.format not in L.FORMATS:
-        raise HTTPException(422, f"format is one of {', '.join(L.FORMATS)}")
+    if not L.size_of(body.format):
+        raise HTTPException(422, _LABEL_SIZES)
     if len(body.targets) > 300:
         raise HTTPException(422, "at most 300 labels at once")
     items = _items(db, [t.model_dump() for t in body.targets])
@@ -626,14 +700,40 @@ def labels_file(targets: str, format: str = "pdf_62x29", copies: int = 1, db: Se
                 p: Principal = Depends(need("inventory"))):
     """The same as POST /labels for a file, as a link: targets=spool:12,location:L7K2QX,..."""
     L = _labels()
-    if format not in L.FORMATS or format == "printer":
-        raise HTTPException(422, "format is a pdf_ or png_ format")
+    if format == "printer" or not L.size_of(format):
+        raise HTTPException(422, _LABEL_SIZES)
     ts = []
     for t in targets.split(","):
         k, _, i = t.partition(":")
         if k and i:
             ts.append({"kind": k.strip(), "id": i.strip()})
     return _file(_items(db, ts[:300]), format, max(1, min(20, copies)))
+
+
+@router.get("/labels/address")
+def label_address(db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    """The address in the labels' QR codes, and the hub's own."""
+    L = _labels()
+    return {"address": L.label_base(db), "own": L.public_base()}
+
+
+class LabelAddressIn(BaseModel):
+    address: str | None = Field(None, max_length=300)
+
+
+@router.put("/labels/address")
+def set_label_address(body: LabelAddressIn, db: Session = Depends(get_db), p: Principal = Depends(need("settings"))):
+    """Choose the address in new labels' QR codes; empty goes back to the hub's own. Labels already printed keep theirs,
+    and the app reads a label with any address."""
+    from ..kv import set_setting
+    L = _labels()
+    try:
+        set_setting(db, "label_address", L.clean_base(body.address))
+    except L.LabelError as e:
+        raise HTTPException(422, str(e))
+    event(db, "spools", f"Labels now lead to {L.label_base(db)}", actor=_actor(p))
+    db.commit()
+    return {"address": L.label_base(db), "own": L.public_base()}
 
 
 @router.get("/labels/printers")

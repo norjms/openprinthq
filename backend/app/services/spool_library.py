@@ -125,13 +125,26 @@ def farm_spool_dict(s: dict, ctx: dict) -> dict:
             "location": s.get("storage_location") or (loc or {}).get("name"), "location_id": s.get("location_id"),
             "location_code": (loc or {}).get("code"), "assigned": a, "barcode": ctx.get("barcodes", {}).get(fid),
             "archived": bool(s.get("archived_at")), "note": s.get("note"), "slicer_preset": s.get("slicer_filament_name"),
+            "sealed": is_sealed(s, bool(a), ctx.get("opened", {}).get(sid)),
+            "opened_at": o.isoformat() if (o := ctx.get("opened", {}).get(sid)) else None,
             "source": "farm"}
+
+
+def is_sealed(s: dict, loaded: bool, opened) -> bool:
+    """A roll still in its bag: full, never printed with, weighed or loaded, and nobody said they opened it."""
+    return bool(float(s.get("label_weight") or 0) > 0 and float(s.get("weight_used") or 0) <= 0 and not loaded and not opened
+                and not any(s.get(k) for k in ("archived_at", "first_used", "last_used", "last_weighed_at", "last_dried_at")))
+
+
+def opened_marks(db: Session) -> dict:
+    from ..models import SpoolMark
+    return {m.spool_id: m.opened_at for m in db.execute(select(SpoolMark).where(SpoolMark.opened_at.is_not(None))).scalars()}
 
 
 def _context(db: Session, c, want=("filaments", "assigned", "locs", "barcodes")) -> dict:
     """Lookups that turn engine spools into mobile spools; parts that fail are left empty."""
     from ..models import FilamentBarcode
-    ctx: dict = {"fil_by_key": {}, "assigned": {}, "locs": {}, "barcodes": {}}
+    ctx: dict = {"fil_by_key": {}, "assigned": {}, "locs": {}, "barcodes": {}, "opened": opened_marks(db)}
     if "filaments" in want:
         try:
             for f in c.lib_filaments():
@@ -537,6 +550,12 @@ def refresh_cache(db: Session) -> dict:
     for f in fils:
         v = f.get("vendor") or {}
         by_key.setdefault(filament_key(v.get("name"), f.get("material"), f.get("name"), f.get("color_hex")), f)
+    try:
+        loaded = {int(x["spoolman_spool_id"]) for x in c.lib_assignments()}
+    except ApiError as e:
+        log.warning("farm slot assignments: %s", e)
+        loaded = None
+    opened = opened_marks(db)
     seen = set()
     now = datetime.now(timezone.utc)
     for s in spools:
@@ -549,7 +568,8 @@ def refresh_cache(db: Session) -> dict:
               name=_spool_name(s), material=s.get("material"), color_hex=hexc(s.get("rgba")),
               remaining_g=max(0.0, label - float(s.get("weight_used") or 0)) if label else 0.0,
               spool_weight_g=label or None, location=(s.get("storage_location") or None) and str(s["storage_location"])[:120],
-              archived=False, updated_at=now)
+              archived=False, updated_at=now,
+              sealed=loaded is not None and is_sealed(s, int(s["id"]) in loaded, opened.get(int(s["id"]))))
         seen.add(int(s["id"]))
     db.execute(delete(SpoolCache).where(SpoolCache.spool_id.not_in(seen or {-1})))
     fseen = set()

@@ -845,7 +845,7 @@ def wall(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
 
 
 @router.get("/tiles")
-def tiles(spool_low_g: float = 150, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+def tiles(spool_low_g: float | None = None, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     """Everything the Start screen's live tiles show, in one small call (cheap enough for background refresh).
     A part that fails is left out and named in errors."""
     from ..services import farm
@@ -895,7 +895,9 @@ def tiles(spool_low_g: float = 150, db: Session = Depends(get_db), p: Principal 
         out["errors"]["orders"] = str(e)[:200]
 
     sp = list(db.execute(select(SpoolCache).where(SpoolCache.archived.is_(False))).scalars())
-    low = sorted((s for s in sp if (s.remaining_g or 0) < spool_low_g), key=lambda s: s.remaining_g or 0)
+    from ..services import filament_stock
+    spool_low_g = filament_stock.low_g(db) if spool_low_g is None else spool_low_g
+    low = filament_stock.low_spools(db, spool_low_g)
     out["filament"] = {"spools": len(sp), "low": len(low), "low_g": spool_low_g,
                        "lowest": [{"id": s.spool_id, "name": " ".join(x for x in (s.material, s.name) if x),
                                    "remaining_g": round(s.remaining_g or 0)} for s in low[:3]]}

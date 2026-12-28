@@ -4,6 +4,15 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Alerts: "Filament running low in a printer" names the printer and the slot, and "Not enough filament for the queue" says how much
+  the waiting jobs need and how much there is. A spool is not low while a sealed roll of the same filament is on the shelf. The
+  weight that counts as low is set under Farm, Settings (150 g).
+- Shopping list: it counts what waits in the print queue. "Add to shopping list" on an alert wrote the filament down where the
+  list never looked; it is on the list now, with who asked for it, until someone takes it off.
+- Spools: a roll that was never used, weighed or loaded is sealed. Scanning its label can mark it as opened.
+- Scanning: the hub can learn QR codes and NFC tags you already have, on a swatch or on a spool.
+- Labels: any size from 12 to 210 mm as a PDF with one label on each page or as a 300 DPI picture, and the address in their QR
+  codes can be chosen.
 - Print queue: a waiting job says the farm's own reason, such as the nozzle it needs. The hub took every reason with the word "filament" in
   it for a filament problem and sent an alert to map one. How a person sorts a table can be kept with their other choices.
 - Phone app: a waiting job can be given to another printer. One it was not sliced for, or whose nozzle doesn't fit, says so, and the

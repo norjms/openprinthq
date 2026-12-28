@@ -400,6 +400,9 @@
           <label class="text-sm">Clearing a plate takes about
             <input class="input inline-block" style="width: 5rem" type="number" min="0" max="240" disabled={!edit} value={st.turnaround_minutes}
               onchange={(e) => saveSettings({ turnaround_minutes: Number(e.target.value) })} /> minutes (used by the timeline)</label>
+          <label class="text-sm">Say a loaded spool is low at
+            <input class="input inline-block" style="width: 5rem" type="number" min="0" max="5000" step="10" disabled={!edit} value={st.filament_low_g}
+              onchange={(e) => saveSettings({ filament_low_g: Number(e.target.value) })} /> g (not while a sealed roll of it is on the shelf)</label>
           <p class="text-xs muted">When several plates are passed together the hub sets the printers Ready one at a time, so they don't all heat up at once. Prints that start on their own count too. 0 turns it off.</p>
         </div>
         <div class="panel p-4 flex flex-col gap-3">

@@ -196,7 +196,7 @@ jobs:
       - name: Fetch the shipped connector agent
         run: |
           set -euo pipefail
-          curl -sSfL https://raw.githubusercontent.com/norjms/openprinthq-cloud-client/main/agent/src/agent.js \
+          curl -sSfL --retry 5 --retry-all-errors https://raw.githubusercontent.com/norjms/openprinthq-cloud-client/main/agent/src/agent.js \
             -o "$RUNNER_TEMP/agent.js"
       - name: Tests
         working-directory: farm/control-plane

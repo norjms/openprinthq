@@ -7,6 +7,7 @@ lookup (kind "barcode").
 """
 import re
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import spool_library as lib
@@ -48,8 +49,56 @@ def _mini_spool(a: dict | None) -> dict | None:
             "extruder_index": a.get("extruder_index"), "slicer_preset": a.get("slicer_preset_name")}
 
 
+def own_code(db: Session, code: str):
+    """The row of a code someone already had and taught the hub, or None."""
+    from ..models import OwnCode
+    return db.execute(select(OwnCode).where(OwnCode.code == (code or "").strip()[:500])).scalar()
+
+
+def learn(db: Session, code: str, spool_id: int | None, filament_id: int | None, actor: str | None = None):
+    """Remember that `code` stands for a spool or a filament. ValueError says why it can't."""
+    from ..models import OwnCode
+    c = (code or "").strip()
+    if (spool_id is None) == (filament_id is None):
+        raise ValueError("Choose one spool or one filament")
+    if kind_of(c) != "unknown":
+        raise ValueError("That is one of the hub's own codes or a product barcode, so it already means something")
+    if spool_id is not None:
+        s = lib.get_spool(db, spool_id)
+        title = " ".join(x for x in [s.get("vendor"), s.get("material"), s.get("name")] if x) + f", spool S{spool_id}"
+    else:
+        f = next((x for x in lib.library_filaments(db) if x.get("id") == filament_id), None)
+        if not f:
+            raise ValueError("That filament isn't in the library any more")
+        title = " ".join(x for x in [f.get("vendor"), f.get("material"), f.get("name")] if x)
+    row = own_code(db, c)
+    if not row:
+        row = OwnCode(code=c[:500])
+        db.add(row)
+    row.spool_id, row.filament_id, row.title, row.created_by = spool_id, filament_id, title[:300], actor
+    db.flush()
+    return row
+
+
+def _filament_code(db: Session, c: str, filament_id: int) -> dict:
+    """A code on a swatch: the filament, in the shape a known barcode has, with the spools there are of it."""
+    f = next((x for x in lib.library_filaments(db) if x.get("id") == filament_id), None)
+    if not f:
+        return {"kind": "unknown", "code": c, "title": "Unknown code", "actions": ["link"],
+                "subtitle": "It stood for a filament that isn't in the library any more"}
+    spools = [lib.spool_summary(s) for s in lib.list_spools(db) if s.get("filament_id") == filament_id]
+    grams = sum(s.get("remaining_g") or 0 for s in spools)
+    return {"kind": "barcode", "code": c, "title": " ".join(x for x in [f.get("vendor"), f.get("material"), f.get("name")] if x),
+            "subtitle": f"{len(spools)} spool{'' if len(spools) == 1 else 's'}, {round(grams)} g" if spools else "None in stock",
+            "lookup": {"barcode": c, "source": "learned", "match": f, "product": None, "candidates": []},
+            "spools": spools, "actions": ["new_spool"]}
+
+
 def resolve(db: Session, code: str) -> dict:
-    c = normalize(code)
+    mine = own_code(db, code)
+    if mine and mine.filament_id is not None:
+        return _filament_code(db, mine.code, mine.filament_id)
+    c = f"S{mine.spool_id}" if mine else normalize(code)
     kind = kind_of(c)
     u = c.upper()
     out = {"kind": kind, "code": u if kind != "barcode" else c, "title": None, "subtitle": None, "actions": []}
@@ -70,7 +119,7 @@ def resolve(db: Session, code: str) -> dict:
                                                        f"{s['assigned']['printer']} {s['assigned']['slot_label']}"
                                                        or s.get("location")] if x),
                     "spool": s,
-                    "actions": ["details", "use", "move", "assign"] + (["unassign"] if s.get("assigned") else [])
+                    "actions": (["open"] if s.get("sealed") else []) + ["details", "use", "move", "assign"] + (["unassign"] if s.get("assigned") else [])
                     + ["label", "archive"]})
         return out
     if kind == "location":
@@ -147,7 +196,8 @@ def resolve(db: Session, code: str) -> dict:
                               "lines": [{"sku": ln.sku, "name": ln.name, "qty": ln.qty} for ln in o.lines]},
                     "actions": ["details", "status"]})
         return out
-    out["title"] = "Unknown code"
+    out.update({"title": "Unknown code", "code": (code or "").strip()[:500], "actions": ["link"],
+                "subtitle": "Choose the spool or filament it is on, and the hub knows it from then on"})
     return out
 
 

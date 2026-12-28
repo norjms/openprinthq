@@ -1,0 +1,176 @@
+"""Sealed rolls, spools running low, what the queue needs, the shopping list, your own codes and label sizes."""
+import io
+
+import pytest
+
+from test_mobile_api import H, _client
+from test_mobile_control import farm, key  # noqa: F401    the stand-in farm and an API key
+
+M = "/api/mobile/v1"
+
+
+@pytest.fixture
+def clean(env):
+    from app.db import session_scope
+    from app.kv import set_setting
+    from app.models import Alert, FarmJob, OwnCode, SpoolCache, SpoolMark
+
+    def wipe():
+        with session_scope() as db:
+            for t in (SpoolCache, SpoolMark, OwnCode, FarmJob):
+                db.query(t).delete()
+            db.query(Alert).filter(Alert.kind.in_(("filament_low", "filament_short"))).delete()
+            for k in ("filament_told", "filament_wanted", "filament_low_g", "label_address"):
+                set_setting(db, k, None)
+    wipe()
+    yield
+    wipe()
+
+
+def _spool(i, g, sealed=False, fid=None, hx="#000000", name="Black", material="PLA", vendor="Acme"):
+    from app.models import SpoolCache
+    return SpoolCache(spool_id=i, filament_id=fid, vendor=vendor, name=name, material=material, color_hex=hx, remaining_g=g,
+                      spool_weight_g=1000, sealed=sealed, archived=False)
+
+
+def _job(ext, plan, orders=(), status="queued", name=None):
+    from app.models import FarmJob
+    return FarmJob(external_id=str(ext), name=name or f"Job {ext}", status=status, fil_plan=plan, order_refs=list(orders))
+
+
+def _alerts(db, kind, state="open"):
+    from app.models import Alert
+    return db.query(Alert).filter(Alert.kind == kind, Alert.state == state).all()
+
+
+def test_low_only_without_a_sealed_roll(clean):
+    from app.db import session_scope
+    from app.services import filament_stock as fs
+    with session_scope() as db:
+        db.add_all([_spool(1, 100, fid=5), _spool(2, 1000, True, fid=5), _spool(3, 90, name="Red", hx="#FF0000"), _spool(4, 800, name="Red", hx="#FF0000")])
+        db.flush()
+        assert [s.spool_id for s in fs.low_spools(db)] == [3]        # an opened spool of the same red doesn't count as a sealed one
+        assert [s.spool_id for s in fs.low_spools(db, 95)] == [3]
+        assert fs.low_spools(db, 50) == []
+
+
+def test_low_alert_names_printer_and_slot_once(clean):
+    from app.db import session_scope
+    from app.services import filament_stock as fs
+    slots = [{"spool_id": 1, "printer": "H2D", "slot": "AMS A slot 2"}, {"spool_id": 2, "printer": "P1S", "slot": "AMS B slot 1"}]
+    with session_scope() as db:
+        db.add_all([_spool(1, 400, fid=5), _spool(2, 80, fid=6)])
+        db.flush()
+        fs.check(db, slots)
+        assert _alerts(db, "filament_low") == []                    # low before the hub ever looked: no news
+        db.query(type(_spool(1, 1))).filter_by(spool_id=1).one().remaining_g = 120
+        db.flush()
+        fs.check(db, slots)
+        fs.check(db, slots)
+        a, = _alerts(db, "filament_low")
+        assert a.title == "H2D AMS A slot 2: filament is running low" and "120 g of Acme PLA Black" in a.message and a.count == 1
+        fs.check(db, None)                                           # the farm didn't answer: nothing is closed
+        assert len(_alerts(db, "filament_low")) == 1
+        db.add(_spool(9, 1000, True, fid=5))                         # a sealed one arrived
+        db.flush()
+        fs.check(db, slots)
+        assert _alerts(db, "filament_low") == [] and len(_alerts(db, "filament_low", "resolved")) == 1
+
+
+def test_queue_needs_more_than_there_is(clean):
+    from app.db import session_scope
+    from app.services import filament_stock as fs
+    with session_scope() as db:
+        db.add_all([_spool(1, 500), _spool(2, 2000, name="Red", hx="#FF0000")])
+        db.flush()
+        fs.check(db, None)
+        db.add_all([_job(1, [{"type": "PLA", "color": "000000", "g": 300}]), _job(2, [{"type": "PLA", "color": "050505", "g": 350}], orders=["9"]),
+                    _job(3, [{"type": "PLA", "color": "ff0000", "g": 700}]), _job(4, [{"type": "PLA", "color": "000000", "g": 900}], status="completed")])
+        db.flush()
+        short = fs.queue_short(db)
+        assert {x["short_g"] for x in short} == {150} and all(x["have_g"] == 500 for x in short)
+        fs.check(db, None)
+        assert _alerts(db, "filament_short") and "Not enough PLA" in _alerts(db, "filament_short")[0].title
+        db.add(_spool(5, 1000))
+        db.flush()
+        fs.check(db, None)
+        assert _alerts(db, "filament_short") == []
+
+
+def test_shopping_list_has_the_queue_and_what_was_asked_for(clean):
+    from app.db import session_scope
+    from app.kv import set_setting
+    with session_scope() as db:
+        db.add_all([_spool(1, 500), _job(1, [{"type": "PLA", "color": "000000", "g": 700}], name="Vase"),
+                    _job(2, [{"type": "PLA", "color": "000000", "g": 5000}], orders=["9"])])
+        set_setting(db, "filament_wanted", [{"material": "PLA", "color": "#010101", "grams": 50, "for": "Vase waits", "by": "Ann"},
+                                            {"material": "PETG", "color": "#00FF00", "grams": 20, "for": "Clip waits", "by": "Bo"}])
+    c = _client()
+    rows = {f["key"]: f for f in c.get("/api/planner").json()["filament"]}
+    black = rows["PLA|#000000|"]
+    assert (black["required_g"], black["short_g"], black["buy_spools"]) == (700, 200, 1) and black["used_by"] == ["Print queue: Vase"]
+    assert black["wanted"][0]["by"] == "Ann"
+    green = rows["PETG|#00FF00|"]
+    assert green["short_g"] == 0 and green["buy_spools"] == 1 and green["wanted"][0]["index"] == 1
+    assert "Clip" not in c.get("/api/planner.csv").text and "PETG" in c.get("/api/planner.csv").text
+    assert c.delete("/api/alerts/filament-wanted/1").status_code == 200
+    assert "PETG|#00FF00|" not in {f["key"] for f in c.get("/api/planner").json()["filament"]}
+
+
+def test_sealed_until_it_is_opened(farm, key, clean):  # noqa: F811
+    c, (_, fake) = _client(), farm
+    fake.spools[22] = fake._spool(22, 10, 1000)
+    d = c.get(f"{M}/scan/S22", headers=H(key)).json()
+    assert d["spool"]["sealed"] is True and d["actions"][0] == "open"
+    assert c.get(f"{M}/spools/21", headers=H(key)).json()["sealed"] is False
+    r = c.post(f"{M}/spools/22/open", headers=H(key), json={})
+    assert r.status_code == 200 and r.json()["sealed"] is False and r.json()["opened_at"]
+    assert "open" not in c.get(f"{M}/scan/S22", headers=H(key)).json()["actions"]
+    assert c.post(f"{M}/spools/22/open", headers=H(key), json={"opened": False}).json()["sealed"] is True
+    assert c.post(f"{M}/spools/999/open", headers=H(key), json={}).status_code == 404
+
+
+def test_a_code_of_your_own(farm, key, clean):  # noqa: F811
+    c, url = _client(), "https://swatches.example/s/42?x=1"
+    from urllib.parse import quote
+    scan = lambda code: c.get(f"{M}/scan/{quote(code, safe='')}", headers=H(key)).json()  # noqa: E731
+    d = scan(url)
+    assert d["kind"] == "unknown" and d["actions"] == ["link"] and d["code"] == url
+    r = c.post(f"{M}/codes", headers=H(key), json={"code": url, "filament_id": 10})
+    assert r.status_code == 200, r.text
+    d = scan(url)
+    assert d["kind"] == "barcode" and d["lookup"]["match"]["id"] == 10 and [s["id"] for s in d["spools"]] == [21] and d["subtitle"] == "1 spool, 600 g"
+    assert c.post(f"{M}/codes", headers=H(key), json={"code": url, "spool_id": 21}).status_code == 200      # it moved to a spool
+    d = scan(url)
+    assert d["kind"] == "spool" and d["spool"]["id"] == 21
+    assert c.post(f"{M}/codes", headers=H(key), json={"code": "NFC:04A1B2C3", "spool_id": 21}).status_code == 200
+    rows = c.get(f"{M}/codes", headers=H(key)).json()["codes"]
+    assert len(rows) == 2 and rows[0]["title"].endswith("spool S21")
+    for bad in ({"code": "S21", "spool_id": 21}, {"code": "x1"}, {"code": "x1", "spool_id": 1, "filament_id": 1}, {"code": "x1", "filament_id": 999}):
+        assert c.post(f"{M}/codes", headers=H(key), json=bad).status_code == 422, bad
+    assert c.delete(f"{M}/codes/{rows[0]['id']}", headers=H(key)).status_code == 200
+    assert scan("NFC:04A1B2C3")["kind"] == "unknown"
+
+
+def test_label_sizes_and_address(farm, key, clean):  # noqa: F811
+    from PIL import Image
+    from app.services import labels as L
+    c, one = _client(), [{"kind": "spool", "id": 21}]
+    r = c.post(f"{M}/labels", headers=H(key), json={"targets": one, "format": "png_50x30"})
+    assert r.status_code == 200 and Image.open(io.BytesIO(r.content)).size == (591, 354)
+    r = c.post(f"{M}/labels", headers=H(key), json={"targets": one * 3, "format": "pdf_50x25.4"})
+    assert r.content[:4] == b"%PDF" and r.content.count(b"/Type /Page\n") == 3      # one label on each page
+    for bad in ("png_5x30", "pdf_300x20", "png_30", "gif_30x30"):
+        assert c.post(f"{M}/labels", headers=H(key), json={"targets": one, "format": bad}).status_code == 422, bad
+    assert c.get(f"{M}/labels/address", headers=H(key)).json() == {"address": L.public_base(), "own": L.public_base()}
+    assert L.clean_base("hub.lan:8443/") == "https://hub.lan:8443" and L.clean_base("") is None and L.clean_base(L.public_base()) is None
+    for bad in ("https://a.b/path", "ftp://a.b", "https://u@a.b", "a b"):
+        with pytest.raises(L.LabelError):
+            L.clean_base(bad)
+    from app.db import session_scope
+    from app.kv import set_setting
+    from app.routers.mobile_control import _items
+    with session_scope() as db:
+        set_setting(db, "label_address", "http://hub.lan")
+    with session_scope() as db:
+        assert _items(db, one)[0]["base"] == "http://hub.lan"

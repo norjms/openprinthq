@@ -147,6 +147,7 @@ MIGRATIONS: list[tuple[int, str]] = [
     (31, "ALTER TABLE push_device ADD COLUMN IF NOT EXISTS live_start text, ADD COLUMN IF NOT EXISTS live_update text, "
          "ADD COLUMN IF NOT EXISTS live_told json, ADD COLUMN IF NOT EXISTS tv boolean DEFAULT false, "
          "ADD COLUMN IF NOT EXISTS badge integer"),
+    (32, "ALTER TABLE spool_cache ADD COLUMN IF NOT EXISTS sealed boolean DEFAULT false"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001
