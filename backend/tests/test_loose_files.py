@@ -30,7 +30,7 @@ class FakeFarm:
         self.uploaded = []
 
     def e(self, method, path, **kw):
-        assert (method, path) == ("GET", "/library/files")
+        assert (method, path) == ("GET", "/library/files?include_root=false")
         return [{"id": i, "filename": n} for i, (n, _) in self.files.items()]
 
     @contextlib.contextmanager

@@ -102,7 +102,7 @@ def _may(p: Principal) -> dict:
 
 
 def _files() -> list[dict]:
-    return _ask(_farm().e, "GET", "/library/files", retries=1) or []
+    return _ask(_farm().e, "GET", "/library/files?include_root=false", retries=1) or []
 
 
 def _file(fid: int) -> dict:

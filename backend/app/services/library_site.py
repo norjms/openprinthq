@@ -193,7 +193,7 @@ def bring(db: Session, platform: str, ext_id: str, url: str, actor: str | None =
             r = farm.add_library_file(str(p), p.name)
             if r.get("id"):
                 done.append({"id": int(r["id"]), "filename": r["filename"], "reused": r["reused"], **from_3mf(p)})
-    listed = farm.e("GET", "/library/files", retries=1) or []
+    listed = farm.e("GET", "/library/files?include_root=false", retries=1) or []
     there = {int(f["id"]): f for f in listed if f.get("id") is not None}
     forget_gone(db, listed)
     pics = _pictures(db, n, getb)
