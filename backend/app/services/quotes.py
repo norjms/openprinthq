@@ -13,6 +13,7 @@ import logging
 import re
 import secrets
 import shutil
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -119,11 +120,21 @@ def create(db: Session, filename: str, data: bytes, ip: str | None) -> Quote:
     return _keep(db, name, data, ip, int(c["valid_days"]))
 
 
+def file_name(name: str, most: int = 160) -> str:
+    """A buyer's file name as a name on disk: its letters stay, in any language; the rest turns into "_". `most` counts
+    bytes, because a disk does."""
+    safe = re.sub(r"[^\w.-]+", "_", unicodedata.normalize("NFC", name)).lstrip(".") or "model"
+    stem, dot, ext = safe.rpartition(".")
+    if not dot or len(ext) > 8:
+        stem, dot, ext = safe, "", ""
+    return stem.encode()[:most - len(dot + ext)].decode(errors="ignore") + dot + ext
+
+
 def _keep(db: Session, name: str, data: bytes, ip: str | None, days: int, internal: bool = False) -> Quote:
     token = secrets.token_urlsafe(18)
     d = qdir(token)
     d.mkdir(parents=True, exist_ok=True)
-    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
+    safe = file_name(name)
     (d / safe).write_bytes(data)
     q = Quote(token=token, filename=name, stored=f"{token}/{safe}", bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
               ip=(ip or "")[:64] or None, status="slicing", expires_at=now() + timedelta(days=days), internal=internal)
@@ -416,7 +427,7 @@ def produce(db: Session, quote_id: int) -> dict:
     w = _client()
     ids = []
     for f in out["files"]:
-        up = w.upload_file(str(out_dir / f), f"Q{q.id}-{re.sub(r'[^A-Za-z0-9._-]+', '_', Path(q.filename).stem)[:40]}-{f}")
+        up = w.upload_file(str(out_dir / f), f"Q{q.id}-{file_name(Path(q.filename).stem, 40)}-{f}")
         q.farm_file_ref = up.get("uuid") or (up.get("file") or {}).get("uuid")
         name = f"Quote {q.id} {q.filename} {m.get('label', m['material'])} {q.colour or ''}".strip()
         r = w.submit_job(file_ref=q.farm_file_ref, quantity=q.quantity, job_name=name)
