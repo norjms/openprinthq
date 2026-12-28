@@ -41,7 +41,7 @@ def test_an_open_door_is_said_once_after_a_while_and_closed_with_the_door(door):
     door.at(9)
     assert states(door) == ["open"]
     door.now["door_open"] = False
-    assert states(door) == ["fixed"]
+    assert states(door) == ["resolved"]
 
 
 @pytest.mark.parametrize("change", [{"tray_now": 1}, {"tray_now": 255}, {"door_open": None}, {"state": "IDLE"}])
@@ -72,18 +72,18 @@ def test_the_minutes_and_the_filaments_are_settings(door):
 
 
 def test_the_last_finished_print_is_only_for_who_wants_the_sound():
-    from app.db import now, session_scope
-    from app.models import FarmJob, User
+    from app.db import session_scope
+    from app.models import FarmJob, User, now
     from app.routers.ops import _last_done
     with session_scope() as db:
-        u = User(username="sound-wanted", prefs={})
+        u = User(sub="sound-wanted", username="sound-wanted", prefs={})
         db.add(u)
         db.flush()
         me = {"user_id": u.id}
         assert _last_done(db, me) is None and _last_done(db, {}) is None
         u.prefs = {"done_sound": True}
         db.flush()
-        j = FarmJob(instance="farm", external_job_id="sound-1", status="completed", completed_at=now() + timedelta(days=1))
+        j = FarmJob(external_id="sound-1", status="completed", completed_at=now() + timedelta(days=1))
         db.add(j)
         db.flush()
         assert _last_done(db, me) == j.id
