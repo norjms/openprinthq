@@ -414,6 +414,15 @@
           <label class="text-sm">Say a loaded spool is low at
             <input class="input inline-block" style="width: 5rem" type="number" min="0" max="5000" step="10" disabled={!edit} value={st.filament_low_g}
               onchange={(e) => saveSettings({ filament_low_g: Number(e.target.value) })} /> g (not while a sealed roll of it is on the shelf)</label>
+          {#if st.door_materials}
+            <label class="text-sm">Say a printer's door is open after
+              <input class="input inline-block" style="width: 5rem" type="number" min="0" max="240" disabled={!edit} value={st.door_minutes}
+                onchange={(e) => saveSettings({ door_minutes: Number(e.target.value) })} /> minutes of printing (0: never)</label>
+            <label class="text-sm">Filaments that need the door shut
+              <input class="input" type="text" disabled={!edit} value={st.door_materials.join(', ')}
+                onchange={(e) => saveSettings({ door_materials: e.target.value.split(',').map((m) => m.trim()).filter(Boolean) })} /></label>
+            <p class="text-xs muted">Only printers with a sensor in the door say that it is open. PLA, PETG and TPU print fine with an open door.</p>
+          {/if}
           <p class="text-xs muted">When several plates are passed together the hub sets the printers Ready one at a time, so they don't all heat up at once. Prints that start on their own count too. 0 turns it off.</p>
         </div>
         <div class="panel p-4 flex flex-col gap-3">

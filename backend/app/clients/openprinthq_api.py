@@ -271,11 +271,32 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
                 "file": s.get("subtask_name") or s.get("gcode_file"), "job": s.get("subtask_name") or s.get("current_print"),
                 "layer": s.get("layer_num"), "total_layers": s.get("total_layers"), "temps": temps,
                 "nozzle_temp": temps.get("nozzle"), "bed_temp": temps.get("bed"),
+                # Only from printers with a sensor in the door; the others never say that it is open.
+                "door_open": online and s.get("door_open") is True, "material": OpenPrintHQClient._material(s),
                 "error": (errs[0].get("full_code") or errs[0].get("code")) if errs else None,
                 # for services/printer_status.py, which turns them into words and takes them out again
                 "_codes": [c for c in (e.get("full_code") or e.get("code") for e in errs) if c],
                 "_alarms": None if alarms is None else alarms.get(p.get("id")) or [],
                 "_fault_model": OpenPrintHQClient._fault_model(p)}
+
+    @staticmethod
+    def _material(s: dict) -> str | None:
+        """The type of the filament a Bambu printer feeds right now, or None when it doesn't say."""
+        now_ = s.get("tray_now")
+        if not isinstance(now_, int) or isinstance(now_, bool) or now_ == 255:
+            return None
+        if now_ >= 254:
+            from ..services.filament_mapping import external_trays
+            return next((t.get("tray_type") for t in external_trays(s) if t.get("tray_type")), None)
+        for unit in s.get("ams") or []:
+            uid = unit.get("id")
+            for t in unit.get("tray") or unit.get("trays") or []:
+                try:
+                    if (int(uid) if int(uid) >= 128 else int(uid) * 4 + int(t.get("id") or 0)) == now_:
+                        return t.get("tray_type") or None
+                except (TypeError, ValueError):
+                    continue
+        return None
 
     def printers(self):
         alarms = self._active_alarms()
@@ -575,7 +596,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         md = {"quantity_required": 1, "file_uuid": str(item["library_file_id"]) if item.get("library_file_id") else None,
               "print_time_seconds": item.get("print_time_seconds"), "filament_used_g": item.get("filament_used_grams"),
               "soft_assign_printer": item.get("printer_name"), "source": "openprinthq",
-              "waiting_reason": item.get("waiting_reason")}
+              "waiting_reason": item.get("waiting_reason"), "filaments": item.get("filaments") or []}
         if st == "waiting_filament":
             md["filament_rejection"] = item.get("waiting_reason")
         return {"id": item.get("id"), "name": _name(item), "status": st, "printer_id": item.get("printer_name"),

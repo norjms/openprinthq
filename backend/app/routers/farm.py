@@ -150,12 +150,15 @@ class FarmSettings(BaseModel):
     turnaround_minutes: float | None = None
     max_retries: int | None = None
     filament_low_g: float | None = None
+    door_minutes: int | None = None
+    door_materials: list[str] | None = None
 
 
 def _settings_view(db) -> dict:
     from ..kv import setting
-    from ..services import alerts, filament_stock, schedule
-    return {"filament_low_g": filament_stock.low_g(db), "plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
+    from ..services import alerts, filament_stock, print_watch, schedule
+    door = print_watch.door_rule(db)
+    return {"door_minutes": door["minutes"], "door_materials": door["materials"], "filament_low_g": filament_stock.low_g(db), "plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
             "order_routing": farm.routing(db), "route_test_orders": bool(setting(db, "route_test_orders", False)),
             "alert_rules": alerts.rules(db), "alert_events": {k: v[0] for k, v in alerts.EVENTS.items()},
             "urgent_events": [k for k, v in alerts.EVENTS.items() if v[1]],
@@ -195,6 +198,15 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
         if not 0 <= body.filament_low_g <= 5000:
             raise HTTPException(400, "low filament is 0 to 5000 g")
         set_setting(db, "filament_low_g", body.filament_low_g)
+    if body.door_minutes is not None or body.door_materials is not None:
+        from ..services import print_watch
+        was = print_watch.door_rule(db)
+        try:
+            set_setting(db, "door_rule", print_watch.clean_door_rule(
+                was["minutes"] if body.door_minutes is None else body.door_minutes,
+                was["materials"] if body.door_materials is None else body.door_materials))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
     if body.route_test_orders is not None:
         set_setting(db, "route_test_orders", body.route_test_orders)
     if body.order_routing is not None:
@@ -564,6 +576,28 @@ def maint_plan_delete(pid: int, db: Session = Depends(get_db), who: Principal = 
 def report_farm(days: int = 30, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
     from ..services import reports
     return reports.farm(db, max(1, min(days, 366)))
+
+
+@router.get("/api/reports/prints")
+def report_prints(days: int = 30, db: Session = Depends(get_db), _: Principal = Depends(need("view"))):
+    """The prints that ended with grams per filament and tags, and totals per color and per tag."""
+    from ..services import reports
+    return reports.prints(db, max(1, min(days, 366)))
+
+
+class TagsIn(BaseModel):
+    jobs: list[int]
+    add: list[str] = []
+    remove: list[str] = []
+
+
+@router.post("/api/farm/jobs/tags")
+def job_tags(body: TagsIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_queue"))):
+    """Put words on jobs, or take them off. `jobs` are the hub's own numbers, as /api/reports/prints lists them."""
+    from ..services import reports
+    n = reports.set_tags(db, body.jobs, body.add, body.remove)
+    db.commit()
+    return {"changed": n}
 
 
 @router.get("/api/reports/filament")

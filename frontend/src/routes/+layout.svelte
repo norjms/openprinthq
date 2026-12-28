@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { onMount, tick } from 'svelte';
-  import { AppShell, Sidebar, Icon } from 'openprinthq-ui';
+  import { AppShell, Sidebar, Icon, shouldPlay, playDone } from 'openprinthq-ui';
   import { api } from '#lib/api.js';
   import { toasts } from '#lib/toast.svelte.js';
   import { session, loadMe, ROLE_LABEL } from '#lib/session.svelte.js';
@@ -65,7 +65,8 @@
 
   async function refresh() {
     if (bare || alone) return;
-    try { stats = await api.get('/api/stats'); } catch {}
+    const was = stats?.last_done;
+    try { stats = await api.get('/api/stats'); if (shouldPlay(was, stats.last_done)) playDone(); } catch {}
   }
   function openJump() { jump = true; jq = ''; setTimeout(() => jumpInput?.focus(), 0); }
   function go(href) {

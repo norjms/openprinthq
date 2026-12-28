@@ -3,19 +3,22 @@
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { api, fmtMoney } from '#lib/api.js';
+  import FinishedPrints from '#lib/reports/FinishedPrints.svelte';
+  import ColorUse from '#lib/reports/ColorUse.svelte';
 
   let days = $state(30);
   let view = $state('farm');
   let f = $state(null);
   let p = $state(null);
   let fu = $state(null);
+  let pr = $state(null);
   let measuring = $state(false);
   let onlyPriced = $state(true);
   let onlyLive = $state(false);
   let q = $state('');
   async function load() {
-    [f, p, fu] = await Promise.all([api.get(`/api/reports/farm?days=${days}`), api.get(`/api/reports/profit?days=${days}`),
-      api.get(`/api/reports/filament?days=${days}`)]);
+    [f, p, fu, pr] = await Promise.all([api.get(`/api/reports/farm?days=${days}`), api.get(`/api/reports/profit?days=${days}`),
+      api.get(`/api/reports/filament?days=${days}`), api.get(`/api/reports/prints?days=${days}`)]);
   }
   onMount(load);
   const maxReason = $derived(f ? Math.max(1, ...f.reasons.map((r) => r.count)) : 1);
@@ -40,12 +43,12 @@
 {/snippet}
 
 <div class="ah-tabs" role="tablist">
-  {#each [['farm', 'Failures and waste'], ['printers', 'Printers'], ['filament', 'Filament use'], ['profit', 'Profit']] as [k, l]}
+  {#each [['farm', 'Failures and waste'], ['printers', 'Printers'], ['prints', 'Finished prints'], ['filament', 'Filament use'], ['profit', 'Profit']] as [k, l]}
     <button role="tab" aria-selected={view === k} onclick={() => (view = k)}>{l}</button>
   {/each}
 </div>
 
-{#if !f || !p}<p class="muted">Loading...</p>
+{#if !f || !p || !pr}<p class="muted">Loading...</p>
 {:else if view === 'farm'}
   <div class="grid gap-3 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))">
     {#each [['Prints', f.totals.jobs], ['Success rate', f.totals.success_rate != null ? `${f.totals.success_rate}%` : 'n/a'],
@@ -81,7 +84,11 @@
   </div>
   <p class="text-xs muted mt-3">Grams are the farm's estimate from the sliced file; a failed print counts the share it got through. Costs use the same filament prices and printer rates as slice costs.</p>
 
+{:else if view === 'prints'}
+  <FinishedPrints data={pr} {days} reload={load} />
+
 {:else if view === 'filament'}
+  <ColorUse colors={pr.colors} {days} />
   <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
     {#each [['Measured prints', fu.measured_jobs], ['Measured vs estimate', fu.measured_vs_estimate != null ? `${Math.round(fu.measured_vs_estimate * 100)}%` : 'n/a'],
             ['Printers that report use', fu.klipper_printers.length ? fu.klipper_printers.join(', ') : 'none'], ['Weigh-ins', fu.weigh_ins.length]] as [l, v]}
@@ -138,7 +145,7 @@
 
 {:else}
   <div class="grid gap-3 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))">
-    {#each [['Units sold', p.totals.units], ['Revenue', fmtMoney(p.totals.revenue)], ['Profit', fmtMoney(p.totals.profit)],
+    {#each [['Units sold', p.totals.units], ['Revenue', fmtMoney(p.totals.revenue)], ['Profit', fmtMoney(p.totals.profit)], ...(p.totals.license_cost ? [['License costs', fmtMoney(p.totals.license_cost)], ['Profit after licenses', fmtMoney(p.totals.profit - p.totals.license_cost)]] : []),
             ['Products with a price', `${p.totals.priced} of ${p.totals.priced + p.totals.unpriced}`]] as [l, v]}
       <div class="panel p-4"><div class="text-xs muted">{l}</div><div class="text-2xl font-bold">{v}</div></div>
     {/each}
@@ -170,5 +177,22 @@
     {#if rows.length > 300}<p class="text-xs muted mt-2">Showing 300 of {rows.length}; the CSV has them all.</p>{/if}
     <p class="text-xs muted mt-2">Cost per unit = filament and machine time from the {p.printer || 'default'} printer's approved slice, plus BOM parts at their cheapest InvenTree supplier price. Revenue is units sold (paid, not test) at list price.</p>
   </div>
+  {#if p.licenses.length}
+    <div class="panel p-4 scroll-x mt-4" data-testid="license-costs">
+      <div class="flex items-center mb-3"><h2 class="font-semibold mr-auto">What licenses cost, last {days} days</h2><a class="btn sm" href={`/api/reports/licenses.csv?days=${days}`}>CSV</a></div>
+      <table class="grid">
+        <thead><tr><th>Designer</th><th>License</th><th class="text-right">Cost</th><th class="text-right">Sold</th><th class="text-right">Revenue</th><th class="text-right">Profit</th><th class="text-right">Left after the license</th></tr></thead>
+        <tbody>
+          {#each p.licenses as l (l.designer_id)}
+            <tr><td class="font-medium">{l.designer}</td><td class="text-sm">{l.licenses}</td>
+              <td class="text-right">{#if l.priced}{fmtMoney(l.cost)}{:else}<a class="text-xs underline" href="/licenses">Add its price</a>{/if}</td>
+              <td class="text-right">{l.units || ''}</td><td class="text-right">{l.revenue ? fmtMoney(l.revenue) : ''}</td><td class="text-right">{l.profit ? fmtMoney(l.profit) : ''}</td>
+              <td class="text-right font-medium" style={l.left < 0 ? 'color: var(--ah-chip-bad-text)' : ''}>{l.priced ? fmtMoney(l.left) : ''}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+      <p class="text-xs muted mt-2">A monthly or yearly price counts for the days the license ran in this period, a one-time price on the day it started. Prices are set on the <a class="underline" href="/licenses">Licenses</a> page.</p>
+    </div>
+  {/if}
 {/if}
 </Page>

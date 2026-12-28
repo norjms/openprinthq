@@ -79,11 +79,21 @@ def plan_from_metadata(md: dict) -> list | None:
             continue
         out.append({"type": (f.get("type") or "").upper() or None,
                     "color": (f.get("color") or f.get("matched_color") or "").lstrip("#").lower() or None,
-                    "g": float(g)})
+                    "g": float(g), **({"name": f["name"]} if f.get("name") else {})})
     if not out and md.get("filament_used_g") is not None:
         out = [{"type": None, "color": (md.get("filament_color_hex") or "").lstrip("#").lower() or None,
                 "g": float(md["filament_used_g"])}]
     return out or None
+
+
+def by_filament(fj: FarmJob, grams: float) -> list[dict]:
+    """`grams` of a finished job, split over its filaments the way the file splits them: [{type, color, name, g}]."""
+    plan = [f for f in fj.fil_plan or [] if float(f.get("g") or 0) > 0]
+    total = sum(float(f["g"]) for f in plan)
+    if not total:
+        return [{"type": (fj.material or "").upper() or None, "color": None, "name": None, "g": grams}] if grams else []
+    return [{"type": f.get("type") or (fj.material or "").upper() or None, "color": (f.get("color") or "")[:6] or None,
+             "name": f.get("name"), "g": grams * float(f["g"]) / total} for f in plan]
 
 
 # ---------- printers that report use ----------

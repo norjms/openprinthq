@@ -132,6 +132,8 @@ def upsert(db: Session, ext_id, fields: dict, last_event: str | None = None) -> 
             continue
         if k == "status" and prev in DONE and v in ACTIVE:
             continue          # a late event never reopens a finished job
+        if k == "fil_plan" and fj.fil_plan and not any(f.get("type") for f in v):
+            continue          # the file is gone: what it said about its filaments stays
         setattr(fj, k, v)
     if fj.status != "waiting_filament" and fj.status != "held":
         fj.waiting_reason = fields.get("waiting_reason") if fj.status in ("queued", "assigned") else None

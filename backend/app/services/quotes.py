@@ -116,17 +116,52 @@ def create(db: Session, filename: str, data: bytes, ip: str | None) -> Quote:
         n = db.execute(select(func.count(Quote.id)).where(Quote.ip == ip, Quote.created_at >= hour_ago)).scalar() or 0
         if n >= int(c["max_per_hour"]):
             raise PermissionError("too many quotes from here in the last hour; try again later")
+    return _keep(db, name, data, ip, int(c["valid_days"]))
+
+
+def _keep(db: Session, name: str, data: bytes, ip: str | None, days: int, internal: bool = False) -> Quote:
     token = secrets.token_urlsafe(18)
     d = qdir(token)
     d.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
     (d / safe).write_bytes(data)
     q = Quote(token=token, filename=name, stored=f"{token}/{safe}", bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
-              ip=(ip or "")[:64] or None, status="slicing", expires_at=now() + timedelta(days=int(c["valid_days"])))
+              ip=(ip or "")[:64] or None, status="slicing", expires_at=now() + timedelta(days=days), internal=internal)
     db.add(q)
     db.flush()
     enqueue(db, "quote.slice", ref=f"quote:{q.id}", payload={"quote_id": q.id}, priority=9, max_attempts=1)
     return q
+
+
+def calculate(db: Session, filename: str, data: bytes) -> Quote:
+    """The hub's own price calculator: the same slice as a customer's quote, whether or not the store offers quotes."""
+    name = Path(filename or "model").name[:200]
+    if not name.lower().endswith(EXTS):
+        raise ValueError("pick an STL, 3MF or OBJ file")
+    if len(data) < 84 or (name.lower().endswith(".3mf") and data[:2] != b"PK"):
+        raise ValueError("the file is empty or not a 3D model")
+    return _keep(db, name, data, None, 7, internal=True)
+
+
+def calc_materials(db: Session) -> list[dict]:
+    """What the calculator prices: the materials quotes are set up with, offered or not, else what the hub has prices for."""
+    from . import slicing
+    mats = config(db)["materials"]
+    return mats or [{"key": m.lower(), "label": m, "material": m, "price_per_kg": slicing.price_per_kg(db, m)[0]} for m in ("PLA", "PETG")]
+
+
+def calc_dict(db: Session, q: Quote) -> dict:
+    c = config(db)
+    prof = db.get(PrinterProfile, q.printer_profile_id) if q.printer_profile_id else None
+    mats = []
+    if q.status == "ready":
+        for m in calc_materials(db):
+            b = breakdown(db, q, m, 1)
+            mats.append({"label": m["label"], "material": m["material"], "price_per_kg": m["price_per_kg"], "grams": b["grams"],
+                         "material_cost": b["material_cost"], "machine_cost": b["machine_cost"]})
+    return {"id": q.id, "filename": q.filename, "status": q.status, "error": q.error, "size_mm": q.size_mm, "time_s": q.time_s,
+            "printer": prof.name if prof else None, "previews": [f"/api/quotes/{q.id}/preview/{p}" for p in q.previews or []],
+            "materials": mats, "markup": float(c["markup"]), "setup_fee": float(c["setup_fee"]), "minimum": float(c["minimum"])}
 
 
 def _fake_model(material: str, colour_hex: str | None):
@@ -190,7 +225,7 @@ def run_slice(db: Session, quote_id: int) -> dict:
     if not q or q.status != "slicing":
         return {"skipped": True}
     c = config(db)
-    mats = [m for m in c["materials"] if m.get("enabled")]
+    mats = calc_materials(db) if q.internal else [m for m in c["materials"] if m.get("enabled")]
     if not mats:
         q.status, q.error = "failed", "no materials are offered for quotes"
         return {"failed": q.error}
@@ -223,7 +258,8 @@ def run_slice(db: Session, quote_id: int) -> dict:
             break
         q.printer_profile_id, q.grams, q.time_s = prof.id, out["grams"], out["time_s"]
         q.sliced_material, q.previews, q.status, q.error = first["material"], out["previews"], "ready", None
-        price(db, q, first["key"], None, 1)
+        if not q.internal:
+            price(db, q, first["key"], None, 1)
         return {"ready": True, "printer": prof.name, "grams": q.grams}
     q.status = "failed"
     q.error = ("too big for any of our printers" if last and "too big" in last else last) or "the model couldn't be sliced"

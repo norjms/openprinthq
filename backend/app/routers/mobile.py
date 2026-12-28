@@ -648,7 +648,7 @@ def product_live(product_id: int, body: LiveBody, db: Session = Depends(get_db),
 @router.get("/quotes")
 def quotes(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     from ..services import quotes as qs
-    rows = db.execute(select(Quote).where(Quote.status.in_(("ordered", "priced", "ready"))).order_by(Quote.id.desc()).limit(50)).scalars()
+    rows = db.execute(select(Quote).where(Quote.status.in_(("ordered", "priced", "ready")), Quote.internal.is_not(True)).order_by(Quote.id.desc()).limit(50)).scalars()
     out = []
     for x in rows:
         d = qs.admin_dict(db, x)

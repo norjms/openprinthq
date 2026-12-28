@@ -2,12 +2,14 @@
 
 The farm's queue never says that a print was paused, and it knows nothing of a print started at the printer. What the
 printers themselves report does, so the hub looks at them every 30 seconds (`farm.watch`): a print that pauses is an
-alert, and one that goes on or ends closes it.
+alert, and one that goes on or ends closes it. So is a door that stands open while a filament prints that needs the
+warmth inside: a yellow one, after a few minutes, for the materials and the time set under Farm, Settings.
 
 It also gives every print a short code, so a button on a phone's notification (POST /printers/{name}/answer) stops the
 print it was shown for and never the one that came after it.
 """
 import hashlib
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -28,6 +30,44 @@ def code(name: str, row: dict) -> str:
     return hashlib.sha256(f"{name}\n{row.get('job') or ''}\n{row['since']}".encode()).hexdigest()[:12]
 
 
+DOOR_MINUTES = 5
+# ABS, ASA, PC and nylon warp and split in a draft. PLA, PETG and TPU print better with the door open.
+DOOR_MATERIALS = ["ABS", "ASA", "PA", "PC", "PPA", "PPS"]
+
+
+def door_rule(db: Session) -> dict:
+    """{minutes (0: never), materials}: when an open door is an alert."""
+    r = setting(db, "door_rule") or {}
+    return {"minutes": r.get("minutes", DOOR_MINUTES), "materials": r.get("materials", DOOR_MATERIALS)}
+
+
+def clean_door_rule(minutes: int, materials: list[str]) -> dict:
+    from .plates import family
+    if not 0 <= minutes <= 240:
+        raise ValueError("an open door alerts after 0 (never) to 240 minutes")
+    return {"minutes": minutes, "materials": sorted({family(m) for m in materials[:40] if family(m)})}
+
+
+def _door(db: Session, name: str, x: dict, row: dict, old: dict | None, rule: dict) -> None:
+    """Keeps in `row` since when the door is open, and whether that was said."""
+    from .alert_inbox import resolve
+    from .alerts import notify
+    from .plates import family
+    old = old or {}
+    material = family(x.get("material"))
+    if not x.get("door_open") or not rule["minutes"] or (material and material not in rule["materials"]):
+        if old.get("door_said"):
+            resolve(db, f"alert:door:{name}", "the door is shut" if not x.get("door_open") else "this filament prints with the door open")
+        return
+    row["door"] = old.get("door") or now().isoformat()
+    if old.get("door_said"):
+        row["door_said"] = True
+    elif material and now() - datetime.fromisoformat(row["door"]) >= timedelta(minutes=rule["minutes"]):
+        row["door_said"] = True
+        notify(db, "door_open", f"{name}: the door is open", f"It prints {material}, which can warp or split in a draft. Shut the door.",
+               ref=f"alert:door:{name}", subject={"printer": name, "job_name": row.get("job")})
+
+
 def see(db: Session, printers: list[dict]) -> dict:
     """Takes in how these printers are now and answers {printer: its print}. A printer that can't be reached keeps what
     was known about it: its print goes on without the network."""
@@ -36,6 +76,7 @@ def see(db: Session, printers: list[dict]) -> dict:
     from .alerts import notify
     was = dict(setting(db, KEPT) or {})
     is_ = dict(was)
+    rule = door_rule(db)
     for x in printers:
         name = x.get("name")
         if not name or x.get("online") is False:
@@ -44,10 +85,13 @@ def see(db: Session, printers: list[dict]) -> dict:
         if not x.get("busy"):
             if is_.pop(name, None) and old.get("paused"):
                 resolve(db, f"alert:paused:{name}", "the print ended")
+            if (old or {}).get("door_said"):
+                resolve(db, f"alert:door:{name}", "the print ended")
             continue
         same = old is not None and (old.get("job") == job or not job or not old.get("job"))
         row = {"job": job or (old or {}).get("job"), "since": old["since"] if same else now().isoformat(), "paused": paused(x)}
         is_[name] = row
+        _door(db, name, x, row, old, rule)
         if row["paused"] and old is not None and not (same and old.get("paused")):
             notify(db, "print_paused", f"{name} paused {row['job'] or 'a print'}", x.get("error_message") or x.get("error") or "",
                    ref=f"alert:paused:{name}", subject={"printer": name, "job_name": row["job"]})
