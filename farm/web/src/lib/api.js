@@ -210,6 +210,19 @@ export const api = {
   // ---- printer automation: bed ejection / continuous printing (#20) ----
   printerAutomation: () => req('/printer-automation'),
   savePrinterAutomation: (map) => req('/printer-automation', { method: 'PUT', body: JSON.stringify(map) }),
+  // The engine runs these itself, also with no page open: a profile, and whether a printer uses it after each print.
+  ejectionProfiles: () => req('/engine/api/v1/ejection-profiles'),
+  saveEjectionProfile: (p, id = null) => req('/engine/api/v1/ejection-profiles' + (id ? '/' + id : ''), { method: id ? 'PATCH' : 'POST', body: JSON.stringify(p) }),
+  deleteEjectionProfile: (id) => req('/engine/api/v1/ejection-profiles/' + id, { method: 'DELETE' }),
+  ejectStatus: (id) => req('/engine/api/v1/printers/' + id + '/eject'),
+  ejectNow: (id) => req('/engine/api/v1/printers/' + id + '/eject', { method: 'POST' }),
+  // ---- plate check: is the plate empty, by the camera ----
+  platePictures: (id) => req('/engine/api/v1/printers/' + id + '/camera/plate-detection/references'),
+  platePicture: (id, index, size = 150) => `${base}/engine/api/v1/printers/${encodeURIComponent(id)}/camera/plate-detection/references/${index}/thumbnail?size=${size}`,
+  takePlatePicture: (id, { notReady = false, label = '' } = {}) =>
+    req('/engine/api/v1/printers/' + id + '/camera/plate-detection/calibrate?' + new URLSearchParams({ not_ready: notReady, ...(label ? { label } : {}) }), { method: 'POST' }),
+  deletePlatePicture: (id, index) => req('/engine/api/v1/printers/' + id + '/camera/plate-detection/references/' + index, { method: 'DELETE' }),
+  checkPlate: (id) => req('/engine/api/v1/printers/' + id + '/camera/check-plate?include_debug_image=true'),
   // ---- raw g-code console / macros (#23) + Klipper tuning (#24) ----
   sendGcode: (id, command) =>
     req('/engine/api/v1/printers/' + id + '/gcode', { method: 'POST', body: JSON.stringify({ command }) }),

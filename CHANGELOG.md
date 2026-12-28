@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Bed ejection: the farm ejects by itself after a print, also with no page open. A profile holds the steps, which move up and down in
+  a list, how cool the bed has to be, how many parts in a row, and an address to call before and after it for a door or a conveyor.
+  A macro kept on a printer's page before no longer runs by itself: the page offers to make a profile of it.
+- Plate check: a printer's page keeps pictures of the empty plate and of plates that are not ready, tells what the camera sees now,
+  and lets you mark the parts of the picture that don't count, on one printer or on all of its model. A printer with an added
+  camera can be looked at through both.
 - Printers: Tiles on the Printers page chooses what your own tiles show, which buttons they have and in which order. On a phone two
   tiles stand side by side, or one if you pick that.
 - Printers: Several printers loads or unloads filament, or sends a command or macro, on every printer you pick. Printers that are

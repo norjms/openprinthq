@@ -89,6 +89,11 @@ export const PRINTER_SECTIONS = [
     hint: 'Automatic bed clearing and continuous printing.'
   },
   {
+    key: 'plate-check', scope: 'page', variant: 'both',
+    label: 'Plate check',
+    hint: 'The camera looks whether the plate is empty.'
+  },
+  {
     key: 'gcode', scope: 'page', variant: 'both',
     label: 'G-code console',
     hint: 'Send raw G-code to the printer.'
