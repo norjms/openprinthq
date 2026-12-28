@@ -14,11 +14,13 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from ..auth import Principal, need
 from ..clients import farm as farm_client
@@ -299,6 +301,26 @@ def picture(fid: int, plate: int | None = None, n: int | None = None, db: Sessio
 
 
 # ---------------------------------------------------------------- slicing
+
+@router.get("/files/{fid}/download")
+def download(fid: int, _: Principal = Depends(need("view"))):
+    """The file itself, under its own name, passed on as the farm sends it."""
+    import httpx
+    from ..clients.openprinthq_api import API
+    name = Path((_file(fid).get("filename") or f"file-{fid}").replace("\\", "/")).name
+    farm = _farm().client
+    try:
+        r = farm.send(farm.build_request("GET", f"{API}/library/files/{fid}/download"), stream=True)
+    except httpx.HTTPError:
+        raise HTTPException(502, "The farm did not send the file")
+    if r.status_code >= 400:
+        r.close()
+        raise HTTPException(404 if r.status_code == 404 else 502, "The farm did not send the file")
+    head = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}", "Cache-Control": "private, no-store"}
+    if r.headers.get("content-length") and not r.headers.get("content-encoding"):
+        head["Content-Length"] = r.headers["content-length"]         # so the phone can say how far it is
+    return StreamingResponse(r.iter_bytes(1 << 20), media_type="application/octet-stream", headers=head, background=BackgroundTask(r.close))
+
 
 def _presets(farm, team: int) -> dict:
     now = time.monotonic()

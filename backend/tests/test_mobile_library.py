@@ -431,3 +431,17 @@ def test_what_left_the_library_is_forgotten_with_its_pictures(c, fake, thing):
         library_site.forget_gone(db, [f for f in fake.files if f["id"] not in ids])
         assert not p.exists()
         db.commit()
+
+
+def test_a_file_can_be_taken_along(c, fake):
+    import httpx
+    said = {}
+
+    def farm(req):
+        said["path"] = req.url.path
+        return httpx.Response(404 if "/2/" in req.url.path else 200, content=b"solid a\nendsolid a\n")
+    fake.client = httpx.Client(transport=httpx.MockTransport(farm), base_url="http://farm")
+    r = c.get(f"{L}/files/1/download")
+    assert r.status_code == 200 and r.content == b"solid a\nendsolid a\n" and said["path"].endswith("/library/files/1/download")
+    assert r.headers["content-disposition"] == "attachment; filename*=UTF-8''Desk_hook.stl" and r.headers["content-length"] == "19"
+    assert c.get(f"{L}/files/2/download").status_code == 404 and c.get(f"{L}/files/999/download").status_code == 404
