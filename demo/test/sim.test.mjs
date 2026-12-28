@@ -37,6 +37,12 @@ test('a write nobody thought of is refused', () => {
   for (const m of ['POST', 'PUT', 'PATCH', 'DELETE']) for (const p of ['/api/brand/new/thing', `${E}/something/else`, '/apps/farm/api/api-keys', '/api/keys', '/api/settings/users']) { const r = send(m, p, {}); assert.equal(r.status, 403, `${m} ${p}`); assert.ok(kind(r)); }
 });
 test('an address the recording does not have answers 404, never an error with details', () => { const { get } = fresh(); for (const p of ['/api/secret', `${E}/users`, '/api/../../etc/passwd']) { const r = get(p); assert.ok([404, 403].includes(r.status), `${p} ${r.status}`); assert.ok((r.body || '').length < 300); } });
+test('a page taken out of the sidebar is gone from it, and still there to bring back', () => {
+  const { get, send } = fresh(), ids = (u) => JSON.parse(get(u).body).groups.flatMap((g) => g.items.map((i) => i.id));
+  assert.equal(send('PUT', '/api/me/prefs', { hidden_pages: ['orders', 'settings'] }).status, 200);
+  assert.ok(!ids('/api/nav/v1').includes('orders') && ids('/api/nav/v1').includes('settings')); assert.ok(ids('/api/nav/v1?all=true').includes('orders'));
+});
+test('the nozzles of a printer are answered', () => { const n = JSON.parse(fresh().get(`${E}/printers/1/nozzles`).body).nozzles; assert.ok(n.length && n.every((x) => x.diameter_mm > 0)); });
 test('everything goes back at the reset', () => {
   const { s, get } = fresh(); const url = `${E}/printers/`;
   const before = get(url).body, n = s.ops.length; s.ops.push({ m: 'POST', u: '/x' });

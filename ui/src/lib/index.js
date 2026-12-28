@@ -10,6 +10,8 @@ export { default as Toggle } from './components/Toggle.svelte';
 export { default as Field } from './components/Field.svelte';
 export { default as GridTable } from './components/GridTable.svelte';
 export { default as ProgressBar } from './components/ProgressBar.svelte';
+export { default as ZoomStage } from './components/ZoomStage.svelte';
+export { default as PrintLine } from './components/PrintLine.svelte';
 export { default as Banner } from './components/Banner.svelte';
 export { default as Icon } from './components/Icon.svelte';
 export { default as Mark } from './components/Mark.svelte';

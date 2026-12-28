@@ -140,6 +140,16 @@ export const api = {
     req('/engine/api/v1/discovery/klipper/scan', { method: 'POST', body: JSON.stringify({ subnet, timeout }) }),
   discoverKlipperScanStatus: () => req('/engine/api/v1/discovery/klipper/scan/status'),
   discoveredKlipperPrinters: () => req('/engine/api/v1/discovery/klipper/printers'),
+  // Every other kind: PrusaLink, OctoPrint, Duet, Snapmaker and FlashForge, each with its connection_type and port.
+  discoverOthersScan: (subnet, timeout = 1.5) =>
+    req('/engine/api/v1/discovery/others/scan', { method: 'POST', body: JSON.stringify({ subnet, timeout }) }),
+  discoverOthersScanStatus: () => req('/engine/api/v1/discovery/others/scan/status'),
+  discoveredOthers: () => req('/engine/api/v1/discovery/others/printers'),
+  // The nozzles fitted (reported by the printer, or set by hand) and the hours it has printed in all.
+  printerNozzles: (id) => req('/engine/api/v1/printers/' + id + '/nozzles'),
+  setPrinterNozzle: (id, i, body) => req('/engine/api/v1/printers/' + id + '/nozzles/' + i, { method: 'PUT', body: JSON.stringify(body) }),
+  clearPrinterNozzle: (id, i) => req('/engine/api/v1/printers/' + id + '/nozzles/' + i, { method: 'DELETE' }),
+  setPrinterHours: (id, hours) => req('/engine/api/v1/maintenance/printers/' + id + '/hours?total_hours=' + encodeURIComponent(hours), { method: 'PATCH' }),
   // ---- OrcaSlicer printer catalog (control-command framework import mechanism) ----
   // Lets the add-printer flow offer every OrcaSlicer-supported model + its comm
   // mechanism + capability flags. See db/control-framework/.

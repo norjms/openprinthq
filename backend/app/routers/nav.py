@@ -22,6 +22,8 @@ NAV_PATHS = (
     _HERE.parents[2] / "static" / "nav.json",                                  # in the container: /app/static
     _HERE.parents[3] / "frontend" / "static" / "nav.json",                     # a source checkout
 )
+# Pages nobody can take out of their sidebar: where the hub opens for most people, and where a page is brought back.
+ALWAYS = frozenset({"farm", "settings"})
 FARM_LABEL = {"openprinthq": "Farm"}
 
 
@@ -94,10 +96,18 @@ def resolve(nav: dict, farm: dict, crafts: list[str] | tuple[str, ...] = ("3d_pr
     return out
 
 
+def without(groups: list[dict], hidden: list[str]) -> list[dict]:
+    """The groups without the pages a person took out of their sidebar; a group left with none goes too."""
+    out = set(hidden) - ALWAYS
+    kept = [{**g, "items": [i for i in g["items"] if i["id"] not in out]} for g in groups]
+    return [g for g in kept if g["items"]]
+
+
 @router.get("/v1")
-def nav(request: Request, db: Session = Depends(get_db)):
+def nav(request: Request, all: bool = False, db: Session = Depends(get_db)):
     from .. import tenant
     from ..auth import current
+    from ..models import User
     try:
         p = current(request, db)
     except HTTPException:
@@ -112,4 +122,9 @@ def nav(request: Request, db: Session = Depends(get_db)):
     doc = resolve(load(), farm, crafts.chosen(), apps.registered())
     doc["installation"] = p.get("team_name")
     doc["farm"] = farm
+    # What this person took out of their sidebar; with ?all=true the groups have those pages too, for choosing.
+    u = db.get(User, p["user_id"]) if p.get("user_id") else None
+    doc["hidden"] = list(((u.prefs if u else None) or {}).get("hidden_pages") or [])
+    if not all:
+        doc["groups"] = without(doc["groups"], doc["hidden"])
     return doc

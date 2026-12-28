@@ -4,6 +4,20 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Printers: Tiles on the Printers page chooses what your own tiles show, which buttons they have and in which order. On a phone two
+  tiles stand side by side, or one if you pick that.
+- Printers: Several printers loads or unloads filament, or sends a command or macro, on every printer you pick. Printers that are
+  off or printing can't be picked, and it asks before anything moves.
+- Printers: a printer's settings have a note for the next person, the nozzles fitted in it and the hours it has printed in all,
+  also those from before it joined the farm. The two hotends of an H2D were named the wrong way round; both say Left and Right now.
+- Add a printer: one scan looks for Bambu Lab, Klipper, PrusaLink, OctoPrint, Duet, Snapmaker and FlashForge printers together and
+  says what it found of each. A printer can be added by a name your router knows instead of its address.
+- Cameras: every camera on the Cameras page has a progress bar, and a click opens it over the whole window. There, and in the
+  farm's camera tab, you can zoom in with the wheel or two fingers, a double-click leaves, and a line under the picture says what
+  the printer is doing.
+- Farm settings: choose when the photo at the end of a print is taken: with the print in view, at the last layer, or some seconds
+  after the end.
+- Settings: take pages you don't use out of your sidebar.
 - Files inside folders weren't listed in the hub's library and on the phone, and the hub forgot where such a file came from.
 - Alerts: "Filament running low in a printer" names the printer and the slot, and "Not enough filament for the queue" says how much
   the waiting jobs need and how much there is. A spool is not low while a sealed roll of the same filament is on the shelf. The

@@ -8,13 +8,14 @@
   import PageHead from '#lib/components/PageHead.svelte';
   import { prettyModel } from '#lib/models.js';
   import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '#lib/subnet.js';
+  import { SCANS, KIND_LABEL, countKinds, scanNetwork } from '#lib/networkScan.js';
   import { VENDOR_PORT, vendorForRow, vendorForConnectionType, shouldProbe } from '#lib/addPrinter.js';
 
   // Connection-type field sets (engine printer_capabilities.py is authoritative).
   const F = {
     name: { key: 'name', label: 'Display name', type: 'text', required: true, ph: 'Voron 2.4 #1' },
     // Placeholder follows the scan subnet (see ipHint below).
-    ip: { key: 'ip_address', label: 'IP address', type: 'text', required: true, ph: '192.168.1.50' },
+    ip: { key: 'ip_address', label: 'IP address or host name', type: 'text', required: true, ph: '192.168.1.50' },
     serial: { key: 'serial_number', label: 'Serial number', type: 'text', required: true, ph: '01P00A' },
     access: { key: 'access_code', label: 'Access code', type: 'text', required: true, ph: 'LAN access code' },
     port: { key: 'moonraker_port', label: 'Moonraker port', type: 'number', def: 7125 },
@@ -197,10 +198,9 @@
   let siteScanMsg = $state('');
   const selectedSiteOnline = $derived(connectors.find((c) => String(c.id) === String(siteConnectorId))?.online ?? false);
 
-  function alreadyAdded(p) {
+  function alreadyAdded(p, ct = selected?.ct) {
     const serial = String(p.serial || '').trim().toUpperCase();
     const ip = String(p.ip_address || '').trim();
-    const ct = selected?.ct;
     return existing.some((e) => {
       const eSerial = String(e.serial_number || '').trim().toUpperCase();
       const eIp = String(e.ip_address || '').trim();
@@ -234,6 +234,26 @@
     pickedCatalog = row;
     for (const [k, val] of Object.entries(keep)) if (val) values[k] = val;
     values.moonraker_port = s.port;
+  }
+  // ---- one scan for every kind of printer ----
+  let scanKind = $state('all');
+  let wide = $state({ running: false, done: false, found: [], hidden: 0, problems: [], scanned: 0, total: 0 });
+  async function scanWide() {
+    wide = { running: true, done: false, found: [], hidden: 0, problems: [], scanned: 0, total: 0 };
+    try { existing = printerList(await api.printers()); } catch { /* keep prior */ }
+    try {
+      const r = await scanNetwork(api, subnet, scanKind, (scanned, total) => { wide.scanned = scanned; wide.total = total; });
+      const fresh = r.found.filter((p) => !alreadyAdded(p, p.connection_type));
+      wide = { ...wide, found: fresh, hidden: r.found.length - fresh.length, problems: r.problems };
+    } catch (e) { wide = { ...wide, problems: [e?.message || 'The scan failed.'] }; }
+    wide = { ...wide, running: false, done: true };
+  }
+  function pickFound(p) {
+    const v = vendorForConnectionType(vendors, p.connection_type);
+    if (!v) return;
+    pickVendor(v);
+    pickDiscovered(p);
+    if (p.port && p.connection_type !== 'bambu') values.moonraker_port = p.port;
   }
   function changeSel() { selected = null; pickedCatalog = null; }
 
@@ -287,12 +307,12 @@
   }
 
   function pickDiscovered(p) {
-    values.name = values.name || p.name || p.model || (isKlipper ? 'Klipper printer' : 'Bambu printer');
+    values.name = values.name || p.name || p.model || `${KIND_LABEL[selected.ct] || 'My'} printer`;
     values.ip_address = p.ip_address;
     if (isKlipper) {
       values.moonraker_port = values.moonraker_port || 7125;
     } else {
-      values.serial_number = p.serial;
+      if (p.serial) values.serial_number = p.serial;
       if (p.model) values.model = prettyModel(p.model);
     }
     pickedIp = p.ip_address;
@@ -306,6 +326,8 @@
       const val = values[f.key];
       if (val !== undefined && val !== '') body[f.key] = f.type === 'number' ? Number(val) : val;
     }
+    // A port the scan or the check found on a printer whose form has no port field.
+    if (body.moonraker_port === undefined && values.moonraker_port && selected.ct !== 'bambu') body.moonraker_port = Number(values.moonraker_port);
     // Vendors whose form has no port field still need their real port written,
     // or the engine falls back to the 7125 column default. See VENDOR_PORT.
     if (body.moonraker_port === undefined && VENDOR_PORT[selected.ct] !== undefined) {
@@ -406,11 +428,37 @@
       </p>
     {/if}
 
-    <div class="scanrow2">
-      <span class="muted tiny">On your network right now?</span>
-      <button type="button" class="btn btn-ghost btn-sm" onclick={() => pickVendor(vendorByKey.bambu)}>Scan for Bambu</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick={() => pickVendor(vendorByKey.klipper)}>Scan for Klipper</button>
+    {#if deploymentMode !== 'remote'}
+    <div class="discover" data-testid="scan-all">
+      <div class="dtitle"><b>Find printers on your network</b></div>
+      <div class="scanrow">
+        <select class="input kind" bind:value={scanKind} disabled={wide.running} aria-label="Kind of printer to look for">
+          <option value="all">All kinds</option>
+          {#each SCANS as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
+        </select>
+        <input class="input" bind:value={subnet} disabled={wide.running} oninput={() => (subnetTouched = true)} placeholder={FIRST_INSTALL_SUBNET} aria-label="Network to scan" />
+        <button type="button" class="btn btn-primary btn-sm" onclick={scanWide} disabled={wide.running}>{wide.running ? 'Scanning' : 'Scan'}</button>
+      </div>
+      {#if wide.running}
+        <div class="bar"><div class="fill" style="width:{wide.total ? Math.round((wide.scanned / wide.total) * 100) : 5}%"></div></div>
+      {/if}
+      {#if wide.found.length}
+        <p class="muted tiny" role="status">Found {countKinds(wide.found)}. Pick one to fill in its details.</p>
+        <div class="found">
+          {#each wide.found as p (p.connection_type + p.ip_address + (p.serial || ''))}
+            <button type="button" class="foundrow" onclick={() => pickFound(p)}>
+              <span class="fn">{p.name || prettyModel(p.model) || 'Printer'}{#if p.model && prettyModel(p.model) !== p.name}<span class="muted">, {prettyModel(p.model)}</span>{/if}</span>
+              <span class="muted tiny"><span class="chip">{KIND_LABEL[p.connection_type] || p.connection_type}</span> <span class="mono">{p.ip_address}</span></span>
+            </button>
+          {/each}
+        </div>
+      {:else if wide.done && !wide.hidden}
+        <p class="muted tiny" role="status">No printers answered on this network. Check they are on and that the network is right, or pick the model above and type the address.</p>
+      {/if}
+      {#if wide.hidden}<p class="muted tiny">{wide.hidden === 1 ? 'One printer found is' : `${wide.hidden} printers found are`} already in the farm.</p>{/if}
+      {#each wide.problems as t (t)}<p class="err">{t}</p>{/each}
     </div>
+    {/if}
   </div>
 
   <details class="browse">
@@ -534,6 +582,9 @@
         <input id={f.key} class="input" type={f.type}
                placeholder={f.key === 'name' ? (selected.ex || f.ph || '') : f.key === 'ip_address' ? ipHint : fieldPh(f)}
                required={fieldRequired(f)} bind:value={values[f.key]} />
+        {#if f.key === 'ip_address'}
+          <p class="muted fhint">A name your router knows, such as my-voron, works too and keeps working when the address changes. Names ending in .local often don't, because the farm runs in a container.</p>
+        {/if}
         {#if isAccessField(f)}
           {#if accountCodes}
             <p class="muted fhint">Leave empty and the code comes from your Bambu account{bambuAccount?.email ? ` (${bambuAccount.email})` : ''}. The printer must be bound to that account.</p>
@@ -568,6 +619,7 @@
 {/if}
 
 <style>
+  .scanrow .kind { max-width: 260px; }
   .fhint { font-size: 0.8rem; margin: 0.3rem 0 0; }
   .head { display: flex; align-items: center; justify-content: space-between; }
   .head h1 { margin: 0; }

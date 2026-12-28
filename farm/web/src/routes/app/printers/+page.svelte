@@ -15,6 +15,11 @@
   import { prettyModel, printerLabel } from '#lib/models.js';
   import { markSeen, recentlyOnline } from '#lib/online.js';
   import RemovePrinterDialog from '#lib/components/RemovePrinterDialog.svelte';
+  import PrinterTilesDialog from '#lib/components/PrinterTilesDialog.svelte';
+  import SeveralPrintersDialog from '#lib/components/SeveralPrintersDialog.svelte';
+  import { browserTiles, keepInBrowser, normalizeTiles, shownIn } from '#lib/printerTiles.js';
+  import { appearance, saveAppearance } from '#lib/stores/appearance.js';
+  import { jobOf } from '#lib/printerState.js';
   import { canRemovePrinters, withoutPrinter } from '#lib/removePrinter.js';
 
   let loading = $state(true);
@@ -26,6 +31,24 @@
   const limited = $derived(member && me?.printerAccess !== 'all');
   // Remove a printer from the farm: the card's bin button opens a confirmation naming it.
   const mayRemove = $derived(canRemovePrinters(me));
+  // What this person's tiles show. A member's choice stays in this browser: only owners keep an appearance.
+  let ownTiles = $state(browserTiles());
+  const tiles = $derived(member && ownTiles ? ownTiles : normalizeTiles($appearance.printerTiles));
+  const has = $derived(new Set(shownIn(tiles.parts)));
+  const panels = $derived(new Set(shownIn(tiles.panels)));
+  let arranging = $state(false);
+  let several = $state(false);
+  async function saveTiles(t) {
+    if (member) { keepInBrowser(t); ownTiles = normalizeTiles(t); }
+    else await saveAppearance({ ...$appearance, printerTiles: t });
+  }
+  async function toggleLight(p) {
+    acting = { ...acting, [`${p.id}:light`]: true };
+    try { await api.chamberLight(p.id, !p.live?.chamber_light); await load(false); }
+    catch { /* the next poll shows what it is */ }
+    finally { acting = { ...acting, [`${p.id}:light`]: false }; }
+  }
+  const lineOf = (p) => { const j = jobOf(p.live); return [j.eta && `${j.eta} left`, p.live?.total_layers ? `layer ${p.live.layer_num ?? 0} of ${p.live.total_layers}` : ''].filter(Boolean).join(', '); };
   let removing = $state(null);
   function afterRemoved(p) { printers = withoutPrinter(printers, p?.id); removing = null; }
   let timer = null;
@@ -45,7 +68,9 @@
       id: p.id ?? p.printer_id ?? p.serial ?? p.name,
       name: p.name ?? p.friendly_name ?? p.model ?? 'Printer',
       model: p.model ?? p.printer_type ?? p.type ?? '',
-      vendor: p.connection_type ?? p.vendor ?? p.brand ?? ''
+      vendor: p.connection_type ?? p.vendor ?? p.brand ?? '',
+      notes: p.notes ?? '',
+      controls: p.controls ?? null
     }));
   }
 
@@ -242,6 +267,10 @@
         {/each}
       </div>
     {/if}
+    {#if printers.length}
+      <button data-needs="control" class="btn btn-ghost" onclick={() => (several = true)}>Several printers</button>
+      <button class="btn btn-ghost" onclick={() => (arranging = true)}><Icon name="grid" size={16} />Tiles</button>
+    {/if}
     <button class="btn" onclick={() => load(false)}><Icon name="refresh" size={16} />Refresh</button>
     <a class="btn btn-ghost" href="{basePath}/app/printers/groups">Groups</a>
     {@render addButton('Add printer')}
@@ -306,9 +335,10 @@
     {/if}
   {/if}
 {:else}
-  <div class="pg fill">
+  {let side = $derived(['firmware', ...(connectors.length ? ['clients'] : []), ...(deploymentMode !== 'local' ? ['connect'] : [])].some((k) => panels.has(k)))}
+  <div class="pg fill" class:wide={!side}>
     <section class="card grid-card" aria-label="Printer grid">
-      <div class="printers">
+      <div class="printers" class:one={tiles.across === 1}>
         {#each shown as p (p.id)}
           {@const st = statusOf(p)}
           {@const d = wrong(p) && !dispOf(p).clear ? { label: 'Error', tone: 'danger' } : dispOf(p)}
@@ -325,9 +355,11 @@
               {/if}
             </div>
             <a class="cardlink body" href="{basePath}/app/printers/{p.id}">
-              <div class="meta">{printerLabel(p.vendor, p.model)}</div>
+              {#if has.has('model')}<div class="meta">{printerLabel(p.vendor, p.model)}</div>{/if}
               {#if wrong(p)}<div class="wrong" title={[wrong(p).title, wrong(p).more].filter(Boolean).join('. ')}><Icon name="alert" size={14} /><span>{wrong(p).title}</span></div>{/if}
+              {#if has.has('note') && p.notes}<div class="note" title={p.notes}>{p.notes}</div>{/if}
               {#if p.live?.connected || recentlyOnline(p.id)}
+                {#if has.has('picture')}
                 <div class="cam">
                   {#if cameraPresence.has(p.id) === false}
                     <span class="nocam muted">No camera</span>
@@ -342,13 +374,19 @@
                     <span class="cam-prog">{Math.round(p.live.progress)}%</span>
                   {/if}
                 </div>
+                {/if}
+                {#if has.has('job') && /run|print|pause/.test(st)}
+                  <div class="job"><span class="jn" title={jobOf(p.live).name}>{jobOf(p.live).name}</span><span class="muted">{lineOf(p)}</span></div>
+                {/if}
               {:else}
                 <div class="offhint muted">Offline. Open it to look for it on the network in case its address changed.</div>
               {/if}
+              {#if has.has('progress')}
               <div class="ah-progress" class:ah-progress--attention={/pause/.test(st)} role="progressbar" aria-label="{p.name} progress"
                    aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p.live?.progress || 0)}>
                 <i style="width:{/run|print|pause/.test(st) ? Math.min(100, Math.max(0, p.live?.progress || 0)) : 0}%"></i>
               </div>
+              {/if}
             </a>
 
             {#if confirmStop[p.id]}
@@ -359,23 +397,32 @@
                 </button>
                 <button class="btn btn-sm" onclick={() => cancelStop(p)} disabled={acting[`${p.id}:stop`]}>Cancel</button>
               </div>
-            {:else}
+            {:else if shownIn(tiles.buttons).length}
               <div class="cardbtns">
-                <button data-needs="control" class="cbtn" data-tip="Start print" aria-label="Start print"
-                        onclick={() => startPrint(p)} disabled={!p.live?.connected || acting[`${p.id}:start`]}><Icon name="play" size={16} /></button>
-                <button data-needs="control" class="cbtn" data-tip="Pause printer" aria-label="Pause printer"
-                        onclick={() => pausePrint(p)} disabled={!p.live?.connected || acting[`${p.id}:pause`]}><Icon name="pause" size={16} /></button>
-                <button data-needs="control" class="cbtn danger" data-tip="Stop print (asks first)" aria-label="Stop print"
-                        onclick={() => askStop(p)} disabled={!p.live?.connected}><Icon name="stop" size={16} /></button>
-                <a class="cbtn" href="{basePath}/app/queue?printer={p.id}" data-tip="Open this printer's queue" aria-label="Open print queue"><Icon name="list-queue" size={16} /></a>
-                {#if cameraPresence.has(p.id) !== false}
-                  <button class="cbtn" data-tip="Open the camera full screen in a new tab" aria-label="Open the camera full screen in a new tab"
-                          onclick={() => window.open(`${basePath}/app/printers/${p.id}/camera`, '_blank')}><Icon name="expand" size={16} /></button>
-                {/if}
-                {#if mayRemove}
-                  <button class="cbtn danger" data-tip="Remove from the farm (asks first)" aria-label="Remove {p.name}"
-                          data-testid="remove-printer" onclick={() => (removing = p)}><Icon name="trash" size={16} /></button>
-                {/if}
+                {#each shownIn(tiles.buttons) as b (b)}
+                  {#if b === 'resume'}
+                    <button data-needs="control" class="cbtn" data-tip="Start print" aria-label="Start print"
+                            onclick={() => startPrint(p)} disabled={!p.live?.connected || acting[`${p.id}:start`]}><Icon name="play" size={16} /></button>
+                  {:else if b === 'pause'}
+                    <button data-needs="control" class="cbtn" data-tip="Pause printer" aria-label="Pause printer"
+                            onclick={() => pausePrint(p)} disabled={!p.live?.connected || acting[`${p.id}:pause`]}><Icon name="pause" size={16} /></button>
+                  {:else if b === 'stop'}
+                    <button data-needs="control" class="cbtn danger" data-tip="Stop print (asks first)" aria-label="Stop print"
+                            onclick={() => askStop(p)} disabled={!p.live?.connected}><Icon name="stop" size={16} /></button>
+                  {:else if b === 'light' && (p.vendor === 'bambu' || p.live?.chamber_light != null)}
+                    <button data-needs="control" class="cbtn" class:on={!!p.live?.chamber_light} aria-pressed={!!p.live?.chamber_light} aria-label="Light on {p.name}"
+                            data-tip={p.live?.chamber_light ? 'Turn the light off' : 'Turn the light on'}
+                            onclick={() => toggleLight(p)} disabled={!p.live?.connected || acting[`${p.id}:light`]}><Icon name="light" size={16} /></button>
+                  {:else if b === 'queue'}
+                    <a class="cbtn" href="{basePath}/app/queue?printer={p.id}" data-tip="Open this printer's queue" aria-label="Open print queue"><Icon name="list-queue" size={16} /></a>
+                  {:else if b === 'camera' && cameraPresence.has(p.id) !== false}
+                    <button class="cbtn" data-tip="Open the camera full screen in a new tab" aria-label="Open the camera full screen in a new tab"
+                            onclick={() => window.open(`${basePath}/app/printers/${p.id}/camera`, '_blank')}><Icon name="expand" size={16} /></button>
+                  {:else if b === 'remove' && mayRemove}
+                    <button class="cbtn danger" data-tip="Remove from the farm (asks first)" aria-label="Remove {p.name}"
+                            data-testid="remove-printer" onclick={() => (removing = p)}><Icon name="trash" size={16} /></button>
+                  {/if}
+                {/each}
               </div>
             {/if}
           </article>
@@ -385,9 +432,11 @@
       </div>
     </section>
 
+    {#if side}
     <aside class="side" aria-label="Widgets">
-      {@render clientStatus()}
+      {#if panels.has('clients')}{@render clientStatus()}{/if}
 
+      {#if panels.has('firmware')}
       <section class="card card-pad widget fw" aria-label="Firmware">
         <div class="w-head">
           <span class="w-ic"><Icon name="download" /></span>
@@ -421,16 +470,21 @@
           <p class="muted">See the firmware on every printer and any update waiting for it.</p>
         {/if}
       </section>
+      {/if}
 
-      {#if deploymentMode !== 'local'}
+      {#if deploymentMode !== 'local' && panels.has('connect')}
         <details class="card card-pad widget connect-more">
           <summary><span class="w-ic"><Icon name="plug" /></span><span><b>Connect printers on another network</b><span class="ah-muted">Pair the client app at that site</span></span></summary>
           <div class="connect-more-body"><DownloadClient /></div>
         </details>
       {/if}
     </aside>
+    {/if}
   </div>
 {/if}
+
+{#if arranging}<PrinterTilesDialog {tiles} onsave={saveTiles} onclose={() => (arranging = false)} />{/if}
+{#if several}<SeveralPrintersDialog {printers} onclose={() => (several = false)} />{/if}
 
 {#if removing}
   <RemovePrinterDialog printer={removing} onclose={() => (removing = null)} onremoved={afterRemoved} />
@@ -486,5 +540,21 @@
   .empty { text-align: center; padding: 40px; display: flex; flex-direction: column; align-items: center; }
   .empty-ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty p { max-width: 48ch; margin: 8px auto 18px; }
-  @media (max-width: 1099px) { .pg { grid-template-columns: 1fr; } .grid-card, .side { overflow: visible; } }
+  .pg.wide { grid-template-columns: minmax(0, 1fr); }
+  .note { font-size: 13px; line-height: 1.4; color: var(--ah-text-2); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .job { display: flex; flex-direction: column; font-size: 13px; min-width: 0; }
+  .jn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cbtn.on { background: var(--ah-accent); color: var(--ah-on-accent); }
+  @media (max-width: 1099px) { .pg, .pg.wide { grid-template-columns: minmax(0, 1fr); } .grid-card, .side { overflow: visible; } }
+  /* A phone: two tiles side by side, or one when the person picked that. */
+  @media (max-width: 640px) {
+    .grid-card { padding: 8px; }
+    .printers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .printers.one { grid-template-columns: minmax(0, 1fr); }
+    .printers:not(.one) .printer { padding: 8px; }
+    .printers:not(.one) .p-top { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .printers:not(.one) .cardbtns { flex-wrap: wrap; }
+    .printers:not(.one) .cbtn { flex: 1 0 28%; }
+    .printers:not(.one) .cardbtns.confirm .cf-q { flex-basis: 100%; }
+  }
 </style>

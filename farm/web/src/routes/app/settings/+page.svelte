@@ -12,6 +12,7 @@
   import ApiKeys from '#lib/components/ApiKeys.svelte';
   import AccessKeys from '#lib/components/AccessKeys.svelte';
   import IntegrationKeys from '#lib/components/IntegrationKeys.svelte';
+  import FinishPhoto from '#lib/components/FinishPhoto.svelte';
   import Connectors from '#lib/components/Connectors.svelte';
   import LookAndFeel from '#lib/components/LookAndFeel.svelte';
   import GlobalAdmin from '#lib/components/GlobalAdmin.svelte';
@@ -193,7 +194,7 @@ scrape_configs:
 </PageHead>
 
 {#if tab === 'printers'}
-  <Locked needs="control"><Connectors /></Locked>
+  <Locked needs="control"><FinishPhoto /><Connectors /></Locked>
 {:else if tab === 'names' && isOwner}
   <PrinterNames />
 {:else if tab === 'look'}
