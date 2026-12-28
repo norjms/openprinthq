@@ -20,7 +20,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -240,9 +240,28 @@ def printer(name: str, db: Session = Depends(get_db), p: Principal = Depends(nee
     return out
 
 
+def _smaller(jpeg: bytes, width: int) -> bytes:
+    """The same picture, no wider than width. As it was when it is small already, or no picture Pillow can read."""
+    import io
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(jpeg)) as im:
+            if im.width <= width:
+                return jpeg
+            im.draft("RGB", (width, width * im.height // im.width))
+            im = im.convert("RGB")
+            im.thumbnail((width, width * 4))
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=72)
+            return out.getvalue()
+    except OSError:
+        return jpeg
+
+
 @router.get("/printers/{name}/snapshot")
-def printer_snapshot(name: str, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
-    """The printer's camera, one JPEG frame."""
+def printer_snapshot(name: str, w: int | None = Query(None, ge=120, le=1920), db: Session = Depends(get_db),
+                     p: Principal = Depends(need("view"))):
+    """The printer's camera, one JPEG frame; with w no wider than that many pixels, for a phone on mobile data."""
     printer_access.require(db, p, name)
     try:
         data = _farm().snapshot(name)
@@ -250,6 +269,8 @@ def printer_snapshot(name: str, db: Session = Depends(get_db), p: Principal = De
         _err(e)
     if not data:
         raise HTTPException(404, f"no camera frame for {name}")
+    if w:
+        data = _smaller(data, w)
     return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
@@ -551,7 +572,40 @@ def order(order_id: int, db: Session = Depends(get_db), p: Principal = Depends(n
     row = next((o for o in ops.orders(db, p) if o["id"] == order_id), None)
     if not row:
         raise HTTPException(404)
+    if row["print"] is not None:
+        _items_printed(db, p, row["lines"])
     return row
+
+
+def _items_printed(db: Session, p: Principal, lines: list[dict]):
+    """How far each item of an order has printed, as "print" on its line: the prints it takes (of), those that are
+    done, percent over all of them, and state: waiting, printing, paused, stopped (nothing left that will print it),
+    done, or not_sent when the farm has none of it."""
+    from ..models import FarmJob
+    ids = {str(i) for ln in lines for i in ln["farm_job_ids"]}
+    jobs = {j.external_id: j for j in db.execute(select(FarmJob).where(FarmJob.external_id.in_(ids))).scalars()} if ids else {}
+    seen: dict[str, bool] = {}
+    for ln in lines:
+        total = done = 0
+        far, states, on = 0.0, set(), []
+        for i in ln["farm_job_ids"]:
+            j = jobs.get(str(i))
+            n, st = max(1, (j.quantity if j else None) or 1), j.status if j else "queued"
+            total += n
+            states.add(st)
+            if st == "completed":
+                done += n
+                far += n
+            elif st in ("printing", "paused", "resuming"):
+                far += n * min(100.0, max(0.0, j.progress or 0.0)) / 100
+            if j and j.printer_name and st not in ("completed", "failed", "cancelled"):
+                if seen.setdefault(j.printer_name, printer_access.may_use(db, p, j.printer_name)) and j.printer_name not in on:
+                    on.append(j.printer_name)
+        state = ("not_sent" if not states else "done" if states == {"completed"} else "paused" if "paused" in states
+                 else "printing" if states & {"printing", "resuming"}
+                 else "stopped" if states <= {"completed", "failed", "cancelled"} else "waiting")
+        ln["print"] = {"state": state, "done": done, "of": total, "percent": round(100 * far / total) if total else 0,
+                       "printers": on}
 
 
 class OrderPrioIn(BaseModel):
