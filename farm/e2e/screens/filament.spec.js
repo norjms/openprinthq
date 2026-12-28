@@ -148,3 +148,19 @@ test('a sealed roll says so, and can be opened', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'I opened this roll' }).click();
   await expect.poll(() => sent).toEqual([['POST', '/api/mobile/v1/spools/205/open', { opened: true }]]);
 });
+
+test('a used-up spool goes to the archive by itself, when asked', async ({ page }) => {
+  const sent = [];
+  let rule = { spool_archive: false, spool_archive_g: 5 };
+  await page.route('**/api/farm/settings', (r) => {
+    if (r.request().method() === 'PUT') { sent.push(r.request().postDataJSON()); rule = { ...rule, ...sent.at(-1) }; }
+    return r.fulfill({ json: rule });
+  });
+  await open(page);
+  await expect(page.getByLabel(/Archive a spool by itself/)).not.toBeChecked();
+  await page.getByLabel(/Archive a spool by itself/).check();
+  await page.getByLabel('Grams left at which a spool is archived').fill('12');
+  await page.getByLabel('Grams left at which a spool is archived').press('Tab');
+  await expect.poll(() => sent).toEqual([{ spool_archive: true }, { spool_archive_g: 12 }]);
+  await shot(page, 'archive-rule');
+});

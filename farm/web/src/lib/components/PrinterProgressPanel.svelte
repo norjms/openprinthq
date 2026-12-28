@@ -26,6 +26,8 @@
   const isPrinting = $derived(/run|print/i.test(stateStr));
   const isPaused = $derived(/pause/i.test(stateStr));
   const hasJob = $derived(isPrinting || isPaused);
+  // Why the job buttons are gray right now.
+  const cant = $derived(!online ? 'The printer is offline' : !hasJob ? 'Nothing is printing' : '');
   const awaitingClear = $derived(!!st.awaiting_plate_clear);
   const progress = $derived(Math.min(100, Math.max(0, Number(st.progress) || 0)));
   const jobName = $derived(st.subtask_name || st.gcode_file || st.current_print || '');
@@ -95,14 +97,14 @@
     <div data-needs="control" class="jobctl">
       {#if awaitingClear}
         <button class="btn btn-primary btn-sm" onclick={onclearplate} disabled={!online || !!acting}
-                data-tip="Mark the build plate as cleared" aria-label="Mark the build plate as cleared">
+                data-tip={online ? 'Mark the build plate as cleared' : cant} aria-label="Mark the build plate as cleared">
           <Icon name="check" size={15} />Clear plate
         </button>
       {/if}
 
       {#if isBambu}
-        <button class="jc" type="button" onclick={() => (skipOpen = true)} disabled={!hasJob}
-                data-tip="Skip individual objects on this plate" aria-label="Skip objects">
+        <button class="jc" type="button" onclick={() => (skipOpen = true)} disabled={!!cant}
+                data-tip={cant || 'Skip individual objects on this plate'} aria-label="Skip objects">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
                stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="7" width="7" height="10" rx="1.5" />
@@ -112,8 +114,8 @@
       {/if}
 
       <button class="jc" type="button" onclick={isPaused ? onresume : onpause}
-              disabled={!hasJob || !!acting}
-              data-tip={isPaused ? goOn || 'Resume the print' : 'Pause the print'}
+              disabled={!!cant || !!acting}
+              data-tip={cant ? cant : isPaused ? goOn || 'Resume the print' : 'Pause the print'}
               aria-label={isPaused ? goOn || 'Resume the print' : 'Pause the print'}>
         {#if isPaused}
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5l11 7-11 7z" /></svg>
@@ -130,8 +132,8 @@
         </button>
         <button class="btn btn-ghost btn-sm" onclick={() => (confirmStop = false)} disabled={!!acting}>Cancel</button>
       {:else}
-        <button class="jc danger" type="button" onclick={() => (confirmStop = true)} disabled={!hasJob || !!acting}
-                data-tip="Stop the print (asks to confirm)" aria-label="Stop the print">
+        <button class="jc danger" type="button" onclick={() => (confirmStop = true)} disabled={!!cant || !!acting}
+                data-tip={cant || 'Stop the print (asks to confirm)'} aria-label="Stop the print">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
         </button>
       {/if}

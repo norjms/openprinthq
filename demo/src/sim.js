@@ -200,6 +200,7 @@ export function createSim(data) {
     }
     if (path === `${M}/queue`) return json({ jobs: farmQueue(raw(key).jobs, w, now) });
     if (path === '/api/farm/jobs') { const d = raw('/api/farm/jobs?limit=200'), list = Array.isArray(d) ? d : d.jobs || d.items, s = (q.get('q') || '').toLowerCase(), hit = farmQueue(list.filter((x) => JSON.stringify(x).toLowerCase().includes(s)), w, now); return json(Array.isArray(d) ? hit : { ...d, [d.jobs ? 'jobs' : 'items']: hit }); }
+    if (path === '/api/farm/settings') return json({ spool_archive: false, spool_archive_g: 5, ...raw(path) });
     if (path === '/api/farm/timeline') return json(timeline(w, now));
     if (path === `${M}/printers`) return json({ printers: raw(key).printers.map((p) => mobilePrinter(p, w, now)) });
     if ((m = path.match(new RegExp(`^${M}/printers/[^/]+(/loaded)?$`))) && raw(key)) return json(m[1] ? loaded(raw(key), w) : mobilePrinter(raw(key), w, now));
@@ -336,6 +337,7 @@ export function createSim(data) {
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools()\/bulk-(update|archive|restore|delete)$/, (_, b, how, now) => changeSpools(b?.ids, how || 'update', b?.update, now)],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools()(\/bulk)?$/, (_, b, many, now) => addSpools(many ? b?.spool : b, many ? num(b?.quantity, 1) : 1, !!many, now)],
     ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools\/(\d+)$/, (id, b, _, now) => changeSpools([id], 'update', b, now)?.spools?.[0] ?? null],
+    ['PUT', /^\/api\/farm\/settings$/, (_, b) => { const d = raw('/api/farm/settings'); if (typeof b?.spool_archive === 'boolean') d.spool_archive = b.spool_archive; if (b?.spool_archive_g >= 0 && b.spool_archive_g <= 200) d.spool_archive_g = +b.spool_archive_g; return { spool_archive: false, spool_archive_g: 5, ...d }; }],
     ['PUT', /^\/apps\/farm\/api\/engine\/api\/v1\/filament-matching\/settings$/, (_, b) => { const d = raw(`${E}/filament-matching/settings`); if (d.levels.includes(b?.level)) d.level = b.level; if (b?.material_groups && typeof b.material_groups === 'object') d.material_groups = Object.fromEntries(Object.entries(b.material_groups).slice(0, 100).map(([x, y]) => [x.slice(0, 40), String(y).slice(0, 40)])); return d; }],
     ['DELETE', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id) => dropJob(id)],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)\/cancel$/, (id) => dropJob(id)],

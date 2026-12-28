@@ -248,10 +248,10 @@
             data-tip="Wear items and service schedule" aria-label="Printer parts">Printer Parts</button>
     {#if canPrintOptions}
       <button class="pill" onclick={() => (optionsOpen = true)} disabled={!connected}
-              data-tip="On-board monitoring while a job runs" aria-label="Print options">Print Options</button>
+              data-tip={connected ? 'On-board monitoring while a job runs' : 'The printer is offline'} aria-label="Print options">Print Options</button>
     {/if}
     <button class="pill" onclick={() => (calibOpen = true)} disabled={!connected}
-            data-tip="Bed levelling, resonance and friends" aria-label="Calibration">Calibration</button>
+            data-tip={connected ? 'Bed levelling, resonance and friends' : 'The printer is offline'} aria-label="Calibration">Calibration</button>
   </div>
 
   {#if printing}

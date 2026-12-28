@@ -14,7 +14,7 @@
   import LabelDialog from '#lib/components/LabelDialog.svelte';
   import SpoolImport from '#lib/components/SpoolImport.svelte';
   import PresetPick from '#lib/components/PresetPick.svelte';
-  import { hubSpoolOpen, hubSpools } from '#lib/hubSpools.js';
+  import { hubArchiveRule, hubSpoolOpen, hubSpools } from '#lib/hubSpools.js';
   import { loadHubNav } from '#lib/hubnav.js';
   import { branding } from '#lib/stores/appearance.js';
   import { can } from '#lib/rights.js';
@@ -46,8 +46,16 @@
   let sealed = $state([]);
   async function marks() { sealed = await hubSpools().catch(() => sealed); }
   const opened = (s) => run(() => hubSpoolOpen(s.id), `${s.name} is open now.`);
+  // Used-up spools go to the archive by themselves: a rule the hub keeps, off until someone turns it on.
+  let rule = $state(null);
+  async function setRule(change) {
+    const was = rule; rule = { ...rule, ...change };
+    try { rule = await hubArchiveRule(change); say(!rule.on ? 'Used-up spools stay in stock until you archive them.' : `Spools with ${rule.g} g or less go to the archive within a few minutes, unless a printer has them loaded.`); }
+    catch (e) { rule = was; say(e.message, true); }
+  }
   onMount(async () => {
     load();
+    hubArchiveRule().then((r) => (rule = r)).catch(() => {});
     try { fromHub = !!(await loadHubNav())?.fromHub; } catch { /* a farm without a hub */ }
     order = readOrder(await savedOrder('spools', fromHub), SPOOL_SORTS);
   });
@@ -165,6 +173,13 @@
     </div>
     {#if emptyOnes.length}<button data-needs="spools" class="btn btn-sm" onclick={() => archive(emptyOnes)}>Archive {emptyOnes.length} empty</button>{/if}
   </div>
+  {#if rule}
+    <div class="rule muted" data-needs="owner">
+      <label><input type="checkbox" checked={rule.on} onchange={(e) => setRule({ on: e.currentTarget.checked })} /> Archive a spool by itself when this much or less is left:</label>
+      <input class="input" type="number" min="0" max="200" step="1" value={rule.g} aria-label="Grams left at which a spool is archived"
+        onchange={(e) => { const g = Number(e.currentTarget.value); if (e.currentTarget.value !== '' && g >= 0 && g <= 200) setRule({ g }); else e.currentTarget.value = rule.g; }} /> g
+    </div>
+  {/if}
 
   {#if chosen.length}
     <div class="card picks" data-testid="picked">
@@ -301,6 +316,9 @@
 {/if}
 
 <style>
+  .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 0.88rem; }
+  .rule label { display: flex; align-items: center; gap: 8px; }
+  .rule .input { width: 5rem; }
   .page { display: contents; }
   .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; flex: none; }
   .bar .input { width: auto; } .bar .find { flex: 1 1 240px; max-width: 380px; }

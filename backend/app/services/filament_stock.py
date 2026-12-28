@@ -43,6 +43,45 @@ def low_spools(db: Session, below: float | None = None) -> list[SpoolCache]:
                   key=lambda s: s.remaining_g or 0)
 
 
+# ---------------------------------------------------------------- used-up spools
+
+ARCHIVE_G = 5.0      # what a used-up spool may still weigh on paper, when nobody chose another weight
+
+
+def archive_rule(db: Session) -> dict:
+    """Whether used-up spools go to the archive by themselves, and at how many grams left."""
+    r = setting(db, "spool_archive") or {}
+    return {"on": bool(r.get("on")), "g": float(r.get("g", ARCHIVE_G))}
+
+
+def archive_empty(db: Session, slots: list[dict] | None) -> list[int]:
+    """Put used-up spools in the archive. One that is loaded in a printer stays, and nothing happens while it isn't
+    known what is loaded. A spool someone took back out of the archive isn't put there again until it was filled."""
+    from ..jobs import event
+    from . import spool_library as lib
+    rule = archive_rule(db)
+    if not rule["on"] or slots is None:
+        return []
+    loaded = {x["spool_id"] for x in slots}
+    before = set(setting(db, "spools_archived") or [])
+    filled, gone = set(), []
+    for s in list(db.execute(select(SpoolCache).where(SpoolCache.archived.is_(False))).scalars()):
+        if (s.remaining_g or 0) > rule["g"]:
+            filled.add(s.spool_id)
+            continue
+        # Without a full weight the farm can't say what is left, and calls it 0.
+        if not s.spool_weight_g or s.sealed or s.spool_id in loaded or s.spool_id in before:
+            continue
+        lib._call(lib._ophq().lib_archive, s.spool_id)
+        event(db, f"spool:{s.spool_id}", f"{_what(s)} (S{s.spool_id}) went to the archive with {_grams(s.remaining_g or 0)} left")
+        gone.append(s.spool_id)
+        db.delete(s)
+    now = (before - filled) | set(gone)
+    if now != before:
+        set_setting(db, "spools_archived", sorted(now))
+    return gone
+
+
 def mark_opened(db: Session, spool_id: int, opened: bool = True) -> dict:
     """Someone opened a sealed roll, or says it is sealed after all. Answers the spool."""
     from . import spool_library as lib

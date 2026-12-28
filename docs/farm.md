@@ -112,6 +112,9 @@ printers, the farm engine's accounts, sign-ins, keys, backups and updates are fo
 People, invites and API keys from before December 2026 have one permission, `farm`; it means Queue and Control, and
 they keep what they had.
 
+A control someone has no right to isn't shown. One that can't work right now, because the printer is offline, nothing
+prints or a print runs, stays in its place, gray, and says why.
+
 Which printers someone uses is chosen beside it, in the Printers column on People: all of them, or a chosen list.
 **Someone new has none until an owner picks some.** Until then the column says None yet, every farm page tells them
 why it is empty, and Queue and Control wait, whatever their role says. Owners always have every printer. Someone
@@ -121,3 +124,15 @@ The hub sends the farm what each person may do together with their printers (`se
 a change and again every 15 minutes, and the farm checks it on every request, whatever it came through
 (`farm/docs/single-tenant.md`). Until a farm says it has taken the permissions the hub sends them again every 5 minutes.
 The shared OrcaSlicer desktop sends with one key whoever is at it, so only people with Queue can open it.
+
+## One print queue
+
+The queue is the farm's page (`/app/queue`). The hub's own `/farm?view=queue` opens it, and only shows its short list on an
+install without the farm's pages.
+
+## Used-up spools
+
+On the Filament page, "Archive a spool by itself when this much or less is left" puts used-up spools in the archive. It is off
+until someone turns it on, and starts at 5 g. The hub looks when it reads the spools. These stay: a spool loaded in a printer, a
+sealed one, one without a full weight (what is left isn't known then), and one that someone took back out of the archive, until
+it was filled. Settings `spool_archive` and `spool_archive_g` of `/api/farm/settings`; code: `services/filament_stock.py`.

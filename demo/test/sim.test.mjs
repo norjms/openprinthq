@@ -165,3 +165,8 @@ test('files take a note and tags, and the list shows them', () => {
   assert.equal(JSON.parse(get(`${E}/library/tags`).body).find((t) => t.name === 'Shop').file_count, 2);
   send('POST', `${E}/library/tags/bulk-assign`, { file_ids: [a.id], tag_ids: [tag.id], action: 'remove' }); assert.deepEqual(list()[0].tags, []);
 });
+test('the rule that archives used-up spools', () => {
+  const { get, send } = fresh(), rule = () => { const s = JSON.parse(get('/api/farm/settings').body); return [s.spool_archive, s.spool_archive_g]; };
+  assert.deepEqual(rule(), [false, 5]);
+  assert.equal(send('PUT', '/api/farm/settings', { spool_archive: true, spool_archive_g: 12 }).status, 200); assert.deepEqual(rule(), [true, 12]);
+});

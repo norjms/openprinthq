@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Print queue: the hub's shorter list is gone; the farm's page is the one print queue.
+- Printers: a button that can't work right now, because the printer is offline or nothing prints, is gray and says why, instead of being
+  gone. What you have no right to use stays hidden.
+- Filament: a spool can go to the archive by itself when a weight you set, or less, is left. It is off until you turn it on, and a spool
+  that is loaded in a printer stays.
 - Inventory: the stock at which a part counts as low can be set on the page and for a new part.
 - A quote's print files keep the letters of the buyer's file name, in any language.
 - The app on a large iPad can look for printers on your network, add one, change what is kept about it, and keep printer groups.

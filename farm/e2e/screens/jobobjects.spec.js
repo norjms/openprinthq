@@ -31,7 +31,8 @@ async function farm(page) {
 test('a waiting job leaves objects out', async ({ page }) => {
   const asked = await farm(page);
   await expect(page.getByText('Leaves out 1 object')).toBeVisible();
-  await page.getByRole('button', { name: 'Objects' }).click();
+  await page.getByRole('button', { name: /^More for (?!done)/ }).click();
+  await page.getByRole('menuitem', { name: 'Leave objects out' }).click();
   await expect(page.getByLabel('Bracket right')).not.toBeChecked();
   await page.getByLabel('Cap').click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/job-objects.png` });
@@ -41,7 +42,8 @@ test('a waiting job leaves objects out', async ({ page }) => {
 
 test('only what was skipped prints again', async ({ page }) => {
   const asked = await farm(page);
-  await page.getByRole('button', { name: 'Some of it' }).click();
+  await page.getByRole('button', { name: /^More for done/ }).click();
+  await page.getByRole('menuitem', { name: 'Print some of it again' }).click();
   await expect(page.getByLabel(/Cap/)).toBeChecked();
   await expect(page.getByLabel('Bracket left')).not.toBeChecked();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/print-some-again.png` });
