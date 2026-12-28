@@ -150,6 +150,7 @@ slice it, and queue the result. Code: `backend/app/routers/mobile_library.py`, `
 | `GET /library/known?url=` | view | What the hub has of the model at that address: `{"files": [file], "model": {"id", "code", "name"} or null, "can_fetch"}`. The hub compares addresses and opens nothing. `can_fetch`: `/library/from-site` takes it (`GET /sources/preview` says so too) |
 | `GET /library/files/{id}` | view | The file with its `plates` and, when it is sliced, `filaments` (`slot_id`, `type`, `color`, `grams`) and `queue_printers`: the printers its G-code runs on |
 | `GET /library/files/{id}/picture?plate=&n=` | view | Its picture, or one plate's. A file without one answers the first picture of its model's page; `n` asks for one of those by number. 404 without any |
+| `GET /library/files/{id}/download` | view | The file itself, a model or a sliced one, under its own name |
 | `GET /library/files/{id}/slice-options?printer_id=&plate=` | slice | What to choose from (below). Without `printer_id`, for the first printer that can be sliced for |
 | `POST /library/files/{id}/slice` | slice | `{"printer_id", "plate", "profile", "process", "filaments": [{"slot_id", "slot", "preset"}]}`: `{"job_id", "status", "printer"}`. Only `printer_id` is needed; what is left out gets the choice the options started on. 409 for a choice that does not fit |
 | `GET /library/slice-jobs/{job_id}` | slice | `status` (`pending`, `running`, `completed`, `failed`), `stage`, `progress` (percent, or null), `error`, and `file` (`id`, `title`, `time_s`, `grams`) once it is sliced |
