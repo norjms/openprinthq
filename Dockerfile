@@ -14,7 +14,7 @@ LABEL org.opencontainers.image.title="OpenPrintHQ" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 # The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
-ARG OS_UPDATES=2026-12-23
+ARG OS_UPDATES=2026-12-28
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends libxml2 libxslt1.1 curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/requirements.txt ./

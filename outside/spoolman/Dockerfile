@@ -13,7 +13,7 @@ LABEL org.opencontainers.image.title="Spoolman for OpenPrintHQ" \
       org.opencontainers.image.source="https://github.com/norjms/openprinthq" \
       org.opencontainers.image.licenses="MIT"
 # The system's own updates. A new date here is what brings newer ones in.
-ARG OS_UPDATES=2026-12-24
+ARG OS_UPDATES=2026-12-28
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 # Python as its makers build it, on the same Debian: the program's own packages are in a folder that only points at it.
 COPY --from=python:3.14.11-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 /usr/local /usr/local
