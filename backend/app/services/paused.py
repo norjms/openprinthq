@@ -57,10 +57,21 @@ def _word(e: dict, **kw) -> dict:
     return {"title": e["title"], "more": " ".join(x for x in (e["detail"], e["action"]) if x), "code": e["code"], **kw}
 
 
+def _quiet(row: dict) -> bool:
+    """Whether the farm keeps this alert off its list by itself although the printer reports it: it stops no print, so it
+    is not why one is paused. The farm names such an alert by its full code, and shows it when nothing else says why."""
+    return bool(row.get("clears_itself") and row.get("dismissed_at") and row.get("dismissed_by") == "Cleared by itself"
+                and row.get("auto_clear_code") and row.get("auto_clear_code") == row.get("full_code"))
+
+
 def why(db: Session, name: str, status: dict, rows: list[dict], model: str | None = None) -> list[dict]:
     """The errors behind the pause: what the printer shows now, or what somebody cleared from the list during this print."""
     now_ = []
+    quiet = {r["full_code"] for r in rows if _quiet(r)}
+    rows = [r for r in rows if not _quiet(r)]
     for x in status.get("hms_errors") or []:
+        if x.get("full_code") in quiet:
+            continue
         e = error_texts.explain("bambu", x.get("full_code"), x.get("description"), model, db=db, printer=name)
         if not e["internal"]:
             now_.append((not x.get("actions"), _word(e, cleared=False)))      # the one with buttons is the one that paused it

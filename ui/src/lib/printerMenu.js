@@ -8,7 +8,8 @@
 //    passCheck, failCheck(reason), resume, pause, cancel, openQueue, clearAlerts, hideError, reconnect, backInService.
 //    again is [{label, run(clear)}], the printer's own steps for the error that paused it, in place of resume; clear
 //    takes its alerts off the list too. clearItself lets the printer clear one of these alerts without anybody
-//    (the first problem whose clearsItself is false; true is one it clears already).
+//    (the first problem whose clearsItself is false; true is one it clears already; stopsNothing is one that is
+//    normally off the list, and shows only when it may be why the print stopped).
 // Returns { title, lines, items } for StatusMenu, or null when there is nothing to say (a printer that is ready).
 
 const sentence = (t) => (t ? String(t).trim().replace(/([^.!?])$/, '$1.') : '');
@@ -31,7 +32,8 @@ export function printerMenu(s, act = {}) {
     } else offer(act.clearPlate, 'Plate is clear', first);
   };
   const stop = () => { if (act.cancel) items.push({ label: 'Cancel print', tone: 'danger', ask: { question: `Stop ${s.job || 'the print'}? It can't be continued.`, choices: [{ label: 'Stop the print', tone: 'danger', run: act.cancel }], back: 'Keep printing' } }); };
-  const tell = (list) => { for (const p of list) lines.push({ title: p.title, text: [sentence(p.more), p.clearsItself ? 'OpenPrintHQ clears this one by itself at the start of a print.' : ''].filter(Boolean).join(' '), code: p.code || '' }); };
+  const itself = (p) => (!p.clearsItself ? '' : p.stopsNothing ? "OpenPrintHQ clears this one by itself, but the print stands still and the printer gives no other reason." : 'OpenPrintHQ clears this one by itself at the start of a print.');
+  const tell = (list) => { for (const p of list) lines.push({ title: p.title, text: [sentence(p.more), itself(p)].filter(Boolean).join(' '), code: p.code || '' }); };
   const main = { tone: 'primary' };
   let title = '';
 

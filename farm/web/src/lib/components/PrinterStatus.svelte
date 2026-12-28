@@ -29,7 +29,7 @@
     clearPlate: step(() => api.clearPlate(id)),
     resume: step(() => api.printerAction(id, 'print/resume')), again: againSteps(name, pause.info, refreshed), pause: step(() => api.printerAction(id, 'print/pause')), cancel: step(() => api.printerAction(id, 'print/stop')),
     clearAlerts: alerts.length && step(() => clearAlarms(api, id, alerts, alerts.some((a) => a.source === 'bambu'))),
-    clearItself: easy && step(() => api.setAutoClear(id, { source: easy.source, code: easy.kind, on: true })),
+    clearItself: easy && step(() => api.setAutoClear(id, { source: easy.source, code: easy.clearCode, on: true })),
     reconnect: step(async () => { if (!(await api.printerAction(id, 'connect'))?.connected) throw new Error(`${name || 'The printer'} still doesn't answer.`); })
   });
   const menu = $derived(key === 'checking' ? null : printerMenu({

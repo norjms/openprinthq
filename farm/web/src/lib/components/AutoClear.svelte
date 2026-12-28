@@ -39,7 +39,7 @@
     <p class="muted tiny">This printer sends no alerts that are safe to clear without somebody there.</p>
   {:else if info}
     <p class="muted tiny lead">When an alert you tick here pauses a print, OpenPrintHQ clears it and lets the print go on. It looks every
-      {info.every_seconds} seconds during the first {info.window_minutes} minutes of a print, and stops after {info.max_tries} tries. If anything else is wrong, the print stays paused. A tick counts at once.</p>
+      {info.every_seconds} seconds during the first {info.window_minutes} minutes of a print, and stops after {info.max_tries} tries. If anything else is wrong, the print stays paused.{#if info.choices.some((c) => c.pauses === false)}{' '}An alert that doesn't stop the print is only taken off the list.{/if} A tick counts at once.</p>
     {#each list.first as c (c.code)}{@render choice(c)}{/each}
     {#if list.more.length}
       <details open={!list.first.length}><summary>{list.first.length ? 'More alerts' : 'Alerts to choose from'}</summary>{#each list.more as c (c.code)}{@render choice(c)}{/each}</details>

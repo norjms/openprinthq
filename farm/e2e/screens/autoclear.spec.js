@@ -73,6 +73,34 @@ test('the alert that paused a print can clear by itself from now on', async ({ p
   await expect(menu.getByRole('button', { name: 'Always clear this alert for me' })).toHaveCount(0);
 });
 
+test('an alert that stops no print can clear by itself too, by its full code, and only the settings speak of it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const NOZZLE = '0C00010000020014', message = 'Nozzle Camera is malfunctioning. If this issue occurs multiple times during printing, please contact customer support.';
+  const recent = [];
+  const put = await engine(page, { recent, choices: [{ source: 'bambu', code: NOZZLE, message, note: "It doesn't stop the print.", pauses: false, on: false, seen: 20, last_seen: utc(30) }] });
+  await status(page, { state: 'RUNNING', subtask_name: 'Retraction', progress: 12 });
+  await page.route('**/api/farm/alarms?state=active', (r) => r.fulfill({ json: { alarms: put.length ? [] : [{ id: 32, printer_id: 1, source: 'bambu', code: '0C00_0014', full_code: NOZZLE, severity: 'serious',
+    first_seen: utc(1), title: 'Nozzle Camera is malfunctioning', detail: null, action: null, error_code: '0C00-0100-0002-0014', clears_itself: false, auto_clear_code: NOZZLE }] } }));
+  await page.goto(at('/app/printers/1'));
+  await expect(page.getByTestId('printer-error')).toContainText('Nozzle Camera is malfunctioning');
+  await page.getByRole('button', { name: 'H2D-01: Printing' }).click();
+  await page.locator('.ah-status-menu:popover-open').getByRole('button', { name: 'Always clear this alert for me' }).click();
+  await expect(page.getByTestId('printer-error')).toHaveCount(0);
+  expect(put).toEqual([{ source: 'bambu', code: NOZZLE, on: true }]);
+  recent.push({ id: 7, source: 'bambu', code: NOZZLE, message, job: 'Retraction', at: utc(3), tries: 0, result: 'cleared', why: null });
+  await page.reload();
+  await expect(page.getByText('Retraction').first()).toBeVisible();
+  await expect(page.getByTestId('cleared-by-itself')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const box = page.getByTestId('auto-clear');
+  await expect(box.getByRole('checkbox', { name: /^Nozzle Camera is malfunctioning/ })).toBeChecked();
+  await expect(box).toContainText("An alert that doesn't stop the print is only taken off the list.");
+  await box.getByText('What was cleared').click();
+  await expect(box).toContainText('OpenPrintHQ cleared it while the print went on.');
+  await box.scrollIntoViewIfNeeded();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/auto-clear-stops-nothing.png` });
+});
+
 test('the printer page says what was cleared in this print, or why it was left', async ({ page }) => {
   const e = { id: 6, source: 'bambu', code: '0500_8092', message: CAMERA, job: 'Retraction', at: utc(3), tries: 1, result: 'went_on', why: null };
   await engine(page, { on: true, recent: [e, { ...e, id: 5, job: 'Another print' }] });
