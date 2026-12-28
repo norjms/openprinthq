@@ -584,3 +584,54 @@ def test_a_printer_outside_the_list_does_not_exist(c, farm, monkeypatch):
 
 def test_the_app_is_told_what_this_hub_has(c, farm):
     assert {"controls", "queue_order", "projects", "history"} <= set(c.get(f"{M}/me").json()["features"])
+
+
+def test_a_camera_picture_can_be_asked_for_smaller(c, monkeypatch):
+    import io
+    from PIL import Image
+    from app.routers import mobile
+    buf = io.BytesIO()
+    Image.new("RGB", (1920, 1080), "#336699").save(buf, "JPEG")
+
+    class Farm:
+        pictures = [buf.getvalue()]
+
+        def snapshot(self, name):
+            return self.pictures[0]
+    monkeypatch.setattr(mobile, "_farm", Farm)
+    monkeypatch.setattr(mobile.printer_access, "require", lambda *a: None)
+
+    def size(q=""):
+        r = c.get(f"/api/mobile/v1/printers/Maple/snapshot{q}")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg", r.text
+        return Image.open(io.BytesIO(r.content)).size
+    assert size() == (1920, 1080) and size("?w=640") == (640, 360) and size("?w=1920") == (1920, 1080)
+    assert c.get("/api/mobile/v1/printers/Maple/snapshot?w=5").status_code == 422
+    Farm.pictures = [b"\xff\xd8 half a picture"]
+    assert c.get("/api/mobile/v1/printers/Maple/snapshot?w=640").content == Farm.pictures[0]
+
+
+def test_an_order_says_how_far_each_item_has_printed(c):
+    from app.db import session_scope
+    from app.models import FarmJob, Order, OrderLine
+    from app.tenant import use_team
+    jobs = {"g6a": ("completed", 1, 100, "Maple"), "g6b": ("printing", 1, 50, "Birch"), "g6c": ("queued", 2, None, None),
+            "g6d": ("completed", 1, 100, "Maple"), "g6e": ("failed", 1, 30, "Cedar")}
+    with session_scope() as db, use_team(1):
+        o = Order(number="G6-1", status="processing")
+        o.lines = [OrderLine(name="Vase", qty=2, farm_job_ids=["g6a", "g6b"]), OrderLine(name="Hook", qty=2, farm_job_ids=["g6c"]),
+                   OrderLine(name="Bin", qty=1, farm_job_ids=["g6d"]), OrderLine(name="Clip", qty=1, farm_job_ids=["g6e"]),
+                   OrderLine(name="Stand", qty=1)]
+        db.add(o)
+        for i, (st, n, far, on) in jobs.items():
+            db.add(FarmJob(external_id=i, name=i, status=st, quantity=n, progress=far, printer_name=on))
+        from datetime import datetime, timezone
+        o.routed_at = datetime.now(timezone.utc)
+        db.flush()
+        oid = o.id
+    lines = {ln["name"]: ln["print"] for ln in c.get(f"/api/mobile/v1/orders/{oid}").json()["lines"]}
+    assert lines["Vase"] == {"state": "printing", "done": 1, "of": 2, "percent": 75, "printers": ["Birch"]}
+    assert lines["Hook"] == {"state": "waiting", "done": 0, "of": 2, "percent": 0, "printers": []}
+    assert lines["Bin"]["state"] == "done" and lines["Bin"]["percent"] == 100
+    assert lines["Clip"]["state"] == "stopped"
+    assert lines["Stand"] == {"state": "not_sent", "done": 0, "of": 0, "percent": 0, "printers": []}
