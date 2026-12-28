@@ -1,7 +1,7 @@
 # Add a model by URL
 
 Paste a model's link (web app, phone app, browser add-on, or share it to the phone app) and the hub imports it as a
-draft model and product: title, description, designer, photos, tags, print settings where the site has them, the
+draft model and product (Printables and MakerWorld differ, see "Sites that only a person reads"): title, description, designer, photos, tags, print settings where the site has them, the
 license with a dated license record, and the model files where the site lets a server download them.
 
 Added 2026-11-08. Code: `backend/app/sources/` (one module per site), `backend/app/services/safe_fetch.py`,
@@ -10,7 +10,7 @@ Tests: `backend/tests/test_url_import.py` with recorded answers in `backend/test
 
 ## Where an imported model goes
 
-Into the hub catalogue, exactly like the MakerWorld/Printables/Thingiverse imports that already existed: a `model`
+Into the hub catalogue, a `model`
 row (code `<site prefix>-<site id>`, `source_platform`, `source_ext_id`, `source_url`), its photos, a draft
 `product` (never live until the license allows and you set it live), and the files copied into the model's folder
 in the shared Manyfold library (`HUB_LIBRARY_ROOT`, `/srv/library` by default; Manyfold sees it at the team's
@@ -26,8 +26,8 @@ web app, the phone and the add-on.
 
 | Site | Code | How the hub reads it | Files | Needs |
 |---|---|---|---|---|
-| MakerWorld | MW- | MakerWorld API (existing importer: profiles, filament, hardware) | Hub downloads | MakerWorld account in Settings for files |
-| Printables | PR- | Public GraphQL `api.printables.com/graphql/` | Hub downloads free models (model-files pack) when Printables lets it. Since December 2026 it asks for a person's browser: then Browser | Nothing |
+| MakerWorld | MW- | Never, as Printables | Browser: your own download | Nothing |
+| Printables | PR- | Never. A pasted link gives the address and the name in it; the add-on sends what the open page says | Browser: your own download | Nothing |
 | Thingiverse | TV- | Official REST API | Hub downloads | Thingiverse App Token in Settings (connected) |
 | Creality Cloud | CR- | Page data (Nuxt) | Hub downloads 3MF | Creality account in Settings for files |
 | Thangs | TH- | `thangs.com/api/models/<id>` (the JSON its pages read) | Browser: download is behind Cloudflare and a Thangs sign-in | Nothing for details |
@@ -41,6 +41,29 @@ download endpoint with your sign-in, then falls back to picking the files you do
 model's Files tab.
 
 Paid models anywhere are the same: the hub imports the details; you buy and download, then send the files.
+
+## Sites that only a person reads
+
+Two sites ban programs that read them, so the hub makes no request to them at all
+(`backend/app/sources/by_hand.py`). Both terms were read on December 27, 2026:
+
+- **Printables**: Prusa's general website terms, article 9.1, ban automated extraction of its contents.
+- **MakerWorld**: its user agreement of November 2, 2026, section 9, bans robots, spiders and page scraping.
+
+What that means here:
+
+- **Find models** opens the site's own search in a new tab. `GET /api/sources/search` answers no items, with
+  `by_hand`, `open_url` and a note.
+- **Add by link** takes the address and the name in it. The license starts as `UNKNOWN`, which can't be sold, until
+  you set it on the License tab.
+- **The browser add-on** sends the title, designer, license, tags and description of the page you have open, and then
+  the files you downloaded. It also finds hardware in the description. The hub doesn't fetch the page's pictures or ask the Internet Archive for a copy.
+- **License snapshot** and the **weekly license check** leave their models out. Upload a PDF of the page instead.
+- Models imported before keep their files, photos, credit, license and license records. Adding the same link again
+  never empties a field.
+
+Phone apps before 0.17.0 still ask the hub to search these sites; they get no results. The Bambu Lab sign-in that
+MakerWorld downloads used is not needed anymore: Settings shows it only while one is saved, to remove it.
 
 ## Licenses
 

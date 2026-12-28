@@ -1,4 +1,4 @@
-"""Licensing rules, credit lines, evidence PDF, and MakerWorld parsing (no network)."""
+"""Licensing rules, credit lines, evidence PDF, and reading text and parts (no network)."""
 import pytest
 
 
@@ -16,8 +16,8 @@ def test_normalize():
 
 
 def test_sellable_list_matches_rules():
-    from app.services.licensing import LICENSES, SELLABLE_MAKERWORLD
-    assert all(LICENSES[c]["sell"] for c in SELLABLE_MAKERWORLD)
+    from app.services.licensing import LICENSES, SELLABLE
+    assert all(LICENSES[c]["sell"] for c in SELLABLE)
     assert not any(LICENSES[c]["sell"] for c in ("BY-NC", "BY-NC-SA", "BY-NC-ND", "SDFL", "MW-EXCLUSIVE", "UNKNOWN"))
 
 
@@ -67,12 +67,10 @@ def test_pdf_render(tmp_path):
     assert data.startswith(b"%PDF") and len(data) > 1500
 
 
-def test_html_to_text_and_profile():
-    from app.services.makerworld import html_to_text, parse_profile_title
+def test_html_to_text():
+    from app.services.import_text import html_to_text
     t = html_to_text("<p>Hello <b>world</b></p><ul><li>one</li><li>two</li></ul><p>a<br>b</p>")
     assert "Hello world" in t and "- one" in t and "a\nb" in t
-    p = parse_profile_title("0.2mm layer, 3 walls, 15% infill, no supports")
-    assert p["layer_height"] == "0.2" and p["walls"] == "3" and p["infill"] == "15%" and p["supports"] == "no"
 
 
 @pytest.mark.parametrize("line,qty,title", [
@@ -85,31 +83,8 @@ def test_html_to_text_and_profile():
     ("Spring (x2)", 2, "Spring"),
 ])
 def test_qty_lines(line, qty, title):
-    from app.services.makerworld import parse_qty_line
+    from app.services.import_text import parse_qty_line
     assert parse_qty_line(line) == (qty, title)
-
-
-def test_supplies_and_instance():
-    from app.services.makerworld import supplies_from, pick_instance
-    d = {"defaultInstanceId": 11, "instances": [{"id": 10, "profileId": 500}, {"id": 11, "profileId": 501}],
-         "designExtension": {"boms": [{"displayTitle": "Magnets 6x2mm (50PCS)", "pieces": 4, "url": "https://x", "sku": "A1"}],
-                             "boms_of_other_parts": "<p>4 x M3x8 screws</p><p>Glue</p>"}}
-    s = supplies_from(d)
-    assert s[0]["title"].startswith("Magnets") and s[0]["qty"] == 4 and s[0]["sku"] == "A1"
-    assert {"title": "M3x8 screws", "qty": 4} .items() <= s[1].items()
-    assert s[2]["title"] == "Glue"
-    assert pick_instance(d)["id"] == 11
-    assert pick_instance(d, profile_id=500)["id"] == 10
-    assert pick_instance(d, instance_id=10)["id"] == 10
-
-
-def test_parse_ids():
-    from app.clients.makerworld_api import parse_design_id, parse_profile_id
-    assert parse_design_id("https://makerworld.com/en/models/1234567-cute-thing#profileId-998877") == 1234567
-    assert parse_design_id("1234567") == 1234567
-    assert parse_profile_id("https://makerworld.com/en/models/1234567-cute-thing#profileId-998877") == 998877
-    with pytest.raises(ValueError):
-        parse_design_id("https://example.com/nope")
 
 
 def test_ip_flags():

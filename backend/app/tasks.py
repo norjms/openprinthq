@@ -386,37 +386,8 @@ def _finish_import(db, m, platform, report, payload, job):
 
 @handler("makerworld.import")
 def _mw_import(db, job):
-    from .services import makerworld as mw
-    from .clients.base import ApiError
-    p = job.payload
-    from .services import removal
-    removal.unblock(db, f"MW-{int(p['design_id'])}", int(p["design_id"]))
-    try:
-        m, report = mw.import_design(db, int(p["design_id"]), p.get("instance_id"), p.get("profile_id"),
-                                     p.get("download_files", True), actor=job.created_by)
-    except ApiError as e:
-        if e.status in (403, 404):
-            raise PermanentError(f"MakerWorld: {e.message}")
-        raise
-    db.flush()
-    _finish_import(db, m, "makerworld", report, p, job)
-    msg = f"Imported from MakerWorld ({len(m.images)} photos, {report.get('files', 0)} files"
-    if report.get("supplies"):
-        msg += f", {len(report['supplies'])} supplies"
-    msg += ")"
-    event(db, f"model:{m.id}", msg, actor=job.created_by)
-    for w in report.get("warnings") or []:
-        event(db, f"model:{m.id}", f"MakerWorld import: {w}", level="warn")
-    enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
-    if m.files:
-        enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=120)
-    from .services import slicing as _sl
-    _sl.after_import(db, m)
-    if m.files and m.product and not sum(b.grams or 0 for b in m.product.filaments):
-        enqueue(db, "model.estimate_filament", ref=f"model:{m.id}:estimate", payload={"model_id": m.id}, delay=5)
-    if any(f.kind in shop.FARM_FILE_KINDS and not shop.farm_ref(f) for f in m.files):
-        enqueue(db, "farm.mirror_model", ref=f"model:{m.id}:farm", payload={"model_id": m.id}, delay=30, priority=9)
-    return {**report, "model_id": m.id, "product_id": m.product.id if m.product else None}
+    """Jobs from before the hub stopped reading MakerWorld."""
+    raise PermanentError("the hub doesn't read MakerWorld anymore; add the model again by its link or with the browser add-on")
 
 
 @handler("model.purge")
@@ -848,11 +819,12 @@ def _grants_check(db, job):
 @handler("license.snapshot")
 def _lic_snapshot(db, job):
     from datetime import datetime, timezone
-    from .services import makerworld as mw, licensing
+    from . import sources
+    from .services import licensing
     m = db.get(Model, job.payload["model_id"])
-    if m and not m.makerworld_id and m.source_platform in ("printables", "thingiverse", "creality", "thangs",
-                                                           "myminifactory", "web"):
-        from . import sources
+    if m and m.source_platform in sources.BY_HAND:
+        raise PermanentError(f"the hub doesn't read {sources.PLATFORM_LABEL[m.source_platform]}; upload a PDF of the page instead")
+    if m and m.source_platform in ("thingiverse", "creality", "thangs", "myminifactory", "web"):
         n = sources.fetch(db, m.source_platform, m.source_ext_id, m.source_url)
         html = n.pop("_html", None)
         if html is None:
@@ -870,60 +842,22 @@ def _lic_snapshot(db, job):
         m.license_checked_at = datetime.now(timezone.utc)
         event(db, f"model:{m.id}", f"License snapshot saved ({licensing.info(ev.license_code)['label']})", actor=job.created_by)
         return {"evidence_id": ev.id, "license": ev.license_code, "wayback": ev.wayback_url}
-    if not m or not m.makerworld_id:
-        raise PermanentError("not a model-site import")
-    c = mw.client(db)
-    d = c.design(m.makerworld_id)
-    try:
-        page = c.page_html(m.makerworld_id, d.get("slug") or "")
-    except Exception:  # noqa: BLE001
-        page = None
-    cover = None
-    try:
-        if d.get("coverUrl"):
-            cover = c.fetch_bytes(d["coverUrl"])
-    except Exception:  # noqa: BLE001
-        pass
-    ev = licensing.capture_makerworld(db, m, d, page, cover)
-    m.license_checked_at = datetime.now(timezone.utc)
-    event(db, f"model:{m.id}", f"License snapshot saved ({licensing.info(ev.license_code)['label']})", actor=job.created_by)
-    return {"evidence_id": ev.id, "license": ev.license_code, "wayback": ev.wayback_url}
+    raise PermanentError("not a model-site import")
 
 
 @handler("license.recheck")
 def _lic_recheck(db, job):
-    """Weekly: compare each MakerWorld model's current license with what we recorded."""
+    """Weekly: compare each model's license on its site with what we recorded. Not for the sites only a person
+    reads (sources.BY_HAND)."""
     from datetime import datetime, timezone
-    from .services import makerworld as mw, licensing
+    from .services import licensing
     last = setting_value(db, "license_recheck_at")
     if last and not job.created_by and time.time() - float(last) < 6 * 86400:
         return {"skipped": "ran recently"}
     set_setting(db, "license_recheck_at", time.time())
-    c = mw.client(db)
     changed, checked = [], 0
-    for m in db.execute(select(Model).where(Model.makerworld_id.is_not(None))).scalars():
-        try:
-            d = c.design(m.makerworld_id)
-        except Exception as e:  # noqa: BLE001
-            if getattr(e, "status", None) == 404:
-                changed.append((m, "removed from MakerWorld"))
-            continue
-        checked += 1
-        now_code = licensing.normalize(d.get("license"))
-        m.license_checked_at = datetime.now(timezone.utc)
-        if m.license_code in ("COMMERCIAL", "OWN") or now_code == m.license_code:
-            continue
-        # keep what we recorded (the license at download time governs our copy) but record the change
-        try:
-            licensing.capture_makerworld(db, m, d, None, None, do_wayback=False)
-        except Exception:  # noqa: BLE001
-            log.exception("snapshot failed for %s", m.code)
-        changed.append((m, f"{m.license_code} -> {now_code}"))
-        event(db, f"model:{m.id}", f"License on MakerWorld changed: {m.license_code} -> {now_code}. "
-                                   "Your recorded license at download time is kept.", level="warn")
     from . import sources
-    for m in db.execute(select(Model).where(Model.source_platform.in_(["printables", "thingiverse", "creality", "thangs",
-                                                                       "myminifactory"]),
+    for m in db.execute(select(Model).where(Model.source_platform.in_(["thingiverse", "creality", "thangs", "myminifactory"]),
                                             Model.source_ext_id.is_not(None))).scalars():
         label = sources.PLATFORM_LABEL[m.source_platform]
         try:

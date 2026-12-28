@@ -1,8 +1,9 @@
 """Model-site registry: link detection, preview, search, import and license re-checks for every platform.
 
-Add a model by URL (docs/add-by-url.md): MakerWorld, Printables, Thingiverse and Creality Cloud (richest: print
-profiles, filament, files), Thangs, MyMiniFactory and Cults3D (details, photos, license; files from the browser
-add-on), and any other link (a direct model file, or what the page says about itself) as platform "web"."""
+Add a model by URL (docs/add-by-url.md): Thingiverse and Creality Cloud (richest: print profiles, filament, files),
+Thangs, MyMiniFactory and Cults3D (details, photos, license; files from the browser add-on), Printables and MakerWorld
+(read by a person only: BY_HAND), and any other link (a direct model file, or what the page says about
+itself) as platform "web"."""
 import re
 from html import escape
 
@@ -10,14 +11,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..clients.base import ApiError
-from . import printables, thingiverse, creality, thangs, myminifactory, cults3d, web
-from .base import PLATFORM_LABEL, account, preview_dict, import_normalized
+from . import by_hand, thingiverse, creality, thangs, myminifactory, cults3d, web
+from .base import PLATFORM_LABEL, account, preview_dict, import_normalized, supplies_from_text
 
 PLATFORMS = ["makerworld", "printables", "thingiverse", "creality", "thangs", "myminifactory", "cults3d"]
-ACCOUNT_KEY = {"makerworld": "mw_auth", "thingiverse": "thingiverse_auth", "creality": "creality_auth",
+ACCOUNT_KEY = {"thingiverse": "thingiverse_auth", "creality": "creality_auth",
                "cults3d": "cults3d_auth"}
 # Sites whose files the hub cannot download itself (sign-in or bot check): the add-on sends them.
-BROWSER_FILES = {"thangs", "myminifactory", "cults3d"}
+BROWSER_FILES = {*by_hand.SITES, "thangs", "myminifactory", "cults3d"}
+# Sites whose terms ban programs that read them. The hub makes no request to these at all: no search, details,
+# photos, files, license checks or Internet Archive copies. What it knows comes from the person's own page and download.
+BY_HAND = by_hand.SITES
+SEARCH_PAGE = by_hand.SEARCH_PAGE          # where the person searches such a site
 # Hosts each site is recognised on (the add-on's host permissions are the same list).
 SITE_HOSTS = {"makerworld": ["makerworld.com"], "printables": ["printables.com"], "thingiverse": ["thingiverse.com"],
               "creality": ["crealitycloud.com"], "thangs": ["thangs.com"], "myminifactory": ["myminifactory.com"],
@@ -32,7 +37,6 @@ def _host_is(url: str, platform: str) -> bool:
 
 def detect(url: str) -> tuple[str, str]:
     """(platform, id). Any other http(s) link is ("web", <hash of the link>)."""
-    from ..clients.makerworld_api import parse_design_id
     u = (url or "").strip()
     if not re.match(r"^https?://", u, re.I):
         if re.match(r"^[a-z0-9.-]+\.[a-z]{2,}/", u, re.I):
@@ -40,9 +44,7 @@ def detect(url: str) -> tuple[str, str]:
         else:
             raise ValueError("Paste a link to a model page (MakerWorld, Printables, Thingiverse, Creality Cloud, Thangs, "
                              "MyMiniFactory, Cults3D) or to a model file")
-    if _host_is(u, "makerworld"):
-        return "makerworld", str(parse_design_id(u))
-    for key, mod in (("printables", printables), ("thingiverse", thingiverse), ("creality", creality),
+    for key, mod in (("printables", by_hand), ("makerworld", by_hand), ("thingiverse", thingiverse), ("creality", creality),
                      ("thangs", thangs), ("myminifactory", myminifactory), ("cults3d", cults3d)):
         if _host_is(u, key):
             i = mod.parse_id(u)
@@ -57,20 +59,37 @@ def detect(url: str) -> tuple[str, str]:
 
 def status(db: Session) -> dict:
     out = {}
-    needs = {"makerworld": "file downloads", "thingiverse": "everything (App Token)", "creality": "file downloads",
+    needs = {"makerworld": None, "thingiverse": "everything (App Token)", "creality": "file downloads",
              "printables": None, "thangs": None, "myminifactory": None,
              "cults3d": "reading models on the server (API key); files always come through the browser add-on"}
     for p in PLATFORMS:
         a = account(db, ACCOUNT_KEY[p]) if p in ACCOUNT_KEY else {}
         out[p] = {"label": PLATFORM_LABEL[p], "connected": bool(a.get("access_token") or a.get("token")),
                   "account": a.get("account"), "name": a.get("name"), "connected_at": a.get("connected_at"),
-                  "needs_account_for": needs[p], "files_in_browser": p in BROWSER_FILES}
+                  "needs_account_for": needs[p], "files_in_browser": p in BROWSER_FILES,
+                  "by_hand": p in BY_HAND, "search_page": SEARCH_PAGE.get(p)}
     return out
 
 
+def by_hand_error(platform: str) -> ApiError:
+    return ApiError(platform, 403, f"the hub doesn't read {PLATFORM_LABEL[platform]}, because its terms ask that only "
+                                   "people do. Open the model there, then use the browser add-on or drop your download "
+                                   "on the model's Files tab")
+
+
+def link_only(platform: str, ext_id: str, url: str | None) -> dict:
+    """A normalized model from the link alone, for a site only a person reads."""
+    page = by_hand.page(platform, ext_id, url)
+    return {"platform": platform, "id": ext_id, "url": page, "title": by_hand.title(platform, ext_id, url),
+            "description_html": "", "tags": [], "category": None, "designer": {}, "license_raw": None,
+            "license_text": None, "photos": [], "profiles": [], "files": [], "supplies": [], "stats": {},
+            "updated": None, "api_url": None, "files_in_browser": True, "download_page": page, "by_hand": True,
+            "link_only": True, "raw": {}}
+
+
 def fetch(db: Session, platform: str, ext_id: str, url: str | None = None) -> dict:
-    if platform == "printables":
-        return printables.fetch(ext_id)
+    if platform in BY_HAND:
+        raise by_hand_error(platform)
     if platform == "thingiverse":
         return thingiverse.fetch(account(db, "thingiverse_auth").get("token"), ext_id)
     if platform == "creality":
@@ -122,7 +141,15 @@ def from_capture(platform: str, ext_id: str, url: str, cap: dict) -> dict:
 
 def fetch_or_capture(db: Session, platform: str, ext_id: str, url: str | None, capture: dict | None) -> dict:
     """The hub's own read of the site; the add-on's page capture when the site refuses the hub (bot check,
-    Cults3D without an API key) and a capture came with the request."""
+    Cults3D without an API key) and a capture came with the request. A site only a person reads: the capture, or the
+    link alone. Its pictures stay addresses for the person's own browser to show; the hub doesn't fetch them."""
+    if platform in BY_HAND:
+        n = link_only(platform, ext_id, url)
+        if capture:
+            c = from_capture(platform, ext_id, n["url"], capture)
+            n = {**c, "title": n["title"] if c["title"] == n["url"] else c["title"], "photos": [],
+                 "pictures": c["photos"], "supplies": supplies_from_text(c["description_html"]), "by_hand": True}
+        return n
     try:
         return fetch(db, platform, ext_id, url)
     except ApiError as e:
@@ -139,10 +166,8 @@ def _web_url(n: dict, url: str | None) -> str | None:
 
 def preview(db: Session, url: str, capture: dict | None = None) -> dict:
     platform, ext_id = detect(url)
-    if platform == "makerworld":
-        return None   # handled by the MakerWorld router (richer, BOM-aware)
     n = fetch_or_capture(db, platform, ext_id, url, capture)
-    logged = {"printables": True, "thingiverse": bool(account(db, "thingiverse_auth").get("token")),
+    logged = {**{p: True for p in BY_HAND}, "thingiverse": bool(account(db, "thingiverse_auth").get("token")),
               "creality": bool(account(db, "creality_auth").get("token")), "thangs": True, "myminifactory": True,
               "cults3d": bool(account(db, "cults3d_auth").get("token")), "web": True}[platform]
     d = preview_dict(db, n, logged, platform == "creality")
@@ -151,14 +176,15 @@ def preview(db: Session, url: str, capture: dict | None = None) -> dict:
     d["download_page"] = n.get("download_page")
     d["direct_file"] = bool(n.get("direct_file"))
     d["from_browser"] = bool(n.get("from_browser"))
+    d["by_hand"] = platform in BY_HAND
     if n.get("capture_reason"):
         d["capture_reason"] = n["capture_reason"]
     return d
 
 
 def search(db: Session, platform: str, q: str, licenses: list[str] | None, sort: str, offset: int, limit: int) -> dict:
-    if platform == "printables":
-        return printables.search(q, licenses, sort, offset, limit)
+    if platform in BY_HAND:
+        raise by_hand_error(platform)
     if platform == "thingiverse":
         return thingiverse.search(account(db, "thingiverse_auth").get("token"), q, licenses, sort, offset, limit)
     if platform == "creality":
@@ -169,7 +195,7 @@ def search(db: Session, platform: str, q: str, licenses: list[str] | None, sort:
 def run_import(db: Session, platform: str, ext_id: str, profile_id=None, download: bool = True, actor: str | None = None,
                url: str | None = None, capture: dict | None = None):
     from ..services import safe_fetch
-    if platform in ("thangs", "myminifactory", "cults3d", "web"):
+    if platform in BY_HAND or platform in ("thangs", "myminifactory", "cults3d", "web"):
         n = fetch_or_capture(db, platform, ext_id, url, capture)
         html = n.pop("_html", None)
         if html is None and platform == "thangs":
@@ -179,11 +205,7 @@ def run_import(db: Session, platform: str, ext_id: str, profile_id=None, downloa
             ff = lambda prof: web.files_for(n)   # noqa: E731
         return import_normalized(db, n, profile_id, ff, html, safe_fetch.image_bytes, actor)
     n = fetch(db, platform, ext_id)
-    if platform == "printables":
-        ff = (lambda prof: printables.files_for(n)) if download else None
-        html = printables.page_html(n)
-        getb = printables.HTTP.bytes
-    elif platform == "thingiverse":
+    if platform == "thingiverse":
         tok = account(db, "thingiverse_auth").get("token")
         ff = (lambda prof: thingiverse.files_for(tok, n)) if download else None
         html = thingiverse.page_html(n)

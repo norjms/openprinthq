@@ -42,12 +42,12 @@ MAX_UPLOAD = 500 * 1024 * 1024
 MAX_UPLOAD_TOTAL = 2 * 1024 * 1024 * 1024
 MAX_UPLOAD_FILES = 50
 SITES = [
-    {"platform": "printables", "label": "Printables", "hosts": ["printables.com"], "files": "hub",
-     "needs": None, "notes": "Public GraphQL API. When Printables asks for a person's browser, and for paid or club models: Send files."},
+    {"platform": "printables", "label": "Printables", "hosts": ["printables.com"], "files": "browser",
+     "needs": None, "notes": "The hub never reads Printables. The add-on sends what your open page says and the files you downloaded."},
     {"platform": "thingiverse", "label": "Thingiverse", "hosts": ["thingiverse.com"], "files": "hub",
      "needs": "Thingiverse App Token in Settings", "notes": "Official REST API."},
-    {"platform": "makerworld", "label": "MakerWorld", "hosts": ["makerworld.com"], "files": "hub",
-     "needs": "MakerWorld account in Settings for files", "notes": "Print profiles, filament and hardware too."},
+    {"platform": "makerworld", "label": "MakerWorld", "hosts": ["makerworld.com"], "files": "browser",
+     "needs": None, "notes": "The hub never reads MakerWorld. The add-on sends what your open page says and the files you downloaded."},
     {"platform": "creality", "label": "Creality Cloud", "hosts": ["crealitycloud.com"], "files": "hub",
      "needs": "Creality Cloud account in Settings for files", "notes": ""},
     {"platform": "thangs", "label": "Thangs", "hosts": ["thangs.com"], "files": "browser", "needs": None,
@@ -112,20 +112,14 @@ def _err(platform: str, e: ApiError):
 
 @router.post("/preview")
 def preview(body: UrlIn, db: Session = Depends(get_db), p: Principal = Depends(need_clip)):
-    from . import sourcing
     try:
         platform, ext_id = srcs.detect(body.url)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    if platform == "makerworld":
-        d = sourcing.mw_preview(body.url, db, p)
-        out = {**d, "platform": "makerworld", "platform_label": "MakerWorld", "id": str(d["id"]),
-               "files_in_browser": False}
-    else:
-        try:
-            out = srcs.preview(db, body.url, _capture(body.capture))
-        except ApiError as e:
-            _err(platform, e)
+    try:
+        out = srcs.preview(db, body.url, _capture(body.capture))
+    except ApiError as e:
+        _err(platform, e)
     out["supported"] = platform != "web"
     if _clip_only(p) and out.get("existing_model_id"):
         out["existing_model_url"] = f"{settings().public_url}/models/{out['existing_model_id']}"
@@ -134,20 +128,11 @@ def preview(body: UrlIn, db: Session = Depends(get_db), p: Principal = Depends(n
 
 @router.post("/import")
 def do_import(body: ImportIn, db: Session = Depends(get_db), p: Principal = Depends(need_clip)):
-    from . import sourcing
     try:
         platform, ext_id = srcs.detect(body.url)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    have = srcs.base.find_existing(db, platform, ext_id, body.url.strip()) if platform != "makerworld" else \
-        db.execute(select(Model).where(Model.makerworld_id == int(ext_id))).scalar()
-    if platform == "makerworld":
-        r = sourcing.mw_import(sourcing.ImportIn(url=body.url, download_files=body.download_files, category=body.category), db, p)
-        j = db.get(Job, r["job"])
-        if j:
-            j.payload = {**(j.payload or {}), "by_user": p.get("user_id"), "via": "browser add-on"}
-            db.commit()
-        return {"job_id": r["job"], "platform": platform, "model_id": have.id if have else None, "files_in_browser": False}
+    have = srcs.base.find_existing(db, platform, ext_id, body.url.strip())
     j = enqueue(db, "source.import", ref=f"{platform}:{ext_id}",
                 payload={"platform": platform, "id": ext_id, "url": body.url.strip(), "profile_id": body.profile_id,
                          "download_files": body.download_files, "category": body.category,
@@ -192,8 +177,7 @@ async def send_files(request: Request, files: list[UploadFile] = File(...), mode
             platform, ext_id = srcs.detect(source_url)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        m = srcs.base.find_existing(db, platform, ext_id, source_url.strip()) if platform != "makerworld" else \
-            db.execute(select(Model).where(Model.makerworld_id == int(ext_id))).scalar()
+        m = srcs.base.find_existing(db, platform, ext_id, source_url.strip())
     if not m or m.team_id != p.team_id:
         raise HTTPException(404, "no model was imported from that link yet: add it first")
     if _clip_only(p) and not (m.source_platform or m.makerworld_id):
