@@ -111,6 +111,11 @@ test('finished prints come from the example history, and a tag can be put on and
   assert.equal(read().tags.find((t) => t.tag === 'Gift').jobs, 1);
   send('POST', '/api/farm/jobs/tags', { jobs: [p.id], remove: ['gift'] }); assert.ok(!read().tags.some((t) => t.tag === 'Gift'));
 });
+test('what sells: units per tag, category and color, by day and by month', () => {
+  const { get } = fresh(), ask = (u) => JSON.parse(get(`/api/reports/orders?${u}`).body), d = ask('days=30&by=tag'), y = ask('days=365&by=category');
+  assert.equal(d.columns.length, 30); assert.ok(d.rows.length > 3 && d.rows.every((r) => r.cells.length === 30 && r.units > 0)); assert.equal(y.step, 'month');
+  assert.equal(y.rows.reduce((n, r) => n + r.units, 0) + y.without, y.total); assert.ok(ask('days=90&by=color').rows.length > 2);
+});
 test('a waiting job leaves objects out, but never all of them', () => {
   const { get, send } = fresh(), q = JSON.parse(get(`${E}/queue/`).body).find((x) => x.status === 'pending');
   send('PATCH', `${E}/queue/${q.id}`, { skip_objects: [1, 2, 3] });

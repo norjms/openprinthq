@@ -5,6 +5,7 @@
   import { api, fmtMoney } from '#lib/api.js';
   import FinishedPrints from '#lib/reports/FinishedPrints.svelte';
   import ColorUse from '#lib/reports/ColorUse.svelte';
+  import OrderHeat from '#lib/reports/OrderHeat.svelte';
 
   let days = $state(30);
   let view = $state('farm');
@@ -43,7 +44,7 @@
 {/snippet}
 
 <div class="ah-tabs" role="tablist">
-  {#each [['farm', 'Failures and waste'], ['printers', 'Printers'], ['prints', 'Finished prints'], ['filament', 'Filament use'], ['profit', 'Profit']] as [k, l]}
+  {#each [['farm', 'Failures and waste'], ['printers', 'Printers'], ['prints', 'Finished prints'], ['filament', 'Filament use'], ['orders', 'What sells'], ['profit', 'Profit']] as [k, l]}
     <button role="tab" aria-selected={view === k} onclick={() => (view = k)}>{l}</button>
   {/each}
 </div>
@@ -86,6 +87,9 @@
 
 {:else if view === 'prints'}
   <FinishedPrints data={pr} {days} reload={load} />
+
+{:else if view === 'orders'}
+  <OrderHeat {days} />
 
 {:else if view === 'filament'}
   <ColorUse colors={pr.colors} {days} />

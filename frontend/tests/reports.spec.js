@@ -70,3 +70,22 @@ test('the price of a file', async ({ page }, info) => {
   await expect(row).toContainText('$30.60');
   await shot(page, 'price-calculator', info);
 });
+
+test('what sells is a heat map, by tag, category or color', async ({ page }, info) => {
+  const columns = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10)), asked = [];
+  const row = (name, k) => { const cells = columns.map((_, i) => ((i * k) % 7 < 3 ? (i * k) % 5 : 0)); return { name, cells, units: cells.reduce((a, b) => a + b, 0) }; };
+  await page.route('**/api/reports/orders?*', (r) => { const by = new URL(r.request().url()).searchParams.get('by'); asked.push(by);
+    return r.fulfill({ json: { days: 30, by, step: 'day', columns, rows: by === 'color' ? [] : by === 'category' ? [row('Home office', 3)] : ['organizer', 'desk', 'gift', 'planter', 'printer parts', 'vase'].map((n, i) => row(n, i + 1)), more: 0, total: 61, orders: 44, without: 2 } }); });
+  await page.goto('/reports');
+  await page.getByRole('tab', { name: 'What sells' }).click();
+  const heat = page.getByTestId('order-heat');
+  await expect(heat.getByRole('row', { name: /organizer/ })).toBeVisible();
+  await expect(heat.getByTitle('organizer, Nov 3: 2 units')).toHaveText('2');
+  await expect(heat).toContainText('61 units in 44 paid orders');
+  await shot(page, 'what-sells', info);
+  await heat.getByLabel('By').selectOption('category');
+  await expect(heat.getByRole('row', { name: /Home office/ })).toBeVisible();
+  await heat.getByLabel('By').selectOption('color');
+  await expect(heat).toContainText('None of the 61 units sold in this period has a color.');
+  expect(asked).toEqual(['tag', 'category', 'color']);
+});
