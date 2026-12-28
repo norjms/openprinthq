@@ -5,6 +5,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 ## Unreleased: first public release
 
 - Print queue: the hub's shorter list is gone; the farm's page is the one print queue.
+- Phone API: an app with a whole page of the hub, such as slice reviews or the model page on an iPad, can use that page's own calls.
 - Printers: a button that can't work right now, because the printer is offline or nothing prints, is gray and says why, instead of being
   gone. What you have no right to use stays hidden.
 - Filament: a spool can go to the archive by itself when a weight you set, or less, is left. It is off until you turn it on, and a spool
