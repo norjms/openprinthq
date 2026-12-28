@@ -6,6 +6,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 - Filament: the spools are a table with search, filters and sorting. Pick several to change, archive or delete them together, or to
   print their labels. A spool can be weighed with its reel on, marked as dried, and filled again with a refill; its label stays good.
+- Filament, Labels: a window with the label sizes, any size of your own, a picture or a PDF, a preview, and the address the code leads
+  to. A sealed roll is marked, and can be said to be open.
 - Filament: spools come from and go to a CSV file, and the list prints on paper for counting. A new spool can be looked up in the open
   SpoolmanDB list. The archive can be opened, and a spool put back in stock.
 - Filament, Prices: one price for each maker and material, for all its spools and the next one. Filament, Same material: which materials
