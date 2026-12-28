@@ -58,7 +58,6 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   counts the open alerts too.
 - Messages show at the top of the page and never cover a button. Lists to choose from show more at once.
 - The farm timeline runs down the page on a phone, with the printers side by side.
-- Files inside folders weren't listed in the hub's library and on the phone, and the hub forgot where such a file came from.
 - Alerts: "Filament running low in a printer" names the printer and the slot, and "Not enough filament for the queue" says how much
   the waiting jobs need and how much there is. A spool is not low while a sealed roll of the same filament is on the shelf. The
   weight that counts as low is set under Farm, Settings (150 g).
@@ -68,6 +67,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Scanning: the hub can learn QR codes and NFC tags you already have, on a swatch or on a spool.
 - Labels: any size from 12 to 210 mm as a PDF with one label on each page or as a 300 DPI picture, and the address in their QR
   codes can be chosen.
+- Files: a table that sorts by printer, time, filament, size, times printed and date, or pictures. Files can carry a note, a link and
+  tags, several at once, and be found by folder and tag. The plate preview fills the window. After a newer version of a file is
+  uploaded, the page offers to print it in place of the old one in every waiting job.
+- Files: files inside folders were never listed, and the hub forgot where such a file came from.
 - Filament: the spools are a table with search, filters and sorting. Pick several to change, archive or delete them together, or to
   print their labels. A spool can be weighed with its reel on, marked as dried, and filled again with a refill; its label stays good.
 - Filament, Labels: a window with the label sizes, any size of your own, a picture or a PDF, a preview, and the address the code leads

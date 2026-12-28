@@ -503,7 +503,16 @@ export const api = {
   fileGroup: (id) => req('/engine/api/v1/library/variant-groups/by-file/' + id).catch((e) => { if (e.status === 404) return null; throw e; }),
   fileGroupCreate: (ids) => req('/engine/api/v1/library/variant-groups', { method: 'POST', body: JSON.stringify({ members: ids.map((library_file_id) => ({ library_file_id })) }) }),
   fileGroupAdd: (group, library_file_id) => req('/engine/api/v1/library/variant-groups/' + group + '/members', { method: 'POST', body: JSON.stringify({ library_file_id }) }),
-  files: () => req('/engine/api/v1/library/files'),
+  // Every file, the ones in folders too.
+  files: () => req('/engine/api/v1/library/files?include_root=false'),
+  fileFolders: () => req('/engine/api/v1/library/folders'),
+  fileUpdate: (id, body) => req('/engine/api/v1/library/files/' + id, { method: 'PUT', body: JSON.stringify(body) }),
+  filesMove: (file_ids, folder_id) => req('/engine/api/v1/library/files/move', { method: 'POST', body: JSON.stringify({ file_ids, folder_id }) }),
+  folderCreate: (name) => req('/engine/api/v1/library/folders', { method: 'POST', body: JSON.stringify({ name }) }),
+  fileTags: () => req('/engine/api/v1/library/tags'),
+  fileTagCreate: (name) => req('/engine/api/v1/library/tags', { method: 'POST', body: JSON.stringify({ name }) }),
+  /** action: add, remove or replace. */
+  fileTagAssign: (file_ids, tag_ids, action) => req('/engine/api/v1/library/tags/bulk-assign', { method: 'POST', body: JSON.stringify({ file_ids, tag_ids, action }) }),
   // ---- library file preview (#17): thumbnails, 3MF plates, raw g-code ----
   fileThumbUrl: (id) => base + '/engine/api/v1/library/files/' + id + '/thumbnail',
   libraryFile: (id) => req('/engine/api/v1/library/files/' + id),
