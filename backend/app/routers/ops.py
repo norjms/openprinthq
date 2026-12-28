@@ -255,6 +255,22 @@ def create_part(body: NewPart, db: Session = Depends(get_db), p: Principal = Dep
     return {"id": part["pk"], "name": part["name"]}
 
 
+class PartIn(BaseModel):
+    minimum_stock: float = Field(ge=0, le=1_000_000)
+
+
+@router.patch("/api/inventory/parts/{part_id}")
+def change_part(part_id: int, body: PartIn, db: Session = Depends(get_db), _: Principal = Depends(need("inventory"))):
+    """The stock at which a part counts as low."""
+    pc = db.execute(select(PartCache).where(PartCache.inventree_part_id == part_id)).scalars().first()
+    if not pc:
+        raise HTTPException(404, "that part is not in this hub's inventory")
+    inventree().update_part(part_id, {"minimum_stock": body.minimum_stock})
+    pc.minimum_stock = body.minimum_stock
+    db.commit()
+    return {"id": part_id, "minimum_stock": body.minimum_stock}
+
+
 class Adjust(BaseModel):
     delta: float
     note: str | None = None

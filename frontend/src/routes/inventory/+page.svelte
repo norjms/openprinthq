@@ -3,6 +3,7 @@
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import { can } from '#lib/session.svelte.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   let tab = $state('parts');
   let parts = $state([]);
@@ -18,6 +19,13 @@
   async function adjust(p, delta) {
     await attempt(() => api.post(`/api/inventory/parts/${p.id}/adjust`, { delta }), `${delta > 0 ? 'Added' : 'Used'} ${Math.abs(delta)}`);
     load();
+  }
+  async function setMinimum(p, input) {
+    const n = Number(input.value);
+    if (input.value === '' || !(n >= 0)) { input.value = p.minimum_stock; return; }
+    if (n === p.minimum_stock) return;
+    try { await attempt(() => api.patch(`/api/inventory/parts/${p.id}`, { minimum_stock: n }), n ? `${p.name} counts as low at ${n}` : `${p.name} never counts as low`); p.minimum_stock = n; }
+    catch { input.value = p.minimum_stock; }
   }
   async function refresh() {
     await api.post('/api/actions/refresh-parts'); await api.post('/api/actions/refresh-spools');
@@ -44,7 +52,7 @@
       {#if fil}<a class="btn sm ml-auto" target="_blank" href={parts[0]?.url?.split('/web/')[0] + '/web/part/'}>Open InvenTree</a>{/if}
     </div>
     <div class="scroll-x"><table class="grid">
-      <thead><tr><th>Part</th><th>Category</th><th class="text-right">In stock</th><th class="text-right">Open orders</th><th class="text-right">Available</th><th class="text-right">On order</th><th>Used by</th><th>Supplier</th><th>Adjust</th></tr></thead>
+      <thead><tr><th>Part</th><th>Category</th><th class="text-right">In stock</th><th class="text-right">Open orders</th><th class="text-right">Available</th><th class="text-right">Low at</th><th class="text-right">On order</th><th>Used by</th><th>Supplier</th><th>Adjust</th></tr></thead>
       <tbody>
         {#each shown as p}
           <tr>
@@ -53,6 +61,7 @@
             <td class="text-right">{p.in_stock}</td>
             <td class="text-right">{p.open_order_demand || ''}</td>
             <td class="text-right"><span class="chip {p.available <= 0 ? 'bad' : p.available <= p.minimum_stock ? 'warn' : 'ok'}">{p.available}</span></td>
+            <td class="text-right"><input class="input text-right" style="width:5rem" type="number" min="0" aria-label={`Low stock for ${p.name}`} value={p.minimum_stock} disabled={!can('inventory')} onchange={(e) => setMinimum(p, e.currentTarget)} /></td>
             <td class="text-right">{p.on_order || ''}</td>
             <td class="text-xs">{#each p.used_by as u}<a class="chip mr-1 {u.live ? 'ok' : ''}" href={`/models/${u.model_id}`}>{u.sku} ×{u.qty}</a>{/each}</td>
             <td class="text-xs">{#each p.suppliers as s}{#if s.link}<a class="underline" target="_blank" href={s.link}>{s.name || 'link'}</a>{:else}{s.name}{/if}{/each}</td>
@@ -62,7 +71,7 @@
               <button class="btn sm" onclick={() => { const n = Number(prompt('Add how many? (negative to remove)')); if (n) adjust(p, n); }}>±</button>
             </td>
           </tr>
-        {:else}<tr><td colspan="9" class="muted text-center py-6">No parts yet. Add them from a model's Materials tab or in InvenTree.</td></tr>{/each}
+        {:else}<tr><td colspan="10" class="muted text-center py-6">No parts yet. Add them from a model's Materials tab or in InvenTree.</td></tr>{/each}
       </tbody>
     </table></div>
   </div>

@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Inventory: the stock at which a part counts as low can be set on the page and for a new part.
+- A quote's print files keep the letters of the buyer's file name, in any language.
 - The app on a large iPad can look for printers on your network, add one, change what is kept about it, and keep printer groups.
 - The app on a large iPad can ask the hub for the whole shop: reports, the shopping list, new orders, shipping, a line's own print
   file, the price calculator and what quotes are priced with.

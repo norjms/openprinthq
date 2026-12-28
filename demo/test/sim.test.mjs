@@ -127,3 +127,8 @@ test('sensors and the machine answer', () => {
   assert.equal(JSON.parse(get(`${E}/ha-sensors/overview`).body).length, 2);
   assert.ok(JSON.parse(get(`${E}/system/live`).body).cpu.temperature_c > 40);
 });
+test('the stock at which a part counts as low can be changed', () => {
+  const { get, send } = fresh(), read = () => JSON.parse(get('/api/inventory/parts').body), [p] = read();
+  assert.ok(p); assert.equal(send('PATCH', `/api/inventory/parts/${p.id}`, { minimum_stock: 12 }).status, 200);
+  assert.equal(read()[0].minimum_stock, 12);
+});

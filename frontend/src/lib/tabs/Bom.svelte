@@ -13,7 +13,7 @@
   let saving = $state(false);
   let showNew = $state(false);
   let sets = $state(null);         // each printer's approved slice: what it prints and how many it can make
-  let np = $state({ name: '', category: 'Hardware', supplier: '', link: '', pack_qty: 1, initial_stock: 0, supplier_sku: '' });
+  let np = $state({ name: '', category: 'Hardware', supplier: '', link: '', pack_qty: 1, initial_stock: 0, minimum_stock: 0, supplier_sku: '' });
   const hasColors = p.color_mode === 'options' && p.variants.some((v) => v.active);
 
   onMount(async () => {
@@ -36,10 +36,10 @@
     setTimeout(() => onsaved?.(), 6000);
   }
   async function createPart() {
-    const r = await attempt(() => api.post('/api/inventory/parts', { ...np, pack_qty: Number(np.pack_qty) || 1, initial_stock: Number(np.initial_stock) || 0 }), 'Part created in InvenTree');
+    const r = await attempt(() => api.post('/api/inventory/parts', { ...np, pack_qty: Number(np.pack_qty) || 1, initial_stock: Number(np.initial_stock) || 0, minimum_stock: Math.max(0, Number(np.minimum_stock) || 0) }), 'Part created in InvenTree');
     inv = await api.get('/api/inventory/parts');
     parts.push({ inventree_part_id: r.id, name: r.name, qty: 1, variant_id: null, note: '' });
-    showNew = false; np = { name: '', category: 'Hardware', supplier: '', link: '', pack_qty: 1, initial_stock: 0, supplier_sku: '' };
+    showNew = false; np = { name: '', category: 'Hardware', supplier: '', link: '', pack_qty: 1, initial_stock: 0, minimum_stock: 0, supplier_sku: '' };
   }
   async function save() {
     saving = true;
@@ -130,8 +130,11 @@
         <input class="input" placeholder="Category (Hardware/Magnets)" bind:value={np.category} />
         <input class="input" placeholder="Supplier (Amazon)" bind:value={np.supplier} />
         <input class="input col-span-2" placeholder="Buy link" bind:value={np.link} />
-        <input class="input" type="number" placeholder="Pack size" bind:value={np.pack_qty} />
-        <input class="input" type="number" placeholder="On hand now" bind:value={np.initial_stock} />
+        <div class="col-span-2 grid grid-cols-3 gap-2">
+          <label class="text-xs muted">In a pack<input class="input" type="number" min="1" bind:value={np.pack_qty} /></label>
+          <label class="text-xs muted">On hand now<input class="input" type="number" min="0" bind:value={np.initial_stock} /></label>
+          <label class="text-xs muted">Low at<input class="input" type="number" min="0" bind:value={np.minimum_stock} /></label>
+        </div>
         <button class="btn primary col-span-2" onclick={createPart} disabled={!np.name}>Create in InvenTree and add</button>
       </div>
     {/if}
