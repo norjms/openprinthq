@@ -7,6 +7,7 @@
   import Glyph from '#lib/Glyph.svelte';
   import { api, fmtTime, ago, fmtWhen } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
+  import { farmPage } from '#lib/nav.svelte.js';
   import { session, can, NO_PRINTERS } from '#lib/session.svelte.js';
   import Timeline from '#lib/farm/Timeline.svelte';
   import Maintenance from '#lib/farm/Maintenance.svelte';
@@ -22,6 +23,8 @@
   let view = $state(page.url.searchParams.get('view') || 'checks');
   // The sidebar links here with ?view=; follow it when the same page is opened with another view.
   $effect(() => { const v = page.url.searchParams.get('view') || 'checks'; if (v !== view) { view = v; if (v === 'settings') loadSettings(); if (v === 'history') loadStats(); } });
+  // One print queue: with the farm's own pages at hand, theirs is the page.
+  $effect(() => { const to = view === 'queue' && farmPage('/app/queue'); if (to) location.replace(to); });
   function pick(k) {
     view = k; if (k === 'settings') loadSettings(); if (k === 'history') loadStats();
     goto(k === 'checks' ? '/farm' : `/farm?view=${k}`, { replace: true, reset: false });
@@ -280,31 +283,30 @@
       {#each p.mx_due || [] as m}<div class="text-sm flex items-center gap-2" style="color:var(--ah-chip-warn-text)"><Glyph name="wrench" size={14} />Maintenance due: {m.message} It is on the Maintenance tab.</div>{/each}
       {#if !p.error && p.last_result}<div class="text-xs muted">Last job {p.last_result}; the alarm has been cleared.</div>{/if}
       {#if p.out_of_service}<div class="text-sm text-amber-600">Out of service{p.out_of_service_reason ? `: ${p.out_of_service_reason}` : ''}. It gets no new jobs.</div>{/if}
-      {#if can('farm_control') && p.online}
+      {#if can('farm_control')}
+        {@const off = p.online ? '' : `${p.name} is offline`}
+        {@const idle = off || (p.busy ? '' : 'Nothing is printing')}
+        {@const free = off || (p.busy ? 'Not while it prints' : '')}
         <div class="flex flex-wrap gap-2">
-          {#if !p.busy && !p.ready}<button class="btn primary sm" disabled={busy} onclick={() => cmd(p, 'set_ready', `${p.name}: plate cleared`)}>Clear plate</button>{/if}
-          {#if p.busy}
-            {#if allows(p, 'pause')}
-              {#if paused}<button class="btn primary sm" disabled={busy} onclick={() => cmd(p, 'resume', `${p.name} resumed`)}>Resume</button>
-              {:else}<button class="btn sm" disabled={busy} onclick={() => cmd(p, 'pause', `${p.name} paused`)}>Pause</button>{/if}
-            {/if}
-            {#if allows(p, 'cancel')}<button class="btn sm danger" disabled={busy} onclick={() => cancelPrint(p)}>Cancel print</button>{/if}
+          {#if !p.busy && !p.ready}<button class="btn primary sm" disabled={busy || !!off} title={off} onclick={() => cmd(p, 'set_ready', `${p.name}: plate cleared`)}>Clear plate</button>{/if}
+          {#if allows(p, 'pause')}
+            {#if paused}<button class="btn primary sm" disabled={busy || !!idle} title={idle} onclick={() => cmd(p, 'resume', `${p.name} resumed`)}>Resume</button>
+            {:else}<button class="btn sm" disabled={busy || !!idle} title={idle} onclick={() => cmd(p, 'pause', `${p.name} paused`)}>Pause</button>{/if}
           {/if}
+          {#if allows(p, 'cancel')}<button class="btn sm danger" disabled={busy || !!idle} title={idle} onclick={() => cancelPrint(p)}>Cancel print</button>{/if}
           {#if allows(p, 'light_on')}
-            <button class="btn sm" disabled={busy} onclick={() => cmd(p, 'light_on', 'Light on')}>Light on</button>
-            <button class="btn sm" disabled={busy} onclick={() => cmd(p, 'light_off', 'Light off')}>Light off</button>
+            <button class="btn sm" disabled={busy || !!off} title={off} onclick={() => cmd(p, 'light_on', 'Light on')}>Light on</button>
+            <button class="btn sm" disabled={busy || !!off} title={off} onclick={() => cmd(p, 'light_off', 'Light off')}>Light off</button>
           {/if}
-          {#if !p.busy}
-            {#if allows(p, 'home')}<button class="btn sm" disabled={busy} onclick={() => cmd(p, 'home', `Homing ${p.name}`)}>Home</button>{/if}
-            {#if allows(p, 'preheat')}
-              <span class="flex items-center gap-1">
-                <select class="input" style="width: 6rem" bind:value={heat}>{#each ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PC'] as m}<option>{m}</option>{/each}</select>
-                <button class="btn sm" disabled={busy} onclick={() => cmd(p, 'preheat', `Preheating ${p.name} for ${heat}`, { material: heat })}>Preheat</button>
-              </span>
-              <button class="btn sm" disabled={busy} onclick={() => cmd(p, 'cooldown', `Cooling ${p.name}`)}>Cool down</button>
-            {/if}
-            {#if !allows(p, 'home') && !allows(p, 'preheat')}<span class="text-xs muted self-center">Homing and temperatures are set at the printer ({p.family}).</span>{/if}
+          {#if allows(p, 'home')}<button class="btn sm" disabled={busy || !!free} title={free} onclick={() => cmd(p, 'home', `Homing ${p.name}`)}>Home</button>{/if}
+          {#if allows(p, 'preheat')}
+            <span class="flex items-center gap-1">
+              <select class="input" style="width: 6rem" aria-label="Preheat for" disabled={!!free} title={free} bind:value={heat}>{#each ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PC'] as m}<option>{m}</option>{/each}</select>
+              <button class="btn sm" disabled={busy || !!free} title={free} onclick={() => cmd(p, 'preheat', `Preheating ${p.name} for ${heat}`, { material: heat })}>Preheat</button>
+            </span>
+            <button class="btn sm" disabled={busy || !!free} title={free} onclick={() => cmd(p, 'cooldown', `Cooling ${p.name}`)}>Cool down</button>
           {/if}
+          {#if !allows(p, 'home') && !allows(p, 'preheat')}<span class="text-xs muted self-center">Homing and temperatures are set at the printer ({p.family}).</span>{/if}
           {#if has('out_of_service')}
             <button class="btn sm" disabled={busy} onclick={() => service(p, !p.out_of_service)}>{p.out_of_service ? 'Back in service' : 'Out of service'}</button>
           {/if}

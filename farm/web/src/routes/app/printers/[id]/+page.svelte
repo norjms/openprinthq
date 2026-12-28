@@ -295,11 +295,11 @@
     // camera is added (a chamber camera, or any camera for a printer without one).
     a.add('camera');
     if (isBambu && showFilamentPanel && (!live || hasFilamentUnit || hasNozzleInfo)) a.add('filament');
-    if (isKlipper) { if ($can.control) a.add('klipper-tuning'); if (!live || online) a.add('console'); }
+    if (isKlipper) { if ($can.control) a.add('klipper-tuning'); a.add('console'); }
     // Panels that only send commands are no use to someone who watches.
     if (showBedEjection && $can.control) a.add('eject');
     if ($can.owner && meta && 'plate_check_ignore' in meta) a.add('plate-check');
-    if (!isKlipper && $can.control && (!live || online)) a.add('gcode');
+    if (!isKlipper && $can.control) a.add('gcode');
     return a;
   }
   const potentialKeys = $derived(availableKeys(false));
@@ -439,7 +439,7 @@
   {:else if s.key === 'plate-check'}
     <PlateCheckPanel printer={meta} />
   {:else if s.key === 'gcode'}
-    <GcodeConsole printerId={id} kind={meta?.connection_type} printing={isPrinting} />
+    <GcodeConsole printerId={id} kind={meta?.connection_type} printing={isPrinting} connected={online} />
   {/if}
 {/snippet}
 
@@ -528,7 +528,7 @@
     <div class="toolbar ah-glass" role="toolbar" aria-label="Printer actions">
       {#if isBambu || st?.chamber_light != null}
         <button data-needs="control" class="tb" class:on={!!st?.chamber_light} onclick={toggleLight} disabled={!online || !!acting}
-                aria-pressed={!!st?.chamber_light}><Icon name="light" size={16} />Light</button>
+                data-tip={online ? null : 'The printer is offline'} data-tip-pos="below" aria-pressed={!!st?.chamber_light}><Icon name="light" size={16} />Light</button>
       {/if}
       {#if cams.has !== false}
         <button class="tb" onclick={openCamera}><Icon name="external" size={16} />Camera tab</button>
@@ -549,7 +549,7 @@
               aria-label="Refresh live status"><Icon name="refresh" size={16} />{acting === 'refresh' ? 'Refreshing' : 'Refresh'}</button>
       <button data-needs="control" class="tb estop" type="button" onclick={emergencyStop}
               disabled={!online || acting === 'estop'}
-              data-tip="Stops at once, with no confirmation" data-tip-pos="below">
+              data-tip={online ? 'Stops at once, with no confirmation' : 'The printer is offline'} data-tip-pos="below">
         <Icon name="stop" size={16} />{acting === 'estop' ? 'Stopping' : 'Emergency stop'}
       </button>
     </div>

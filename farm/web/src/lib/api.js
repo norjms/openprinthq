@@ -262,6 +262,19 @@ export const api = {
   addSpool: async (body) => req(await inv('/spools'), { method: 'POST', body: JSON.stringify(body) }),
   addSpoolsBulk: async (spool, quantity) => req(await inv('/spools/bulk'), { method: 'POST', body: JSON.stringify({ spool, quantity }) }),
   updateSpool: async (id, body) => req(await inv('/spools/' + id), { method: 'PATCH', body: JSON.stringify(body) }),
+  allSpools: async () => req(await inv('/spools') + '?include_archived=true'),
+  // Several at once. action: update ({ ids, update }), archive, restore or delete ({ ids }). Answers { errors: [{ id, detail }] }.
+  spoolsBulk: async (action, ids, update) => {
+    const errors = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const r = await req(await inv('/spools/bulk-' + action), { method: 'POST', body: JSON.stringify(update ? { ids: ids.slice(i, i + 500), update } : { ids: ids.slice(i, i + 500) }) });
+      errors.push(...(r?.errors || []));
+    }
+    return { errors };
+  },
+  // Loaded filament that counts as the one asked for: whole materials, and pairs someone chose on a job.
+  filamentAliases: () => req('/engine/api/v1/filament-matching/aliases'),
+  filamentAliasDelete: (id) => req('/engine/api/v1/filament-matching/aliases/' + id, { method: 'DELETE' }),
   archiveSpool: async (id) => req(await inv('/spools/' + id + '/archive'), { method: 'POST' }),
   // Slot bindings: which spool feeds which printer slot. Klipper printers use
   // the external slot (ams 255, tray 0), which is what usage is charged to.
@@ -482,7 +495,24 @@ export const api = {
   queueStop: (id) => req('/engine/api/v1/queue/' + id + '/stop', { method: 'POST' }),
   queueReorder: (items) =>
     req('/engine/api/v1/queue/reorder', { method: 'POST', body: JSON.stringify({ items }) }),
-  files: () => req('/engine/api/v1/library/files'),
+  // Several waiting jobs under one name.
+  queueGroup: (name, item_ids) => req('/engine/api/v1/queue/batches', { method: 'POST', body: JSON.stringify({ name, item_ids }) }),
+  queueGroupRename: (id, name) => req('/engine/api/v1/queue/batches/' + id, { method: 'PATCH', body: JSON.stringify({ name }) }),
+  queueUngroup: (id) => req('/engine/api/v1/queue/batches/' + id + '/ungroup', { method: 'POST' }),
+  // The same job sliced for different printers: the files that belong together. null when a file stands alone.
+  fileGroup: (id) => req('/engine/api/v1/library/variant-groups/by-file/' + id).catch((e) => { if (e.status === 404) return null; throw e; }),
+  fileGroupCreate: (ids) => req('/engine/api/v1/library/variant-groups', { method: 'POST', body: JSON.stringify({ members: ids.map((library_file_id) => ({ library_file_id })) }) }),
+  fileGroupAdd: (group, library_file_id) => req('/engine/api/v1/library/variant-groups/' + group + '/members', { method: 'POST', body: JSON.stringify({ library_file_id }) }),
+  // Every file, the ones in folders too.
+  files: () => req('/engine/api/v1/library/files?include_root=false'),
+  fileFolders: () => req('/engine/api/v1/library/folders'),
+  fileUpdate: (id, body) => req('/engine/api/v1/library/files/' + id, { method: 'PUT', body: JSON.stringify(body) }),
+  filesMove: (file_ids, folder_id) => req('/engine/api/v1/library/files/move', { method: 'POST', body: JSON.stringify({ file_ids, folder_id }) }),
+  folderCreate: (name) => req('/engine/api/v1/library/folders', { method: 'POST', body: JSON.stringify({ name }) }),
+  fileTags: () => req('/engine/api/v1/library/tags'),
+  fileTagCreate: (name) => req('/engine/api/v1/library/tags', { method: 'POST', body: JSON.stringify({ name }) }),
+  /** action: add, remove or replace. */
+  fileTagAssign: (file_ids, tag_ids, action) => req('/engine/api/v1/library/tags/bulk-assign', { method: 'POST', body: JSON.stringify({ file_ids, tag_ids, action }) }),
   // ---- library file preview (#17): thumbnails, 3MF plates, raw g-code ----
   fileThumbUrl: (id) => base + '/engine/api/v1/library/files/' + id + '/thumbnail',
   libraryFile: (id) => req('/engine/api/v1/library/files/' + id),

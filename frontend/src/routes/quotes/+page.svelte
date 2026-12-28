@@ -140,14 +140,14 @@
           <label style="width: 7rem"><span class="lbl">Price / kg</span><input class="input" type="number" step="0.5" disabled={!edit} bind:value={m.price_per_kg} /></label>
           <label class="flex-1" style="min-width: 12rem"><span class="lbl">What it's good for</span><input class="input" disabled={!edit} bind:value={m.note} /></label>
           <label class="text-sm flex items-center gap-2 pb-2"><input type="checkbox" disabled={!edit} bind:checked={m.enabled} /> Offered</label>
-          {#if edit}<button class="btn sm danger" onclick={() => (cfg.materials = cfg.materials.filter((_, j) => j !== i))}>Remove</button>{/if}
+          {#if edit}<button class="btn sm danger" onclick={() => { if (confirm(`Remove ${m.label || m.material || 'this material'} and its colors?`)) cfg.materials = cfg.materials.filter((_, j) => j !== i); }}>Remove</button>{/if}
         </div>
         <div class="flex flex-wrap gap-2 items-center">
           {#each m.colours as col, k}
             <span class="chip"><span class="swatch" style="background: {col.hex || 'transparent'}"></span>
               <input class="bg-transparent" style="width: 7rem" disabled={!edit} bind:value={col.name} />
               <input type="color" disabled={!edit} value={col.hex || '#000000'} oninput={(e) => (col.hex = e.target.value.toUpperCase())} />
-              {#if edit}<button aria-label="Remove color" onclick={() => (m.colours = m.colours.filter((_, j) => j !== k))}>x</button>{/if}</span>
+              {#if edit}<button aria-label="Remove color" onclick={() => { if (confirm(`Remove the color ${col.name}? Customers can no longer pick it once you save.`)) m.colours = m.colours.filter((_, j) => j !== k); }}>x</button>{/if}</span>
           {/each}
           {#if edit}<button class="btn sm" onclick={() => (m.colours = [...m.colours, { name: 'New color', hex: '#808080' }])}>Add color</button>{/if}
         </div>

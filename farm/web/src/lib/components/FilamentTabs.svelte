@@ -1,14 +1,15 @@
 <script>
-  // Filament's two pages: the spools you have, and the filaments your printers and slicer know.
+  // Filament's pages: the spools you have, the filaments your printers and slicer know, what they cost, and which
+  // materials count as the same.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { base } from '#lib/base.js';
-  /** @type {{ at: 'spools' | 'library' }} */
+  /** @type {{ at: 'spools' | 'library' | 'prices' | 'same' }} */
   let { at } = $props();
+  const TABS = [['spools', '', 'Spools'], ['library', '/library', 'Filaments'], ['prices', '/prices', 'Prices'], ['same', '/same', 'Same material']];
 </script>
 
 <nav class="ah-seg tabs" aria-label="Filament">
-  <a href="{base}/app/filament" aria-current={at === 'spools' ? 'page' : undefined}>Spools</a>
-  <a href="{base}/app/filament/library" aria-current={at === 'library' ? 'page' : undefined}>Filaments</a>
+  {#each TABS as [id, path, label] (id)}<a href="{base}/app/filament{path}" aria-current={at === id ? 'page' : undefined}>{label}</a>{/each}
 </nav>
 
 <style>

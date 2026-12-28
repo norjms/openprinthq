@@ -150,6 +150,8 @@ class FarmSettings(BaseModel):
     turnaround_minutes: float | None = None
     max_retries: int | None = None
     filament_low_g: float | None = None
+    spool_archive: bool | None = None
+    spool_archive_g: float | None = None
     door_minutes: int | None = None
     door_materials: list[str] | None = None
 
@@ -158,7 +160,8 @@ def _settings_view(db) -> dict:
     from ..kv import setting
     from ..services import alerts, filament_stock, print_watch, schedule
     door = print_watch.door_rule(db)
-    return {"door_minutes": door["minutes"], "door_materials": door["materials"], "filament_low_g": filament_stock.low_g(db), "plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
+    return {"door_minutes": door["minutes"], "door_materials": door["materials"], "filament_low_g": filament_stock.low_g(db),
+            "spool_archive": filament_stock.archive_rule(db)["on"], "spool_archive_g": filament_stock.archive_rule(db)["g"], "plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
             "order_routing": farm.routing(db), "route_test_orders": bool(setting(db, "route_test_orders", False)),
             "alert_rules": alerts.rules(db), "alert_events": {k: v[0] for k, v in alerts.EVENTS.items()},
             "urgent_events": [k for k, v in alerts.EVENTS.items() if v[1]],
@@ -198,6 +201,13 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
         if not 0 <= body.filament_low_g <= 5000:
             raise HTTPException(400, "low filament is 0 to 5000 g")
         set_setting(db, "filament_low_g", body.filament_low_g)
+    if body.spool_archive is not None or body.spool_archive_g is not None:
+        from ..services import filament_stock
+        was = filament_stock.archive_rule(db)
+        g = was["g"] if body.spool_archive_g is None else body.spool_archive_g
+        if not 0 <= g <= 200:
+            raise HTTPException(400, "a used-up spool has 0 to 200 g left")
+        set_setting(db, "spool_archive", {"on": was["on"] if body.spool_archive is None else body.spool_archive, "g": g})
     if body.door_minutes is not None or body.door_materials is not None:
         from ..services import print_watch
         was = print_watch.door_rule(db)

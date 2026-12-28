@@ -24,7 +24,7 @@
   let bbox = $state(null);               // { minX,maxX,minY,maxY }
   let cur = $state(0);                   // selected layer index
   let showTravel = $state(false);
-  let canvasEl;
+  let canvasEl = $state(null);
 
   function parse(text) {
     // Modal state
@@ -197,6 +197,13 @@
 
   // Redraw when the selected layer or travel toggle changes.
   $effect(() => { cur; showTravel; queueDraw(); });
+  // The frame grows and shrinks with the window, and when the preview goes full screen.
+  $effect(() => {
+    if (!canvasEl) return;
+    const watch = new ResizeObserver(queueDraw);
+    watch.observe(canvasEl);
+    return () => watch.disconnect();
+  });
   $effect(() => { fileId; url; load(); });
 
   const curZ = $derived(layers.length ? layers[Math.min(cur, layers.length - 1)].z : 0);

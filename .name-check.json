@@ -28,6 +28,7 @@
     "*/CHANGELOG*",
     "docs/installer-decision-log.md",
     "docs/change-log.md",
-    "docs/legacy-names.md"
+    "docs/legacy-names.md",
+    "demo/tools/private-allow.json"
   ]
 }

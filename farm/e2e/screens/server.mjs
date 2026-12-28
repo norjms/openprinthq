@@ -93,8 +93,10 @@ function route(method, p, q) {
   if ((r = e.match(/^\/printers\/(\d+)\/status$/))) return F.status[r[1]] || null;
   if (e === '/queue/') return F.queue;
   if (e.startsWith('/alarms')) return F.alarms;
-  if (e === '/filament-matching/settings') return { level: 'close', levels: ['exact', 'close', 'family', 'any'], material_groups: {} };
+  if (e === '/filament-matching/settings') return { level: 'close', levels: ['exact', 'close', 'family', 'any'], material_groups: { 'PLA TOUGH 2': 'PLA' }, default_material_groups: { PLA: 'PLA', 'PLA+': 'PLA', 'PLA PRO': 'PLA', PETG: 'PETG', 'PETG HF': 'PETG', ASA: 'ASA', TPU: 'TPU', 'TPU 95A': 'TPU' } };
+  if (e === '/filament-matching/aliases') return [{ id: 1, requested: { type: 'PLA', color: '#1F1F1F' }, loaded: { type: 'PLA', color: '#3A3A3A' }, created_by: 'James' }];
   if (e === '/library/files' || e.startsWith('/library/files?')) return F.files;
+  if (e === '/library/folders' || e === '/library/tags') return [];
   if (e === '/projects/') return F.projects;
   if ((r = e.match(/^\/projects\/(\d+)\/(bom|queue|archives)$/))) return [];
   if (e === '/archives/stats') return F.stats;

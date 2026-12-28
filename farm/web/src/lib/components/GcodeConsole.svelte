@@ -7,8 +7,9 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { api } from '#lib/api.js';
 
-  let { printerId, kind = '', printing = false } = $props();
+  let { printerId, kind = '', printing = false, connected = true } = $props();
 
+  const cant = $derived(!connected ? 'The printer is offline' : printing ? 'Not while it prints' : '');
   let input = $state('');
   let busy = $state(false);
   let log = $state([]);   // [{ cmd, ok, note, t }]
@@ -21,7 +22,7 @@
 
   async function send(cmd) {
     const c = (cmd ?? input).trim();
-    if (!c || busy) return;
+    if (!c || busy || cant) return;
     busy = true;
     const entry = { cmd: c, ok: null, sent: false, t: Date.now() };
     log = [...log, entry];
@@ -69,7 +70,7 @@
 
   <div class="macros">
     {#each macros as m}
-      <button class="chip-btn mono" onclick={() => send(m)} disabled={busy || printing} title="Send {m}">{m}</button>
+      <button class="chip-btn mono" onclick={() => send(m)} disabled={busy || !!cant} title={cant || `Send ${m}`}>{m}</button>
     {/each}
   </div>
 
@@ -90,8 +91,8 @@
   </div>
 
   <div class="entry">
-    <input class="input mono" placeholder={printing ? 'Console disabled while printing' : 'Type a G-code command and press Enter'} bind:value={input} onkeydown={onKey} disabled={busy || printing} spellcheck="false" autocapitalize="off" autocomplete="off" />
-    <button class="btn btn-primary btn-sm" onclick={() => send()} disabled={busy || printing || !input.trim()}>{busy ? 'Sending' : 'Send'}</button>
+    <input class="input mono" placeholder={!connected ? 'Printer offline' : printing ? 'Console disabled while printing' : 'Type a G-code command and press Enter'} bind:value={input} onkeydown={onKey} disabled={busy || !!cant} spellcheck="false" autocapitalize="off" autocomplete="off" />
+    <button class="btn btn-primary btn-sm" onclick={() => send()} title={cant} disabled={busy || !!cant || !input.trim()}>{busy ? 'Sending' : 'Send'}</button>
   </div>
   <p class="muted note">Commands run directly on the printer. Use with care, a bad move or temperature can damage hardware.</p>
 </div>

@@ -20,7 +20,7 @@ def clean(env):
             for t in (SpoolCache, SpoolMark, OwnCode, FarmJob):
                 db.query(t).delete()
             db.query(Alert).filter(Alert.kind.in_(("filament_low", "filament_short"))).delete()
-            for k in ("filament_told", "filament_wanted", "filament_low_g", "label_address"):
+            for k in ("filament_told", "filament_wanted", "filament_low_g", "label_address", "spool_archive", "spools_archived"):
                 set_setting(db, k, None)
     wipe()
     yield
@@ -175,3 +175,43 @@ def test_label_sizes_and_address(farm, key, clean):  # noqa: F811
         set_setting(db, "label_address", "http://hub.lan")
     with session_scope() as db:
         assert _items(db, one)[0]["base"] == "http://hub.lan"
+
+
+def test_used_up_spools_go_to_the_archive_by_themselves(clean, monkeypatch):
+    from app.db import session_scope
+    from app.kv import set_setting
+    from app.models import SpoolCache
+    from app.services import filament_stock as fs
+    from app.services import spool_library as lib
+    gone = []
+    monkeypatch.setattr(lib, "_ophq", lambda: type("C", (), {"lib_archive": lambda self, i: gone.append(i)})())
+    slots = [{"spool_id": 2, "printer": "H2D", "slot": "AMS A slot 2"}]
+    with session_scope() as db:
+        no_weight = _spool(4, 0)
+        no_weight.spool_weight_g = None
+        db.add_all([_spool(1, 4), _spool(2, 0), _spool(3, 6), no_weight])
+        db.flush()
+        assert fs.archive_empty(db, slots) == []                     # off until someone turns it on
+        set_setting(db, "spool_archive", {"on": True, "g": 5})
+        assert fs.archive_empty(db, None) == []                      # the farm didn't say what is loaded
+        assert fs.archive_empty(db, slots) == [1] == gone            # 2 is loaded, 3 has more, 4 was never weighed
+        assert db.query(SpoolCache).filter_by(spool_id=1).count() == 0
+        back = _spool(1, 4)
+        db.add(back)                                                 # someone took it out of the archive
+        db.flush()
+        assert fs.archive_empty(db, slots) == []
+        back.remaining_g = 900                                       # filled again, and used up again
+        db.flush()
+        fs.archive_empty(db, slots)
+        back.remaining_g = 1
+        db.flush()
+        assert fs.archive_empty(db, slots) == [1]
+
+
+def test_the_archive_rule_is_a_setting(clean, key):
+    c = _client()
+    assert (c.get("/api/farm/settings").json()["spool_archive"], c.get("/api/farm/settings").json()["spool_archive_g"]) == (False, 5)
+    s = c.put("/api/farm/settings", json={"spool_archive": True, "spool_archive_g": 12}).json()
+    assert s["spool_archive"] is True and s["spool_archive_g"] == 12
+    assert c.put("/api/farm/settings", json={"spool_archive_g": 500}).status_code == 400
+    assert c.put("/api/farm/settings", json={"spool_archive": False}).json()["spool_archive_g"] == 12

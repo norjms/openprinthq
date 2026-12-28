@@ -204,6 +204,7 @@
         {/each}
       </nav>
       <div class="hright">
+        {#if nav.fromHub}<a class="ah-round-btn" href="/help" data-sveltekit-reload aria-label="Help" title="Help"><Icon name="help" size={18} /></a>{/if}
         <div class="pop">
           <button type="button" class="ah-round-btn bell" aria-label="Notifications" aria-haspopup="menu" aria-expanded={bellOpen}
                   onclick={() => { bellOpen = !bellOpen; accountOpen = false; }}>

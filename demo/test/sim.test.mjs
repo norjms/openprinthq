@@ -132,3 +132,41 @@ test('the stock at which a part counts as low can be changed', () => {
   assert.ok(p); assert.equal(send('PATCH', `/api/inventory/parts/${p.id}`, { minimum_stock: 12 }).status, 200);
   assert.equal(read()[0].minimum_stock, 12);
 });
+test('a waiting job takes a note, and two of them a name', () => {
+  const { get, send } = fresh(), list = () => JSON.parse(get(`${E}/queue/`).body), two = list().filter((q) => q.status === 'pending').slice(0, 2).map((q) => q.id);
+  assert.equal(send('PATCH', `${E}/queue/${two[0]}`, { note: 'Order 7', max_retries: 2 }).status, 200);
+  assert.equal(send('POST', `${E}/queue/batches`, { name: 'Restock', item_ids: two }).status, 200);
+  assert.deepEqual(list().filter((q) => two.includes(q.id)).map((q) => q.batch_name), two.map(() => 'Restock'));
+  assert.equal(list().find((q) => q.id === two[0]).note, 'Order 7');
+  assert.equal(send('POST', `${E}/queue/batches`, { name: '', item_ids: two }).status >= 400, true);
+});
+test('a label is an example, and says so', () => { const { get } = fresh(); assert.match(get('/api/mobile/v1/labels/file?targets=spool:1&format=png_50x30').body, /Example label/); assert.equal(JSON.parse(get('/api/mobile/v1/labels/address').body).own, 'https://your-hub.example'); });
+test('spools can be changed, archived, put back, added and deleted', () => {
+  const { get, send } = fresh(), I = `${E}/inventory/spools`, list = (q = '') => JSON.parse(get(I + q).body), n = list().length, two = list().slice(0, 2).map((x) => x.id);
+  assert.equal(send('POST', `${I}/bulk-update`, { ids: two, update: { cost_per_kg: 19.5, id: 7 } }).status, 200);
+  assert.deepEqual(list().filter((x) => two.includes(x.id)).map((x) => x.cost_per_kg), [19.5, 19.5]);
+  assert.equal(JSON.parse(send('PATCH', `${I}/${two[0]}`, { note: 'Top shelf' }).body).note, 'Top shelf');
+  send('POST', `${I}/bulk-archive`, { ids: two }); assert.equal(list().length, n - 2); assert.equal(list('?include_archived=true').length, n);
+  send('POST', `${I}/bulk-restore`, { ids: two }); assert.equal(list().length, n);
+  assert.equal(JSON.parse(send('POST', I, { material: 'PLA', brand: 'Test' }).body).material, 'PLA');
+  assert.equal(send('POST', `${I}/bulk`, { spool: { material: 'PETG' }, quantity: 3 }).status, 200); assert.equal(list().length, n + 4);
+  send('POST', `${I}/bulk-delete`, { ids: two }); assert.equal(list().length, n + 2);
+  assert.equal(send('POST', `${I}/bulk-delete`, { ids: [999999] }).status, 404);
+  assert.equal(JSON.parse(send('PUT', `${E}/filament-matching/settings`, { material_groups: { 'PLA X': 'PLA' } }).body).material_groups['PLA X'], 'PLA');
+});
+test('files take a note and tags, and the list shows them', () => {
+  const { get, send } = fresh(), F = `${E}/library/files`, list = () => JSON.parse(get(F + '?include_root=false').body), [a, b] = list();
+  assert.ok(list().length > 1); assert.deepEqual(JSON.parse(get(`${E}/library/folders`).body), []);
+  assert.equal(JSON.parse(send('PUT', `${F}/${a.id}`, { notes: 'Hook side down', external_url: 'javascript:alert(1)' }).body).notes, 'Hook side down');
+  assert.ok(!list()[0].external_url);
+  const tag = JSON.parse(send('POST', `${E}/library/tags`, { name: 'Shop' }).body);
+  assert.equal(JSON.parse(send('POST', `${E}/library/tags/bulk-assign`, { file_ids: [a.id, b.id], tag_ids: [tag.id], action: 'add' }).body).files_updated, 2);
+  assert.deepEqual(list().slice(0, 2).map((f) => f.tags.map((t) => t.name)), [['Shop'], ['Shop']]);
+  assert.equal(JSON.parse(get(`${E}/library/tags`).body).find((t) => t.name === 'Shop').file_count, 2);
+  send('POST', `${E}/library/tags/bulk-assign`, { file_ids: [a.id], tag_ids: [tag.id], action: 'remove' }); assert.deepEqual(list()[0].tags, []);
+});
+test('the rule that archives used-up spools', () => {
+  const { get, send } = fresh(), rule = () => { const s = JSON.parse(get('/api/farm/settings').body); return [s.spool_archive, s.spool_archive_g]; };
+  assert.deepEqual(rule(), [false, 5]);
+  assert.equal(send('PUT', '/api/farm/settings', { spool_archive: true, spool_archive_g: 12 }).status, 200); assert.deepEqual(rule(), [true, 12]);
+});

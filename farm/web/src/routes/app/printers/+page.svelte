@@ -204,6 +204,9 @@
     catch (e) { fwErr = e.message || 'The firmware check failed.'; }
     finally { fwLoading = false; }
   }
+  // Why a button on a card is gray right now.
+  const OFF = 'The printer is offline';
+  const idleWhy = (p) => (!p.live?.connected ? OFF : /run|print|pause/i.test(p.live?.state || '') ? '' : 'Nothing is printing');
 </script>
 
 <PageTitle page="Printers" />
@@ -401,17 +404,17 @@
               <div class="cardbtns">
                 {#each shownIn(tiles.buttons) as b (b)}
                   {#if b === 'resume'}
-                    <button data-needs="control" class="cbtn" data-tip="Start print" aria-label="Start print"
+                    <button data-needs="control" class="cbtn" data-tip={p.live?.connected ? 'Start print' : OFF} aria-label="Start print"
                             onclick={() => startPrint(p)} disabled={!p.live?.connected || acting[`${p.id}:start`]}><Icon name="play" size={16} /></button>
                   {:else if b === 'pause'}
-                    <button data-needs="control" class="cbtn" data-tip="Pause printer" aria-label="Pause printer"
-                            onclick={() => pausePrint(p)} disabled={!p.live?.connected || acting[`${p.id}:pause`]}><Icon name="pause" size={16} /></button>
+                    <button data-needs="control" class="cbtn" data-tip={idleWhy(p) || 'Pause printer'} aria-label="Pause printer"
+                            onclick={() => pausePrint(p)} disabled={!!idleWhy(p) || acting[`${p.id}:pause`]}><Icon name="pause" size={16} /></button>
                   {:else if b === 'stop'}
-                    <button data-needs="control" class="cbtn danger" data-tip="Stop print (asks first)" aria-label="Stop print"
-                            onclick={() => askStop(p)} disabled={!p.live?.connected}><Icon name="stop" size={16} /></button>
+                    <button data-needs="control" class="cbtn danger" data-tip={idleWhy(p) || 'Stop print (asks first)'} aria-label="Stop print"
+                            onclick={() => askStop(p)} disabled={!!idleWhy(p)}><Icon name="stop" size={16} /></button>
                   {:else if b === 'light' && (p.vendor === 'bambu' || p.live?.chamber_light != null)}
                     <button data-needs="control" class="cbtn" class:on={!!p.live?.chamber_light} aria-pressed={!!p.live?.chamber_light} aria-label="Light on {p.name}"
-                            data-tip={p.live?.chamber_light ? 'Turn the light off' : 'Turn the light on'}
+                            data-tip={!p.live?.connected ? OFF : p.live?.chamber_light ? 'Turn the light off' : 'Turn the light on'}
                             onclick={() => toggleLight(p)} disabled={!p.live?.connected || acting[`${p.id}:light`]}><Icon name="light" size={16} /></button>
                   {:else if b === 'queue'}
                     <a class="cbtn" href="{basePath}/app/queue?printer={p.id}" data-tip="Open this printer's queue" aria-label="Open print queue"><Icon name="list-queue" size={16} /></a>

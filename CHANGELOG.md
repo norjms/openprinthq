@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Print queue: the hub's shorter list is gone; the farm's page is the one print queue.
+- Printers: a button that can't work right now, because the printer is offline or nothing prints, is gray and says why, instead of being
+  gone. What you have no right to use stays hidden.
+- Filament: a spool can go to the archive by itself when a weight you set, or less, is left. It is off until you turn it on, and a spool
+  that is loaded in a printer stays.
 - Inventory: the stock at which a part counts as low can be set on the page and for a new part.
 - A quote's print files keep the letters of the buyer's file name, in any language.
 - The app on a large iPad can look for printers on your network, add one, change what is kept about it, and keep printer groups.
@@ -54,11 +59,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm settings: other electricity prices at times of the day, and hours in which no job starts. A printer's plug can be left out of the
   print costs.
 - Settings: a sound in the browser when a print is done, for the people who turn it on.
+- Help: the question mark at the top opens the guides, with search, in the hub itself. They are the ones for the version you run and
+  open without the internet.
 - The bell and the Alerts badge are red only when an open alert is urgent, and yellow while there are only warnings. The farm's bell
   counts the open alerts too.
 - Messages show at the top of the page and never cover a button. Lists to choose from show more at once.
 - The farm timeline runs down the page on a phone, with the printers side by side.
-- Files inside folders weren't listed in the hub's library and on the phone, and the hub forgot where such a file came from.
 - Alerts: "Filament running low in a printer" names the printer and the slot, and "Not enough filament for the queue" says how much
   the waiting jobs need and how much there is. A spool is not low while a sealed roll of the same filament is on the shelf. The
   weight that counts as low is set under Farm, Settings (150 g).
@@ -68,8 +74,27 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Scanning: the hub can learn QR codes and NFC tags you already have, on a swatch or on a spool.
 - Labels: any size from 12 to 210 mm as a PDF with one label on each page or as a 300 DPI picture, and the address in their QR
   codes can be chosen.
+- Files: a table that sorts by printer, time, filament, size, times printed and date, or pictures. Files can carry a note, a link and
+  tags, several at once, and be found by folder and tag. The plate preview fills the window. After a newer version of a file is
+  uploaded, the page offers to print it in place of the old one in every waiting job.
+- Files: files inside folders were never listed, and the hub forgot where such a file came from.
+- Filament: the spools are a table with search, filters and sorting. Pick several to change, archive or delete them together, or to
+  print their labels. A spool can be weighed with its reel on, marked as dried, and filled again with a refill; its label stays good.
+- Filament, Labels: a window with the label sizes, any size of your own, a picture or a PDF, a preview, and the address the code leads
+  to. A sealed roll is marked, and can be said to be open.
+- Filament: spools come from and go to a CSV file, and the list prints on paper for counting. A new spool can be looked up in the open
+  SpoolmanDB list. The archive can be opened, and a spool put back in stock.
+- Filament, Prices: one price for each maker and material, for all its spools and the next one. Filament, Same material: which materials
+  count as another when a job looks for its filament, and the pairs people chose on a job.
 - Print queue: a waiting job says the farm's own reason, such as the nozzle it needs. The hub took every reason with the word "filament" in
   it for a filament problem and sent an alert to map one. How a person sorts a table can be kept with their other choices.
+- Print queue: each job shows its filament by name and color, how long it takes, how much it weighs, and why it waits, such as a
+  nozzle of the wrong size, in words. Click a column to sort, and Shift and click to add a second one; the hub remembers it for you.
+  Jobs can carry a note, be edited (Save and release in one go for held ones), copied, and put together under a name. The job's name
+  opens its file.
+- Print queue: drag a job onto another printer, or pick it in the list. When its file was sliced for another model, the farm takes the
+  file made for that printer. If it knows none it asks once, and remembers.
+- Quotes: removing a color or a material asks first.
 - Phone app: a waiting job can be given to another printer. One it was not sliced for, or whose nozzle doesn't fit, says so, and the
   job stays where it was. The hub part is here; the app's part follows.
 - Phone app: an order says how far each of its items has printed, and a camera picture can be asked for smaller, so a wall of cameras

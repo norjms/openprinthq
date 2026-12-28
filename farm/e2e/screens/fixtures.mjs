@@ -51,13 +51,16 @@ export const status = {
   }
 };
 
+const PLA = (name, color) => ({ slot_id: 1, type: 'PLA', color, used_g: 40, name });
 export const queue = [
-  { id: 11, position: 1, status: 'pending', library_file_name: 'Gear housing, plate 3 of 3', printer_id: 1, printer_name: 'H2D-01', print_time_seconds: 3 * 3600 + 20 * 60, required_filament_types: ['PLA'], quantity: 1, match_level: null, filament_confirmed: false, filament_unmatched: { since: iso(20 * 60 * 1000), level: 'close', printers: [{ printer_id: 1, printer_name: 'H2D-01', summary: 'filament 2 PETG #FFFFFF (closest: PLA #FFFFFF)' }] } },
-  { id: 12, position: 2, status: 'pending', library_file_name: 'Hex planter, small', printer_id: 4, printer_name: 'V24-01', print_time_seconds: 5 * 3600, required_filament_types: ['ASA'], quantity: 2 },
-  { id: 13, position: 3, status: 'pending', library_file_name: 'Cable winder', printer_id: null, target_model: 'MK3S', print_time_seconds: 2 * 3600 + 5 * 60, required_filament_types: ['PETG'], quantity: 4 },
-  { id: 14, position: 4, status: 'pending', library_file_name: 'Desk caddy', printer_id: 2, printer_name: 'MK4S-01', print_time_seconds: 4 * 3600 + 40 * 60, required_filament_types: ['PLA'], quantity: 1 },
-  { id: 15, position: 5, status: 'pending', library_file_name: 'Spool holder arm', printer_id: null, print_time_seconds: 90 * 60, required_filament_types: ['PETG'], quantity: 2 },
-  { id: 16, position: 6, status: 'pending', library_file_name: 'Gridfinity bin 3x2', printer_id: 2, printer_name: 'MK4S-01', print_time_seconds: 2 * 3600, required_filament_types: ['PLA'], quantity: 6 }
+  { id: 10, position: 1, status: 'printing', library_file_id: 100, library_file_name: 'Lamp shade', printer_id: 4, printer_name: 'V24-01', print_time_seconds: 7 * 3600, filament_used_grams: 212, filaments: [{ slot_id: 1, type: 'ASA', color: '#1E1E1E', used_g: 212, name: 'Polymaker ASA' }], sliced_for_model: 'Voron 2.4 350' },
+  { id: 11, position: 2, status: 'pending', library_file_id: 101, library_file_name: 'Gear housing', plate_id: 3, printer_id: 1, printer_name: 'H2D-01', print_time_seconds: 3 * 3600 + 20 * 60, filament_used_grams: 86.4, sliced_for_model: 'H2D', required_filament_types: ['PLA'], quantity: 1, match_level: null, filament_confirmed: false, filaments: [PLA('Bambu PLA Basic', '#2E7D32'), { slot_id: 2, type: 'PETG', color: '#FFFFFF', used_g: 12, name: 'Bambu PETG HF' }], filament_unmatched: { since: iso(20 * 60 * 1000), level: 'close', printers: [{ printer_id: 1, printer_name: 'H2D-01', summary: 'filament 2 PETG #FFFFFF (closest: PLA #FFFFFF)' }] }, waiting_on: 'filament', waiting_reason: "Filament doesn't match: H2D-01: filament 2 PETG #FFFFFF" },
+  { id: 12, position: 3, status: 'pending', library_file_id: 102, library_file_name: 'Hex planter, small', printer_id: 4, printer_name: 'V24-01', print_time_seconds: 5 * 3600, filament_used_grams: 148, sliced_for_model: 'Voron 2.4 350', required_filament_types: ['ASA'], quantity: 1, priority: 75, note: 'Order 1042. Use the textured plate.', filaments: [{ slot_id: 1, type: 'ASA', color: '#1E1E1E', used_g: 148, name: 'Polymaker ASA' }], waiting_on: 'busy', waiting_reason: 'Busy: V24-01', batch_id: 7, batch_name: 'Restock, week 2' },
+  { id: 13, position: 4, status: 'pending', library_file_id: 103, library_file_name: 'Cable winder', printer_id: null, target_model: 'MK3S', print_time_seconds: 2 * 3600 + 5 * 60, filament_used_grams: 31, sliced_for_model: 'MK3S', required_filament_types: ['PETG'], quantity: 1, max_retries: 2, filaments: [{ slot_id: 1, type: 'PETG', color: '#F57C00', used_g: 31, name: 'Prusament PETG' }], waiting_on: 'hardware', waiting_reason: 'Hardware: MK3S-01 (needs a 0.6mm nozzle (has 0.4mm))', batch_id: 7, batch_name: 'Restock, week 2' },
+  { id: 14, position: 5, status: 'pending', library_file_id: 104, library_file_name: 'Desk caddy', printer_id: 2, printer_name: 'MK4S-01', print_time_seconds: 4 * 3600 + 40 * 60, filament_used_grams: 120, sliced_for_model: 'MK4S', required_filament_types: ['PLA'], quantity: 1, filaments: [PLA('Prusament PLA', '#90A4AE')], waiting_on: 'offline', waiting_reason: 'Offline: MK4S-01' },
+  { id: 15, position: 6, status: 'pending', library_file_name: 'Spool holder arm', archive_id: 5, printer_id: null, print_time_seconds: 90 * 60, required_filament_types: ['PETG'], quantity: 1 },
+  { id: 16, position: 7, status: 'pending', library_file_id: 105, library_file_name: 'Gridfinity bin 3x2', printer_id: 2, printer_name: 'MK4S-01', print_time_seconds: 2 * 3600, filament_used_grams: 1040, sliced_for_model: 'MK4S', required_filament_types: ['PLA'], quantity: 1, filaments: [PLA('Prusament PLA', '#90A4AE')] },
+  { id: 17, position: 8, status: 'pending', manual_start: true, library_file_id: 106, library_file_name: 'Phone stand', printer_id: 1, printer_name: 'H2D-01', print_time_seconds: 55 * 60, filament_used_grams: 24, sliced_for_model: 'H2D', quantity: 1, note: 'Ask for the color first', filaments: [PLA('Bambu PLA Matte', '#C62828')] }
 ];
 
 export const files = [
@@ -71,18 +74,20 @@ export const files = [
 }));
 
 export const spools = [
-  ['Bambu Lab', 'PLA', 'Basic', 'Black', '1F1F1F', 720, 1000, 'Print room, AMS A1'],
-  ['Bambu Lab', 'PLA', 'Basic', 'White', 'F2F2F2', 450, 1000, 'Print room, AMS A2'],
-  ['Polymaker', 'PETG', 'PolyLite', 'Blue', '2E6FD8', 880, 1000, 'Print room, AMS A3'],
-  ['Prusament', 'PLA', 'Galaxy', 'Orange', 'E8742A', 190, 1000, 'Print room, AMS A4'],
-  ['Polymaker', 'ASA', 'PolyLite', 'Grey', '3A3A3A', 640, 1000, 'Garage, V24-01'],
-  ['Prusament', 'PETG', '', 'Jungle green', '9BD1A8', 1000, 1000, 'Shelf 2'],
-  ['Siraya Tech', 'TPU', 'Flex', 'Clear', 'FFFFFF', 500, 1000, 'Dry box'],
-  ['Prusament', 'ASA', 'CF', 'Carbon', '2B2B2B', 310, 850, 'Garage, V24-01']
-].map(([brand, material, subtype, colorName, color, rem, total, loc], i) => ({
+  ['Bambu Lab', 'PLA', 'Basic', 'Black', '1F1F1F', 720, 1000, 'Print room, AMS A1', 20, 12],
+  ['Bambu Lab', 'PLA', 'Basic', 'White', 'F2F2F2', 450, 1000, 'Print room, AMS A2', 20, 12],
+  ['Polymaker', 'PETG', 'PolyLite', 'Blue', '2E6FD8', 880, 1000, 'Print room, AMS A3', 23, 3],
+  ['Prusament', 'PLA', 'Galaxy', 'Orange', 'E8742A', 120, 1000, 'Print room, AMS A4', 30, null],
+  ['Polymaker', 'ASA', 'PolyLite', 'Grey', '3A3A3A', 640, 1000, 'Garage, V24-01', 28, 41],
+  ['Prusament', 'PETG', '', 'Jungle green', '9BD1A8', 1000, 1000, 'Shelf 2', 30, null, 'Opened for the planter order'],
+  ['Siraya Tech', 'TPU', 'Flex', 'Clear', 'FFFFFF', 500, 1000, 'Dry box', 36, 1],
+  ['Prusament', 'ASA', 'CF', 'Carbon', '2B2B2B', 310, 850, 'Garage, V24-01', 42, 0],
+  ['Bambu Lab', 'PETG', 'HF', 'Gray', '8A949E', 0, 1000, 'Shelf 1', 22, 90]
+].map(([brand, material, subtype, colorName, color, rem, total, loc, price, dried, note], i) => ({
   id: 200 + i, brand, material, subtype, name: `${brand} ${material} ${subtype} ${colorName}`.replace(/\s+/g, ' '),
-  color_name: colorName, rgba: color + 'FF', color: '#' + color, label_weight: total, weight_used: total - rem,
-  remaining_weight: rem, spool_weight: 250, cost: 24 + i, location: loc, storage_location: loc, created_at: iso(i * 50 * H)
+  color_name: colorName, rgba: color + 'FF', color: '#' + color, label_weight: total, weight_used: total - rem, core_weight: 250,
+  remaining_weight: rem, spool_weight: 250, cost: 24 + i, cost_per_kg: price, note: note || null, location: loc, storage_location: loc, created_at: iso(i * 50 * H),
+  last_dried_at: dried == null ? null : iso(dried * 24 * H).slice(0, 19), archived_at: null
 }));
 
 export const projects = [

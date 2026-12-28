@@ -22,6 +22,8 @@ The connection lives in the hub's database, per team.
   Print now, or the setting "Store 3MF and G-code files in the farm").
 - Jobs: orders are sent to the farm when order routing is `hub` (Farm page); with `off` nothing is sent on its own.
   Print now pins a job to one printer.
+- Queue page: sorting is kept per person in the hub (`PUT /api/me/prefs`, `tables`). A file moved to a printer of another model is
+  swapped for the one made for it; the farm remembers which files belong together (the engine's variant groups).
 - Events: the farm's webhooks keep the hub's view of the queue current; a periodic sync covers anything missed.
 - Maintenance: each farm maintenance item is a hub plan; marking a task done in the hub completes it in the farm.
 - Filament: when the farm is connected its Spoolman is the filament library. `POST /api/actions/spools-migrate-to-farm`
@@ -29,6 +31,19 @@ The connection lives in the hub's database, per team.
 
 A feature the connected engine does not have yet is hidden rather than failing; `GET /api/mobile/v1/me` lists the
 farm's capabilities.
+
+## Spools
+
+Filament > Spools is the farm's own table of the filament library, whichever one is in use (Spoolman or the engine's own).
+
+- **Weigh** takes the weight with the reel on: what is left is that weight less the empty reel's, which is kept on the spool.
+- **Refill** puts new filament on the reel you have. The spool keeps its number, so its label stays good.
+- **Export** writes a CSV file and **Import** reads one, from here or from another program that names its columns alike. The rows
+  are shown before anything is added, and a row that can't be read says why.
+- **Archive** takes a spool out of the lists; it can be put back from the Archive view. **Delete** can't be undone.
+- **Prices** sets one price for each maker and material. Prints that are already counted keep the cost they had.
+- **Same material** holds the material names that count as another when a job looks for its filament. It is the engine's
+  `material_groups` setting, so the queue and the hub use it as well.
 
 ## Filaments: printer screens and the slicer
 
@@ -97,6 +112,9 @@ printers, the farm engine's accounts, sign-ins, keys, backups and updates are fo
 People, invites and API keys from before December 2026 have one permission, `farm`; it means Queue and Control, and
 they keep what they had.
 
+A control someone has no right to isn't shown. One that can't work right now, because the printer is offline, nothing
+prints or a print runs, stays in its place, gray, and says why.
+
 Which printers someone uses is chosen beside it, in the Printers column on People: all of them, or a chosen list.
 **Someone new has none until an owner picks some.** Until then the column says None yet, every farm page tells them
 why it is empty, and Queue and Control wait, whatever their role says. Owners always have every printer. Someone
@@ -106,3 +124,15 @@ The hub sends the farm what each person may do together with their printers (`se
 a change and again every 15 minutes, and the farm checks it on every request, whatever it came through
 (`farm/docs/single-tenant.md`). Until a farm says it has taken the permissions the hub sends them again every 5 minutes.
 The shared OrcaSlicer desktop sends with one key whoever is at it, so only people with Queue can open it.
+
+## One print queue
+
+The queue is the farm's page (`/app/queue`). The hub's own `/farm?view=queue` opens it, and only shows its short list on an
+install without the farm's pages.
+
+## Used-up spools
+
+On the Filament page, "Archive a spool by itself when this much or less is left" puts used-up spools in the archive. It is off
+until someone turns it on, and starts at 5 g. The hub looks when it reads the spools. These stay: a spool loaded in a printer, a
+sealed one, one without a full weight (what is left isn't known then), and one that someone took back out of the archive, until
+it was filled. Settings `spool_archive` and `spool_archive_g` of `/api/farm/settings`; code: `services/filament_stock.py`.

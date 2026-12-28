@@ -130,7 +130,9 @@ def _inv_spools(db, job):
     from .services import filament_stock
     try:
         with db.begin_nested():
-            r = {**(r or {}), "stock": filament_stock.check(db, filament_stock.loaded_slots(db))}
+            slots = filament_stock.loaded_slots(db)
+            gone = filament_stock.archive_empty(db, slots)
+            r = {**(r or {}), **({"archived": gone} if gone else {}), "stock": filament_stock.check(db, slots)}
     except Exception as e:  # noqa: BLE001    the spools were read; saying what is low waits for the next time
         log.warning("filament check: %s", e)
     enqueue(db, "store.sync_stock", ref="stock:all", delay=1)

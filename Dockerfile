@@ -2,6 +2,8 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine AS ui
 # The shared look (openprinthq-ui) is ui/ in this repository, beside the frontend, as in the source tree.
 COPY ui/ /src/ui/
+# The guides, which the Help page has built in.
+COPY docs/ /src/docs/
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json* frontend/.npmrc ./
 RUN npm install --no-audit --no-fund

@@ -120,7 +120,7 @@ test('farm pages outside the sidebar are in the jump-to palette', async ({ page 
 // The files as the engine lists them (no display name), for a farm without the tenant library's own container.
 const noLibrary = async (page) => {
   await page.route('**/api/library-status', (r) => r.fulfill({ json: { available: false } }));
-  await page.route('**/engine/api/v1/library/files', (r) => r.fulfill({ json: files.map(({ name, ...f }) => f) }));
+  await page.route('**/engine/api/v1/library/files?*', (r) => r.fulfill({ json: files.map(({ name, ...f }) => f) }));
 };
 
 test('with a hub, the files are the Loose files tab of Models', async ({ page }) => {
@@ -133,14 +133,17 @@ test('with a hub, the files are the Loose files tab of Models', async ({ page })
   await expect(tabs.locator('a')).toHaveAttribute('href', '/');
   await expect(tabs.locator('[aria-current="page"]')).toHaveText('Loose files (9)');
   // The file that belongs to a model shows only when asked for, with a link to its model and nothing to make of it.
-  await expect(page.locator('.file')).toHaveCount(9);
-  await page.getByLabel(/Show files of my models/).check();
-  await expect(page.locator('.file')).toHaveCount(10);
-  const owned = page.locator('.file', { hasText: 'gear_housing' });
-  await expect(owned.locator('a.chip')).toHaveAttribute('href', '/models/7');
-  await expect(owned.getByRole('button', { name: 'Make it a model' })).toHaveCount(0);
+  await expect(page.locator('.list .row:not(.head)')).toHaveCount(9);
+  await page.getByLabel(/Files of my models/).check();
+  await expect(page.locator('.list .row:not(.head)')).toHaveCount(10);
+  const owned = page.locator('.list .row', { hasText: 'gear_housing' });
+  await expect(owned.locator('small a')).toHaveAttribute('href', '/models/7');
+  await owned.getByRole('button', { name: /^More for/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Make it a model' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Sliced', exact: true }).click();
-  await expect(page.locator('.file .fname')).toHaveText(['cable_winder.gcode', 'ribbed_planter.gcode']);
+  await expect(page.locator('.what > .open')).toHaveText(['cable_winder.gcode', 'ribbed_planter.gcode']);
 });
 
 test('one press makes a loose file a model, and several make one', async ({ page }) => {
@@ -150,11 +153,11 @@ test('one press makes a loose file a model, and several make one', async ({ page
   await page.route('**/models/42', (r) => r.fulfill({ contentType: 'text/html', body: 'the model' }));
   const open = () => page.goto(WITH_HUB + '/app/files', { waitUntil: 'networkidle' });
   await open();
-  await page.locator('.file', { hasText: 'phone_stand' }).getByRole('button', { name: 'Make it a model' }).click();
+  await page.getByRole('button', { name: 'More for phone_stand.stl' }).click();
+  await page.getByRole('menuitem', { name: 'Make it a model' }).click();
   await expect(page).toHaveURL(/\/models\/42$/);
   await open();
   page.on('dialog', (d) => d.accept('Desk set'));
-  await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByLabel('Select phone_stand.stl').check();
   await page.getByLabel('Select desk_caddy.3mf').check();
   await page.getByRole('button', { name: 'Make one model from 2 files' }).click();
@@ -177,7 +180,7 @@ test('without a hub, Files and Slicer are pages of their own', async ({ page }) 
   await noLibrary(page);
   await page.goto(NO_HUB + '/app/files', { waitUntil: 'networkidle' });
   await expect(page.locator('h1')).toHaveText('Files');
-  await expect(page.locator('.file')).toHaveCount(10);
+  await expect(page.locator('.list .row:not(.head)')).toHaveCount(10);
   await expect(page.locator('.hubtabs')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Make it a model' })).toHaveCount(0);
   await page.goto(NO_HUB + '/app/slicer', { waitUntil: 'networkidle' });
