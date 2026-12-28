@@ -25,10 +25,10 @@ export async function loadNav() {
 export const farmPage = (path) => (nav.farm?.app ? nav.farm.app + path : null);
 
 /** The farm's pages that are tabs of hub pages, for "Search or jump to". */
-export const farmTabs = () => (nav.farm?.app ? [
+export const farmTabs = () => [{ label: 'Help', href: '/help', icon: 'help', group: 'Guides' }, ...(nav.farm?.app ? [
   { label: 'Loose files', href: farmPage('/app/files'), icon: 'cube', group: 'Library' },
   { label: 'Slicer settings', href: farmPage('/app/slicer'), icon: 'layers', group: 'Print' }
-] : []);
+] : [])];
 
 /** Whether a nav item is the page at this path and query. */
 export function isCurrent(item, url) {

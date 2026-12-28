@@ -27,6 +27,7 @@
     "@fontsource/ibm-plex-sans": "^5.1.0",
     "@fontsource/inter": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
+    "marked": "^18.4.4",
     "openprinthq-ui": "file:../ui"
   }
 }
