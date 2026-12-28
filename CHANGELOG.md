@@ -5,6 +5,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 ## Unreleased: first public release
 
 - Print queue: the hub's shorter list is gone; the farm's page is the one print queue.
+- Models: an OpenSCAD file (`.scad`) can be adjusted on the model's Files tab. Change its sizes, texts and choices, see it in 3D, and save the
+  result as an STL. OpenSCAD runs in a container of its own, with the BOSL2 and MCAD libraries.
 - Reports: What sells shows the units ordered per model tag, category or color as a heat map over the days, weeks or months.
 - Orders: Steps names what you do by hand before an order ships, such as checking the prints and packing. Each open order shows them to tick
   off, with who did it, and what is wrong with it. Shipping an order that isn't ready asks once more.

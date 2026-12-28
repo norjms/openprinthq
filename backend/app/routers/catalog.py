@@ -1,10 +1,12 @@
 """Models, images, files, products."""
+import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select, or_, func
 from sqlalchemy.orm import Session, selectinload
@@ -465,6 +467,76 @@ def download_file(file_id: int, db: Session = Depends(get_db), _: Principal = De
     if not path.exists():
         raise HTTPException(404, "file missing from library")
     return FileResponse(path, filename=f.filename)
+
+
+# ---------- adjustable models (services/scad.py) ----------
+class AdjustIn(BaseModel):
+    values: dict = {}
+    name: str | None = None
+
+
+def _script(db: Session, file_id: int) -> ModelFile:
+    from ..services import scad
+    f = db.get(ModelFile, file_id)
+    if not f or not scad.is_script(f):
+        raise HTTPException(404, "This file is not an adjustable model.")
+    return f
+
+
+def _made(f: ModelFile, body: AdjustIn) -> tuple[bytes, dict]:
+    from ..services import scad
+    try:
+        values = scad.clean(scad.read(f), body.values)
+        return scad.make(f, values), values
+    except scad.ScadError as e:
+        raise HTTPException(422, f"{e}\n{e.detail}" if e.detail else str(e)) from e
+
+
+@router.get("/files/{file_id}/adjust")
+def adjustable(file_id: int, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+    """What an OpenSCAD script lets a person change, and whether this hub can make it."""
+    from ..services import scad
+    f = _script(db, file_id)
+    try:
+        return {"file": f.filename, "params": scad.read(f), "ready": scad.ready()}
+    except scad.ScadError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post("/files/{file_id}/adjust/preview")
+def adjust_preview(file_id: int, body: AdjustIn, db: Session = Depends(get_db), _: Principal = Depends(need("write"))):
+    """The model with these values, as an STL. Nothing is kept."""
+    return Response(_made(_script(db, file_id), body)[0], media_type="model/stl", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/files/{file_id}/adjust")
+def adjust_keep(file_id: int, body: AdjustIn, db: Session = Depends(get_db), p: Principal = Depends(need("write"))):
+    """The model with these values, kept as a new STL of the same model."""
+    from ..services import geometry
+    f = _script(db, file_id)
+    m, (data, values) = f.model, _made(f, body)
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", body.name or "")
+    stem = " ".join(re.sub(r"\.stl$", "", stem.strip(), flags=re.I).split()).strip(". ").encode()[:180].decode("utf-8", "ignore") or f"{Path(f.filename).stem} adjusted"
+    taken, name, n = {x.filename.lower() for x in m.files}, f"{stem}.stl", 2
+    existing = {x.sha256: x for x in m.files}
+    while name.lower() in taken:
+        name, n = f"{stem} {n}.stl", n + 1
+    with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
+        at = os.path.normpath(os.path.join(td, name))
+        if not at.startswith(td + os.sep):
+            raise HTTPException(400, "Pick another name.")
+        dst = Path(at)
+        dst.write_bytes(data)
+        same = existing.get(imgsvc.sha256_file(dst))
+        if same:
+            return {"file": mfile(same), "new": False}
+        size = geometry.measure(dst)
+        mf = importer.add_model_file(db, m, dst, existing)
+    mf.settings = {"adjusted": {"from": f.id, "values": values}, **({"geometry": size} if size and not size.get("error") else {})}
+    event(db, f"model:{m.id}", f"Made {name} from {f.filename}", actor=p.actor)
+    enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+    db.commit()
+    return {"file": mfile(mf), "new": True}
 
 
 # ---------- products ----------

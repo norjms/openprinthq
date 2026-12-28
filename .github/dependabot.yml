@@ -11,6 +11,7 @@ updates:
       - "/farm/e2e"
       - "/ui"
       - "/laser"
+      - "/openscad"
       - "/demo"
       - "/demo/feed"
     schedule:
