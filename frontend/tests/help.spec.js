@@ -18,5 +18,10 @@ test('the question mark opens the guides, search finds one, links stay in the hu
   const links = page.getByRole('navigation', { name: 'Guides' }).getByRole('link');
   await page.getByLabel('Search the guides').fill('');
   expect(await links.count()).toBeGreaterThan(12);
+  // Ideas and problems go to the public list, in a tab of its own.
+  const ask = page.getByTestId('ask');
+  for (const [name, form] of [['Suggest an idea', 'idea'], ['Report a problem', 'problem']])
+    await expect(ask.getByRole('link', { name })).toHaveAttribute('href', `https://github.com/norjms/openprinthq/issues/new?template=${form}.yml`);
+  await expect(ask).toBeInViewport({ ratio: 1 });
   expect(outside).toEqual([]);
 });

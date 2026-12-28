@@ -6,6 +6,10 @@
   import Page from '#lib/Page.svelte';
   import { guides, findGuides, guideHtml, hasGuide } from '#lib/docs.js';
 
+  // The public list of ideas and problems. Its forms are in .github/ISSUE_TEMPLATE.
+  const board = 'https://github.com/norjms/openprinthq/issues';
+  const wanted = `${board}?q=${encodeURIComponent('is:issue is:open sort:reactions-+1-desc')}`;
+
   let q = $state('');
   let reader = $state();
   const first = guides[0]?.items[0]?.id;
@@ -43,6 +47,15 @@
         {/each}
       {:else}<p class="muted">No guide has that word. Try another one.</p>{/each}
     </nav>
+    <div class="ask" data-testid="ask">
+      <b>Something missing or broken?</b>
+      <div class="row">
+        <a class="btn btn-sm" href="{board}/new?template=idea.yml" target="_blank" rel="noopener">Suggest an idea</a>
+        <a class="btn btn-sm" href="{board}/new?template=problem.yml" target="_blank" rel="noopener">Report a problem</a>
+      </div>
+      <a class="underline" href={wanted} target="_blank" rel="noopener">See and vote on what others asked for</a>
+      <span class="muted">This opens OpenPrintHQ's page on GitHub, which everyone can read. Leave out addresses, keys and customers' names.</span>
+    </div>
   </aside>
   <article class="panel doc" bind:this={reader} data-testid="guide">{@html html}</article>
 </div>
@@ -52,6 +65,9 @@
   .list { padding: 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   .list nav { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
   .list nav > * { flex: none; }
+  .list nav { flex: 1 1 0; }
+  .ask { border-top: 1px solid var(--ah-panel-line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.4; }
+  .ask .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .t { display: flex; flex-direction: column; min-width: 0; }
   .hit { font-size: 12px; color: var(--ah-text-3); line-height: 1.35; }
   .list a[aria-current] .hit { color: inherit; }
@@ -70,7 +86,7 @@
   .doc :global(td), .doc :global(th) { vertical-align: top; text-align: left; }
   @media (max-width: 900px) {
     .help { grid-template-columns: minmax(0, 1fr); flex: none; }
-    .list nav { max-height: 34vh; }
+    .list nav { flex: none; max-height: 34vh; }
     .doc { padding: 18px 16px 28px; overflow-y: visible; }
   }
 </style>
