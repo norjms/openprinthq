@@ -583,7 +583,7 @@
                placeholder={f.key === 'name' ? (selected.ex || f.ph || '') : f.key === 'ip_address' ? ipHint : fieldPh(f)}
                required={fieldRequired(f)} bind:value={values[f.key]} />
         {#if f.key === 'ip_address'}
-          <p class="muted fhint">A name your router knows, such as voron.lan, works too and keeps working when the address changes. Names ending in .local often don't, because the farm runs in a container.</p>
+          <p class="muted fhint">A name your router knows, such as my-voron, works too and keeps working when the address changes. Names ending in .local often don't, because the farm runs in a container.</p>
         {/if}
         {#if isAccessField(f)}
           {#if accountCodes}

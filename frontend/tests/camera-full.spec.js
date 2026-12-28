@@ -32,6 +32,14 @@ test('a camera over the whole window', async ({ page }) => {
 });
 
 test('a page taken out of the sidebar leaves it, and comes back', async ({ page }) => {
+  // The development sign-in has no person to keep it for, so the choice is kept here (the server's part: test_theme.py).
+  let hidden = [];
+  await page.route('**/api/me/prefs', async (r) => { hidden = r.request().postDataJSON().hidden_pages; await r.fulfill({ json: { saved: true } }); });
+  await page.route('**/api/nav/v1*', async (r) => {
+    const d = await (await r.fetch()).json();
+    if (!r.request().url().includes('all=true')) d.groups = d.groups.map((g) => ({ ...g, items: g.items.filter((i) => !hidden.includes(i.id)) }));
+    await r.fulfill({ json: { ...d, hidden } });
+  });
   await page.goto('/settings');
   const side = page.locator('.ah-sidebar__nav'), box = page.locator('#sidebar');
   await expect(side.getByText('Quotes')).toBeVisible();
