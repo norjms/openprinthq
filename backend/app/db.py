@@ -156,6 +156,8 @@ MIGRATIONS: list[tuple[int, str]] = [
     (34, "ALTER TABLE shop_order_line ADD COLUMN IF NOT EXISTS options json, ADD COLUMN IF NOT EXISTS parts json, "
          "ADD COLUMN IF NOT EXISTS file_ref varchar(80); "
          "ALTER TABLE product ADD COLUMN IF NOT EXISTS personalized boolean DEFAULT false"),
+    # what is done by hand between printing and shipping
+    (35, "ALTER TABLE shop_order ADD COLUMN IF NOT EXISTS steps json, ADD COLUMN IF NOT EXISTS problem text"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

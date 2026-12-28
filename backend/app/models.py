@@ -418,6 +418,8 @@ class Order(TenantMixin, Base):
     printed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # every print job completed
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))       # when it should ship
     late_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    steps: Mapped[dict | None] = mapped_column(JSON)                 # done by hand before shipping (services.order_steps)
+    problem: Mapped[str | None] = mapped_column(Text)                # what is wrong with it, until somebody clears it
     raw: Mapped[dict] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     lines: Mapped[list["OrderLine"]] = relationship(back_populates="order", cascade="all, delete-orphan")

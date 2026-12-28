@@ -30,6 +30,17 @@ def order_ship(order_id: int, body: ops.ShipIn, db: Session = Depends(get_db), p
     return ops.ship_order(order_id, body, db, p)
 
 
+@router.post("/orders/{order_id}/steps/{step_id}")
+def order_step(order_id: int, step_id: str, body: ops.StepDone, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """One step between printing and shipping, done or open again. The steps stand on the order."""
+    return ops.order_step(order_id, step_id, body, db, p)
+
+
+@router.put("/orders/{order_id}/problem")
+def order_problem(order_id: int, body: ops.ProblemIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    return ops.order_problem(order_id, body, db, p)
+
+
 @router.get("/print-files")
 def print_files(p: Principal = Depends(need("store"))):
     """The farm's sliced files, newest first, for a line that is made for its buyer."""

@@ -518,6 +518,8 @@ same permission. Code: `backend/app/routers/mobile_shop.py`.
 | `POST /orders` | An order that is in no store: `{customer: {first_name, last_name, email, phone}, address?, lines: [{product_id, variant_id, quantity}], total, paid, due_date, note, print_now}`. A paid one goes to the farm; an unpaid one waits. |
 | `POST /orders/{id}/ship` | `{company, number, url}`, all optional. Marks it shipped in its store, which tells the buyer. |
 | `GET /print-files` | `{files: [{id, name}]}`: the farm's sliced files, newest first. |
+| `POST /orders/{id}/steps/{step}` | `{"done": true}` or false: a step between printing and shipping. An order has them as `steps: [{id, name, done, by, at}]`, empty when the team named none. Needs the right to work the queue. |
+| `PUT /orders/{id}/problem` | `{"text"}`: what is wrong with the order, shown as `problem` until it is sent empty. |
 | `PUT /orders/{id}/lines/{line}/file` | `{file_id}` (null takes it off): the print file made for this line alone. |
 | `POST /quotes/calculate` | Multipart `file` (STL, 3MF or OBJ). Slices it to say what it costs. |
 | `GET /quotes/calculate/{id}` | `{status: slicing \| ready \| failed, error, size_mm, time_s, printer, previews, materials: [{label, grams, material_cost, machine_cost, price_per_kg}], markup, setup_fee, minimum}`. `previews` are paths under this API. |

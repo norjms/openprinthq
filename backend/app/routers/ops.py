@@ -375,8 +375,9 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
         q = q.where(Order.updated_at >= updated_since)
     rows = db.execute(q).scalars()
     hub = routing(db) == "hub"
-    from ..services import stores
-    return [{"id": o.id, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
+    from ..services import order_steps, stores
+    steps = order_steps.named(db)
+    return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
              "channel": o.channel or "woo", "store": stores.LABEL.get(o.channel or "woo", "Made here"), "ext_id": o.ext_id,
              "number": o.number, "status": o.status, "customer": o.customer,
              "total": o.total, "currency": o.currency, "is_test": o.is_test, "consumed": o.consumed,
@@ -392,6 +393,65 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
                         "variant_id": ln.variant_id, "farm_job_ids": ln.farm_job_ids or [], "farm_error": ln.farm_error,
                         "model_id": db.get(Product, ln.product_id).model_id if ln.product_id else None}
                        for ln in o.lines]} for o in rows]
+
+
+class StepIn(BaseModel):
+    id: str | None = None
+    name: str
+
+
+class StepsIn(BaseModel):
+    steps: list[StepIn]
+
+
+class StepDone(BaseModel):
+    done: bool = True
+
+
+class ProblemIn(BaseModel):
+    text: str | None = None
+
+
+@router.get("/api/order-steps")
+def order_steps_list(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+    """What the team does by hand with a printed order before it ships, in order."""
+    from ..services import order_steps
+    return order_steps.named(db)
+
+
+@router.put("/api/order-steps")
+def order_steps_save(body: StepsIn, db: Session = Depends(get_db), _: Principal = Depends(need("settings"))):
+    from ..services import order_steps
+    out = order_steps.name_them(db, [s.model_dump() for s in body.steps])
+    db.commit()
+    return out
+
+
+@router.post("/api/orders/{order_id}/steps/{step_id}")
+def order_step(order_id: int, step_id: str, body: StepDone, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    from ..services import order_steps
+    o = db.get(Order, order_id)
+    name = order_steps.mark(db, o, step_id, body.done, p.actor) if o else None
+    if not name:
+        raise HTTPException(404, "That order or step is gone. Load the page again.")
+    event(db, f"order:{o.id}", f"Order #{o.number}: {name} {'done' if body.done else 'is open again'}", actor=p.actor)
+    db.commit()
+    return {"steps": order_steps.on(order_steps.named(db), o)}
+
+
+@router.put("/api/orders/{order_id}/problem")
+def order_problem(order_id: int, body: ProblemIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Notes what is wrong with an order, such as a print that has to be made again. Empty text clears it."""
+    o = db.get(Order, order_id)
+    if not o:
+        raise HTTPException(404)
+    text = " ".join((body.text or "").split())[:300] or None
+    if text != o.problem:
+        event(db, f"order:{o.id}", f"Order #{o.number}: {text}" if text else f"Order #{o.number}: the problem is solved",
+              level="warn" if text else "info", actor=p.actor)
+    o.problem = text
+    db.commit()
+    return {"problem": o.problem}
 
 
 # ---------- jobs ----------

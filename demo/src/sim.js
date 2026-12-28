@@ -90,6 +90,10 @@ export function createSim(data) {
     return v;
   };
 
+  // ---- what is done by hand before an order ships ----
+  const steps = () => raw('/api/order-steps') || [{ id: 'check', name: 'Check the prints' }, { id: 'pack', name: 'Pack' }];
+  const orderSteps = (o) => steps().map((x) => ({ ...x, done: !!o.done?.[x.id], by: o.done?.[x.id]?.by || null, at: o.done?.[x.id]?.at || null })).filter((x) => x.done || ['processing', 'on-hold', 'pending'].includes(o.status));
+
   // ---- what the printers are doing ----
   function world(now, feed) {
     const live = feed && feed.state && now - feed.at < 90_000 ? feed.state : null;
@@ -180,6 +184,8 @@ export function createSim(data) {
     if (path === `${E}/system/live`) { const wave = (n) => Math.round((Math.sin(now / 9000 + n) + 1) * 80) / 10; return json({ cpu: { percent: 14 + wave(0), count: 8, load: 0.9, temperature_c: 48 + wave(1) / 4 }, memory: { total_bytes: 16e9, used_bytes: 6.1e9, percent_used: 38 }, disk: { total_bytes: 5e11, used_bytes: 1.7e11, free_bytes: 3.3e11, percent_used: 34 }, network: { scope: 'container', received_per_second: 9e5 + wave(2) * 4e4, sent_per_second: 6e4 + wave(3) * 2e3 } }); }
     if (path === `${E}/system/info`) return json({ app: { version: 'demo' }, system: { platform: 'Linux', platform_release: '6.8', architecture: 'x86_64', uptime_formatted: '12d 3h' }, database: { version: 'PostgreSQL 16' }, storage: { database_size_formatted: '84.0 MB', archive_size_formatted: '2.1 GB' }, printers: { connected: Object.keys(NAMES).length, total: Object.keys(NAMES).length } });
     if (path === '/api/skus') return json(skuList());
+    if (path === '/api/order-steps') return json(steps());
+    if (path === '/api/orders') return json(raw(key).map(({ done, ...o }) => ({ ...o, steps: orderSteps({ ...o, done }), problem: o.problem || null })));
     if (path === '/api/sku-aliases') return json(raw(path) || []);
     if (path === '/api/orders/print-files') return json((raw(`${E}/library/files`) || []).filter((x) => /\.(gcode|gcode\.3mf)$/i.test(x.filename || '')).map((x) => ({ id: x.id, name: x.filename })));
     if ((m = path.match(new RegExp(`^${E}/(queue|archives)/(\\d+)/objects$`)))) { // a plate of three, for every example job
@@ -329,6 +335,9 @@ export function createSim(data) {
     ['POST', /^\/api\/sku-aliases$/, (_, b) => { const l = raw('/api/sku-aliases') || [], row = aliasRow(b, 1 + Math.max(0, ...l.map((x) => x.id))); if (!row || l.length >= 40) return null; A.set('/api/sku-aliases', [...l, row]); return { ...row, orders_fixed: 0 }; }],
     ['PUT', /^\/api\/sku-aliases\/(\d+)$/, (id, b) => { const l = raw('/api/sku-aliases') || [], row = aliasRow(b, id); if (!row || !l.some((x) => x.id === id)) return null; A.set('/api/sku-aliases', l.map((x) => (x.id === id ? row : x))); return { ...row, orders_fixed: 0 }; }],
     ['DELETE', /^\/api\/sku-aliases\/(\d+)$/, (id) => { A.set('/api/sku-aliases', (raw('/api/sku-aliases') || []).filter((x) => x.id !== id)); return { ok: true }; }],
+    ['PUT', /^\/api\/order-steps()$/, (_, b) => { const seen = new Set(steps().map((x) => x.id)); const l = (b?.steps || []).slice(0, 8).map((x, i) => ({ id: seen.has(x?.id) ? x.id : `s${i}-${String(x?.name).length}`, name: String(x?.name || '').trim().slice(0, 60) })).filter((x) => x.name); A.set('/api/order-steps', l); return l; }],
+    ['POST', /^\/api\/orders\/(\d+)\/steps\/([\w-]+)$/, (id, b, step, now) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o || !steps().some((x) => x.id === step)) return null; o.done = { ...o.done }; if (b?.done === false) delete o.done[step]; else o.done[step] = { by: 'Demo visitor', at: new Date(now).toISOString() }; return { steps: orderSteps(o) }; }],
+    ['PUT', /^\/api\/orders\/(\d+)\/problem$/, (id, b) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o) return null; o.problem = String(b?.text || '').trim().slice(0, 300) || null; return { problem: o.problem }; }],
     ['PUT', /^\/api\/orders\/(\d+)\/due$/, (id, b) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o) return null; o.due_at = b?.due_at || null; return { due_at: o.due_at }; }],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/reorder$/, (_, b) => { const q = raw(`${E}/queue/`), at = new Map((b?.items || []).slice(0, 200).map((x) => [Number(x.id), Number(x.position)])); for (const i of q) if (at.has(i.id)) i.position = at.get(i.id); q.sort((x, y) => (x.status === 'printing' ? 0 : 1) - (y.status === 'printing' ? 0 : 1) || x.position - y.position); return { message: 'ok' }; }],
     ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id, b) => { const i = raw(`${E}/queue/`).find((x) => x.id === id); if (!i || i.status === 'printing') return null; const p = num(b?.printer_id, null); if (NAMES[p]) Object.assign(i, { printer_id: p, printer_name: NAMES[p], target_model: null, target_group_id: null, target_group_name: null }); if (typeof b?.priority === 'number') i.priority = Math.max(0, Math.min(100, b.priority)); if (typeof b?.note === 'string') i.note = b.note.slice(0, 1000); if (typeof b?.max_retries === 'number') i.max_retries = Math.max(0, Math.min(10, b.max_retries)); if (b && 'match_level' in b) i.match_level = b.match_level && String(b.match_level).slice(0, 20); if (typeof b?.auto_off_after === 'boolean') i.auto_off_after = b.auto_off_after; if (Array.isArray(b?.skip_objects)) i.skip_objects = b.skip_objects.map(Number).filter((x) => x >= 1 && x <= 3).slice(0, 2); return i; }],

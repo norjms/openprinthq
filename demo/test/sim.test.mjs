@@ -170,3 +170,12 @@ test('the rule that archives used-up spools', () => {
   assert.deepEqual(rule(), [false, 5]);
   assert.equal(send('PUT', '/api/farm/settings', { spool_archive: true, spool_archive_g: 12 }).status, 200); assert.deepEqual(rule(), [true, 12]);
 });
+
+test('the steps before an order ships can be ticked off, renamed and cleared', () => {
+  const { get, send } = fresh(), orders = () => JSON.parse(get('/api/orders').body), o = orders().find((x) => x.status === 'processing') || orders()[0];
+  const [first] = JSON.parse(get('/api/order-steps').body);
+  assert.equal(send('POST', `/api/orders/${o.id}/steps/${first.id}`, { done: true }).status, 200);
+  assert.equal(orders().find((x) => x.id === o.id).steps.find((x) => x.id === first.id).done, true);
+  send('PUT', `/api/orders/${o.id}/problem`, { text: 'A crack' }); assert.equal(orders().find((x) => x.id === o.id).problem, 'A crack');
+  assert.deepEqual(JSON.parse(send('PUT', '/api/order-steps', { steps: [{ id: first.id, name: 'Look' }] }).body), [{ id: first.id, name: 'Look' }]);
+});
