@@ -174,7 +174,7 @@ Slicing never queues anything. The farm starts a queued job when that printer is
 
 What the farm's own pages do with a printer, for an OpenPrintHQ farm. `GET /me` answers `features`, the names of what this
 hub has, and an app hides the screens whose name is not in it: `bulk`, `controls`, `objects`, `load`, `drying`, `power`,
-`motion`, `queue_order`, `projects`, `collections`, `remove_files`, `timelapses`, `history`, `shop`. Code:
+`motion`, `queue_order`, `projects`, `collections`, `remove_files`, `timelapses`, `history`, `shop`, `setup`. Code:
 `backend/app/routers/mobile_farm.py`, `backend/app/services/phone_controls.py`.
 
 The hub looks at the printer's live state before every command, so a stale screen cannot get past these: nothing loads,
@@ -489,6 +489,21 @@ print is over or another one runs. Answers `{"ok", "did"}`, what was done in wor
 | `POST /orders/{id}/status` | `{"status": "processing" \| "completed" \| "on-hold"}` [store]: set in WooCommerce, then here. |
 
 Quotes (`GET /quotes`) carry `customer_name` and `customer_email` from the store order when there is one.
+
+### Setting up printers [farm_control; adding needs an owner]
+
+`setup` in `features`. An access code or key goes to the farm and never comes back. Code: `backend/app/routers/mobile_setup.py`.
+
+| Call | What |
+|---|---|
+| `GET /printer-kinds` [owner] | `{kinds: [{key, label, about, serial, code: access_code \| api_key \| null, code_needed, port, note}], network}`: what each kind asks for, and the network to look on. |
+| `POST /printer-finder` [owner] | `{network}`, one of your own with at most 1,024 addresses. |
+| `GET /printer-finder` [owner] | `{running, scanned, total, found: [{kind, label, name, address, model, serial, port}]}`, without the printers the farm has. |
+| `POST /printers` [owner] | `{kind, name, address, port?, serial?, code?, model?, location?, anyway?}`. 409 with the reason when it doesn't answer, until it is sent again with `anyway`. |
+| `GET /printers/{name}/setup` | `{name, kind, model, address, port, location, notes, keep_prints, plate_check, camera_rotation, wear_cost_per_hour, hours_before, code}`; `code` is the kind of key it takes. |
+| `PATCH /printers/{name}/setup` | Only what changes; `code` sets a new key. |
+| `GET /printer-groups` [view] | `{groups: [{id, name, description, color, printers: [{id, name}]}]}`, with the printers this person uses. |
+| `POST /printer-groups`, `PUT` / `DELETE /printer-groups/{id}` | `{name, description, color, printer_ids}`, by someone who has all printers. |
 
 ### The shop on a big screen [view to read, store to change orders, slice to price a file, settings for the prices]
 
