@@ -4,8 +4,8 @@
   // scope; account settings never take one. The secret is shown once, at creation.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { can } from '$lib/rights.js';
+  import { api } from '#lib/api.js';
+  import { can } from '#lib/rights.js';
 
   const SCOPES = [
     { key: 'read', label: 'Read', help: 'See printers, the queue, files, spools and history. Changes nothing.' },

@@ -3,8 +3,8 @@
   // OpenPrintHQ Laser app is installed at /apps/laser.
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api } from '$lib/api.js';
-  import Page from '$lib/Page.svelte';
+  import { api } from '#lib/api.js';
+  import Page from '#lib/Page.svelte';
   import { Icon } from 'openprinthq-ui';
   const INFO = {
     laser: { id: 'laser', title: 'Laser Crafting', icon: 'laser',

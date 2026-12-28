@@ -1,13 +1,13 @@
 <script>
-  import Glyph from '$lib/Glyph.svelte';
-  import Page from '$lib/Page.svelte';
+  import Glyph from '#lib/Glyph.svelte';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { LICENSE_CHOICES, licenseChip } from '$lib/license.js';
-  import SourceImport from '$lib/SourceImport.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { LICENSE_CHOICES, licenseChip } from '#lib/license.js';
+  import SourceImport from '#lib/SourceImport.svelte';
 
   const sp = page.url.searchParams;
   let platform = $state(sp.get('platform') || 'thingiverse');
@@ -43,7 +43,7 @@
       note = r.note || '';
       nextOffset = r.next_offset ?? off + 40;
       done = (r.total != null && nextOffset >= r.total) || (r.items.length === 0 && nextOffset > off + 200);
-      if (reset) goto(`?platform=${platform}&q=${encodeURIComponent(q)}&sort=${sort}&lic=${lic}`, { replaceState: true, keepFocus: true, noScroll: true });
+      if (reset) goto(`?platform=${platform}&q=${encodeURIComponent(q)}&sort=${sort}&lic=${lic}`, { replace: true, reset: false });
     } catch { done = true; }
     finally { busy = false; }
   }

@@ -1,8 +1,8 @@
 <script>
-  import { farmName, FarmName } from '$lib/nav.svelte.js';
-  import Page from '$lib/Page.svelte';
+  import { farmName, FarmName } from '#lib/nav.svelte.js';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api, fmtMoney } from '$lib/api.js';
+  import { api, fmtMoney } from '#lib/api.js';
 
   let days = $state(30);
   let view = $state('farm');

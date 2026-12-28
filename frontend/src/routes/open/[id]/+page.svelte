@@ -5,9 +5,9 @@
   // and the person may see.
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { nav } from '$lib/nav.svelte.js';
-  import Page from '$lib/Page.svelte';
-  import Glyph from '$lib/Glyph.svelte';
+  import { nav } from '#lib/nav.svelte.js';
+  import Page from '#lib/Page.svelte';
+  import Glyph from '#lib/Glyph.svelte';
 
   const id = $derived(page.params.id);
   const item = $derived(nav.groups.flatMap((g) => g.items).find((i) => i.id === `app-${id}` && i.frame));

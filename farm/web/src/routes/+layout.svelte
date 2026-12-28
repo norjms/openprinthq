@@ -1,7 +1,7 @@
 <script>
   import '../app.css';
   import { onMount } from 'svelte';
-  import { loadAppearance, loadPublicBranding } from '$lib/stores/appearance';
+  import { loadAppearance, loadPublicBranding } from '#lib/stores/appearance.js';
 
   let { children } = $props();
 

@@ -4,9 +4,9 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { api, ago } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import Page from '$lib/Page.svelte';
+  import { api, ago } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import Page from '#lib/Page.svelte';
 
   const TABS = [['open', 'Open'], ['closed', 'Closed'], ['choices', 'What I get']];
   let tab = $state(page.url.searchParams.get('tab') || 'open');
@@ -21,7 +21,7 @@
       else list = await api.get(`/api/alerts?state=${tab}`);
     } catch (e) { err = e.message || String(e); }
   }
-  function pick(t) { tab = t; goto(t === 'open' ? '/alerts' : `/alerts?tab=${t}`, { replaceState: true, noScroll: true, keepFocus: true }); load(); }
+  function pick(t) { tab = t; goto(t === 'open' ? '/alerts' : `/alerts?tab=${t}`, { replace: true, reset: false }); load(); }
   onMount(load);
 
   async function toggle(k, on) { choices = await attempt(() => api.put('/api/alerts/choices', { on: { [k]: on } })); }

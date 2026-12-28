@@ -99,7 +99,7 @@ export function filterPresetsForConnected(presets, printers) {
   return out.length ? out : presets;
 }
 
-import { base as basePath } from '$app/paths';
+import { base as basePath } from '#lib/base.js';
 import { PRINTER_IMAGES } from './printerImages.js';
 import { parseNozzleCode } from './filamentSlots.js';
 

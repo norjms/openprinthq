@@ -7,10 +7,10 @@
   // (tray_info_idx, type, sub-brand, colour, nozzle temp min/max), so this
   // always sends a complete slot definition rather than a patch.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import PresetSelect from '$lib/components/PresetSelect.svelte';
-  import { PLAIN, makers, shortTitle, ofMaker, currentOf, firstOf } from '$lib/slotPicker.js';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import PresetSelect from '#lib/components/PresetSelect.svelte';
+  import { PLAIN, makers, shortTitle, ofMaker, currentOf, firstOf } from '#lib/slotPicker.js';
 
   let {
     printerId, amsId, trayId, slotLabel = 'Slot',

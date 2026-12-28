@@ -1,9 +1,9 @@
 <script>
   // SPDX-License-Identifier: AGPL-3.0-or-later
   // Shared "can't reach the engine" card. Retry re-authenticates when the
-  // sign-in has expired (see $lib/session.js) instead of repeating a request
+  // sign-in has expired (see #lib/session.js) instead of repeating a request
   // that the gateway will keep redirecting.
-  import { sessionExpired, retryOrReauth, reauth } from '$lib/session.js';
+  import { sessionExpired, retryOrReauth, reauth } from '#lib/session.js';
   let { error, onretry, class: cls = '' } = $props();
 </script>
 

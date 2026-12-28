@@ -1,17 +1,17 @@
 <script>
-  import { farmName, FarmName, farmPage } from '$lib/nav.svelte.js';
-  import Page from '$lib/Page.svelte';
+  import { farmName, FarmName, farmPage } from '#lib/nav.svelte.js';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { api, fmtMoney } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { session, NO_PRINTERS } from '$lib/session.svelte.js';
-  import { licenseChip } from '$lib/license.js';
-  import SourceImport from '$lib/SourceImport.svelte';
+  import { api, fmtMoney } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session, NO_PRINTERS } from '#lib/session.svelte.js';
+  import { licenseChip } from '#lib/license.js';
+  import SourceImport from '#lib/SourceImport.svelte';
   import { Icon } from 'openprinthq-ui';
-  import Glyph from '$lib/Glyph.svelte';
-  import PrinterStatus from '$lib/farm/PrinterStatus.svelte';
+  import Glyph from '#lib/Glyph.svelte';
+  import PrinterStatus from '#lib/farm/PrinterStatus.svelte';
   let byLink = $state(false);
 
   let items = $state([]);

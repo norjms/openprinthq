@@ -1,15 +1,15 @@
 <script>
-  // A printer's status label, with a menu that clears or fixes that status where it shows ($lib/printerState.js has the
-  // state, $lib/printerErrors.js the words). onchange loads the printers again after a step.
+  // A printer's status label, with a menu that clears or fixes that status where it shows (#lib/printerState.js has the
+  // state, #lib/printerErrors.js the words). onchange loads the printers again after a step.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { goto } from '$app/navigation';
   import { StatusMenu, printerMenu } from 'openprinthq-ui';
-  import { api } from '$lib/api';
-  import { can } from '$lib/rights.js';
-  import { displayState, jobOf } from '$lib/printerState.js';
-  import { clearAlarms, statusOf } from '$lib/printerErrors.js';
-  import { againSteps, watchPaused } from '$lib/paused.svelte.js';
+  import { api } from '#lib/api.js';
+  import { can } from '#lib/rights.js';
+  import { displayState, jobOf } from '#lib/printerState.js';
+  import { clearAlarms, statusOf } from '#lib/printerErrors.js';
+  import { againSteps, watchPaused } from '#lib/paused.svelte.js';
 
   let { id, name = '', live = null, alerts = [], label = '', link = true, onchange = () => {} } = $props();
   const plain = $derived(displayState(id, live));

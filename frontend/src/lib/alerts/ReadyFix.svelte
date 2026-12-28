@@ -2,10 +2,10 @@
   // Fix "jobs are waiting on a printer that isn't ready" (alert kind waiting_ready): clear the plate and pass it,
   // say what is wrong with the last print, or send the waiting jobs elsewhere.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import CameraTile from '$lib/farm/CameraTile.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import CameraTile from '#lib/farm/CameraTile.svelte';
 
   let { alert, ctx, onfixed } = $props();
   const name = ctx.printer;

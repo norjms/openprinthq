@@ -1,13 +1,13 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, per-printer settings, edited in a popup layer (not a route).
   // Persisted on the printer record in the database (source of truth) via PATCH.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import { removePrinter, removeQuestion, removeErrorText, REMOVE_EXPLAINER } from '$lib/removePrinter.js';
-  import PresetSelect from '$lib/components/PresetSelect.svelte';
-  import AutoClear from '$lib/components/AutoClear.svelte';
-  import { klipperPickOptions } from '$lib/klipperControls.js';
+  import { api } from '#lib/api.js';
+  import { removePrinter, removeQuestion, removeErrorText, REMOVE_EXPLAINER } from '#lib/removePrinter.js';
+  import PresetSelect from '#lib/components/PresetSelect.svelte';
+  import AutoClear from '#lib/components/AutoClear.svelte';
+  import { klipperPickOptions } from '#lib/klipperControls.js';
 
   let {
     printerId, name = 'Printer', isKlipper = false,

@@ -26,6 +26,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   their own search, a pasted link adds the model's address and name, and the browser add-on brings the designer, the license and your
   download. The weekly license check leaves both out. Models you already have keep everything. The MakerWorld sign-in is gone from
   Settings; a saved one can be removed there.
+- Security: the hub's and the farm's pages are built with SvelteKit 3 and Vite 8, which closes the known flaws of the versions before
+  (CVE-2026-128120 among them). Nothing looks or works differently.
 - Security: the hub, Laser, the farm's router, the web server, the store's database, Spoolman and the directory of people are built
   again with the system's newest updates, and the web server with chi 5.5.0.
 - Phone app: a spool or shelf label read with an Android phone's camera opens the app by itself, on every hub (app 0.17.1).

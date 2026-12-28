@@ -1,12 +1,12 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import SliceDialog from '$lib/components/SliceDialog.svelte';
-  import GcodeViewer from '$lib/components/GcodeViewer.svelte';
+  import { api } from '#lib/api.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import SliceDialog from '#lib/components/SliceDialog.svelte';
+  import GcodeViewer from '#lib/components/GcodeViewer.svelte';
 
   // title, description and tabs come from the page. hub is what the hub says about these files ({ in_models: { file id:
   // { model_id, code, name } | { quote } }, may: { make_model } }), or null without a hub; onchange asks it again.

@@ -1,10 +1,10 @@
 <script>
   // Timelapses: recorded prints from every camera, newest first.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import Timelapses from '$lib/components/Timelapses.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import Timelapses from '#lib/components/Timelapses.svelte';
 
   let reload = $state();
 </script>

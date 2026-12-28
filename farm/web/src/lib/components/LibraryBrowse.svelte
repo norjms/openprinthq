@@ -1,6 +1,6 @@
 <script>
-  import { can } from '$lib/rights.js';
-  import { base as basePath } from '$app/paths';
+  import { can } from '#lib/rights.js';
+  import { base as basePath } from '#lib/base.js';
   // OpenPrintHQ Farm - folder view of the tenant's library.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   //
@@ -9,8 +9,8 @@
   // either way round.
   import { onMount } from 'svelte';
   import { library, libraryAsset, makeLibraryFolder,
-           objectKeyFor, deleteLibraryObject, copyLibraryObject } from '$lib/library.js';
-  import LibraryUpload from '$lib/components/LibraryUpload.svelte';
+           objectKeyFor, deleteLibraryObject, copyLibraryObject } from '#lib/library.js';
+  import LibraryUpload from '#lib/components/LibraryUpload.svelte';
 
   let path = $state('');
   let folders = $state([]);

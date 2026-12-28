@@ -1,5 +1,5 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // Edit-mode chrome for one arrangeable section of the printer page.
   //
   // Outside edit mode each section can be folded away: a small button on its

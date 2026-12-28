@@ -4,18 +4,18 @@
   // account) and the page, which scrolls inside its own area so the browser page
   // never does.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { page } from '$app/state';
   import { onMount, tick } from 'svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
-  import { api } from '$lib/api';
-  import { branding } from '$lib/stores/appearance';
-  import { crumbDetail } from '$lib/stores/crumb';
-  import { queueCount } from '$lib/stores/queueCount';
-  import { withoutPrinters } from '$lib/rights.js';
-  import { liveFeed } from '$lib/stores/feed';
-  import { firstNav, hubPageOf, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '$lib/hubnav';
+  import { api } from '#lib/api.js';
+  import { branding } from '#lib/stores/appearance.js';
+  import { crumbDetail } from '#lib/stores/crumb.js';
+  import { queueCount } from '#lib/stores/queueCount.js';
+  import { withoutPrinters } from '#lib/rights.js';
+  import { liveFeed } from '#lib/stores/feed.js';
+  import { firstNav, hubPageOf, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '#lib/hubnav.js';
 
   let { children } = $props();
 

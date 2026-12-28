@@ -1,12 +1,12 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
   import { page } from '$app/state';
-  import { THEMES, REDUCE, look, setLook } from '$lib/theme.svelte.js';
-  import Page from '$lib/Page.svelte';
-  import { loadNav } from '$lib/nav.svelte.js';
-  import Updates from '$lib/tabs/Updates.svelte';
+  import { THEMES, REDUCE, look, setLook } from '#lib/theme.svelte.js';
+  import Page from '#lib/Page.svelte';
+  import { loadNav } from '#lib/nav.svelte.js';
+  import Updates from '#lib/tabs/Updates.svelte';
   const TABS = [['general', 'General'], ['crafts', 'Shop and crafts'], ['slicing', 'Slicing and costs'], ['sites', 'Model sites'], ['keys', 'API keys'], ['updates', 'Updates']];
   let tab = $state(TABS.some((t) => t[0] === page.url.searchParams.get('tab')) ? page.url.searchParams.get('tab') : 'general');
   function pick(t) { tab = t; const u = new URL(location.href); u.searchParams.set('tab', t); history.replaceState(history.state, '', u); }

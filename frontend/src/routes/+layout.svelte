@@ -4,12 +4,12 @@
   import { goto } from '$app/navigation';
   import { onMount, tick } from 'svelte';
   import { AppShell, Sidebar, Icon } from 'openprinthq-ui';
-  import { api } from '$lib/api.js';
-  import { toasts } from '$lib/toast.svelte.js';
-  import { session, loadMe, ROLE_LABEL } from '$lib/session.svelte.js';
-  import { initTheme } from '$lib/theme.svelte.js';
-  import { shell } from '$lib/shell.svelte.js';
-  import { nav, loadNav, isCurrent, where, farmTabs } from '$lib/nav.svelte.js';
+  import { api } from '#lib/api.js';
+  import { toasts } from '#lib/toast.svelte.js';
+  import { session, loadMe, ROLE_LABEL } from '#lib/session.svelte.js';
+  import { initTheme } from '#lib/theme.svelte.js';
+  import { shell } from '#lib/shell.svelte.js';
+  import { nav, loadNav, isCurrent, where, farmTabs } from '#lib/nav.svelte.js';
 
   let { children } = $props();
   const me = $derived(session.me);
@@ -68,7 +68,7 @@
   function go(href) {
     jump = false;
     if (/^https?:/.test(href)) location.href = href;
-    else goto(href);
+    else goto(href).catch(() => { location.href = href; });   // the farm's pages are another app
   }
   function jumpSubmit(e) {
     e.preventDefault();

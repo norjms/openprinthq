@@ -1,8 +1,8 @@
 <script>
   import { goto } from '$app/navigation';
-  import { api, fmtTime, fmtBytes } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { licenseChip } from '$lib/license.js';
+  import { api, fmtTime, fmtBytes } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { licenseChip } from '#lib/license.js';
 
   import { onMount } from 'svelte';
   let { initial = '', auto = false, compact = false } = $props();

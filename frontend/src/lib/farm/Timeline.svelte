@@ -1,9 +1,9 @@
 <script>
-  import { farmName, FarmName } from '$lib/nav.svelte.js';
+  import { farmName, FarmName } from '#lib/nav.svelte.js';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   let tl = $state(null);
   async function load() { tl = await api.get('/api/farm/timeline'); }

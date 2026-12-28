@@ -2,9 +2,9 @@
   // A guided fix the hub describes (services/alert_fixes.py): what the alert is about now, then the ways to fix it.
   // Each way may ask for a few values; its button runs it on the hub. The app shows the same ways.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import CameraTile from '$lib/farm/CameraTile.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import CameraTile from '#lib/farm/CameraTile.svelte';
 
   let { alert, ctx, onchanged } = $props();
   let path = $state(null);

@@ -2,7 +2,7 @@
   // The picture of a print, or a plain cube when there is none. A picture that does not load becomes the cube too,
   // and is not asked for again until its address changes.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   /** @type {{ src?: string | null, alt?: string, size?: number, loading?: 'lazy' | 'eager' }} */
   let { src = null, alt = '', size = 28, loading = 'eager' } = $props();
   let failed = $state(null);

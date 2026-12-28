@@ -16,7 +16,7 @@
 // redirect: 'manual'. An opaque redirect (or a 401) there means the sign-in
 // expired, not the engine. Callers then reauth() instead of retrying.
 import { writable, get } from 'svelte/store';
-import { base as basePath } from '$app/paths';
+import { base as basePath } from '#lib/base.js';
 
 export const sessionExpired = writable(false);
 

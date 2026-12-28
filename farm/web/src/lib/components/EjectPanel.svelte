@@ -8,7 +8,7 @@
   // dashboard is open; always-on server-side orchestration is a planned
   // follow-up (see progress notes).
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let { printerId, connected = false, kind = '', status = null } = $props();
 

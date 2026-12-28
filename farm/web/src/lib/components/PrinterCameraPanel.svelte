@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // Camera cluster: title bar of real actions, then the feed.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   //
@@ -7,10 +7,10 @@
   // a record control; nothing in our stack can record a stream, so there is no
   // record button here rather than a decorative one.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import CameraStream from '$lib/components/CameraStream.svelte';
-  import { printerCameras } from '$lib/printerCameras.svelte.js';
-  import { sourceLabel as labelFor } from '$lib/cameraChoice.js';
+  import { api } from '#lib/api.js';
+  import CameraStream from '#lib/components/CameraStream.svelte';
+  import { printerCameras } from '#lib/printerCameras.svelte.js';
+  import { sourceLabel as labelFor } from '#lib/cameraChoice.js';
 
   let {
     printerId, printerName = 'printer', status = null, connected = false,

@@ -3,7 +3,7 @@
   // operator never sets this and never receives these logs, which describe the
   // tenant's own printers and activity.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let logUrl = $state('');
   let busy = $state(false);

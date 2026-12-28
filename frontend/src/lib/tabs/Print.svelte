@@ -1,9 +1,9 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, fmtTime, fmtMoney, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import { stateLabel, stateCls, ORIENT, ENGINE, KEYS, waitJob } from '$lib/slicing.js';
+  import { api, fmtTime, fmtMoney, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import { stateLabel, stateCls, ORIENT, ENGINE, KEYS, waitJob } from '#lib/slicing.js';
   let { m, onsaved } = $props();
 
   let sl = $state(null);

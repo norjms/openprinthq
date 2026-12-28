@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import Logo from './Logo.svelte';
 </script>
 

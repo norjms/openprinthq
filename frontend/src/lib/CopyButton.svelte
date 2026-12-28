@@ -1,6 +1,6 @@
 <script>
   // A small "Copy" button for a field: puts its text on the clipboard.
-  import { toast } from '$lib/toast.svelte.js';
+  import { toast } from '#lib/toast.svelte.js';
   let { text = '', label = 'Copy' } = $props();
   let done = $state(false);
   async function copy() {

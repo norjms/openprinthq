@@ -1,5 +1,5 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // Shared popup chrome: overlay, card, header, scrolling body, footer slot.
   // Extracted so the printer page's four dialogs don't each carry their own
   // copy of the same overlay CSS and Escape handling.

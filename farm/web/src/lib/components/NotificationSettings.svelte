@@ -2,7 +2,7 @@
   // OpenPrintHQ Farm, notification channels (Discord/Telegram/email/Pushover/ntfy/webhook)
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   const TYPES = {
     discord: { label: 'Discord', fields: [['webhook_url', 'Webhook URL', 'text']] },

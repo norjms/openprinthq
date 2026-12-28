@@ -2,9 +2,9 @@
   // Fix "the loaded filament doesn't match" (alert kind waiting_filament): the ways out, one at a time. Every path
   // ends by marking the alert fixed; the alert also closes on its own once the job stops waiting.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   let { alert, ctx, onfixed } = $props();
   const job = ctx.job;

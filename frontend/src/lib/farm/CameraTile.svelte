@@ -4,7 +4,7 @@
   // The last picture is also kept in this browser, small, so the page opens with it instead of an empty box.
   // A printer with no camera gets one steady line and is not asked for pictures (cameras.svelte.js says which).
   import { onMount, untrack } from 'svelte';
-  import { farmCameras } from '$lib/farm/cameras.svelte.js';
+  import { farmCameras } from '#lib/farm/cameras.svelte.js';
 
   /** @type {{ name: string, tick: number }} */
   let { name, tick } = $props();

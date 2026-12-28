@@ -1,24 +1,24 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { canChangePrinters } from '$lib/removePrinter.js';
-  import { can } from '$lib/rights.js';
-  import Locked from '$lib/components/Locked.svelte';
-  import NotificationSettings from '$lib/components/NotificationSettings.svelte';
-  import ObicoSettings from '$lib/components/ObicoSettings.svelte';
-  import BambuAccount from '$lib/components/BambuAccount.svelte';
-  import OrcaCloudAccount from '$lib/components/OrcaCloudAccount.svelte';
-  import ApiKeys from '$lib/components/ApiKeys.svelte';
-  import AccessKeys from '$lib/components/AccessKeys.svelte';
-  import IntegrationKeys from '$lib/components/IntegrationKeys.svelte';
-  import Connectors from '$lib/components/Connectors.svelte';
-  import LookAndFeel from '$lib/components/LookAndFeel.svelte';
-  import GlobalAdmin from '$lib/components/GlobalAdmin.svelte';
-  import PrinterNames from '$lib/components/PrinterNames.svelte';
-  import InstanceLogging from '$lib/components/InstanceLogging.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
+  import { api } from '#lib/api.js';
+  import { canChangePrinters } from '#lib/removePrinter.js';
+  import { can } from '#lib/rights.js';
+  import Locked from '#lib/components/Locked.svelte';
+  import NotificationSettings from '#lib/components/NotificationSettings.svelte';
+  import ObicoSettings from '#lib/components/ObicoSettings.svelte';
+  import BambuAccount from '#lib/components/BambuAccount.svelte';
+  import OrcaCloudAccount from '#lib/components/OrcaCloudAccount.svelte';
+  import ApiKeys from '#lib/components/ApiKeys.svelte';
+  import AccessKeys from '#lib/components/AccessKeys.svelte';
+  import IntegrationKeys from '#lib/components/IntegrationKeys.svelte';
+  import Connectors from '#lib/components/Connectors.svelte';
+  import LookAndFeel from '#lib/components/LookAndFeel.svelte';
+  import GlobalAdmin from '#lib/components/GlobalAdmin.svelte';
+  import PrinterNames from '#lib/components/PrinterNames.svelte';
+  import InstanceLogging from '#lib/components/InstanceLogging.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
 
   // Top-level settings tab (General account/instance settings vs Look & Feel).
   let tab = $state('general');

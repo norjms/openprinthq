@@ -4,10 +4,10 @@
   // another material or another printer model is resliced first (services/filament_mapping.py).
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import Page from '$lib/Page.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import Page from '#lib/Page.svelte';
 
   const id = $derived(page.params.id);
   let o = $state(null);

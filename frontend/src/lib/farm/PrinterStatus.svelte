@@ -2,11 +2,11 @@
   // A printer's status label, with a menu that clears or fixes that status where it shows. p is a printer of GET /api/farm;
   // checks and reasons come with it. onchange loads the list again after a step.
   import { StatusMenu, printerMenu } from 'openprinthq-ui';
-  import { api, fmtTime } from '$lib/api.js';
-  import { toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import { farmPage } from '$lib/nav.svelte.js';
-  import { printerState } from '$lib/farm/printerState.js';
+  import { api, fmtTime } from '#lib/api.js';
+  import { toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import { farmPage } from '#lib/nav.svelte.js';
+  import { printerState } from '#lib/farm/printerState.js';
 
   let { p, checks = [], reasons = null, capabilities = [], onchange = () => {} } = $props();
   const at = $derived(`/api/farm/printers/${encodeURIComponent(p.name)}`);

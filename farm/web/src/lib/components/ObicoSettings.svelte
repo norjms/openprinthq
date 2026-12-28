@@ -2,7 +2,7 @@
   // OpenPrintHQ Farm, Obico AI print-failure (spaghetti) detection config.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let cfg = $state({ obico_enabled: false, obico_ml_url: '', obico_sensitivity: 'medium', obico_action: 'notify', obico_poll_interval: 10, obico_enabled_printers: '' });
   let printers = $state([]);

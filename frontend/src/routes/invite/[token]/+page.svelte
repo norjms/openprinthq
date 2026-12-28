@@ -2,7 +2,7 @@
   import { Mark } from 'openprinthq-ui';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api } from '$lib/api.js';
+  import { api } from '#lib/api.js';
 
   let info = $state(null);
   let err = $state('');

@@ -1,20 +1,20 @@
 <script>
-  import Page from '$lib/Page.svelte';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { Icon } from 'openprinthq-ui';
-  import Glyph from '$lib/Glyph.svelte';
-  import { api, fmtTime, ago, fmtWhen } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { session, can, NO_PRINTERS } from '$lib/session.svelte.js';
-  import Timeline from '$lib/farm/Timeline.svelte';
-  import Maintenance from '$lib/farm/Maintenance.svelte';
-  import Plates from '$lib/farm/Plates.svelte';
-  import Filament from '$lib/farm/Filament.svelte';
-  import Alarms from '$lib/farm/Alarms.svelte';
-  import PhonePush from '$lib/farm/PhonePush.svelte';
-  import CameraTile from '$lib/farm/CameraTile.svelte';
+  import Glyph from '#lib/Glyph.svelte';
+  import { api, fmtTime, ago, fmtWhen } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session, can, NO_PRINTERS } from '#lib/session.svelte.js';
+  import Timeline from '#lib/farm/Timeline.svelte';
+  import Maintenance from '#lib/farm/Maintenance.svelte';
+  import Plates from '#lib/farm/Plates.svelte';
+  import Filament from '#lib/farm/Filament.svelte';
+  import Alarms from '#lib/farm/Alarms.svelte';
+  import PhonePush from '#lib/farm/PhonePush.svelte';
+  import CameraTile from '#lib/farm/CameraTile.svelte';
 
   const VIEWS = { printers: ['Printers', 'Every printer in the farm. Click one to control it.'], cameras: ['Cameras', "A picture from each printer's camera, refreshed every 2 seconds."],
     queue: ['Print queue', 'Jobs waiting and printing, as the hub sees them.'], filament: ['Filament', 'What is loaded in each printer, and the spools the farm knows.'] };
@@ -23,7 +23,7 @@
   $effect(() => { const v = page.url.searchParams.get('view') || 'checks'; if (v !== view) { view = v; if (v === 'settings') loadSettings(); if (v === 'history') loadStats(); } });
   function pick(k) {
     view = k; if (k === 'settings') loadSettings(); if (k === 'history') loadStats();
-    goto(k === 'checks' ? '/farm' : `/farm?view=${k}`, { replaceState: true, noScroll: true, keepFocus: true });
+    goto(k === 'checks' ? '/farm' : `/farm?view=${k}`, { replace: true, reset: false });
   }
   let tick = $state(Date.now());
   let d = $state(null);

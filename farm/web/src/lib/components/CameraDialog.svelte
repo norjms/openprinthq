@@ -2,9 +2,9 @@
   // Add a camera to a printer, or change one: its label, and for a camera added by address, the address and the
   // user name and password it asks for. Both are typed as they are: the farm does any encoding (camera-address.js).
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import { cameraFormError, cameraPatch } from '$lib/cameraChoice.js';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import { cameraFormError, cameraPatch } from '#lib/cameraChoice.js';
 
   // camera: null to add one; else the camera from the list.
   let { printerId, printerName = '', camera = null, onclose = () => {}, onsaved = () => {} } = $props();

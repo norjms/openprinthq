@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import { api } from '$lib/api';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import { api } from '#lib/api.js';
 
   // The app has one theme, and it is dark, so the embedded tool is asked for its dark look.
   const mode = 'dark';

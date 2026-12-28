@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   // Build plates: what is on each printer, the catalog, and plate reslices waiting for a look.
   // Swapping a plate here updates the farm's plate check and the Bambu marker detection (services/plates.py).

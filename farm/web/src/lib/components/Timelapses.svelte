@@ -1,14 +1,14 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   // Timelapse gallery: recorded prints from every camera, newest first, with a
   // filter per printer. The Timelapses page renders it under its own head.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { Toggle } from 'openprinthq-ui';
-  import { api } from '$lib/api';
-  import PrintPicture from '$lib/components/PrintPicture.svelte';
-  import EngineError from '$lib/components/EngineError.svelte';
+  import { api } from '#lib/api.js';
+  import PrintPicture from '#lib/components/PrintPicture.svelte';
+  import EngineError from '#lib/components/EngineError.svelte';
 
   let { reload = $bindable() } = $props();
 

@@ -1,8 +1,8 @@
 <script>
   // OpenPrintHQ Farm, smart-plug power control + energy metering for one printer
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import { exampleIp, printerList, printerSubnet } from '$lib/subnet.js';
+  import { api } from '#lib/api.js';
+  import { exampleIp, printerList, printerSubnet } from '#lib/subnet.js';
 
   let { printerId } = $props();
 

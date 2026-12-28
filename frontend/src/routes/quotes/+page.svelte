@@ -1,10 +1,10 @@
 <script>
-  import { farmName, FarmName } from '$lib/nav.svelte.js';
-  import Page from '$lib/Page.svelte';
+  import { farmName, FarmName } from '#lib/nav.svelte.js';
+  import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
-  import { api, fmtMoney, fmtTime, fmtBytes, ago } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
+  import { api, fmtMoney, fmtTime, fmtBytes, ago } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
 
   let view = $state('review');
   let d = $state(null);

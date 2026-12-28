@@ -1,8 +1,8 @@
 <script>
-  import Glyph from '$lib/Glyph.svelte';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import Dropzone from '$lib/Dropzone.svelte';
+  import Glyph from '#lib/Glyph.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import Dropzone from '#lib/Dropzone.svelte';
   let { m, onsaved } = $props();
   let busy = $state(false);
   let list = $state([...m.images_all]);

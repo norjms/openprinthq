@@ -3,8 +3,8 @@
   // detection, first-layer inspection, and friends). The engine has had a route
   // for these since forever; nothing ever called it.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import ModalShell from '$lib/components/ModalShell.svelte';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
 
   let { printerId, status = null, onclose = () => {}, onsaved = () => {} } = $props();
 

@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
-  import FilamentRequest from '$lib/FilamentRequest.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
+  import FilamentRequest from '#lib/FilamentRequest.svelte';
   let { m, onsaved } = $props();
   const p = m.product;
   let fil = $state(p.filaments.map((x) => ({ ...x })));

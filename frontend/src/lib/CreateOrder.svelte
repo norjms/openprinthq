@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, fmtMoney } from '$lib/api.js';
-  import { attempt, toast } from '$lib/toast.svelte.js';
+  import { api, fmtMoney } from '#lib/api.js';
+  import { attempt, toast } from '#lib/toast.svelte.js';
 
   // "Print me one of these": a WooCommerce order for this model, with Woo's invoice and pay link (services/manual_orders.py).
   let { model, onclose } = $props();

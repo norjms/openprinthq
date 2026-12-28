@@ -9,7 +9,7 @@
 // values resolve to glass-dark and the overrides are ignored.
 
 import { resolveTheme, applyTheme, DEFAULT_THEME } from 'openprinthq-ui/themes';
-import { normalizePrinterSections } from '$lib/printerSections';
+import { normalizePrinterSections } from '#lib/printerSections.js';
 
 export { THEMES, DEFAULT_THEME } from 'openprinthq-ui/themes';
 

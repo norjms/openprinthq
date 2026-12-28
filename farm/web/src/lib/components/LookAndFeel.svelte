@@ -6,8 +6,8 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { get } from 'svelte/store';
   import { Toggle } from 'openprinthq-ui';
-  import { appearance, saveAppearance as persist } from '$lib/stores/appearance';
-  import { TRANSPARENCY, A11Y_OPTIONS, normalizeConfig, applyAppearance, clampScale } from '$lib/theme';
+  import { appearance, saveAppearance as persist } from '#lib/stores/appearance.js';
+  import { TRANSPARENCY, A11Y_OPTIONS, normalizeConfig, applyAppearance, clampScale } from '#lib/theme.js';
 
   let draft = $state(clone(get(appearance)));
   let saving = $state(false);

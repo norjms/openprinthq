@@ -1,13 +1,13 @@
 <script>
-  import { base as basePath } from '$app/paths';
-  import Icon from '$lib/components/AppIcon.svelte';
+  import { base as basePath } from '#lib/base.js';
+  import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import EngineError from '$lib/components/EngineError.svelte';
-  import PageTitle from '$lib/components/PageTitle.svelte';
-  import PageHead from '$lib/components/PageHead.svelte';
-  import SliceDialog from '$lib/components/SliceDialog.svelte';
-  import { prettyModel } from '$lib/models.js';
+  import { api } from '#lib/api.js';
+  import EngineError from '#lib/components/EngineError.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
+  import PageHead from '#lib/components/PageHead.svelte';
+  import SliceDialog from '#lib/components/SliceDialog.svelte';
+  import { prettyModel } from '#lib/models.js';
 
   let loading = $state(true);
   let error = $state(null);

@@ -5,7 +5,7 @@
   // Shared by the Models grid and the Folders view. It was originally only in
   // Folders, which meant the default view of the Files tab offered no way to
   // add a file at all: the feature existed and was unreachable.
-  import { uploadToLibrary, unzipToLibrary } from '$lib/library.js';
+  import { uploadToLibrary, unzipToLibrary } from '#lib/library.js';
 
   let { folderPath = '', label = 'Upload', ondone = () => {} } = $props();
 

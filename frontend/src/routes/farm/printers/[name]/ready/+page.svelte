@@ -3,11 +3,11 @@
   // here: a look at the plate, then pass the printer's plate check or set it Ready.
   import { onMount, onDestroy } from 'svelte';
   import { page } from '$app/state';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
-  import { can } from '$lib/session.svelte.js';
-  import Page from '$lib/Page.svelte';
-  import CameraTile from '$lib/farm/CameraTile.svelte';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
+  import { can } from '#lib/session.svelte.js';
+  import Page from '#lib/Page.svelte';
+  import CameraTile from '#lib/farm/CameraTile.svelte';
 
   const name = $derived(page.params.name);
   const enc = $derived(encodeURIComponent(page.params.name));

@@ -2,9 +2,9 @@
   // Confirm, then remove a printer from the farm. Used by the Printers list
   // and the printer page; names the printer so the right one goes.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import ModalShell from '$lib/components/ModalShell.svelte';
-  import { removePrinter, removeQuestion, removeErrorText, printerName, REMOVE_EXPLAINER } from '$lib/removePrinter.js';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import { removePrinter, removeQuestion, removeErrorText, printerName, REMOVE_EXPLAINER } from '#lib/removePrinter.js';
 
   let { printer, onclose = () => {}, onremoved = () => {} } = $props();
 

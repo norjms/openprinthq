@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { api } from '$lib/api.js';
-  import { attempt } from '$lib/toast.svelte.js';
+  import { api } from '#lib/api.js';
+  import { attempt } from '#lib/toast.svelte.js';
   let { m, onsaved } = $props();
   const p = m.product;
   let rows = $state(p.variants.map((v) => ({ ...v })));

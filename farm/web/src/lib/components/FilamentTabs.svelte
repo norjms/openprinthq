@@ -1,7 +1,7 @@
 <script>
   // Filament's two pages: the spools you have, and the filaments your printers and slicer know.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { base } from '$app/paths';
+  import { base } from '#lib/base.js';
   /** @type {{ at: 'spools' | 'library' }} */
   let { at } = $props();
 </script>

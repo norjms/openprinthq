@@ -3,8 +3,8 @@
   // so nothing fires without an explicit confirm and nothing is offered while a
   // print is running.
   // SPDX-License-Identifier: AGPL-3.0-or-later
-  import { api } from '$lib/api';
-  import ModalShell from '$lib/components/ModalShell.svelte';
+  import { api } from '#lib/api.js';
+  import ModalShell from '#lib/components/ModalShell.svelte';
 
   let {
     printerId, isBambu = true, connected = false, printing = false,

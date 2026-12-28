@@ -1,12 +1,12 @@
 <script>
-  import Icon from '$lib/components/AppIcon.svelte';
+  import Icon from '#lib/components/AppIcon.svelte';
   // OpenPrintHQ Farm, API keys & webhooks (#15).
   // Create/scope/revoke API keys (engine /api-keys) that authenticate the
   // /webhook/* automation endpoints. The full key is shown exactly once at
   // creation. Docs the available webhook endpoints.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   const SCOPES = [
     { key: 'can_read_status', label: 'Read printer status', def: true },

@@ -8,7 +8,7 @@
   // recomputed from groups on every request, so a screen offering to change
   // them here would be offering to change something that reverts.
   import { onMount } from 'svelte';
-  import { library, objectKeyFor, deleteLibraryObject } from '$lib/library.js';
+  import { library, objectKeyFor, deleteLibraryObject } from '#lib/library.js';
 
   let categories = $state([]);
   let tags = $state([]);

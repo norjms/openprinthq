@@ -9,19 +9,19 @@
   // - Filaments: one row per filament the plate uses, each mapped to a filament loaded in the printer (AMS, rack,
   //   external spool); the filament preset follows from the slot and can be changed. A printer that reports no
   //   loaded filament (a Prusa, a Klipper printer) gets a filament preset per row instead.
-  // The choices are pure functions in $lib/slice.js. Other pages reuse this dialog: give it the library file, and
+  // The choices are pure functions in #lib/slice.js. Other pages reuse this dialog: give it the library file, and
   // `ondone` hears the sliced file and the printer it was sliced for. The Projects page re-slices a whole project
   // with it: `allPlates` slices every plate (one file each), `beforeSlice` makes the project's new version first and
   // returns fields for the slice request (its folder), and `extraBody` adds fields such as fit_to_bed.
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
-  import Icon from '$lib/components/AppIcon.svelte';
-  import PresetSelect from '$lib/components/PresetSelect.svelte';
-  import { api } from '$lib/api';
+  import Icon from '#lib/components/AppIcon.svelte';
+  import PresetSelect from '#lib/components/PresetSelect.svelte';
+  import { api } from '#lib/api.js';
   import {
     flattenPresets, keyOf, tierLabel, systemPrinterFor, printerProfiles, systemOf, presetsFor, defaultProcess,
     loadedSlots, defaultSlots, presetForSlot, presetForType, hexColour
-  } from '$lib/slice.js';
+  } from '#lib/slice.js';
 
   let {
     file,                     // { id, name }

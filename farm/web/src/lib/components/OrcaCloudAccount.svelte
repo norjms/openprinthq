@@ -6,7 +6,7 @@
   // Orca Cloud pairs an app by a short code the person approves on orcaslicer.com (OAuth device sign-in): the farm
   // never sees the account's password, and the pairing can be removed here or in Orca Cloud.
   import { onMount, onDestroy } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let status = $state(null);
   let loaded = $state(false);

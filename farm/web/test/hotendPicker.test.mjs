@@ -51,7 +51,7 @@ test('prompt names the printer', () => {
 
 test('the control panel sends the picked hotend with Home and uses the shared dropdown', () => {
   const panel = src('lib/components/PrinterControlPanel.svelte');
-  assert.match(panel, /import PresetSelect from '\$lib\/components\/PresetSelect.svelte'/);
+  assert.match(panel, /import PresetSelect from '#lib\/components\/PresetSelect.svelte'/);
   assert.match(panel, /hotendRequest\(e\)/);
   assert.match(panel, /Load and home/);
   const api = src('lib/api.js');

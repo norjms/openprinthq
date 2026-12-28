@@ -1,5 +1,5 @@
 <script>
-  import { base as basePath } from '$app/paths';
+  import { base as basePath } from '#lib/base.js';
   // OpenPrintHQ Farm - collections in the tenant's library.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   //
@@ -8,7 +8,7 @@
   // things called the same word in one application is the confusion this whole
   // rewrite exists to remove.
   import { onMount } from 'svelte';
-  import { library, libraryAsset } from '$lib/library.js';
+  import { library, libraryAsset } from '#lib/library.js';
 
   let collections = $state([]);
   let open = $state(null);      // the collection being viewed, with its models

@@ -5,7 +5,7 @@
   // endpoint deliberately returns only a prefix. That is worth saying in the UI
   // rather than leaving the user to discover it by reloading the page.
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
+  import { api } from '#lib/api.js';
 
   let keys = $state([]);
   let label = $state('Browser extension');

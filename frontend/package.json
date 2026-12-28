@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
@@ -11,13 +14,13 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",
-    "@sveltejs/adapter-static": "^3.0.8",
-    "@sveltejs/kit": "^2.21.0",
-    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@sveltejs/adapter-static": "^4.0.2",
+    "@sveltejs/kit": "^3.7.0",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.1.4",
-    "svelte": "^5.28.2",
+    "svelte": "^5.63.0",
     "tailwindcss": "^4.1.4",
-    "vite": "^6.3.3"
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.1.0",
@@ -25,8 +28,5 @@
     "@fontsource/inter": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
     "openprinthq-ui": "file:../ui"
-  },
-  "overrides": {
-    "cookie": "^0.7.2"
   }
 }
