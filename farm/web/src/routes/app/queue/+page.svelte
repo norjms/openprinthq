@@ -865,6 +865,7 @@
   .row[draggable='true'] { cursor: grab; }
   .st { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
   .st .sub { font-size: 12px; color: var(--ah-text-2); }
+  .name { overflow-wrap: anywhere; }
   .name a { color: inherit; }
   .name a:not(:hover) { text-decoration: none; }
   .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; }
