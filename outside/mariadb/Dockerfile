@@ -13,7 +13,7 @@ LABEL org.opencontainers.image.title="MariaDB for OpenPrintHQ" \
       org.opencontainers.image.source="https://github.com/norjms/openprinthq" \
       org.opencontainers.image.licenses="GPL-2.0-only"
 # The system's own updates. A new date here is what brings newer ones in.
-ARG OS_UPDATES=2026-12-24
+ARG OS_UPDATES=2026-12-28
 COPY --from=gosu /gosu /usr/local/bin/gosu
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
     && gosu --version && gosu nobody true

@@ -7,7 +7,7 @@ LABEL org.opencontainers.image.title="LLDAP for OpenPrintHQ" \
       org.opencontainers.image.source="https://github.com/norjms/openprinthq" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 # The system's own updates. A new date here is what brings newer ones in.
-ARG OS_UPDATES=2026-12-24
+ARG OS_UPDATES=2026-12-28
 USER root
 RUN apk upgrade --no-cache
 USER lldap

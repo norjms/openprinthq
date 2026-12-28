@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Security: the hub, Laser, the farm's router, the web server, the store's database, Spoolman and the directory of people are built
+  again with the system's newest updates, and the web server with chi 5.5.0.
 - Phone app: a spool or shelf label read with an Android phone's camera opens the app by itself, on every hub (app 0.17.1).
   Without the app the phone stays on the label's page. Where the old Artisan Hub app is still installed, the pages open
   OpenPrintHQ and not that one.

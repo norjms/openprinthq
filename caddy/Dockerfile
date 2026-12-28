@@ -13,6 +13,6 @@ LABEL org.opencontainers.image.title="Caddy for OpenPrintHQ" \
       org.opencontainers.image.source="https://github.com/norjms/openprinthq" \
       org.opencontainers.image.licenses="Apache-2.0"
 # The system's own updates. A new date here is what brings newer ones in.
-ARG OS_UPDATES=2026-12-23
+ARG OS_UPDATES=2026-12-28
 COPY --from=build /caddy /usr/bin/caddy
 RUN apk upgrade --no-cache && setcap cap_net_bind_service=+ep /usr/bin/caddy && caddy version
