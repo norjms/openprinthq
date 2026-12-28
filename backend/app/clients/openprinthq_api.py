@@ -193,6 +193,10 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return self.e("POST", f"/printers/{int(self._by_name(name)['id'])}/hms/execute-action", retries=1, timeout=20,
                       json={"print_error": error, "action": action, "job_id": job_id}) or {}
 
+    def run_gcode(self, name: str, line: str) -> dict:
+        """One line of G-code, or a macro of the printer's own."""
+        return self.e("POST", f"/printers/{int(self._by_name(name)['id'])}/gcode", retries=1, timeout=20, json={"command": line}) or {}
+
     def _by_name(self, name: str) -> dict:
         """A farm printer by name; an exact match wins, else one that differs only in case ("voron01" in a hub
         profile, "Voron01" on the farm)."""

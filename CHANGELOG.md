@@ -19,6 +19,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   gone. What you have no right to use stays hidden.
 - Filament: a spool can go to the archive by itself when a weight you set, or less, is left. It is off until you turn it on, and a spool
   that is loaded in a printer stays.
+- After a power cut: a printer that is back without its print keeps its alert, which names the print and offers to resume it where the printer
+  can, or to print it again. It also works when the hub was off at the same time. Nothing resumes by itself.
 - Inventory: the stock at which a part counts as low can be set on the page and for a new part.
 - A quote's print files keep the letters of the buyer's file name, in any language.
 - The app on a large iPad can look for printers on your network, add one, change what is kept about it, and keep printer groups.

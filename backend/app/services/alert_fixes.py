@@ -7,6 +7,7 @@ fixed, a few (pause the print, take the printer out of service) leave it open fo
 Waiting on filament and a printer that isn't ready have richer fixes of their own in the clients
 (FIXES "filament" and "ready" in alert_inbox.py).
 """
+import re
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -323,6 +324,8 @@ def _offline(db: Session, a: Alert) -> dict:
                   if x.get("online") and x.get("name") != name]
     except Exception:  # noqa: BLE001
         pass
+    if s.get("lost") and st != "offline":
+        return _stopped(db, a, name, st)
     fj = _running(db, name)
     return {"summary": [["Printer", name or ""], ["Now", st], ["Print", (fj.name if fj else s.get("job_name")) or ""],
                         ["Jobs waiting for it", str(len(waiting))]],
@@ -341,8 +344,78 @@ def _offline(db: Session, a: Alert) -> dict:
             ]}
 
 
+def _macro(name: str) -> str | None:
+    """A Klipper printer's own macro that resumes after a power cut, as the engine found it in its config."""
+    try:
+        m = (_client().status_of(name).get("klipper_controls") or {}).get("power_loss_resume")
+    except Exception:  # noqa: BLE001
+        return None
+    return m if isinstance(m, str) and re.fullmatch(r"[A-Za-z]\w{0,99}", m) else None
+
+
+def _stopped(db: Session, a: Alert, name: str, st: str) -> dict:
+    """The printer is back and its print didn't go on (power_loss.py)."""
+    from . import paused, power_loss
+    s, fj, paths = a.subject or {}, power_loss.job_of(db, a), []
+    look = "Look first: the parts have to stick to the plate and nothing may be in the way. "
+    if st == "paused":
+        label = "Resume"
+        try:
+            label = paused.steps(_client().status_of(name))[0]["label"]
+        except Exception:  # noqa: BLE001
+            pass
+        paths.append(_path("resume", "Go on with the print", look + "The printer heats up and goes on where it stopped.", "play",
+                           label, confirm=f"Resume the print on {name}? It heats up and moves."))
+    elif macro := _macro(name):
+        paths.append(_path("macro", "Go on with the print", look + f"Runs {macro}, the printer's own macro for this.", "play",
+                           "Resume", confirm=f"Run {macro} on {name}? It heats up and moves."))
+    paths += [
+        _path("again", "Print it again", "The same file goes back in the queue from the start. "
+              + ("Stop the paused print first." if st == "paused" else "Clear the plate first."), "refresh", "Print it again",
+              off="Stop the paused print first." if st == "paused" else
+              None if fj and fj.file_ref else "The farm's file for this print isn't known."),
+        *([_path("stop", "Stop the print", "Cancel it. Its plate check then asks whether to print it again.", "stop",
+                 "Stop the print", confirm=f"Stop {fj.name or 'the print'} on {name}? It can't be resumed.")]
+          if st == "paused" and fj else []),
+        _path("leave", "Nothing more to do", "This alert closes. The print stays as it is.", "clear", "Close it"),
+    ]
+    return {"summary": [["Printer", name or ""], ["Now", st], ["Print", (fj.name if fj else s.get("job_name")) or ""],
+                        ["How far it was", f"{round(fj.progress)}%" if fj and fj.progress else ""]],
+            "photos": [], "camera": name, "paths": paths}
+
+
+def _stopped_run(db: Session, a: Alert, pid: str, name: str, actor: str) -> tuple[str, str | None]:
+    from . import paused, power_loss
+    if pid == "leave":
+        return "Closed", "left as it is"
+    if pid == "stop":
+        return "Stopped", _stop(db, name, actor)
+    try:
+        if pid == "again":
+            if _state(_live(name)) == "paused":
+                raise ValueError("Stop the paused print first.")
+            what = power_loss.print_again(db, a, actor)
+            event(db, "farm", f"{name}: {what} is printed again after it stopped", actor=actor)
+            return "Queued again", "printing it again"
+        if pid == "resume":
+            did = paused.go_on(_client(), name)
+        else:
+            did = _macro(name)
+            if not did:
+                raise ValueError(f"{name} has no macro for this any more.")
+            if _state(_live(name)) in ("printing", "paused", "offline"):
+                raise ValueError(f"{name} is not idle. Look at it again.")
+            _client().run_gcode(name, did)
+    except Exception as e:  # noqa: BLE001
+        raise FixError(f"{getattr(e, 'message', None) or e}"[:300]) from None
+    event(db, "farm", f"{name}: {did} after its print stopped", actor=actor)
+    return "It goes on", f"resumed ({did})"
+
+
 def _offline_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[str, str | None]:
     name = (a.subject or {}).get("printer")
+    if pid in ("resume", "macro", "again", "stop", "leave"):
+        return _stopped_run(db, a, pid, name, actor)
     if pid == "back":
         if _live(name).get("online"):
             return f"{name} is back online", "back online"

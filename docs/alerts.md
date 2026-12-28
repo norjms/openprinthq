@@ -17,7 +17,7 @@ anything left open after two weeks.
 | A print failed or stopped (`print_failed`) | Clear the plate and print it again; clear the plate without reprinting; look at the printer first |
 | The camera saw a failure (`failure_detected`) | It looks fine (a paused print resumes); pause it while I look (the alert stays open); stop the print |
 | Printer alarm (`alarm`) | try again and go on with the print (the step the printer has for that error); clear the alarm; stop alerts for this code on this printer; stop the print; open its maintenance task |
-| Printer went offline mid-print (`printer_offline`) | Check again; take it out of service; send its waiting jobs to another printer. Closes by itself when the printer is back online |
+| Printer went offline mid-print (`printer_offline`) | Check again; take it out of service; send its waiting jobs to another printer. Closes by itself when the printer is back online and its print goes on. When the print didn't go on (a power cut), it says so and offers: resume (the printer's own step for a paused print, or a Klipper printer's own macro for it), print it again, stop it, or leave it |
 | Maintenance due (`maintenance_due`) | Done (with notes; parts come out of stock); not needed this time; take the printer out of service while I do it (back in service when marked done) |
 | Order couldn't go to the farm (`order_problem`) | Try again; open the order |
 | Order may ship late (`order_late`) | Print it sooner (high or urgent priority); move the due date (1, 2, 3 or 7 days); open the farm timeline |

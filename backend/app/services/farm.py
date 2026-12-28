@@ -250,6 +250,7 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
     if name == "alarm.raised" and _quiet_alarm(db, data):
         return {"event": name, "quiet": True}
     if name in ("printer.offline", "alarm.raised", "vision.failure_detected"):
+        from . import power_loss
         from .alerts import notify
         who = data.get("printer_name") or data.get("printer") or "a printer"
         what = {"printer.offline": "went offline", "alarm.raised": f": {data.get('title') or 'the printer reports an error'}",
@@ -265,7 +266,8 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
             notify(db, kind, line, data.get("message") or "", link=_link(), ref=ref,
                    subject={"printer": who if who != "a printer" else None, "code": code,
                             "message": data.get("message"), "confidence": data.get("confidence"),
-                            "alarm_code": data.get("alarm_code")})
+                            "alarm_code": data.get("alarm_code"),
+                            **(power_loss.running(db, who) if kind == "printer_offline" else {})})
         if kind == "alarm" and who != "a printer":
             from .maintenance import from_alarm
             from_alarm(db, who, data.get("code") or data.get("event_code"), data.get("title") or data.get("message"))
@@ -569,18 +571,12 @@ def _check_closed(db: Session, c: PlateCheck):
 
 
 def offline_resolve(db: Session) -> list[str]:
-    """Printers that came back online close their "went offline" alert (checked with the ready check)."""
-    from ..models import Alert
-    from .alert_inbox import resolve
-    names = {(a.subject or {}).get("printer") for a in db.execute(select(Alert).where(
-        Alert.kind == "printer_offline", Alert.state == "open")).scalars()} - {None}
-    if not names:
-        return []
-    back = [p.get("name") for p in (_client().printers() or {}).get("printers") or []
-            if p.get("online") and p.get("name") in names]
-    for n in back:
-        resolve(db, f"alert:printer_offline:{n}", f"{n} is back online")
-    return back
+    """Printers that came back online: their "went offline" alert closes, or says that the print didn't go on
+    (power_loss.py; checked with the ready check)."""
+    from . import power_loss
+    printers = (_client().printers() or {}).get("printers") or []
+    power_loss.hub_was_off(db, printers)
+    return power_loss.follow(db, printers)
 
 
 # ---------- views ----------
