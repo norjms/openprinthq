@@ -44,7 +44,7 @@ def _known(db: Session) -> dict[str, dict]:
 
 def _listed() -> dict[str, dict]:
     try:
-        return {str(f.get("id")): f for f in farm_client().e("GET", "/library/files", retries=1) or []}
+        return {str(f.get("id")): f for f in farm_client().e("GET", "/library/files?include_root=false", retries=1) or []}
     except NotConnected as e:
         raise HTTPException(409, str(e) or "the farm is not connected")
     except ApiError as e:

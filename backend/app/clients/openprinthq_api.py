@@ -444,7 +444,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
     # ---- files ----
     def list_files(self):
         return [{"uuid": str(f.get("id")), "filename": f.get("filename"), "size": f.get("file_size")}
-                for f in (self.e("GET", "/library/files") or [])]
+                for f in (self.e("GET", "/library/files?include_root=false") or [])]
 
     def upload_file(self, path, filename=None):
         filename = filename or os.path.basename(path)

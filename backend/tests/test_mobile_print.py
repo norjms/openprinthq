@@ -28,7 +28,7 @@ class PrintFarm(Farm):
         self.printers = [*self.printers, H2C2]
         self.status = {**self.status, 10: {**AMS, "state": "RUNNING", "remaining_time": 95}, 20: AMS}
         self.answers = {"/library/files/6": SLICED, "/library/files/5": STL, "/library/files/6/plates": PLATES, "/library/files/6/filament-requirements": NEEDS,
-                        "/archives/40": OLD, "/archives/40/plates": PLATES, "/archives/40/filament-requirements": NEEDS, "/library/files": [SLICED, STL],
+                        "/archives/40": OLD, "/archives/40/plates": PLATES, "/archives/40/filament-requirements": NEEDS, "/library/files?include_root=false": [SLICED, STL],
                         "/queue/": [{"id": 1, "status": "pending", "printer_id": 10}, {"id": 2, "status": "completed", "printer_id": 20}], "/queue/history": {"items": []},
                         **{f"/printers/{x['id']}/nozzles": {} for x in self.printers}, **{f"/printers/{x['id']}/loaded": LOADED for x in self.printers},
                         "POST /queue/": {"id": 77}}
@@ -135,11 +135,11 @@ def test_a_printer_that_needs_the_file_prints_again_only_while_it_is_there(c, fa
     gcode = {"id": 7, "filename": "clip.gcode", "file_hash": "bb", "sliced_for_model": "Snapmaker U1"}
     farm.status[9] = {"connected": True, "state": "IDLE"}
     farm.answers.update({"/archives/41": {"id": 41, "printer_id": 9, "filename": "clip.gcode", "content_hash": "bb", "sliced_for_model": "Snapmaker U1"},
-                         "/archives/41/filament-requirements": {}, "/library/files": [gcode], "/library/files/7": gcode, "/library/files/7/filament-requirements": {}})
+                         "/archives/41/filament-requirements": {}, "/library/files?include_root=false": [gcode], "/library/files/7": gcode, "/library/files/7/filament-requirements": {}})
     assert _look(c, "prints/41")["printer"] == 9
     assert _send(c, "prints/41", printer_id=9).status_code == 200 and farm.jobs() == [{"library_file_id": 7, "quantity": 1, "printer_id": 9}]
     # Renamed: the printer's jobs still know it.
-    farm.answers["/library/files"] = []
+    farm.answers["/library/files?include_root=false"] = []
     farm.answers["/queue/history"] = {"items": [{"archive_id": 41, "library_file_id": 7}]}
     assert _look(c, "prints/41")["printer"] == 9
     farm.answers["/library/files/7"] = {**gcode, "file_hash": "cc"}

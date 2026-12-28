@@ -443,7 +443,7 @@ def test_collections_and_removing_files(c, farm, monkeypatch):
     from app.routers import mobile_farm
     listed = [{"id": 1, "filename": "Desk_hook.stl", "created_at": "2026-12-20T10:00:00", "tags": [{"id": 4, "name": "Shop"}]}, {"id": 2, "filename": "b.3mf", "created_at": "2026-12-19T10:00:00"},
               {"id": 3, "filename": "c.3mf", "created_at": "2026-12-18T10:00:00"}]
-    farm.answers.update({"/library/files": listed, "/library/tags": [{"id": 4, "name": "Shop", "file_count": 1}], "/queue/": [_q(1, library_file_id=2)], "POST /library/tags": {"id": 6, "name": "Gifts"}})
+    farm.answers.update({"/library/files?include_root=false": listed, "/library/tags": [{"id": 4, "name": "Shop", "file_count": 1}], "/queue/": [_q(1, library_file_id=2)], "POST /library/tags": {"id": 6, "name": "Gifts"}})
     d = c.get(f"{M}/library/files").json()
     assert d["collections"] == [{"id": 4, "name": "Shop", "count": 1}] and [f["collections"] for f in d["files"]] == [[4], [], []] and d["may"]["remove"]
     assert c.post(f"{M}/library/collections", json={"name": "  Gifts "}).json() == {"id": 6, "name": "Gifts", "count": 0}

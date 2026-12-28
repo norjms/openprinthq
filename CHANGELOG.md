@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Files inside folders weren't listed in the hub's library and on the phone, and the hub forgot where such a file came from.
 - Alerts: "Filament running low in a printer" names the printer and the slot, and "Not enough filament for the queue" says how much
   the waiting jobs need and how much there is. A spool is not low while a sealed roll of the same filament is on the shelf. The
   weight that counts as low is set under Farm, Settings (150 g).

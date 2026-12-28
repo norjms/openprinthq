@@ -63,7 +63,7 @@ class FakeFarm:
 
     def e(self, method, path, **kw):
         self.calls.append((method, path, kw.get("json"), kw.get("params")))
-        if path == "/library/files":
+        if path == "/library/files?include_root=false":
             return self.files
         if path == "/library/tags":
             return []
