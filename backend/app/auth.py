@@ -273,6 +273,7 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
         if len(parts) >= 3:
             k = db.execute(select(ApiKey).where(ApiKey.prefix == parts[1], ApiKey.revoked.is_(False))).scalar()
             if k and secrets.compare_digest(k.hash, hash_key(raw)) and k.team_id:
+                from .services import phone_admin
                 from .services.teams import perms_for_scopes
                 now_ = datetime.now(timezone.utc)
                 if k.expires_at and (k.expires_at if k.expires_at.tzinfo else k.expires_at.replace(tzinfo=timezone.utc)) <= now_:
@@ -287,12 +288,17 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
                     k.instance_id = inst
                 perms = perms_for_scopes(k.scopes or [])
                 role, none = None, False
+                # The admin pages on an iPad: closed to every key, and open for a few minutes to the one whose person
+                # typed their password for it (services/phone_admin.py).
+                admin_page, opened = bool(request.scope.get("state", {}).get("admin_page")), False
                 if k.user_id:   # a person's key never outranks the person, and stops when they leave the team
                     m = membership(db, k.team_id, k.user_id)
                     if not m:
                         raise HTTPException(401, "the person who made this key is no longer in the team")
                     role, none = m.role, _none_yet(db, k.user_id, m)
                     perms = [x for x in perms if x in _held(db, k.user_id, m)]
+                    if admin_page and phone_admin.is_open(db, k):
+                        perms, opened = _held(db, k.user_id, m), True
                 # clip: the browser add-on's key. It can only add models by link and send their files
                 # (routers/clipper.py), and only while its person may add models.
                 if "clip" in (k.scopes or []) and k.user_id and "models" in (m.effective_perms if m else []):
@@ -304,6 +310,10 @@ def current(request: Request, db: Session = Depends(get_db)) -> Principal:
                 if "owner" in (k.scopes or []) and k.user_id:
                     u = db.get(User, k.user_id)
                     owner = bool(u and u.platform_admin)
+                if admin_page:
+                    if not opened:
+                        raise HTTPException(403, phone_admin.CLOSED, headers={phone_admin.HEADER: "1"})
+                    owner = db.get(User, k.user_id).platform_admin
                 db.commit()
                 team = db.get(Team, k.team_id)
                 return _bind(request, db, Principal(username=f"api:{k.name}", kind="api", user_id=k.user_id, team_id=k.team_id,

@@ -21,7 +21,8 @@ def test_a_page_answers_the_same_under_the_phone_api(c):
 
 
 def test_other_pages_stay_closed(c):
-    for path in ("/team/members", "/connections", "/settings", "/api-keys", "/farm/settings", "/modelsx", "/models/../connections", "/mobile/v1/me"):
+    # People, connections, devices and settings have their own rules: test_phone_admin.py.
+    for path in ("/api-keys", "/farm/settings", "/settingsx", "/teams", "/modelsx", "/models/%2e%2e/connections", "/mobile/v1/me"):
         assert c.get(W + path).status_code in (404, 405), path
 
 

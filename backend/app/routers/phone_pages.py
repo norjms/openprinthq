@@ -21,10 +21,11 @@ import re
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
+from .. import tenant
 from ..config import settings
 from ..db import get_db
 
@@ -166,6 +167,57 @@ def _check_code(code: str, request: Request, db: Session) -> tuple[str | None, s
         return None, msg[:1].upper() + msg[1:] + "."
     team = db.get(Team, pp.team_id)
     return (team.name if team else ""), None
+
+
+def _admin_problem(text: str) -> HTMLResponse:
+    return _page("Admin pages", f'<div class="card"><h1>Nothing was opened</h1><p>{html.escape(text)}</p>'
+                                '<a class="btn primary" href="openprinthq://admin">Back to the app</a></div>')
+
+
+async def _admin_ask(request: Request, code: str, db: Session):
+    """(the phone's key, None), or (None, what to answer instead)."""
+    from ..services import phone_admin, signin
+    k = phone_admin.asked(db, code) if CODE_RE.match(code or "") else None
+    if not k:
+        return None, _admin_problem("This page was already used or is too old. Open the admin pages in the app again.")
+    again = RedirectResponse(f"/auth/login?again=1&next={quote(f'/phone-admin?code={code}', safe='')}", 303)
+    if not request.session.get("uid"):
+        return None, again
+    if request.session["uid"] != k.user_id:
+        return None, _admin_problem("You are signed in here as someone else than the person this app is connected as.")
+    if not await signin.typed_lately(request):
+        return None, again
+    return k, None
+
+
+@pages.get("/phone-admin")
+async def admin_page(request: Request, code: str = "", db: Session = Depends(get_db)):
+    """The app sends its person here to open the hub's admin pages on that device (services/phone_admin.py)."""
+    tenant.bind_session(db, None, True)
+    k, instead = await _admin_ask(request, code, db)
+    if instead:
+        return instead
+    return _page("Admin pages", f"""<div class="card"><h1>Open the admin pages?</h1>
+<p>On <b>{html.escape(k.name)}</b>, for 10 minutes: people, connections, devices and settings, with everything you may do there.</p>
+<p class="muted small">Only go on if you just asked for this in the app yourself.</p>
+<form method="post" action="/phone-admin"><input type="hidden" name="code" value="{html.escape(code)}">
+<button class="btn primary">Open them</button></form></div>""")
+
+
+@pages.post("/phone-admin")
+async def admin_open(request: Request, code: str = Form(""), db: Session = Depends(get_db)):
+    from ..jobs import event
+    from ..services import phone_admin
+    tenant.bind_session(db, None, True)
+    k, instead = await _admin_ask(request, code, db)
+    if instead:
+        return instead
+    phone_admin.open_for(db, k)
+    tenant.bind_session(db, k.team_id)
+    event(db, "api", f"Admin pages opened for 10 minutes on {k.name}", actor=request.session.get("login"))
+    db.commit()
+    return _page("Admin pages", '<div class="card"><h1>The admin pages are open</h1><p>Go back to the app. They close by themselves in 10 minutes.</p>'
+                                '<a class="btn primary" href="openprinthq://admin">Back to the app</a></div>')
 
 
 @pages.get("/pair")
