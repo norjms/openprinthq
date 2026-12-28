@@ -18,6 +18,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm settings: choose when the photo at the end of a print is taken: with the print in view, at the last layer, or some seconds
   after the end.
 - Settings: take pages you don't use out of your sidebar.
+- The bell and the Alerts badge are red only when an open alert is urgent, and yellow while there are only warnings. The farm's bell
+  counts the open alerts too.
+- Messages show at the top of the page and never cover a button. Lists to choose from show more at once.
+- The farm timeline runs down the page on a phone, with the printers side by side.
 - Files inside folders weren't listed in the hub's library and on the phone, and the hub forgot where such a file came from.
 - Alerts: "Filament running low in a printer" names the printer and the slot, and "Not enough filament for the queue" says how much
   the waiting jobs need and how much there is. A spool is not low while a sealed roll of the same filament is on the shelf. The

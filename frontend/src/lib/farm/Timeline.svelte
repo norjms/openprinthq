@@ -24,6 +24,11 @@
     }
     return out;
   });
+  // On a phone, time runs down the page and the printers stand side by side.
+  let width = $state(1200);
+  const down = $derived(width < 700);
+  const tall = $derived(Math.max(420, Math.min(1600, ((t1 - t0) / 3600000) * 26)));
+  const at = (iso) => (pos(iso) / 100) * tall;
   const palette = ['#ea580c', '#2563eb', '#16a34a', '#9333ea', '#db2777', '#0891b2', '#ca8a04', '#4f46e5'];
   function colour(b) {
     if (!b.orders.length) return b.status === 'printing' ? '#64748b' : '#94a3b8';
@@ -31,6 +36,7 @@
     return palette[h % palette.length];
   }
   const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const about = (b) => `#${b.job} ${b.name}\n${fmt(b.start)} to ${fmt(b.end)}${b.orders.length ? `\norder ${b.orders.join(', ')}` : ''}${b.estimated ? '' : '\nno time estimate: 2 h assumed'}`;
   const stateCls = { late: 'bad', at_risk: 'warn', on_time: 'ok', unknown: '' };
   const stateLabel = { late: 'late', at_risk: 'at risk', on_time: 'on time', unknown: "can't tell" };
 
@@ -44,6 +50,8 @@
     load();
   }
 </script>
+
+<svelte:window bind:innerWidth={width} />
 
 {#if !tl}<p class="muted">Loading...</p>{:else}
   <p class="text-sm muted mb-3">An estimate: printers free up when {farmName()} says their print ends, plus {Math.round(tl.turnaround_minutes)} minutes to clear the plate; waiting jobs go highest priority first, oldest first, to the printer that is free soonest and has an approved slice of the model. The farm makes the real choice.</p>
@@ -68,6 +76,29 @@
     </table>
   </div>
 
+  {#if down}
+  <div class="panel p-4 scroll-x" data-testid="timeline-down">
+    <div class="lanes" style="--lanes: {tl.lanes.length}">
+      <div></div>
+      {#each tl.lanes as l}
+        <div class="lane-name"><b>{l.printer}</b><span class="text-xs muted">{l.online ? (l.state || '') : 'offline'}</span></div>
+      {/each}
+      <div class="relative" style="height: {tall}px">
+        {#each ticks as t}<span class="absolute text-xs muted" style="top: {(t.left / 100) * tall}px; transform: translateY(-50%)">{t.label}</span>{/each}
+      </div>
+      {#each tl.lanes as l}
+        <div class="relative rounded" style="height: {tall}px; background: var(--panel-2)">
+          {#each ticks as t}<div class="absolute left-0 right-0" style="top: {(t.left / 100) * tall}px; border-top: 1px dashed var(--line)"></div>{/each}
+          {#each l.bars as b}
+            <div class="absolute left-1 right-1 rounded text-[11px] text-white px-1 overflow-hidden"
+              style="top: {at(b.start)}px; height: {Math.max(4, at(b.end) - at(b.start) - 1)}px; background: {colour(b)}; opacity: {b.estimated ? 1 : 0.6}; line-height: 15px; overflow-wrap: anywhere"
+              title={about(b)}>{b.orders.length ? `#${b.orders[0]} ` : ''}{b.name}</div>
+          {/each}
+        </div>
+      {/each}
+    </div>
+  </div>
+  {:else}
   <div class="panel p-4 scroll-x">
     <div style="min-width: 720px">
       <div class="relative h-6 ml-28 text-xs muted">
@@ -84,7 +115,7 @@
             {#each l.bars as b}
               <div class="absolute top-1 bottom-1 rounded text-[11px] text-white px-1 overflow-hidden whitespace-nowrap"
                 style="left: {pos(b.start)}%; width: max(3px, {pos(b.end) - pos(b.start)}%); background: {colour(b)}; opacity: {b.estimated ? 1 : 0.6}"
-                title={`#${b.job} ${b.name}\n${fmt(b.start)} to ${fmt(b.end)}${b.orders.length ? `\norder ${b.orders.join(', ')}` : ''}${b.estimated ? '' : '\nno time estimate: 2 h assumed'}`}>
+                title={about(b)}>
                 {b.orders.length ? `#${b.orders[0]} ` : ''}{b.name}
               </div>
             {/each}
@@ -93,6 +124,7 @@
       {/each}
     </div>
   </div>
+  {/if}
 
   {#if tl.unscheduled.length}
     <div class="panel p-4 mt-4">
@@ -101,3 +133,8 @@
     </div>
   {/if}
 {/if}
+
+<style>
+  .lanes { display: grid; grid-template-columns: 44px repeat(var(--lanes), minmax(96px, 1fr)); gap: 6px; }
+  .lane-name { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+</style>

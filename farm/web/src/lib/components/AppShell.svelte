@@ -100,7 +100,10 @@
     return it.badge && count(it.badge) ? count(it.badge) : null;
   }
   // What needs someone's attention, for the bell: the hub's counts, with where to go.
+  const alertTone = $derived(count('alerts_urgent') ? 'bad' : 'warn');
+  const toneFor = (it) => (it.badge === 'alerts_open' ? `ah-badge--${alertTone}` : '');
   const alerts = $derived([
+    [count('alerts_open'), 'alerts open', '/alerts'],
     [count('plate_checks'), 'plate checks waiting', '/farm'],
     [count('jobs_failed'), 'failed sync jobs', '/sync'],
     [count('quotes_waiting'), 'quotes waiting for a reply', '/quotes'],
@@ -162,11 +165,11 @@
               {@const b = badgeFor(it)}
               {#if it.farm}
                 <a class="ah-nav" href={it.href} aria-current={here?.item?.path === it.path ? 'page' : undefined}>
-                  <Icon name={it.icon} size={17} />{it.label}{#if b}<span class="ah-badge">{b}</span>{/if}
+                  <Icon name={it.icon} size={17} />{it.label}{#if b}<span class="ah-badge {toneFor(it)}">{b}</span>{/if}
                 </a>
               {:else}
                 <a class="ah-nav" href={it.href} data-sveltekit-reload aria-current={here?.item?.id === it.id ? 'page' : undefined}>
-                  <Icon name={it.icon} size={17} />{it.label}{#if b}<span class="ah-badge">{b}</span>{/if}
+                  <Icon name={it.icon} size={17} />{it.label}{#if b}<span class="ah-badge {toneFor(it)}">{b}</span>{/if}
                 </a>
               {/if}
             {/each}
@@ -199,12 +202,12 @@
         <div class="pop">
           <button type="button" class="ah-round-btn bell" aria-label="Notifications" aria-haspopup="menu" aria-expanded={bellOpen}
                   onclick={() => { bellOpen = !bellOpen; accountOpen = false; }}>
-            <Icon name="bell" size={17} />{#if alertTotal}<span class="ah-badge bell-n">{alertTotal}</span>{/if}
+            <Icon name="bell" size={17} />{#if alertTotal}<span class="ah-badge ah-badge--{alertTone} bell-n">{alertTotal}</span>{/if}
           </button>
           {#if bellOpen}
             <div class="menu" role="menu">
               {#each alerts as [n, label, href]}
-                <a role="menuitem" {href} data-sveltekit-reload><span class="chip warn">{n}</span>{label}</a>
+                <a role="menuitem" {href} data-sveltekit-reload><span class="chip {href === '/alerts' ? alertTone : 'warn'}">{n}</span>{label}</a>
               {:else}
                 <span class="ah-muted none">Nothing needs you right now.</span>
               {/each}

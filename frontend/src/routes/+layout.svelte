@@ -28,11 +28,14 @@
     const v = stats?.[key];
     return Array.isArray(v) ? v.length : v || 0;
   }
+  // Red only when an open alert is urgent; yellow while there are only warnings.
+  const alertTone = $derived(count('alerts_urgent') ? 'bad' : 'warn');
   const groups = $derived(nav.groups.map((g) => ({
     label: g.label,
     items: g.items.filter((it) => !it.perm || me?.perms?.includes(it.perm)).map((it) => ({
       label: it.label, href: it.href, icon: it.icon, current: isCurrent(it, page.url),
-      badge: it.badge && count(it.badge) ? count(it.badge) : undefined
+      badge: it.badge && count(it.badge) ? count(it.badge) : undefined,
+      tone: it.badge === 'alerts_open' ? alertTone : undefined
     }))
   })));
   const here = $derived(where(page.url));
@@ -130,10 +133,10 @@
       </nav>
       <div style="position:relative">
         <button class="ah-round-btn" style="width:38px;height:38px;margin:0" aria-label="Notifications" aria-expanded={bell}
-          onclick={() => { bell = !bell; userMenu = false; }}><Icon name="bell" size={17} />{#if alerts.length}<span class="ah-badge" style="position:absolute;top:-4px;right:-6px;margin:0">{alerts.reduce((a, b) => a + b[0], 0)}</span>{/if}</button>
+          onclick={() => { bell = !bell; userMenu = false; }}><Icon name="bell" size={17} />{#if alerts.length}<span class="ah-badge ah-badge--{alertTone}" style="position:absolute;top:-4px;right:-6px;margin:0">{alerts.reduce((a, b) => a + b[0], 0)}</span>{/if}</button>
         {#if bell}
           <div class="ah-glass ah-menu" role="menu">
-            {#each alerts as [n, label, href]}<a {href} onclick={() => (bell = false)}><span class="chip warn">{n}</span>{label}</a>
+            {#each alerts as [n, label, href]}<a {href} onclick={() => (bell = false)}><span class="chip {href === '/alerts' ? alertTone : 'warn'}">{n}</span>{label}</a>
             {:else}<span class="ah-muted" style="padding:8px 10px">Nothing needs you right now.</span>{/each}
             <a href="/alerts" onclick={() => (bell = false)}>All alerts</a>
           </div>

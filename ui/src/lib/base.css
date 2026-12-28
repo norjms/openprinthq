@@ -111,6 +111,9 @@
 .ah-root a.ah-nav { color: var(--ah-text-2); }
 .ah-nav:hover { background: var(--ah-segment); }
 .ah-root a.ah-nav[aria-current="page"] { background: var(--ah-selected); color: var(--ah-text-on-selected); font-weight: 600; }
+/* A count that needs someone: --warn while nothing is urgent, --bad when something is. */
+.ah-root .ah-badge--warn { background: linear-gradient(var(--ah-chip-warn-bg), var(--ah-chip-warn-bg)), var(--ah-chip-underlay); color: var(--ah-chip-warn-text); }
+.ah-root .ah-badge--bad { background: linear-gradient(var(--ah-chip-bad-bg), var(--ah-chip-bad-bg)), var(--ah-chip-underlay); color: var(--ah-chip-bad-text); }
 .ah-badge { margin-left: auto; font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: var(--ah-radius-pill); background: linear-gradient(var(--ah-chip-live-bg), var(--ah-chip-live-bg)), var(--ah-chip-underlay); color: var(--ah-chip-live-text); }
 .ah-header { display: flex; align-items: center; gap: 16px; min-height: 44px; }
 .ah-header__crumbs { flex: 1; text-align: center; font-size: 14px; color: var(--ah-text-2); }
