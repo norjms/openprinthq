@@ -1,4 +1,6 @@
 <script>
+  // The spools: found, sorted, picked, and changed one by one or many at once.
+  // SPDX-License-Identifier: AGPL-3.0-or-later
   import { base as basePath } from '#lib/base.js';
   import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
@@ -7,513 +9,349 @@
   import PageTitle from '#lib/components/PageTitle.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
   import FilamentTabs from '#lib/components/FilamentTabs.svelte';
+  import ModalShell from '#lib/components/ModalShell.svelte';
+  import SpoolForm from '#lib/components/SpoolForm.svelte';
+  import SpoolImport from '#lib/components/SpoolImport.svelte';
+  import PresetPick from '#lib/components/PresetPick.svelte';
+  import { loadHubNav } from '#lib/hubnav.js';
   import { branding } from '#lib/stores/appearance.js';
+  import { can } from '#lib/rights.js';
+  import { moneySign } from '#lib/money.js';
   import { spoolSlotLabel, spoolSlotOptions } from '#lib/spoolSlots.js';
+  import { fmtWeight, nextOrder, readOrder, sortRows } from '#lib/queueTable.js';
+  import { savedOrder, saveOrder } from '#lib/tableOrder.js';
+  import { ago, findSpools, isEmpty, SPOOL_SORTS, spoolRows, toCsv, weighed } from '#lib/spools.js';
 
-  let loading = $state(true);
-  let error = $state(null);
-  let spools = $state([]);
-  let backend = $state(null);      // { mode: 'spoolman' | 'internal' } from the control-plane
-  let printers = $state([]);
-  let assignments = $state([]);    // slot bindings, either backend's shape
+  let loading = $state(true), error = $state(null), toast = $state(null);
+  let backend = $state(null);      // { mode: 'spoolman' | 'internal' } from the control plane
+  let all = $state([]), printers = $state([]), assignments = $state([]);
+  let sym = $state('$'), gfBase = $state(''), fromHub = $state(false);
 
-  let busyId = $state(null);
-  let toast = $state(null);
-  let confirmArch = $state(null);
-
-  // ---- GenFilament presets (link a spool to a generated slicer preset) ----
-  let gfBase = $state(null);       // browser-reachable GenFilament API base; '' = not set up
-  let presets = $state(null);      // loaded on first use
-  let gfErr = $state(null);
-  let gfLoading = $state(false);
-  async function loadPresets() {
-    if (presets || gfLoading || !gfBase) return;
-    gfLoading = true; gfErr = null;
-    try { presets = (await api.genfilamentPresets(gfBase)) || []; }
-    catch (e) { gfErr = e.message || 'GenFilament unavailable'; }
-    finally { gfLoading = false; }
-  }
-  const presetText = (p) => (p.name + ' ' + (p.vendor || '') + ' ' + (p.specs?.filament_type || '')).toLowerCase();
-  function matchPresets(q, limit = 12) {
-    if (!presets) return [];
-    const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = words.length ? presets.filter((p) => { const t = presetText(p); return words.every((w) => t.includes(w)); }) : presets;
-    return hits.slice(0, limit);
-  }
-  const isBasic = (x) => !x || ['basic', 'standard', 'none'].includes(String(x).toLowerCase());
-  let cur = $state('USD');
-  const CUR_SYM = { USD: '$', EUR: '€', GBP: '£', CAD: '$', AUD: '$', NZD: '$', JPY: '¥', CNY: '¥', CHF: 'CHF ', SEK: 'kr ', NOK: 'kr ', DKK: 'kr ', PLN: 'zł ', INR: '₹', ZAR: 'R ', BRL: 'R$ ', MXN: '$' };
-  const sym = $derived(CUR_SYM[cur] || (cur + ' '));
-  const money = (v) => sym + (Number(v) || 0).toFixed(2);
-
-  function norm(d) {
-    const arr = Array.isArray(d) ? d : (d?.spools || d?.items || d?.results || []);
-    return arr.map((s) => {
-      const label = s.label_weight ?? s.total_weight ?? s.spool_weight ?? null;
-      const used = s.weight_used ?? null;
-      const remaining = s.remaining_weight ?? s.remaining_grams ?? s.weight_remaining ??
-        (label != null && used != null ? Math.max(0, label - used) : null);
-      // Bambu AMS colours come as RRGGBBAA hex; browsers accept 8-digit hex but
-      // drop the alpha so the swatch is always opaque.
-      const raw = s.rgba || s.color_hex || s.color || '';
-      const color = raw ? (String(raw).startsWith('#') ? raw : '#' + String(raw).slice(0, 6)) : '';
-      const cpk = s.cost_per_kg ?? null;
-      const value = (cpk != null && remaining != null) ? (cpk * remaining / 1000) : null;
-      return {
-        id: s.id ?? s.spool_id ?? s.tray_uuid,
-        name: s.slicer_filament_name ?? s.name ?? s.filament_name ??
-          (`${s.brand ?? ''} ${s.material ?? ''} ${s.subtype ?? ''}`.replace(/\s+/g, ' ').trim() || 'Spool'),
-        material: [s.material ?? s.filament_type, s.subtype].filter(Boolean).join(' · '),
-        brand: s.brand ?? '',
-        colorName: s.color_name ?? '',
-        color,
-        remaining: remaining != null ? Math.round(remaining) : null,
-        total: label,
-        costPerKg: cpk,
-        value,
-        location: s.storage_location ?? s.location ?? s.location_name ?? '',
-        // Slicer preset the spool is linked to (GenFilament presets are "P" + 7 hex).
-        presetId: s.slicer_filament || '',
-        presetName: s.slicer_filament ? (s.slicer_filament_name || '') : ''
-      };
-    });
-  }
-  async function load() {
-    loading = true; error = null;
+  async function load(quiet = false) {
+    if (!quiet) { loading = true; error = null; }
     try {
-      // First visit after a deploy brings the tenant's Spoolman up and moves any
-      // existing spools into it; later visits return straight away.
+      // The first visit after an update brings the farm's Spoolman up and moves the spools into it.
       if (!backend) backend = await api.filamentBackend().catch(() => ({ mode: 'internal' }));
-      const eng = await api.engineSettings().catch(() => null);
-      if (eng?.currency) cur = eng.currency;
-      if (gfBase === null) gfBase = (await api.myInstance().catch(() => null))?.genfilamentApi || '';
-      spools = norm(await api.spools());
-      printers = ((await api.printers().catch(() => [])) || []);
-      assignments = ((await api.slotAssignments().catch(() => [])) || []);
-    }
-    catch (e) { error = e.status === 409 ? 'no-instance' : (e.message || 'engine unreachable'); }
+      const [eng, me, spools, ps, slots] = await Promise.all([api.engineSettings().catch(() => null), api.myInstance().catch(() => null), api.allSpools(), api.printers().catch(() => []), api.slotAssignments().catch(() => [])]);
+      sym = moneySign(eng?.currency); gfBase = me?.genfilamentApi || '';
+      all = spoolRows(spools); printers = ps || []; assignments = slots || [];
+      picked = picked.filter((id) => all.some((s) => s.id === id));
+    } catch (e) { if (!quiet) error = e.status === 409 ? 'no-instance' : e.message || 'The farm did not answer.'; }
     finally { loading = false; }
   }
-  onMount(load);
-
-  // ---- slot bindings (which spool feeds which printer) ----
-  const spoolIdOf = (a) => a.spoolman_spool_id ?? a.spool_id;
-  const printerName = (id) => printers.find((p) => p.id === id)?.name || `Printer ${id}`;
-  // AMS 3H, HT, external inputs and Klipper toolheads: see lib/spoolSlots.js.
-  const slotLabel = (printerId, amsId, trayId) => spoolSlotLabel(printers.find((x) => x.id === printerId), amsId, trayId);
-  const bindingsFor = (s) => assignments.filter((a) => spoolIdOf(a) === s.id);
-
-  let assign = $state(null);   // { spool, printerId, slot }
-  let asBusy = $state(false);
-  const slotOptions = (printerId) => spoolSlotOptions(printers.find((x) => x.id === Number(printerId)));
-  function openAssign(s) {
-    const first = printers[0];
-    assign = { spool: s, printerId: first ? String(first.id) : '', slot: first ? slotOptions(first.id)[0]?.v : '' };
-  }
-  function onPrinterChange() { if (assign) assign.slot = slotOptions(assign.printerId)[0]?.v || ''; }
-  async function saveAssign() {
-    if (!assign?.printerId || !assign.slot) return;
-    asBusy = true;
-    const [amsId, trayId] = assign.slot.split(':').map(Number);
-    try {
-      await api.assignSpool(assign.spool.id, Number(assign.printerId), amsId, trayId);
-      toast = { kind: 'ok', text: `${assign.spool.name} now feeds ${printerName(Number(assign.printerId))} (${slotLabel(Number(assign.printerId), amsId, trayId)}).` };
-      assign = null; await load();
-    } catch (e) { toast = { kind: 'err', text: e.message || 'could not assign' }; }
-    finally { asBusy = false; setTimeout(() => (toast = null), 5000); }
-  }
-  async function removeBinding(a) {
-    try { await api.unassignSpool(a); await load(); }
-    catch (e) { toast = { kind: 'err', text: e.message || 'could not unassign' }; setTimeout(() => (toast = null), 5000); }
-  }
-  const pct = (s) => (s.remaining != null && s.total ? Math.max(0, Math.min(100, Math.round((s.remaining / s.total) * 100))) : null);
-
-  // Inventory summary (deep inventory: standing stock, weight, value).
-  const summary = $derived.by(() => {
-    const remG = spools.reduce((a, s) => a + (s.remaining || 0), 0);
-    const val = spools.reduce((a, s) => a + (s.value || 0), 0);
-    const hasVal = spools.some((s) => s.value != null);
-    return { count: spools.length, kg: remG / 1000, value: hasVal ? val : null };
+  onMount(async () => {
+    load();
+    try { fromHub = !!(await loadHubNav())?.fromHub; } catch { /* a farm without a hub */ }
+    order = readOrder(await savedOrder('spools', fromHub), SPOOL_SORTS);
   });
-
-  async function archive(s) {
-    busyId = s.id;
-    try {
-      await api.archiveSpool(s.id);
-      toast = { kind: 'ok', text: `Archived ${s.name}.` };
-      await load();
-    } catch (e) { toast = { kind: 'err', text: e.message || 'could not archive' }; }
-    finally { busyId = null; confirmArch = null; setTimeout(() => (toast = null), 5000); }
+  let timer;
+  function say(text, bad = false) { toast = { text, kind: bad ? 'err' : 'ok' }; clearTimeout(timer); timer = setTimeout(() => (toast = null), 7000); }
+  /** Do it, say so, and read the spools again. */
+  async function run(fn, done) {
+    try { await fn(); if (done) say(done); await load(true); return true; } catch (e) { say(e.message || 'That did not work.', true); return false; }
   }
 
-  // ---- add spool (#16, manual add; only `material` is required) ----
-  const MATERIALS = ['PLA', 'PLA Matte', 'PLA Silk', 'PETG', 'ABS', 'ASA', 'TPU', 'PC', 'Nylon (PA)', 'PVA', 'HIPS', 'PLA-CF', 'PETG-CF', 'PA-CF', 'PA-GF'];
-  let locations = $state([]);
-  let showAdd = $state(false);
-  let saving = $state(false);
-  let addErr = $state(null);
-  let form = $state(newForm());
-  function newForm() {
-    return { material: 'PLA', subtype: '', brand: '', color_name: '', color: '#1f9d55', label_weight: 1000, cost_per_kg: '', storage_location: '', nozzle_temp_min: '', nozzle_temp_max: '', note: '', quantity: 1, preset: null };
-  }
-  let presetQ = $state('');
-  // Fill the form from a generated preset. Brand is the parent vendor (one Spoolman
-  // vendor per maker); the sub-brand and series go into the sub-type.
-  function applyPreset(p) {
-    const sp = p.specs || {};
-    form.preset = { id: p.filament_id, name: p.name };
-    form.brand = p.vendor || p.brand || '';
-    form.material = p.material_type || sp.filament_type || form.material;
-    form.subtype = [p.sub_brand, isBasic(p.series) ? '' : p.series].filter(Boolean).join(' ');
-    if (sp.nozzle_temp_range_low) form.nozzle_temp_min = sp.nozzle_temp_range_low;
-    if (sp.nozzle_temp_range_high) form.nozzle_temp_max = sp.nozzle_temp_range_high;
-    if (Number(sp.filament_cost_estimate) > 0) form.cost_per_kg = Number(sp.filament_cost_estimate);
-    const c = (p.colors || [])[0];
-    if (c) { if (c.name) form.color_name = c.name; if (c.hex) form.color = c.hex; }
-    presetQ = '';
-  }
-  async function openAdd() {
-    form = newForm(); addErr = null; showAdd = true; presetQ = '';
-    loadPresets();
-    try { locations = (await api.spoolLocations().catch(() => [])) || []; } catch { locations = []; }
-  }
-  function hexToRgba(hex) { const h = String(hex || '').replace('#', ''); return (h.length >= 6 ? h.slice(0, 6) : 'ffffff').toUpperCase() + 'FF'; }
-  async function saveAdd() {
-    const f = form;
-    if (!f.material.trim()) { addErr = 'Material is required.'; return; }
-    saving = true; addErr = null;
-    const body = { material: f.material.trim(), rgba: hexToRgba(f.color), label_weight: Math.max(1, Math.round(Number(f.label_weight) || 1000)) };
-    if (f.subtype.trim()) body.subtype = f.subtype.trim();
-    if (f.brand.trim()) body.brand = f.brand.trim();
-    if (f.color_name.trim()) body.color_name = f.color_name.trim();
-    if (f.cost_per_kg !== '') body.cost_per_kg = Number(f.cost_per_kg);
-    if (f.storage_location.trim()) body.storage_location = f.storage_location.trim();
-    if (f.nozzle_temp_min !== '') body.nozzle_temp_min = Number(f.nozzle_temp_min);
-    if (f.nozzle_temp_max !== '') body.nozzle_temp_max = Number(f.nozzle_temp_max);
-    if (f.note.trim()) body.note = f.note.trim();
-    if (f.preset) { body.slicer_filament = f.preset.id; body.slicer_filament_name = f.preset.name; }
-    try {
-      const qty = Math.max(1, Math.round(Number(f.quantity) || 1));
-      if (qty > 1) await api.addSpoolsBulk(body, qty); else await api.addSpool(body);
-      toast = { kind: 'ok', text: qty > 1 ? `Added ${qty} spools.` : `Added ${(body.brand || '') + ' ' + body.material}`.trim() + ' spool.' };
-      showAdd = false; await load();
-    } catch (e) { addErr = e.message || 'could not add spool'; }
-    finally { saving = false; setTimeout(() => (toast = null), 5000); }
+  // ---- the table ----
+  let q = $state(''), material = $state(''), brand = $state(''), archived = $state(false), order = $state([]), picked = $state([]), menu = $state(null);
+  const stock = $derived(all.filter((s) => s.archived === archived));
+  const found = $derived(findSpools(stock, { q, material, brand }));
+  const rows = $derived(sortRows(found, order, SPOOL_SORTS, (a, b) => b.id - a.id));
+  const kinds = (k) => [...new Set(stock.map((s) => s[k]).filter(Boolean))].sort();
+  const COLUMNS = [['spool', 'Spool'], ['color', 'Color'], ['left', 'Left'], ['location', 'Where'], ['dried', 'Dried'], ['price', 'Per kg', 'num'], ['value', 'Value', 'num']];
+  const sorted = (by) => order.find((o) => o.by === by);
+  function sortBy(ev, by) { order = nextOrder(order, by, ev.shiftKey); saveOrder('spools', order, fromHub); }
+  const money = (v) => (v == null ? '' : sym + v.toFixed(2));
+  const sum = $derived({ n: found.length, g: found.reduce((a, s) => a + (s.remaining || 0), 0), value: found.some((s) => s.value != null) ? found.reduce((a, s) => a + (s.value || 0), 0) : null });
+  const emptyOnes = $derived(archived ? [] : stock.filter((s) => isEmpty(s) && !bindings(s).length));
+
+  const chosen = $derived(all.filter((s) => picked.includes(s.id)));
+  const allPicked = $derived(rows.length > 0 && rows.every((s) => picked.includes(s.id)));
+  const pick = (id) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const pickAll = () => (picked = allPicked ? [] : rows.map((s) => s.id));
+  function show(old) { archived = old; picked = []; }
+  function openMenu(ev, s) {
+    const b = ev.currentTarget.getBoundingClientRect();
+    menu = menu?.id === s.id ? null : { id: s.id, right: innerWidth - b.right, ...(b.bottom > innerHeight - 330 ? { bottom: innerHeight - b.top + 4 } : { top: b.bottom + 4 }) };
   }
 
-  // ---- link an existing spool to a generated preset ----
-  let link = $state(null);   // { spool, q }
-  let linkBusy = $state(false);
-  function openLink(s) { link = { spool: s, q: '' }; loadPresets(); }
-  async function saveLink(p) {
-    if (!link) return;
-    linkBusy = true;
-    const s = link.spool;
-    try {
-      await api.updateSpool(s.id, p ? { slicer_filament: p.filament_id, slicer_filament_name: p.name } : { slicer_filament: '', slicer_filament_name: '' });
-      toast = { kind: 'ok', text: p ? `${s.name} now uses the ${p.name} preset.` : `Removed the preset link from ${s.name}.` };
-      link = null; await load();
-    } catch (e) { toast = { kind: 'err', text: e.message || 'could not link preset' }; }
-    finally { linkBusy = false; setTimeout(() => (toast = null), 5000); }
-  }
+  // ---- which spool feeds which printer ----
+  const bindings = (s) => assignments.filter((a) => (a.spoolman_spool_id ?? a.spool_id) === s.id);
+  const printer = (id) => printers.find((p) => p.id === id);
+  const slotName = (a) => `${printer(a.printer_id)?.name || 'Printer ' + a.printer_id}, ${spoolSlotLabel(printer(a.printer_id), a.ams_id, a.tray_id)}`;
+  const slots = (id) => spoolSlotOptions(printer(Number(id)));
+  function openLoad(s) { const p = printers[0]; box = { is: 'load', s, printer: p ? String(p.id) : '', slot: p ? slots(p.id)[0]?.v : '' }; }
 
-  // ---- adjust remaining weight (log waste / manual usage) ----
-  let adjust = $state(null);   // { id, name, total, remaining }
-  let adjBusy = $state(false);
-  function openAdjust(s) { adjust = { id: s.id, name: s.name, total: s.total, remaining: s.remaining }; }
-  async function saveAdjust() {
-    if (!adjust) return;
-    adjBusy = true;
-    try {
-      const total = Number(adjust.total) || 0;
-      const rem = Math.max(0, total ? Math.min(total, Number(adjust.remaining) || 0) : (Number(adjust.remaining) || 0));
-      const body = total ? { weight_used: Math.max(0, total - rem) } : {};
-      await api.updateSpool(adjust.id, body);
-      toast = { kind: 'ok', text: `Updated ${adjust.name}.` };
-      adjust = null; await load();
-    } catch (e) { toast = { kind: 'err', text: e.message || 'could not update' }; }
-    finally { adjBusy = false; setTimeout(() => (toast = null), 5000); }
+  // ---- windows: { is: 'form' | 'import' | 'weigh' | 'load' | 'preset' | 'refill' | 'delete', ... } ----
+  let box = $state(null), busy = $state(false), wrong = $state('');
+  const close = () => { box = null; wrong = ''; };
+  async function doBox(fn, done) {
+    busy = true; wrong = '';
+    try { await fn(); close(); say(done); await load(true); } catch (e) { wrong = e.message || 'It could not be saved. Try again.'; } finally { busy = false; }
   }
+  const scale = $derived(box?.is === 'weigh' ? weighed(box.s, box.gross, box.tare) : null);
+  const saveWeight = () => doBox(() => {
+    const c = {};
+    if (Number(box.tare) !== box.s.tare) c.core_weight = Math.round(Number(box.tare));
+    // More than the spool held: it was fuller than its label says.
+    if (scale.left > box.s.total) c.label_weight = Math.round(scale.left);
+    return api.updateSpool(box.s.id, { ...c, weight_used: Math.max(0, (c.label_weight ?? box.s.total ?? 1000) - scale.left) });
+  }, `${box.s.name}: ${Math.round(scale.left)} g left.`);
+  const today = () => new Date().toISOString().slice(0, 19);
+  const refill = () => doBox(() => api.updateSpool(box.s.id, { label_weight: Math.max(1, Math.round(Number(box.grams) || 1000)), weight_used: 0, ...(box.price !== '' ? { cost_per_kg: Number(box.price) } : {}), ...(box.dry ? {} : { last_dried_at: null }) }), `${box.s.name} is full again. Its label stays good.`);
+  const load1 = () => { const [ams, tray] = box.slot.split(':').map(Number); return doBox(() => api.assignSpool(box.s.id, Number(box.printer), ams, tray), `${box.s.name} feeds ${printer(Number(box.printer))?.name} now.`); };
+  const setPreset = (p) => doBox(() => api.updateSpool(box.s.id, { slicer_filament: p?.filament_id || '', slicer_filament_name: p?.name || '' }), p ? `${box.s.name} uses the preset ${p.name}.` : 'The preset link is gone.');
 
-  // ---- printable spool label ----
-  let labelSpool = $state(null);
-  function printLabel(s) {
-    labelSpool = s;
-    if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => window.print());
-    else window.print();
+  const names = (list) => (list.length === 1 ? list[0].name : `${list.length} spools`);
+  async function many(action, list, update, done) {
+    let left = 0, why = '';
+    const ok = await run(async () => { const { errors } = await api.spoolsBulk(action, list.map((s) => s.id), update); left = errors.length; why = errors[0]?.detail || ''; });
+    if (!ok) return;
+    if (left) say(`${list.length - left} of ${list.length} done. ${why}`, true); else say(done);
+    picked = [];
+  }
+  const archive = (list) => many('archive', list, undefined, `${names(list)} ${list.length === 1 ? 'is' : 'are'} in the archive.`);
+  const restore = (list) => many('restore', list, undefined, `${names(list)} ${list.length === 1 ? 'is' : 'are'} back in stock.`);
+  const dried = (list) => many('update', list, { last_dried_at: today() }, `${names(list)}: dried today.`);
+  async function remove() { const list = box.list; close(); await many('delete', list, undefined, `${names(list)} deleted.`); }
+
+  // ---- on paper, and in a file ----
+  let labels = $state(null), sheet = $state(false);
+  function print(what) { labels = what === 'list' ? null : what; sheet = what === 'list'; setTimeout(() => window.print(), 60); }
+  function exportCsv() {
+    const url = URL.createObjectURL(new Blob([toCsv(chosen.length ? chosen : rows)], { type: 'text/csv' }));
+    Object.assign(document.createElement('a'), { href: url, download: `spools-${new Date().toISOString().slice(0, 10)}.csv` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 </script>
-<svelte:window onafterprint={() => (labelSpool = null)} />
 
+<svelte:window onafterprint={() => { labels = null; sheet = false; }} onclick={(e) => { if (menu && !e.target.closest?.('[aria-haspopup="menu"]')) menu = null; }} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} />
 <PageTitle page="Filament" />
 
+<div class="page no-print">
 <PageHead title="Filament">
   {#snippet actions()}
-    <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
-    <button data-needs="spools" class="btn btn-primary" onclick={openAdd}><Icon name="plus" size={16} />Add spool</button>
+    <button class="btn" onclick={() => print('list')} disabled={!rows.length} title="Print the list as it is shown"><Icon name="file-text" size={16} />Print list</button>
+    <button class="btn" onclick={exportCsv} disabled={!rows.length} title="A CSV file of the selected spools, or of all shown">Export</button>
+    <button data-needs="spools" class="btn" onclick={() => (box = { is: 'import' })} title="Add spools from a CSV file">Import</button>
+    <button data-needs="spools" class="btn btn-primary" onclick={() => (box = { is: 'form', mode: 'add', spools: [] })}><Icon name="plus" size={16} />Add spool</button>
   {/snippet}
-  Spool inventory, usage and cost.{#if backend?.mode === 'spoolman'} <span class="chip live" title="Inventory is stored in your own Spoolman">Spoolman</span>{/if}
+  {sum.n} spool{sum.n === 1 ? '' : 's'}, {(sum.g / 1000).toFixed(2)} kg{sum.value != null ? `, worth ${money(sum.value)}` : ''}{backend?.mode === 'spoolman' ? ', kept in Spoolman' : ''}.
 </PageHead>
 <FilamentTabs at="spools" />
 
-{#if toast}<div class="toast {toast.kind}">{toast.text}</div>{/if}
+{#if toast}<div class="toast {toast.kind}" role="status">{toast.text}</div>{/if}
 
 {#if loading}
   <div class="card card-pad muted">{backend ? 'Loading spools' : 'Setting up your filament inventory'}</div>
 {:else if error === 'no-instance'}
-  <div class="card card-pad"><p class="muted">Provision your instance from the <a href="{basePath}/app">overview</a> first.</p></div>
+  <div class="card card-pad"><p class="muted">Set up the farm from the <a href="{basePath}/app">overview</a> first.</p></div>
 {:else if error}
-  <EngineError {error} onretry={load} />
-{:else if spools.length === 0}
-  <div class="card card-pad empty">
-    <div class="ic"><Icon name="spool" size={28} /></div>
-    <h3>No spools yet</h3>
-    <p class="muted">Track your filament here, remaining weight is deducted automatically as you print, with per-print cost.</p>
-    <button data-needs="spools" class="btn btn-primary btn-sm" onclick={openAdd}>Add your first spool</button>
-  </div>
+  <EngineError {error} onretry={() => load()} />
 {:else}
-  <div class="sumrow">
-    <div class="card card-pad st"><span class="muted">Spools</span><b>{summary.count}</b></div>
-    <div class="card card-pad st"><span class="muted">Remaining</span><b>{summary.kg.toFixed(2)} kg</b></div>
-    {#if summary.value != null}<div class="card card-pad st"><span class="muted">Stock value</span><b>{money(summary.value)}</b></div>{/if}
+  <div class="bar">
+    <input class="input find" type="search" bind:value={q} placeholder="Search name, color, place, note" aria-label="Search spools" />
+    <select class="input" bind:value={material} aria-label="Material"><option value="">All materials</option>{#each kinds('material') as m}<option>{m}</option>{/each}</select>
+    <select class="input" bind:value={brand} aria-label="Maker"><option value="">All makers</option>{#each kinds('brand') as m}<option>{m}</option>{/each}</select>
+    <div class="ah-seg" role="group" aria-label="Which spools">
+      <button aria-pressed={!archived} class={{ on: !archived }} onclick={() => show(false)}>In stock</button><button aria-pressed={archived} class={{ on: archived }} onclick={() => show(true)}>Archive</button>
+    </div>
+    {#if emptyOnes.length}<button data-needs="spools" class="btn btn-sm" onclick={() => archive(emptyOnes)}>Archive {emptyOnes.length} empty</button>{/if}
   </div>
-  <div class="grid spools">
-    {#each spools as s}
-      <div class="card card-pad spool">
-        <div class="flex center gap">
-          <span class="dot" style="background:{s.color || 'var(--ophq-faint)'}"></span>
-          <div class="grow">
-            <div class="sname">{s.name}</div>
-            <div class="muted mono mat">{s.material}{#if s.colorName} · {s.colorName}{/if}</div>
-          </div>
-        </div>
-        {#if pct(s) != null}
-          <div class="bar"><div class="fill" style="width:{pct(s)}%"></div></div>
-          <div class="muted mono rem">{s.remaining} g left · {pct(s)}%{#if s.value != null} · {money(s.value)}{/if}</div>
-        {/if}
-        {#if s.presetId && s.presetName && s.presetName !== s.name}
-          <div class="muted mono tiny preset" title="Slicer preset {s.presetId}">Preset: {s.presetName}</div>
-        {:else if /^P[0-9a-f]{7}$/.test(s.presetId)}
-          <div class="muted mono tiny preset" title="Slicer preset {s.presetId}">GenFilament preset</div>
-        {/if}
-        {#each bindingsFor(s) as a}
-          <div class="bind muted mono tiny">On {printerName(a.printer_id)}, {slotLabel(a.printer_id, a.ams_id, a.tray_id)} <button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => removeBinding(a)} title="Unassign from this slot" aria-label="Unassign"><Icon name="x" size={14} /></button></div>
+
+  {#if chosen.length}
+    <div class="card picks" data-testid="picked">
+      <b>{chosen.length} selected</b>
+      {#if !archived}
+        <button data-needs="spools" class="btn btn-sm btn-primary" onclick={() => (box = { is: 'form', mode: chosen.length === 1 ? 'edit' : 'several', spools: chosen })}>Change</button>
+        <button data-needs="spools" class="btn btn-sm" onclick={() => dried(chosen)}>Dried today</button>
+        <button class="btn btn-sm" onclick={() => print(chosen)}>Labels</button>
+        <button data-needs="spools" class="btn btn-sm" onclick={() => archive(chosen)}>Archive</button>
+      {:else}<button data-needs="spools" class="btn btn-sm btn-primary" onclick={() => restore(chosen)}>Put back in stock</button>{/if}
+      <button data-needs="spools" class="btn btn-sm danger-text" onclick={() => (box = { is: 'delete', list: chosen })}>Delete</button>
+      <button class="btn btn-sm btn-ghost" onclick={() => (picked = [])}>Clear</button>
+    </div>
+  {/if}
+
+  {#if !rows.length}
+    <div class="card card-pad empty">
+      {#if q || material || brand}<p class="muted">No spool fits that.</p><button class="btn btn-sm" onclick={() => { q = material = brand = ''; }}>Show all</button>
+      {:else if archived}<p class="muted">The archive is empty. Spools you have used up go here.</p>
+      {:else}<h3>No spools yet</h3><p class="muted">Add your filament here. What a print uses is taken off by itself, and its cost is counted.</p>{/if}
+    </div>
+  {:else}
+    <div class="card list" onscroll={() => (menu = null)}>
+      <div class="row head">
+        <input type="checkbox" checked={allPicked} onchange={pickAll} aria-label="Select all shown" />
+        {#each COLUMNS as [by, label, cls] (by)}
+          <button class="th {cls || ''}" data-col={by} onclick={(e) => sortBy(e, by)} title="Sort by this. Hold Shift to add it to the sorting." aria-label="{label}{sorted(by) ? (sorted(by).down ? ', sorted down' : ', sorted up') : ''}">
+            {label}{#if sorted(by)}<Icon name={sorted(by).down ? 'down' : 'up'} size={12} />{#if order.length > 1}<sup>{order.indexOf(sorted(by)) + 1}</sup>{/if}{/if}</button>
         {/each}
-        <div class="sfoot">
-          <span class="muted mono tiny">{s.brand}{#if s.location} · {s.location}{/if}{#if s.costPerKg != null} · {sym}{s.costPerKg}/kg{/if}</span>
-          <div class="acts">
-            {#if printers.length}<button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => openAssign(s)} disabled={busyId === s.id} title="Load this spool on a printer, so its prints are charged to it">Assign</button>{/if}
-            {#if gfBase}<button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => openLink(s)} disabled={busyId === s.id} title="Link this spool to a GenFilament slicer preset">Preset</button>{/if}
-            <button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => openAdjust(s)} disabled={busyId === s.id} title="Adjust remaining weight / log waste">Adjust</button>
-            <button class="btn btn-ghost btn-xs" onclick={() => printLabel(s)} title="Print a spool label">Label</button>
-            {#if confirmArch === s.id}
-              <button class="btn btn-danger btn-xs" onclick={() => archive(s)} disabled={busyId === s.id}>Confirm</button><button class="btn btn-ghost btn-xs" onclick={() => (confirmArch = null)} aria-label="Cancel archive"><Icon name="x" size={14} /></button>
-            {:else}
-              <button data-needs="spools" class="btn btn-ghost btn-xs" onclick={() => (confirmArch = s.id)} disabled={busyId === s.id} title="Archive (used up / removed)">Archive</button>
-            {/if}
-          </div>
+        <span></span>
+      </div>
+      {#each rows as s (s.id)}
+        <div class={['row', { picked: picked.includes(s.id) }]} role="group" aria-label="{s.name}{s.colorName ? ', ' + s.colorName : ''}">
+          <input type="checkbox" checked={picked.includes(s.id)} onchange={() => pick(s.id)} aria-label="Select {s.name} {s.colorName}" />
+          <span class="name">{s.name}<small>#{s.id}{s.presetName ? ` · ${s.presetName}` : ''}</small>{#if s.note}<small class="note">{s.note}</small>{/if}</span>
+          <span class="col"><i style="background:{s.color || 'transparent'}"></i>{s.colorName}</span>
+          <span class="left">
+            {#if s.remaining != null}<span>{s.remaining ? fmtWeight(s.remaining) : 'Empty'}{#if s.total && s.remaining}<small>{' '}of {fmtWeight(s.total)}</small>{/if}</span>
+              {#if s.pct != null}<span class="meter"><span class={{ low: s.pct <= 15 }} style="width:{s.pct}%"></span></span>{/if}{/if}
+          </span>
+          <span>{#each bindings(s) as a}<small class="on">{slotName(a)}{#if $can.spools}<button class="x" onclick={() => run(() => api.unassignSpool(a), 'Taken out of its slot.')} aria-label="Take out of {slotName(a)}"><Icon name="x" size={11} /></button>{/if}</small>{/each}{s.location}</span>
+          <span title={s.driedTemp ? `${s.driedTemp} °C${s.driedHours ? `, ${s.driedHours} hours` : ''}` : undefined}>{ago(s.dried)}</span>
+          <span class="num">{money(s.costPerKg)}</span>
+          <span class="num">{money(s.value)}</span>
+          <span class="acts">
+            {#if !s.archived}<button data-needs="spools" class="btn btn-sm" onclick={() => (box = { is: 'form', mode: 'edit', spools: [s] })}>Edit</button>
+            {:else}<button data-needs="spools" class="btn btn-sm" onclick={() => restore([s])}>Put back</button>{/if}
+            <button class="ib" onclick={(e) => openMenu(e, s)} aria-label="More for {s.name} {s.colorName}" aria-haspopup="menu" aria-expanded={menu?.id === s.id}><Icon name="dots" size={14} /></button>
+          </span>
         </div>
+        {#if menu?.id === s.id}
+          <div class="menu" role="menu" style="right:{menu.right}px;{menu.top != null ? `top:${menu.top}px` : `bottom:${menu.bottom}px`}">
+            {#if !s.archived}
+              <button data-needs="spools" role="menuitem" onclick={() => (box = { is: 'weigh', s, gross: '', tare: s.tare ?? 250 })}>Weigh with the reel on</button>
+              <button data-needs="spools" role="menuitem" onclick={() => dried([s])}>Dried today</button>
+              <button data-needs="spools" role="menuitem" onclick={() => (box = { is: 'refill', s, grams: s.total ?? 1000, price: s.costPerKg ?? '', dry: false })}>Put a refill on this reel</button>
+              {#if printers.length}<button data-needs="spools" role="menuitem" onclick={() => openLoad(s)}>Say where it is loaded</button>{/if}
+              {#if gfBase}<button data-needs="spools" role="menuitem" onclick={() => (box = { is: 'preset', s })}>Slicer preset</button>{/if}
+            {/if}
+            <button role="menuitem" onclick={() => print([s])}>Print label</button>
+            {#if !s.archived}<button data-needs="spools" role="menuitem" onclick={() => archive([s])}>Archive</button>{/if}
+            <button data-needs="spools" role="menuitem" class="danger-text" onclick={() => (box = { is: 'delete', list: [s] })}>Delete</button>
+          </div>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+{/if}
+</div>
+
+{#snippet foot(label, act, off = false, danger = false)}
+  <button class="btn btn-ghost" onclick={close} disabled={busy}>Cancel</button><button class="btn {danger ? 'btn-danger' : 'btn-primary'}" onclick={act} disabled={busy || off}>{busy ? 'Saving' : label}</button>
+{/snippet}
+
+{#if box?.is === 'form'}
+  <SpoolForm mode={box.mode} spools={box.spools} {all} {sym} {gfBase} {fromHub} onclose={close} ondone={async (text, bad) => { close(); picked = []; say(text, bad); await load(true); }} />
+{:else if box?.is === 'import'}
+  <SpoolImport onclose={close} ondone={async (text, bad, stay) => { if (!stay) close(); say(text, bad); await load(true); }} />
+{:else if box?.is === 'weigh'}
+  <ModalShell title="Weigh with the reel on" subtitle="{box.s.name} {box.s.colorName}" width="420px" {busy} onclose={close}>
+    <div class="two">
+      <div class="field"><label for="w-g">On the scale (g)</label><input id="w-g" type="number" min="0" bind:value={box.gross} /></div>
+      <div class="field"><label for="w-t">Empty reel (g)</label><input id="w-t" type="number" min="0" bind:value={box.tare} /></div>
+    </div>
+    {#if scale}<p>{scale.light ? 'That is lighter than the empty reel, so it counts as empty.' : `${Math.round(scale.left)} g of filament.`}{scale.over ? ` The spool held ${box.s.total} g. Check the reel's weight.` : ''}</p>{/if}
+    {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
+    {#snippet footer()}{@render foot('Save', saveWeight, !scale)}{/snippet}
+  </ModalShell>
+{:else if box?.is === 'refill'}
+  <ModalShell title="Put a refill on this reel" subtitle="{box.s.name} {box.s.colorName}" width="440px" {busy} onclose={close}>
+    <p class="muted">For the same filament without a reel. The spool counts as full again and keeps its number, so its label and tag stay good.</p>
+    <div class="two">
+      <div class="field"><label for="r-g">Filament in the refill (g)</label><input id="r-g" type="number" min="1" bind:value={box.grams} /></div>
+      <div class="field"><label for="r-p">Price per kg ({sym.trim()})</label><input id="r-p" type="number" min="0" step="0.01" bind:value={box.price} /></div>
+    </div>
+    <label class="check"><input type="checkbox" bind:checked={box.dry} /> Keep the date it was dried</label>
+    {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
+    {#snippet footer()}{@render foot('It is full again', refill)}{/snippet}
+  </ModalShell>
+{:else if box?.is === 'load'}
+  <ModalShell title="Where is it loaded?" subtitle="{box.s.name} {box.s.colorName}" width="420px" {busy} onclose={close}>
+    <div class="field"><label for="l-p">Printer</label><select id="l-p" bind:value={box.printer} onchange={() => (box.slot = slots(box.printer)[0]?.v || '')}>{#each printers as p}<option value={String(p.id)}>{p.name}</option>{/each}</select></div>
+    <div class="field"><label for="l-s">Slot</label><select id="l-s" bind:value={box.slot}>{#each slots(box.printer) as o}<option value={o.v}>{o.l}</option>{/each}</select></div>
+    <p class="muted">Prints from this slot are taken off this spool. Bambu spools with a tag are found by themselves. This doesn't move any filament.</p>
+    {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
+    {#snippet footer()}{@render foot('Save', load1, !box.slot)}{/snippet}
+  </ModalShell>
+{:else if box?.is === 'preset'}
+  <ModalShell title="Slicer preset" subtitle="{box.s.name} {box.s.colorName}" width="480px" {busy} onclose={close}>
+    <p class="muted">A printer slot this spool is loaded in uses the preset. Maker, color and weight stay as they are.</p>
+    <PresetPick {gfBase} disabled={busy} chosen={box.s.presetId ? { name: box.s.presetName || box.s.presetId } : null} onpick={setPreset} onclear={() => setPreset(null)} />
+    {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
+  </ModalShell>
+{:else if box?.is === 'delete'}
+  <ModalShell title="Delete {names(box.list)}?" width="440px" onclose={close}>
+    <p>This can't be undone, and the history of what was printed from {box.list.length === 1 ? 'it' : 'them'} goes too. The archive takes a spool out of the way and keeps its history.</p>
+    {#if box.list.some((s) => bindings(s).length)}<p class="err">{box.list.length === 1 ? 'It is' : 'Some are'} loaded in a printer.</p>{/if}
+    {#snippet footer()}<button class="btn btn-ghost" onclick={close}>Cancel</button>{#if !archived}<button class="btn" onclick={() => { const l = box.list; close(); archive(l); }}>Archive instead</button>{/if}<button class="btn btn-danger" onclick={remove}>Delete</button>{/snippet}
+  </ModalShell>
+{/if}
+
+{#if labels}
+  <div class="paper labels">
+    {#each labels as s (s.id)}
+      <div class="label">
+        <div class="lt"><i style="background:{s.color || '#ccc'}"></i><b>{s.name}</b></div>
+        <div>{s.colorName}</div><div class="lr"><span>#{s.id}</span><span>{s.total ? s.total + ' g' : ''}</span></div>
+        {#if s.location}<div>{s.location}</div>{/if}<div class="lf">{$branding.siteName}</div>
       </div>
     {/each}
   </div>
-{/if}
-
-{#if showAdd}
-  <div class="overlay no-print" role="presentation" onclick={() => (showAdd = false)}>
-    <div class="dialog card" role="dialog" onclick={(e) => e.stopPropagation()}>
-      <div class="dhead"><div><span class="eyebrow">Inventory</span><h3>Add spool</h3></div><button class="btn btn-ghost btn-sm" onclick={() => (showAdd = false)} aria-label="Close"><Icon name="x" size={14} /></button></div>
-      {#if gfBase}
-        <div class="gfpick">
-          <label for="gfq">GenFilament preset</label>
-          {#if form.preset}
-            <div class="chosen"><span class="mono">{form.preset.name}</span><button class="btn btn-ghost btn-xs" onclick={() => (form.preset = null)} aria-label="Clear preset"><Icon name="x" size={14} /></button></div>
-          {:else}
-            <input id="gfq" class="input" bind:value={presetQ} placeholder={gfLoading ? 'Loading presets' : 'Search generated presets, e.g. polylite pla'} autocomplete="off" />
-            {#if gfErr}<p class="err">{gfErr}</p>{/if}
-            {#if presetQ.trim()}
-              <div class="plist">
-                {#each matchPresets(presetQ) as p (p.filament_id)}
-                  <button class="pitem" onclick={() => applyPreset(p)}><span>{p.name}</span><span class="muted mono tiny">{p.specs?.nozzle_temp_range_low ?? ''}{#if p.specs?.nozzle_temp_range_high}-{p.specs.nozzle_temp_range_high}&deg;C{/if}</span></button>
-                {:else}
-                  <div class="muted tiny pad">{presets ? 'No matching presets.' : ''}</div>
-                {/each}
-              </div>
-            {/if}
-          {/if}
-          <p class="muted hint">Optional. Fills in the details below and links the spool to the preset, so a printer slot it is assigned to uses that preset.</p>
-        </div>
-      {/if}
-      <div class="grid2">
-        <div class="fld">
-          <label for="mat">Material *</label>
-          <input id="mat" class="input" list="mats" bind:value={form.material} placeholder="PLA" />
-          <datalist id="mats">{#each MATERIALS as m}<option value={m}></option>{/each}</datalist>
-        </div>
-        <div class="fld"><label for="sub">Sub-type</label><input id="sub" class="input" bind:value={form.subtype} placeholder="Matte, Silk, CF" /></div>
-        <div class="fld"><label for="brd">Brand</label><input id="brd" class="input" bind:value={form.brand} placeholder="Bambu, Polymaker" /></div>
-        <div class="fld"><label for="cn">Color name</label><input id="cn" class="input" bind:value={form.color_name} placeholder="Galaxy Black" /></div>
-        <div class="fld"><label for="col">Color</label><input id="col" class="input color" type="color" bind:value={form.color} /></div>
-        <div class="fld"><label for="wt">Net weight (g)</label><input id="wt" class="input" type="number" min="1" step="50" bind:value={form.label_weight} /></div>
-        <div class="fld"><label for="cpk">Cost /kg ({sym.trim()})</label><input id="cpk" class="input" type="number" min="0" step="0.5" bind:value={form.cost_per_kg} placeholder="optional" /></div>
-        <div class="fld">
-          <label for="loc">Location</label>
-          <input id="loc" class="input" list="locs" bind:value={form.storage_location} placeholder="Dry box A" />
-          <datalist id="locs">{#each locations as l}<option value={l.name || l.location_name || l}></option>{/each}</datalist>
-        </div>
-        <div class="fld"><label for="tmin">Nozzle °C min</label><input id="tmin" class="input" type="number" bind:value={form.nozzle_temp_min} placeholder="optional" /></div>
-        <div class="fld"><label for="tmax">Nozzle °C max</label><input id="tmax" class="input" type="number" bind:value={form.nozzle_temp_max} placeholder="optional" /></div>
-        <div class="fld"><label for="qty">Quantity</label><input id="qty" class="input" type="number" min="1" max="50" bind:value={form.quantity} /></div>
-      </div>
-      <div class="fld"><label for="nt">Note</label><input id="nt" class="input" bind:value={form.note} placeholder="optional" /></div>
-      {#if addErr}<p class="err">{addErr}</p>{/if}
-      <div class="flex gap dactions">
-        <button class="btn btn-primary" onclick={saveAdd} disabled={saving}>{saving ? 'Saving' : (Number(form.quantity) > 1 ? `Add ${form.quantity} spools` : 'Add spool')}</button>
-        <button class="btn btn-ghost" onclick={() => (showAdd = false)} disabled={saving}>Cancel</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
-{#if adjust}
-  <div class="overlay no-print" role="presentation" onclick={() => (adjust = null)}>
-    <div class="dialog card sm" role="dialog" onclick={(e) => e.stopPropagation()}>
-      <div class="dhead"><div><span class="eyebrow">Adjust / log waste</span><h3>{adjust.name}</h3></div><button class="btn btn-ghost btn-sm" onclick={() => (adjust = null)} aria-label="Close"><Icon name="x" size={14} /></button></div>
-      <div class="fld"><label for="rem">Remaining weight (g){#if adjust.total} of {adjust.total}{/if}</label><input id="rem" class="input" type="number" min="0" max={adjust.total || undefined} bind:value={adjust.remaining} /></div>
-      <p class="muted hint">Set the true remaining weight, e.g. after weighing the spool, or to write off wasted filament. Used weight is recalculated so cost stays accurate.</p>
-      <div class="flex gap dactions">
-        <button class="btn btn-primary" onclick={saveAdjust} disabled={adjBusy}>{adjBusy ? 'Saving' : 'Save'}</button>
-        <button class="btn btn-ghost" onclick={() => (adjust = null)} disabled={adjBusy}>Cancel</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
-{#if link}
-  <div class="overlay no-print" role="presentation" onclick={() => (link = null)}>
-    <div class="dialog card" role="dialog" onclick={(e) => e.stopPropagation()}>
-      <div class="dhead"><div><span class="eyebrow">GenFilament preset</span><h3>{link.spool.name}</h3></div><button class="btn btn-ghost btn-sm" onclick={() => (link = null)} aria-label="Close"><Icon name="x" size={14} /></button></div>
-      {#if link.spool.presetId}<p class="muted tiny">Currently: <span class="mono">{link.spool.presetName || link.spool.presetId}</span></p>{/if}
-      <input class="input" bind:value={link.q} placeholder={gfLoading ? 'Loading presets' : 'Search generated presets'} autocomplete="off" />
-      {#if gfErr}<p class="err">{gfErr}</p>{/if}
-      <div class="plist tall">
-        {#each matchPresets(link.q, 40) as p (p.filament_id)}
-          <button class="pitem" onclick={() => saveLink(p)} disabled={linkBusy}><span>{p.name}</span><span class="muted mono tiny">{p.specs?.nozzle_temp_range_low ?? ''}{#if p.specs?.nozzle_temp_range_high}-{p.specs.nozzle_temp_range_high}&deg;C{/if}</span></button>
-        {:else}
-          <div class="muted tiny pad">{presets ? 'No matching presets.' : ''}</div>
-        {/each}
-      </div>
-      <p class="muted hint">Only the preset link changes; brand, color and weight stay as they are. Install the matching bundle in your slicer from the GenFilament tab.</p>
-      <div class="flex gap dactions">
-        {#if link.spool.presetId}<button class="btn btn-ghost" onclick={() => saveLink(null)} disabled={linkBusy}>Remove link</button>{/if}
-        <button class="btn btn-ghost" onclick={() => (link = null)} disabled={linkBusy}>Cancel</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
-{#if assign}
-  <div class="overlay no-print" role="presentation" onclick={() => (assign = null)}>
-    <div class="dialog card sm" role="dialog" onclick={(e) => e.stopPropagation()}>
-      <div class="dhead"><div><span class="eyebrow">Load on a printer</span><h3>{assign.spool.name}</h3></div><button class="btn btn-ghost btn-sm" onclick={() => (assign = null)} aria-label="Close"><Icon name="x" size={14} /></button></div>
-      <div class="fld">
-        <label for="asp">Printer</label>
-        <select id="asp" class="input" bind:value={assign.printerId} onchange={onPrinterChange}>
-          {#each printers as p}<option value={String(p.id)}>{p.name}</option>{/each}
-        </select>
-      </div>
-      <div class="fld">
-        <label for="ass">Slot</label>
-        <select id="ass" class="input" bind:value={assign.slot}>
-          {#each slotOptions(assign.printerId) as o}<option value={o.v}>{o.l}</option>{/each}
-        </select>
-      </div>
-      <p class="muted hint">Filament used by prints on this slot is deducted from this spool. Bambu spools with an RFID tag are bound automatically when loaded.</p>
-      <div class="flex gap dactions">
-        <button class="btn btn-primary" onclick={saveAssign} disabled={asBusy || !assign.slot}>{asBusy ? 'Saving' : 'Assign'}</button>
-        <button class="btn btn-ghost" onclick={() => (assign = null)} disabled={asBusy}>Cancel</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
-{#if labelSpool}
-  <div class="printonly">
-    <div class="label-card">
-      <div class="lc-top"><span class="lc-dot" style="background:{labelSpool.color || '#ccc'}"></span><span class="lc-name">{labelSpool.name}</span></div>
-      <div class="lc-mat">{labelSpool.material}{#if labelSpool.colorName} · {labelSpool.colorName}{/if}</div>
-      <div class="lc-row"><span>{labelSpool.brand || ''}</span><span>{labelSpool.total ? labelSpool.total + ' g' : ''}</span></div>
-      {#if labelSpool.location}<div class="lc-loc">{labelSpool.location}</div>{/if}
-      <div class="lc-foot">{$branding.siteName}</div>
-    </div>
+{:else if sheet}
+  <div class="paper">
+    <h1>Filament</h1>
+    <p>{$branding.siteName}, {new Date().toLocaleDateString()}. {sum.n} spools, {(sum.g / 1000).toFixed(2)} kg{sum.value != null ? `, ${money(sum.value)}` : ''}</p>
+    <table>
+      <thead><tr><th>#</th><th>Spool</th><th>Color</th><th>Left</th><th>Where</th><th>Dried</th><th>Per kg</th><th>Counted</th></tr></thead>
+      <tbody>{#each rows as s (s.id)}<tr><td>{s.id}</td><td>{s.name}</td><td><i style="background:{s.color || 'transparent'}"></i> {s.colorName}</td><td>{s.remaining ?? ''} g</td><td>{bindings(s).map(slotName).join('; ') || s.location}</td><td>{s.dried ? s.dried.slice(0, 10) : ''}</td><td>{money(s.costPerKg)}</td><td></td></tr>{/each}</tbody>
+    </table>
   </div>
 {/if}
 
 <style>
-  .empty { text-align: center; padding: 2.6rem; }
-  .empty .ic { font-size: 1.8rem; margin-bottom: 0.3rem; }
-  .empty p { max-width: 48ch; margin: 0.6rem auto 0; }
-  .spools { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--ophq-border); flex: none; }
-  .sname { font-weight: 500; }
-  .mat { font-size: 0.8rem; }
-  .bar { height: 6px; background: var(--ophq-bg-2); border-radius: 3px; margin-top: 0.8rem; overflow: hidden; }
-  .fill { height: 100%; background: var(--ophq-primary); }
-  .rem { font-size: 0.8rem; margin-top: 0.4rem; }
-  .grow { flex: 1; }
-  .sumrow { display: flex; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
-  .st { display: flex; flex-direction: column; gap: 0.2rem; min-width: 130px; }
-  .st b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: 26px; font-variant-numeric: tabular-nums; }
-  .sfoot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ah-row-line); }
-  .tiny { font-size: 0.74rem; }
-  .btn-xs { padding: 0.12rem 0.5rem; font-size: 0.72rem; }
-  .toast { padding: 0.7rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1.1rem; font-size: 0.9rem; border: 1px solid; }
-  .toast.ok { color: var(--ophq-success); border-color: rgba(155,226,143,0.3); background: rgba(155,226,143,0.08); }
-  .toast.err { color: var(--ophq-danger); border-color: rgba(230,103,103,0.3); background: rgba(230,103,103,0.08); }
-  .empty .btn { margin-top: 1rem; }
-  .acts { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
-  .bind { margin-top: 0.4rem; display: flex; align-items: center; gap: 0.3rem; }
-  .preset { margin-top: 0.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gfpick { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--ophq-border-soft); }
-  .gfpick label { font-size: 0.78rem; color: var(--ophq-text-2); }
-  .chosen { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.6rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); }
-  .plist { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); margin-top: 0.3rem; }
-  .plist.tall { max-height: 340px; margin-top: 0.6rem; }
-  .pitem { display: flex; justify-content: space-between; gap: 0.6rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--ophq-border-soft); padding: 0.45rem 0.6rem; color: inherit; font: inherit; font-size: 0.86rem; cursor: pointer; }
-  .pitem:hover { background: var(--ophq-bg-2); }
-  .pitem:last-child { border-bottom: 0; }
-  .pad { padding: 0.5rem 0.6rem; }
-  .pill { font-size: 0.7rem; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--ophq-border); color: var(--ophq-text-2); vertical-align: middle; }
-
-  .overlay { position: fixed; inset: 0; background: rgba(5,8,12,0.66); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 100; padding: 1.5rem; }
-  .dialog { width: 100%; max-width: 520px; max-height: calc(100vh - 3rem); overflow-y: auto; padding: 1.5rem; box-shadow: var(--shadow-glow); }
-  .dialog.sm { max-width: 380px; }
-  .dhead { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
-  .dhead h3 { margin: 0.2rem 0 0; font-size: 1.15rem; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-  .fld { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.7rem; }
-  .grid2 .fld { margin-top: 0; }
-  .fld label { font-size: 0.78rem; color: var(--ophq-text-2); }
-  .input.color { padding: 0.15rem; height: 38px; }
-  .dactions { margin-top: 1.2rem; }
-  .hint { font-size: 0.8rem; margin: 0.5rem 0 0; }
-  .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0.7rem 0 0; }
-
-  /* printable label, hidden on screen, shown alone when printing */
-  .printonly { display: none; }
-  @media print {
-    :global(.side) { display: none !important; }
-    :global(.shell) * { visibility: hidden !important; }
-    .printonly, .printonly * { visibility: visible !important; }
-    .printonly { display: block !important; position: fixed; top: 0; left: 0; }
-    .no-print { display: none !important; }
-    @page { margin: 0.6cm; }
+  .page { display: contents; }
+  .bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; flex: none; }
+  .bar .input { width: auto; } .bar .find { flex: 1 1 240px; max-width: 380px; }
+  .bar .ah-seg button { all: unset; cursor: pointer; font-size: 13px; padding: 5px 14px; border-radius: var(--ah-radius-pill); color: var(--ah-text-2); }
+  .bar .ah-seg .on { background: var(--ah-selected); color: var(--ah-text-on-selected); font-weight: 600; }
+  .picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 10px 14px; flex: none; }
+  .danger-text { color: var(--ophq-danger); }
+  .list { overflow: auto; padding: 4px 6px 6px; flex: 1 1 auto; min-height: 220px; }
+  .row { display: grid; grid-template-columns: 22px minmax(170px, 1.5fr) minmax(110px, 0.9fr) 130px minmax(120px, 1.1fr) 100px 72px 72px 104px; gap: 14px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--ah-row-line); font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .row.picked { background: var(--ah-glass); }
+  .head { position: sticky; top: -4px; z-index: 2; background: var(--ah-solid-panel); font-size: 12.5px; color: var(--ah-text-2); border-radius: 10px 10px 0 0; }
+  .th { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; }
+  .th:hover { color: var(--ah-text); } .th:focus-visible { box-shadow: var(--ah-focus); border-radius: 4px; }
+  .num { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .name { font-weight: 500; overflow-wrap: anywhere; }
+  small { display: block; font-size: 12px; font-weight: 400; color: var(--ah-text-2); }
+  .left small { display: inline; white-space: pre; }
+  .note { border-left: 2px solid var(--ah-accent); padding-left: 0.4rem; margin-top: 2px; }
+  .on { color: var(--ah-text); }
+  .x { all: unset; cursor: pointer; padding: 2px 5px; vertical-align: middle; }
+  .col { display: flex; align-items: center; gap: 0.5rem; }
+  .col i, td i, .lt i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--ah-field-line); flex: none; display: inline-block; }
+  .meter { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--ah-row-line); overflow: hidden; }
+  .meter span { display: block; height: 100%; background: var(--ah-accent); } .meter .low { background: var(--ophq-warn, #ffb74d); }
+  .acts { display: flex; justify-content: flex-end; gap: 5px; }
+  .ib { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--ah-field-line); border-radius: var(--ah-radius-btn-sm); }
+  .ib:hover { background: var(--ah-glass); } .ib:focus-visible { box-shadow: var(--ah-focus); }
+  .menu { position: fixed; z-index: 40; min-width: 210px; padding: 6px; display: flex; flex-direction: column; background: var(--ah-solid-panel); border: 1px solid var(--ah-field-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+  .menu button { all: unset; cursor: pointer; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; }
+  .menu button:hover, .menu button:focus-visible { background: var(--ah-glass); } .menu .danger-text { color: var(--ophq-danger); }
+  .empty { text-align: center; padding: 2.4rem; } .empty .btn { margin-top: 0.8rem; }
+  .toast { padding: 0.7rem 1rem; border-radius: var(--ah-radius-btn-sm); font-size: 0.9rem; border: 1px solid; flex: none; }
+  .toast.ok { color: var(--ophq-success); } .toast.err, .err { color: var(--ophq-danger); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  .check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
+  @media (max-width: 1100px) { .row { grid-template-columns: 22px minmax(150px, 1.4fr) minmax(90px, 0.8fr) 110px minmax(100px, 1fr) 90px 100px; gap: 10px; } .row > .num, .row > :global(.num) { display: none; } }
+  @media (max-width: 780px) {
+    .row { grid-template-columns: 22px 1fr auto; row-gap: 0.4rem; } .row:not(.head) > :nth-child(n + 3):not(.acts) { grid-column: 2 / -1; } .row:not(.head) > .acts { grid-row: 1; grid-column: 3; }
+    .head { display: flex; flex-wrap: wrap; }
   }
-  .label-card { width: 62mm; border: 1px solid #333; border-radius: 3mm; padding: 3mm 4mm; color: #111; font-family: var(--font-sans, sans-serif); }
-  .lc-top { display: flex; align-items: center; gap: 2mm; }
-  .lc-dot { width: 6mm; height: 6mm; border-radius: 50%; border: 0.3mm solid #333; flex: none; }
-  .lc-name { font-weight: 700; font-size: 4mm; }
-  .lc-mat { font-size: 3.2mm; margin: 1.5mm 0; }
-  .lc-row { display: flex; justify-content: space-between; font-size: 3mm; color: #333; }
-  .lc-loc { font-size: 3mm; margin-top: 1mm; }
-  .lc-foot { margin-top: 2mm; font-size: 2.6mm; color: #777; text-align: right; letter-spacing: 0.02em; }
+  /* What goes on paper: hidden on the screen, alone on the page when printing. */
+  .paper { display: none; }
+  @media print {
+    :global(.side) { display: none !important; } :global(.shell) * { visibility: hidden !important; }
+    .paper, .paper * { visibility: visible !important; } .paper { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; color: #111; background: #fff; }
+    .no-print { display: none !important; } @page { margin: 1cm; }
+    h1 { font-size: 16pt; margin: 0; } p { font-size: 9pt; margin: 2mm 0 4mm; }
+    table { width: 100%; border-collapse: collapse; font-size: 9pt; } th { text-align: left; } th, td { border-bottom: 0.2mm solid #999; padding: 1.4mm 1mm; } thead { display: table-header-group; } tr { break-inside: avoid; }
+    td i, .lt i { width: 3.4mm; height: 3.4mm; border: 0.2mm solid #333; print-color-adjust: exact; -webkit-print-color-adjust: exact; } td:last-child { min-width: 22mm; }
+    .labels { display: flex !important; flex-wrap: wrap; gap: 4mm; }
+  }
+  .label { width: 62mm; border: 1px solid #333; border-radius: 3mm; padding: 3mm 4mm; font-size: 3.2mm; break-inside: avoid; }
+  .lt { display: flex; align-items: center; gap: 2mm; font-size: 4mm; } .lr { display: flex; justify-content: space-between; margin-top: 1.5mm; } .lf { margin-top: 2mm; font-size: 2.6mm; color: #777; text-align: right; }
 </style>

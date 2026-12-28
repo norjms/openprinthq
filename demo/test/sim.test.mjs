@@ -105,3 +105,16 @@ test('a waiting job takes a note, and two of them a name', () => {
   assert.equal(list().find((q) => q.id === two[0]).note, 'Order 7');
   assert.equal(send('POST', `${E}/queue/batches`, { name: '', item_ids: two }).status >= 400, true);
 });
+test('spools can be changed, archived, put back, added and deleted', () => {
+  const { get, send } = fresh(), I = `${E}/inventory/spools`, list = (q = '') => JSON.parse(get(I + q).body), n = list().length, two = list().slice(0, 2).map((x) => x.id);
+  assert.equal(send('POST', `${I}/bulk-update`, { ids: two, update: { cost_per_kg: 19.5, id: 7 } }).status, 200);
+  assert.deepEqual(list().filter((x) => two.includes(x.id)).map((x) => x.cost_per_kg), [19.5, 19.5]);
+  assert.equal(JSON.parse(send('PATCH', `${I}/${two[0]}`, { note: 'Top shelf' }).body).note, 'Top shelf');
+  send('POST', `${I}/bulk-archive`, { ids: two }); assert.equal(list().length, n - 2); assert.equal(list('?include_archived=true').length, n);
+  send('POST', `${I}/bulk-restore`, { ids: two }); assert.equal(list().length, n);
+  assert.equal(JSON.parse(send('POST', I, { material: 'PLA', brand: 'Test' }).body).material, 'PLA');
+  assert.equal(send('POST', `${I}/bulk`, { spool: { material: 'PETG' }, quantity: 3 }).status, 200); assert.equal(list().length, n + 4);
+  send('POST', `${I}/bulk-delete`, { ids: two }); assert.equal(list().length, n + 2);
+  assert.equal(send('POST', `${I}/bulk-delete`, { ids: [999999] }).status, 404);
+  assert.equal(JSON.parse(send('PUT', `${E}/filament-matching/settings`, { material_groups: { 'PLA X': 'PLA' } }).body).material_groups['PLA X'], 'PLA');
+});

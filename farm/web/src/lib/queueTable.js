@@ -18,17 +18,17 @@ const empty = (v) => v == null || v === '';
 const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, undefined, { numeric: true }) : a - b);
 
 /** The rows in the order asked for: [{ by, down }], the first one first. Rows without a value go last either way, and rows
- *  that are the same stay in the queue's order. */
-export function sortRows(rows, orders = []) {
-  const known = orders.filter((o) => BY[o.by]);
+ *  that are the same stay in the queue's order. sorts and last: another table's columns, and its own order. */
+export function sortRows(rows, orders = [], sorts = BY, last = (a, b) => a.position - b.position) {
+  const known = orders.filter((o) => sorts[o.by]);
   return rows.slice().sort((a, b) => {
     for (const { by, down } of known) {
-      const x = BY[by](a), y = BY[by](b);
+      const x = sorts[by](a), y = sorts[by](b);
       if (empty(x) || empty(y)) { if (empty(x) !== empty(y)) return empty(x) ? 1 : -1; continue; }
       const c = compare(x, y);
       if (c) return down ? -c : c;
     }
-    return a.position - b.position;
+    return last(a, b);
   });
 }
 
@@ -43,7 +43,7 @@ export function nextOrder(orders, by, add = false) {
 }
 
 /** A saved order, checked: anything unknown is left out. */
-export const readOrder = (v) => (Array.isArray(v) ? v : []).filter((o) => o && BY[o.by]).slice(0, 4).map((o) => ({ by: o.by, down: !!o.down }));
+export const readOrder = (v, sorts = BY) => (Array.isArray(v) ? v : []).filter((o) => o && sorts[o.by]).slice(0, 4).map((o) => ({ by: o.by, down: !!o.down }));
 
 /** "12 g", "1.25 kg"; nothing for a file that doesn't say. */
 export function fmtWeight(g) {

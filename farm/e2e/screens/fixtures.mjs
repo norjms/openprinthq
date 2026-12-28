@@ -74,18 +74,20 @@ export const files = [
 }));
 
 export const spools = [
-  ['Bambu Lab', 'PLA', 'Basic', 'Black', '1F1F1F', 720, 1000, 'Print room, AMS A1'],
-  ['Bambu Lab', 'PLA', 'Basic', 'White', 'F2F2F2', 450, 1000, 'Print room, AMS A2'],
-  ['Polymaker', 'PETG', 'PolyLite', 'Blue', '2E6FD8', 880, 1000, 'Print room, AMS A3'],
-  ['Prusament', 'PLA', 'Galaxy', 'Orange', 'E8742A', 190, 1000, 'Print room, AMS A4'],
-  ['Polymaker', 'ASA', 'PolyLite', 'Grey', '3A3A3A', 640, 1000, 'Garage, V24-01'],
-  ['Prusament', 'PETG', '', 'Jungle green', '9BD1A8', 1000, 1000, 'Shelf 2'],
-  ['Siraya Tech', 'TPU', 'Flex', 'Clear', 'FFFFFF', 500, 1000, 'Dry box'],
-  ['Prusament', 'ASA', 'CF', 'Carbon', '2B2B2B', 310, 850, 'Garage, V24-01']
-].map(([brand, material, subtype, colorName, color, rem, total, loc], i) => ({
+  ['Bambu Lab', 'PLA', 'Basic', 'Black', '1F1F1F', 720, 1000, 'Print room, AMS A1', 20, 12],
+  ['Bambu Lab', 'PLA', 'Basic', 'White', 'F2F2F2', 450, 1000, 'Print room, AMS A2', 20, 12],
+  ['Polymaker', 'PETG', 'PolyLite', 'Blue', '2E6FD8', 880, 1000, 'Print room, AMS A3', 23, 3],
+  ['Prusament', 'PLA', 'Galaxy', 'Orange', 'E8742A', 120, 1000, 'Print room, AMS A4', 30, null],
+  ['Polymaker', 'ASA', 'PolyLite', 'Grey', '3A3A3A', 640, 1000, 'Garage, V24-01', 28, 41],
+  ['Prusament', 'PETG', '', 'Jungle green', '9BD1A8', 1000, 1000, 'Shelf 2', 30, null, 'Opened for the planter order'],
+  ['Siraya Tech', 'TPU', 'Flex', 'Clear', 'FFFFFF', 500, 1000, 'Dry box', 36, 1],
+  ['Prusament', 'ASA', 'CF', 'Carbon', '2B2B2B', 310, 850, 'Garage, V24-01', 42, 0],
+  ['Bambu Lab', 'PETG', 'HF', 'Gray', '8A949E', 0, 1000, 'Shelf 1', 22, 90]
+].map(([brand, material, subtype, colorName, color, rem, total, loc, price, dried, note], i) => ({
   id: 200 + i, brand, material, subtype, name: `${brand} ${material} ${subtype} ${colorName}`.replace(/\s+/g, ' '),
-  color_name: colorName, rgba: color + 'FF', color: '#' + color, label_weight: total, weight_used: total - rem,
-  remaining_weight: rem, spool_weight: 250, cost: 24 + i, location: loc, storage_location: loc, created_at: iso(i * 50 * H)
+  color_name: colorName, rgba: color + 'FF', color: '#' + color, label_weight: total, weight_used: total - rem, core_weight: 250,
+  remaining_weight: rem, spool_weight: 250, cost: 24 + i, cost_per_kg: price, note: note || null, location: loc, storage_location: loc, created_at: iso(i * 50 * H),
+  last_dried_at: dried == null ? null : iso(dried * 24 * H).slice(0, 19), archived_at: null
 }));
 
 export const projects = [
