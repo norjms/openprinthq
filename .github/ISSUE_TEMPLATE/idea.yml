@@ -1,0 +1,23 @@
+name: Suggest an idea
+description: Something OpenPrintHQ should do, or do better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Someone may have asked for it already. If so, give that one a thumbs up instead. Everyone can read what you write here, so leave out addresses, keys and customers' names.
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to do?
+      description: Tell what you want to get done and where you are stuck today.
+    validations: { required: true }
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part is it about?
+      options: [Printers and the print queue, Models and files, Slicing, Filament and stock, Orders and stores, The phone or tablet app, Installing and updating, Something else]
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Your printers, how you work around it now, or a picture.
