@@ -10,7 +10,7 @@ from ..db import get_db
 from ..jobs import enqueue, event
 from ..kv import set_setting
 from ..models import PushDevice, User
-from ..services import push
+from ..services import push, push_live
 
 router = APIRouter(tags=["push"])
 PREFIXES = ("/api/push", "/api/mobile/v1/push")
@@ -19,11 +19,12 @@ PREFIXES = ("/api/push", "/api/mobile/v1/push")
 class DeviceIn(BaseModel):
     platform: str = Field(pattern="^(apns|fcm)$")
     token: str = Field(min_length=20, max_length=4096)
-    public_key: str = Field(min_length=40, max_length=64)
+    public_key: str = Field(default="", max_length=64)
     apns_env: str = Field(default="production", pattern="^(production|sandbox)$")
     apns_topic: str | None = Field(default=None, max_length=200)
     label: str | None = Field(default=None, max_length=120)
     app_version: str | None = Field(default=None, max_length=40)
+    tv: bool = False         # an Apple TV: a number on the icon, no notifications, so it needs no key of its own
 
 
 class ChoiceIn(BaseModel):
@@ -32,6 +33,9 @@ class ChoiceIn(BaseModel):
 
 class LiveIn(BaseModel):
     on: bool
+    # An iPhone's Live Activity: the address that starts one, and that of the one on its lock screen ("" once it is gone).
+    start: str | None = Field(default=None, pattern="^([0-9a-fA-F]{64,400})?$")
+    update: str | None = Field(default=None, pattern="^([0-9a-fA-F]{64,400})?$")
 
 
 class SettingsIn(BaseModel):
@@ -69,7 +73,9 @@ def _register(body: DeviceIn, db: Session = Depends(get_db), p: Principal = Depe
     u = _user(db, p)
     if push.mode(db) != "on" or not push.relay_url(db):
         raise HTTPException(409, "phone notifications are off for this installation")
-    if not push.public_key_ok(body.public_key):
+    if body.tv and body.platform != "apns":
+        raise HTTPException(422, "only an Apple TV registers as a TV")
+    if not body.tv and not push.public_key_ok(body.public_key):
         raise HTTPException(422, "public_key is not an X25519 public key (32 bytes, base64url)")
     d = push.register(db, u.id, p.get("key_id"), body.model_dump())
     if push.choice(u) != "on":
@@ -96,7 +102,10 @@ def _live(body: LiveIn, db: Session = Depends(get_db), p: Principal = Depends(ne
         if p.get("key_id") else None
     if d is None:
         raise HTTPException(409, "turn phone notifications on for this phone first")
-    d.live, d.live_sent = body.on, None
+    if body.start is not None or body.update is not None:
+        push_live.addresses(d, body.on, body.start, body.update)
+    else:
+        d.live, d.live_sent = body.on, None
     if body.on:
         enqueue(db, "push.live", ref="push:live")
     db.commit()

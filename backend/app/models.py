@@ -1024,6 +1024,14 @@ class PushDevice(TenantMixin, Base):
     # The live print status (services/push_live.py): whether this phone shows it, and what it was last told (a hash).
     live: Mapped[bool | None] = mapped_column(Boolean, default=False)
     live_sent: Mapped[str | None] = mapped_column(String(40))
+    # An iPhone's Live Activity has addresses of its own: one to start it, one for the one on the lock screen now. With
+    # what that one shows: {"at": when it was started, "p": {printer: [print, when it ends]}}.
+    live_start: Mapped[str | None] = mapped_column(Text)
+    live_update: Mapped[str | None] = mapped_column(Text)
+    live_told: Mapped[dict | None] = mapped_column(JSON)
+    # An Apple TV shows no notifications, only a number on the app's icon: what it was last told (services/push_badge.py).
+    tv: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    badge: Mapped[int | None] = mapped_column(Integer)
 
 
 class PhonePairing(Base):

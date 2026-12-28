@@ -6,6 +6,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 - Alerts: a print that pauses is an alert now, whoever or whatever paused it. "Print paused" was in the list of alerts but was
   never sent, because the farm's queue doesn't say it. An alert about a printer only goes to people who have that printer.
+- iPhone: how the prints are going, on the lock screen and in the Dynamic Island, also while the app is closed, sealed like every
+  notification. Apple TV: the number of open alerts on the app's icon. Both need a push relay of version 0.2.0 or newer
+  (docs/push.md); the app's part follows.
 - Phone app: Pause, Resume and Stop on a notification about a running print, for people who may control that printer. A button only
   ever acts on the print it was shown for (docs/push.md, Answering a notification).
 - Phone app: printing has one page for everything: the plates, how many, which printer and when it could start, and the loaded spool
