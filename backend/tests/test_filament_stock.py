@@ -109,7 +109,8 @@ def test_shopping_list_has_the_queue_and_what_was_asked_for(clean):
     rows = {f["key"]: f for f in c.get("/api/planner").json()["filament"]}
     black = rows["PLA|#000000|"]
     assert (black["required_g"], black["short_g"], black["buy_spools"]) == (700, 200, 1) and black["used_by"] == ["Print queue: Vase"]
-    assert black["wanted"][0]["by"] == "Ann"
+    # Orders left by other tests can have a black row of their own; the wish joins one black row, not a new one.
+    assert [w["by"] for f in rows.values() if f["material"] == "PLA" for w in f["wanted"]] == ["Ann"] and "PLA|#010101|" not in rows
     green = rows["PETG|#00FF00|"]
     assert green["short_g"] == 0 and green["buy_spools"] == 1 and green["wanted"][0]["index"] == 1
     assert "Clip" not in c.get("/api/planner.csv").text and "PETG" in c.get("/api/planner.csv").text
