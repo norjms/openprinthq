@@ -21,6 +21,15 @@ test('what came of a pause, in a sentence or two', () => {
     head + 'OpenPrintHQ left it for you. The printer also reports: The front door is open.');
 });
 
+test('an alert that stops nothing was cleared while the print went on, or was up when it stood still', () => {
+  const e = { message: 'Nozzle Camera is malfunctioning. If this issue occurs multiple times, contact support.', code: '0C00010000020014', at: '2026-12-26T19:53:31', tries: 0 };
+  assert.equal(clearedText({ ...e, result: 'cleared' }, clock), '"Nozzle Camera is malfunctioning" came up at 19:53. OpenPrintHQ cleared it while the print went on.');
+  assert.equal(clearedText({ ...e, result: 'left_alone', why: 'The print stands still, and the printer gives no other reason' }, clock),
+    '"Nozzle Camera is malfunctioning" was up when the print stopped at 19:53. OpenPrintHQ left it for you. The print stands still, and the printer gives no other reason.');
+  const now = Date.parse('2026-12-26T21:00:00Z');
+  assert.deepEqual(inThisPrint([{ id: 2, job: 'Lid', at: e.at, result: 'cleared' }, { id: 1, job: 'Lid', at: e.at, result: 'went_on' }], 'Lid', now).map((x) => x.id), [1]);
+});
+
 test('the printer page speaks of this print only', () => {
   const now = Date.parse('2026-12-26T21:00:00Z');
   const list = [{ id: 3, job: 'Lid', at: '2026-12-26T20:00:00' }, { id: 2, job: 'Box', at: '2026-12-26T19:00:00' }, { id: 1, job: 'Lid', at: '2026-12-20T19:00:00' }];

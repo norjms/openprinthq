@@ -80,4 +80,6 @@ test('an alert that can clear by itself offers that, names it among several, and
   const on = printerMenu({ status: 'printing', problems: [{ ...camera, clearsItself: true }] }, act);
   assert.equal(on.lines[1].text, 'OpenPrintHQ clears this one by itself at the start of a print.');
   assert.ok(!labels(on).some((l) => /Always/.test(l)));
+  const still = printerMenu({ status: 'paused', paused: true, problems: [{ title: 'Nozzle Camera is malfunctioning', more: '', clearsItself: true, stopsNothing: true }] }, act);
+  assert.equal(still.lines[0].text, 'OpenPrintHQ clears this one by itself, but the print stands still and the printer gives no other reason.');
 });

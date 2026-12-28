@@ -13,6 +13,14 @@ test('the hub\'s words are shown, with the code small and only when there is one
   assert.equal(fromAlarm({ title: 'Unknown error (code 0C00-0100-0002-0099)', error_code: '0C00-0100-0002-0099' }).code, null);
 });
 
+test('an alert is picked by what the engine calls it: its code, or the full one when it stops no print', () => {
+  const pick = (a) => { const { clearsItself, clearCode, stopsNothing } = fromAlarm({ source: 'bambu', title: 'A', ...a }); return [clearsItself, clearCode, stopsNothing]; };
+  assert.deepEqual(pick({ code: '0C00_0014', clears_itself: false, auto_clear_code: '0C00010000020014' }), [false, '0C00010000020014', true]);
+  assert.deepEqual(pick({ code: '0500_8092', clears_itself: true, auto_clear_code: '0500_8092' }), [true, '0500_8092', false]);
+  assert.deepEqual(pick({ code: '0500_8092', clears_itself: false }), [false, '0500_8092', false]);      // an engine from before
+  assert.deepEqual(pick({ code: '0C00_0014' }), [null, '0C00_0014', false]);
+});
+
 test('without the hub, a message that is only a code never stands alone', () => {
   assert.equal(readable('HMS 0500_809C'), false);
   assert.equal(readable('Heater extruder not heating at expected rate'), true);

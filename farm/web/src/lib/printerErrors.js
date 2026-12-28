@@ -20,6 +20,8 @@ export function fromAlarm(a) {
   return {
     id: a.id, printerId: a.printer_id, source: a.source, kind: a.code || '', severity: a.severity || 'serious', since: a.first_seen || '',
     clearsItself: a.clears_itself ?? null,      // null: it always waits for somebody
+    clearCode: a.auto_clear_code || a.code || '',      // what the engine picks it by
+    stopsNothing: !!a.auto_clear_code && a.auto_clear_code !== a.code,      // by its full code: an alert that stops no print
     title, code: code && !title.includes(code) ? code : null,
     more: [a.detail, a.action || (a.title ? null : readable(a.message) ? null : "Look at the printer's screen.")].filter(Boolean).join(' ')
   };
