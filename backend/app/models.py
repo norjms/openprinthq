@@ -267,6 +267,9 @@ class Product(TenantMixin, Base):
     farm_error: Mapped[str | None] = mapped_column(Text)
     # Made for each buyer (an engraving): an order line waits for a file of its own
     personalized: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    # Finished pieces on the shelf and the lowest stock, 0 for none (services.shelf)
+    shelf: Mapped[int | None] = mapped_column(Integer, default=0)
+    shelf_min: Mapped[int | None] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -293,6 +296,8 @@ class Variant(TenantMixin, Base):
     sort: Mapped[int] = mapped_column(Integer, default=0)
     image_id: Mapped[int | None] = mapped_column(ForeignKey("image.id", ondelete="SET NULL"))
     woo_variation_id: Mapped[int | None] = mapped_column(Integer)
+    shelf: Mapped[int | None] = mapped_column(Integer, default=0)            # as on the product, for this color
+    shelf_min: Mapped[int | None] = mapped_column(Integer, default=0)
     product: Mapped[Product] = relationship(back_populates="variants")
 
 
@@ -875,6 +880,8 @@ class FarmJob(TenantMixin, Base):
     # plate reslicer state: {"state": slicing|swapped|review|unsuitable|no_source|failed, "printer", "plate",
     # "plate_slice_id", "msg", "at"} (services/plate_reslice.py)
     plate_reslice: Mapped[dict | None] = mapped_column(JSON)
+    # printed for stock: "product:color:piece" until it is counted (services.shelf)
+    restock: Mapped[str | None] = mapped_column(String(60), index=True)
     error: Mapped[str | None] = mapped_column(Text)
     last_event: Mapped[str | None] = mapped_column(String(60))
     created_ext: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

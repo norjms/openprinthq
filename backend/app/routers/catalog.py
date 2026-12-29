@@ -17,7 +17,7 @@ from ..db import get_db
 from ..jobs import enqueue, event
 from ..models import Model, Image, ModelFile, Product, Variant, BomFilament, BomPart, Category, Designer, Event, Job
 from ..serialize import model_card, model_detail, image as ser_image, mfile, product as ser_product
-from ..services import removal, licensing, availability, importer, shop
+from ..services import removal, licensing, availability, importer, shelf, shop
 from ..services import images as imgsvc
 
 router = APIRouter(prefix="/api")
@@ -568,6 +568,40 @@ def update_product(product_id: int, body: ProductIn, db: Session = Depends(get_d
         setattr(prod, k, v)
     db.commit()
     return ser_product(prod)
+
+
+class ShelfRow(BaseModel):
+    variant_id: int | None = None
+    count: int | None = None
+    minimum: int | None = None
+
+
+class ShelfIn(BaseModel):
+    rows: list[ShelfRow]
+
+
+@router.get("/products/{product_id}/shelf")
+def get_shelf(product_id: int, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+    """Finished pieces of a product, by color: how many there are, the lowest stock, and how many are in the queue."""
+    prod = db.get(Product, product_id)
+    if not prod:
+        raise HTTPException(404)
+    return shelf.view(db, prod)
+
+
+@router.put("/products/{product_id}/shelf")
+def put_shelf(product_id: int, body: ShelfIn, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    prod = db.get(Product, product_id)
+    if not prod:
+        raise HTTPException(404)
+    if any(r.minimum for r in body.rows) and "farm_queue" not in (p.get("perms") or []):
+        raise HTTPException(403, "a lowest stock adds jobs to the print queue: that takes the permission to send work to the print farm")
+    try:
+        out = shelf.save(db, prod, [r.model_dump() for r in body.rows], p.actor)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    db.commit()
+    return out
 
 
 class VariantIn(BaseModel):

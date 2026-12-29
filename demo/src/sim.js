@@ -104,6 +104,14 @@ export function createSim(data) {
   const steps = () => raw('/api/order-steps') || [{ id: 'check', name: 'Check the prints' }, { id: 'pack', name: 'Pack' }];
   const orderSteps = (o) => steps().map((x) => ({ ...x, done: !!o.done?.[x.id], by: o.done?.[x.id]?.by || null, at: o.done?.[x.id]?.at || null })).filter((x) => x.done || ['processing', 'on-hold', 'pending'].includes(o.status));
 
+  // ---- finished pieces on the shelf ----
+  const shelf = (path) => {
+    const id = +path.split('/')[3], own = Object.values(data.answers).map((x) => x.json?.product).find((x) => x?.id === id);
+    const row = (v, n) => ({ variant_id: v?.id ?? null, sku: v?.sku || own?.sku || '', color_name: v?.color_name ?? null, color_hex: v?.color_hex ?? null, count: 2 + n, minimum: 0, coming: 0, declined: false, problem: null });
+    const colors = own?.color_mode === 'options' ? (own.variants || []).filter((v) => v.active) : [];
+    return { rows: colors.length ? colors.map(row) : [row(null, 0)] };
+  };
+
   // ---- what the printers are doing ----
   function world(now, feed) {
     const live = feed && feed.state && now - feed.at < 90_000 ? feed.state : null;
@@ -282,6 +290,7 @@ export function createSim(data) {
     if (/\/lookup$/.test(path)) return json({ detail: 'not found' }, 404);
     if ((m = path.match(/^\/api\/models\/(\d+)\/order-price$/))) { const d = raw(`${path}?quantity=1`), k = Math.max(1, num(q.get('quantity'), 1)); return d ? json(scaled(d, k)) : null; }
     if (path === '/api/machines/v1') return json(machines());
+    if (/^\/api\/products\/\d+\/shelf$/.test(path)) return json(raw(path) || shelf(path));
     if (path === '/api/alerts') { const d = raw(key); if (d) return json(d); }
 
     const v = raw(key);
@@ -366,6 +375,7 @@ export function createSim(data) {
     ['POST', /^\/api\/sku-aliases$/, (_, b) => { const l = raw('/api/sku-aliases') || [], row = aliasRow(b, 1 + Math.max(0, ...l.map((x) => x.id))); if (!row || l.length >= 40) return null; A.set('/api/sku-aliases', [...l, row]); return { ...row, orders_fixed: 0 }; }],
     ['PUT', /^\/api\/sku-aliases\/(\d+)$/, (id, b) => { const l = raw('/api/sku-aliases') || [], row = aliasRow(b, id); if (!row || !l.some((x) => x.id === id)) return null; A.set('/api/sku-aliases', l.map((x) => (x.id === id ? row : x))); return { ...row, orders_fixed: 0 }; }],
     ['DELETE', /^\/api\/sku-aliases\/(\d+)$/, (id) => { A.set('/api/sku-aliases', (raw('/api/sku-aliases') || []).filter((x) => x.id !== id)); return { ok: true }; }],
+    ['PUT', /^\/api\/products\/(\d+)\/shelf$/, (id, b) => { const k = `/api/products/${id}/shelf`, d = raw(k) || shelf(k); for (const c of b?.rows || []) { const r = d.rows.find((x) => x.variant_id === (c.variant_id ?? null)); if (!r) continue; if (c.count != null) r.count = c.count; if (c.minimum != null) r.minimum = c.minimum; r.coming = Math.max(0, r.minimum - r.count); } A.set(k, d); return d; }],
     ['PUT', /^\/api\/order-steps()$/, (_, b) => { const seen = new Set(steps().map((x) => x.id)); const l = (b?.steps || []).slice(0, 8).map((x, i) => ({ id: seen.has(x?.id) ? x.id : `s${i}-${String(x?.name).length}`, name: String(x?.name || '').trim().slice(0, 60) })).filter((x) => x.name); A.set('/api/order-steps', l); return l; }],
     ['POST', /^\/api\/orders\/(\d+)\/steps\/([\w-]+)$/, (id, b, step, now) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o || !steps().some((x) => x.id === step)) return null; o.done = { ...o.done }; if (b?.done === false) delete o.done[step]; else o.done[step] = { by: 'Demo visitor', at: new Date(now).toISOString() }; return { steps: orderSteps(o) }; }],
     ['PUT', /^\/api\/orders\/(\d+)\/problem$/, (id, b) => { const o = raw('/api/orders').find((x) => x.id === id); if (!o) return null; o.problem = String(b?.text || '').trim().slice(0, 300) || null; return { problem: o.problem }; }],

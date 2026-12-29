@@ -158,6 +158,13 @@ MIGRATIONS: list[tuple[int, str]] = [
          "ALTER TABLE product ADD COLUMN IF NOT EXISTS personalized boolean DEFAULT false"),
     # what is done by hand between printing and shipping
     (35, "ALTER TABLE shop_order ADD COLUMN IF NOT EXISTS steps json, ADD COLUMN IF NOT EXISTS problem text"),
+    # finished pieces on the shelf, and the jobs that print more of them
+    (36, "ALTER TABLE product ADD COLUMN IF NOT EXISTS shelf integer DEFAULT 0, "
+         "ADD COLUMN IF NOT EXISTS shelf_min integer DEFAULT 0; "
+         "ALTER TABLE variant ADD COLUMN IF NOT EXISTS shelf integer DEFAULT 0, "
+         "ADD COLUMN IF NOT EXISTS shelf_min integer DEFAULT 0; "
+         "ALTER TABLE farm_job ADD COLUMN IF NOT EXISTS restock varchar(60); "
+         "CREATE INDEX IF NOT EXISTS ix_farm_job_restock ON farm_job (restock)"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

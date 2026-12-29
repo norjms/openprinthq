@@ -184,3 +184,12 @@ test('the steps before an order ships can be ticked off, renamed and cleared', (
   send('PUT', `/api/orders/${o.id}/problem`, { text: 'A crack' }); assert.equal(orders().find((x) => x.id === o.id).problem, 'A crack');
   assert.deepEqual(JSON.parse(send('PUT', '/api/order-steps', { steps: [{ id: first.id, name: 'Look' }] }).body), [{ id: first.id, name: 'Look' }]);
 });
+
+test('finished stock is counted per product, and missing pieces are on their way', () => {
+  const { get, send } = fresh(), of = JSON.parse(get('/api/models').body), list = of.items || of.models || of;
+  const p = list.map((m) => JSON.parse(get(`/api/models/${m.id}`)?.body || '{}').product).find(Boolean), K = `/api/products/${p.id}/shelf`;
+  const row = JSON.parse(get(K).body).rows[0];
+  assert.equal(row.count, 2);
+  send('PUT', K, { rows: [{ variant_id: row.variant_id, minimum: 5 }] });
+  const now = JSON.parse(get(K).body).rows[0]; assert.deepEqual([now.count, now.minimum, now.coming], [2, 5, 3]);
+});
