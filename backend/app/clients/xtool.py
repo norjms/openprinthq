@@ -10,6 +10,7 @@ Two generations of firmware exist for the same machine:
 
 Nothing here starts, stops, moves or changes anything.
 """
+import asyncio
 import base64
 import json
 import ssl
@@ -144,29 +145,36 @@ class Refused(Exception):
 
 
 class Socket:
-    """One connection: introduce, ask, close."""
+    """One connection: introduce, ask, close.
+
+    The asyncio client on an event loop of its own, not websockets' threaded one: that one reads and writes the same TLS
+    connection from two threads, and now and then the reading one kept the other from ever sending."""
 
     def __init__(self, host: str, token: str | None = None):
         self.host, self.token, self.session = host, token or "", ""
-        self.n, self.buf, self.ws, self.open = 0, b"", None, None
+        self.n, self.buf, self.ws, self.loop = 0, b"", None, asyncio.new_event_loop()
 
     def __enter__(self):
-        from websockets.sync.client import connect
+        from websockets.asyncio.client import connect
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         tls.check_hostname, tls.verify_mode = False, ssl.CERT_NONE     # each machine made its own certificate
         try:
-            self.open = connect(f"wss://{_url_host(self.host)}:{WS_PORT}/websocket?id={int(time.time() * 1000)}&function=instruction",
-                              ssl=tls, open_timeout=5, close_timeout=2, max_size=4 * 2 ** 20, proxy=None)
-            self.ws = self.open.__enter__()
+            async def go():
+                return await connect(f"wss://{_url_host(self.host)}:{WS_PORT}/websocket?id={int(time.time() * 1000)}&function=instruction",
+                                     ssl=tls, open_timeout=5, close_timeout=2, max_size=4 * 2 ** 20, proxy=None, ping_interval=None)
+            self.ws = self.loop.run_until_complete(go())
         except Exception as e:  # noqa: BLE001  (refused, no route, not TLS, not a WebSocket: all of them mean "not here")
+            self.loop.close()
             raise NoAnswer from e
         return self
 
     def __exit__(self, *_):
         try:
-            self.open.__exit__(None, None, None)
+            self.loop.run_until_complete(self.ws.close())
         except Exception:  # noqa: BLE001
             pass
+        finally:
+            self.loop.close()
 
     def ask(self, url: str, data: dict | None = None, params: dict | None = None, timeout: float = 5) -> dict:
         self.n += 1
@@ -176,9 +184,9 @@ class Socket:
             msg["sessionToken"] = self.session
         end = time.monotonic() + timeout
         try:
-            self.ws.send(frame(json.dumps(msg, separators=(",", ":")).encode()))
+            self.loop.run_until_complete(self.ws.send(frame(json.dumps(msg, separators=(",", ":")).encode())))
             while (left := end - time.monotonic()) > 0:
-                got = self.ws.recv(timeout=left)
+                got = self.loop.run_until_complete(asyncio.wait_for(self.ws.recv(), left))
                 self.buf += got if isinstance(got, bytes) else b""
                 frames, self.buf = unframe(self.buf)
                 for _, body in frames:
