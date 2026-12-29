@@ -14,7 +14,7 @@ const TIMEOUT_MS = 15000;
 export function onvifSource({ address, username, password }) {
   const typed = String(address ?? '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
   const { source, error } = cameraSource({ url: `onvif://${typed}`, username, password });
-  return error ? { error: error.startsWith('The stream address') ? 'Type the camera\'s address, such as 192.168.1.60 or 192.168.1.60:8000.' : error } : { source };
+  return error ? { error: error.startsWith('The stream address') ? 'Type the camera\'s address, such as 192.0.2.60 or 192.0.2.60:8000.' : error } : { source };
 }
 
 /** Why go2rtc could not ask the camera, as a person can act on it. go2rtc's own words can hold the sign-in. */

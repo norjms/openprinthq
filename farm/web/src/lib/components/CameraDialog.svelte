@@ -79,9 +79,9 @@
     {#if onvif}
       <label>Camera address
         <input class="input mono" bind:value={address} autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"
-               placeholder="192.168.1.60" data-testid="onvif-address" />
+               placeholder="192.0.2.60" data-testid="onvif-address" />
       </label>
-      <p class="muted tiny">Its address on your network, with the port when it isn't 80, as in <code>192.168.1.60:8000</code>.</p>
+      <p class="muted tiny">Its address on your network, with the port when it isn't 80, as in <code>192.0.2.60:8000</code>.</p>
     {:else if byAddress}
       <label>Stream address
         <input class="input mono" bind:value={url} autocomplete="off" autocapitalize="off" spellcheck="false" data-testid="camera-url"
