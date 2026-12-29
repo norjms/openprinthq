@@ -88,7 +88,6 @@ export const api = {
   stats: () => req('/instance/stats'),
   // Public signup (invite code -> Authentik user + instance).
   signupInfo: () => req('/pub/signup-info'),
-  pubConfig: () => req('/pub/config'),
   adminSettings: () => req('/admin/settings'),
   saveAdminSettings: (body) => req('/admin/settings', { method: 'PUT', body: JSON.stringify(body) }),
   testTurn: () => req('/admin/settings/turn-test', { method: 'POST' }),
@@ -191,22 +190,6 @@ export const api = {
   // action: 'print/pause' | 'print/resume' | 'print/stop' | 'connect' | 'disconnect' | 'refresh-status'
   printerAction: (id, action) =>
     req('/engine/api/v1/printers/' + id + '/' + action, { method: 'POST' }),
-  // ---- local connectors: outbound tunnel for LAN printers (#28/#29) ----
-  connectors: () => req('/connectors'),
-  createConnector: (name) => req('/connectors', { method: 'POST', body: JSON.stringify({ name }) }),
-  deleteConnector: (id) => req('/connectors/' + id, { method: 'DELETE' }),
-  // register (or clear) a connector's own public key for mutual auth
-  setConnectorClientKey: (id, client_public_key) => req('/connectors/' + id, { method: 'PATCH', body: JSON.stringify({ client_public_key }) }),
-  // reset the locked (trust-on-first-use) client key so a new client can pair
-  resetConnectorKey: (id) => req('/connectors/' + id, { method: 'PATCH', body: JSON.stringify({ client_public_key: '' }) }),
-  // LAN printer discovery through a specific connector (site)
-  discoverConnector: (id, window_ms = 4000, subnet = '') => req('/connectors/' + id + '/discover', { method: 'POST', body: JSON.stringify(subnet ? { window_ms, subnet } : { window_ms }) }),
-  testConnector: (body) => req('/connectors/test', { method: 'POST', body: JSON.stringify(body) }),
-  // command-signing key pair (RSA-2048): control-plane holds the private key,
-  // connector holds the public key and verifies every command.
-  signingKey: () => req('/connector/signing-key'),
-  generateSigningKey: () => req('/connector/signing-key', { method: 'POST' }),
-  deleteSigningKey: () => req('/connector/signing-key', { method: 'DELETE' }),
   // ---- printer automation: bed ejection / continuous printing (#20) ----
   printerAutomation: () => req('/printer-automation'),
   savePrinterAutomation: (map) => req('/printer-automation', { method: 'PUT', body: JSON.stringify(map) }),
@@ -414,8 +397,7 @@ export const api = {
   setLiveview: (id, enabled) =>
     req('/engine/api/v1/printers/' + id + '/liveview?enabled=' + (enabled ? 'true' : 'false'), { method: 'POST' }),
 
-  // What the camera can actually do for this printer (webrtc vs snapshot,
-  // routed through a connector or not). The control-plane has always been able
+  // What the camera can actually do for this printer (webrtc vs snapshot). The control-plane has always been able
   // to answer this; the stream component used to find out by trying.
   cameraCapability: (id) => req('/camera/capability/' + id),
 

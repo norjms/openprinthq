@@ -135,11 +135,6 @@ export const failures = {
   failures_by_filament: { PLA: 4, PETG: 5, ASA: 3 }
 };
 
-export const connectors = [
-  { id: 1, name: 'Print room', online: true, has_client_key: true, last_seen: iso(5e3), client: { hostname: 'print-room-pc', version: '0.1.0' } },
-  { id: 2, name: 'Garage', online: true, has_client_key: true, last_seen: iso(12e3), client: { hostname: 'garage-pi', version: '0.1.0' } }
-];
-
 // The model library (the tenant's GyroidVault), as its API answers.
 export const categories = [{ id: 1, name: 'Shop products' }, { id: 2, name: 'Workshop' }, { id: 3, name: 'Custom orders' }];
 export const models = files.map((f, i) => ({

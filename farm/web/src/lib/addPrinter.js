@@ -39,8 +39,7 @@ export function vendorForConnectionType(vendors, ct) {
 }
 
 // Whether to check the printer answers before saving it. Bambu has its own
-// MQTT pre-flight in the engine; connector-routed printers aren't reachable
-// from the engine until their route exists.
-export function shouldProbe(ct, { siteConnectorId, skip } = {}) {
-  return !!ct && ct !== 'bambu' && !siteConnectorId && !skip;
+// MQTT pre-flight in the engine.
+export function shouldProbe(ct, { skip } = {}) {
+  return !!ct && ct !== 'bambu' && !skip;
 }

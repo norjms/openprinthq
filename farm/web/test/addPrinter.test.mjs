@@ -31,9 +31,8 @@ test('a probe suggestion maps back to the form for that connection type', () => 
 
 test('only direct non-Bambu adds are checked first', () => {
   assert.equal(shouldProbe('klipper'), true);
-  assert.equal(shouldProbe('snapmaker', { siteConnectorId: '' }), true);
+  assert.equal(shouldProbe('snapmaker'), true);
   assert.equal(shouldProbe('bambu'), false);
-  assert.equal(shouldProbe('klipper', { siteConnectorId: '3' }), false);
   assert.equal(shouldProbe('klipper', { skip: true }), false);
   assert.equal(shouldProbe(undefined), false);
 });

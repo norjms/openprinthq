@@ -142,7 +142,6 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
 
   test('no page of the farm gives a viewer a code', async () => {
     const routes = [...readFileSync(SRC, 'utf8').matchAll(/^app\.(?:get|all)\('(\/[^']+)'/gm)].map((m) => m[1])
-      .filter((r) => !/^\/api\/(internal|connector)\//.test(r))      // the engine's and the connectors' own, behind their secrets
       .map((r) => r.replace(/:[A-Za-z]+/g, '1').replace('*', 'x'));
     assert.ok(routes.length > 40, `only ${routes.length} routes found`);
     const engineRoutes = ['printers/', 'printers/1', 'printers/1/status', 'settings', 'settings/backup', 'settings/%62ackup', 'settings%2Fbackup',

@@ -1,4 +1,4 @@
-// Guards the signalling contract for direct browser<->connector video. The
+// Guards the signalling contract for direct browser video. The
 // media path itself needs a real printer and a remote network, so it can't be
 // asserted here; these cover the parts that CAN regress silently.
 import { test, expect } from '@playwright/test';
@@ -14,13 +14,12 @@ test.describe('camera WebRTC signaling', () => {
     expect(urls.some((u) => u.startsWith('stun:'))).toBeTruthy();
   });
 
-  test('capability endpoint reports routing and relay availability', async ({ request }) => {
+  test('capability endpoint reports relay availability', async ({ request }) => {
     const res = await request.get('/api/camera/capability/1', { failOnStatusCode: false });
     // 409 when the test account has no running instance — still a valid shape.
     expect([200, 409]).toContain(res.status());
     if (res.status() === 200) {
       const b = await res.json();
-      expect(b).toHaveProperty('routed_via_connector');
       expect(b).toHaveProperty('webrtc');
       expect(b).toHaveProperty('relay_available');
       expect(b.fallback).toBe('snapshot');

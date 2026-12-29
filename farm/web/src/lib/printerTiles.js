@@ -22,9 +22,7 @@ export const TILE_PARTS = [
   { key: 'note', label: 'The note about the printer', off: true }
 ];
 export const SIDE_PANELS = [
-  { key: 'clients', label: 'Connected clients' },
-  { key: 'firmware', label: 'Firmware' },
-  { key: 'connect', label: 'Connect printers on another network' }
+  { key: 'firmware', label: 'Firmware' }
 ];
 
 /** One saved list made whole: known keys only, once each, new ones where the built-in list has them. `hidden` are

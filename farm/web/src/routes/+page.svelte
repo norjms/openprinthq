@@ -24,7 +24,7 @@
     { icon: 'camera', title: 'Live monitoring', body: 'Peer-to-peer WebRTC camera streams, temperatures, progress and health in real time. Catch failures before they waste a spool.' },
     { icon: 'shield', title: 'Single sign-on, invites and roles', body: 'Secure Authentik single sign-on with invite-gated onboarding. An owner admin console with per-instance controls and owner and user roles: add teammates in a click.' },
     { icon: 'bolt', title: 'Staggered batch printing', body: 'Fire the same job across many printers at once. Heat-up is serialized per breaker circuit and runs in parallel across circuits, so no breaker trips.' },
-    { icon: 'plug', title: 'Reach printers anywhere', body: 'Secure outbound connectors bridge LAN printers behind NAT or CGNAT: remote monitoring and control with no port forwarding.' },
+    { icon: 'plug', title: 'Reach printers anywhere', body: 'OpenPrintHQ Link reaches printers on another network, behind NAT or CGNAT: remote monitoring and control with no port forwarding.' },
     { icon: 'list-queue', title: 'Fleet queue and scheduling', body: 'One print queue across the whole farm. Assign jobs, reorder, and keep every machine busy from a single command center.' },
     { icon: 'film', title: 'Timelapses and projects', body: 'Automatic per-print timelapses and project organization: capture, group and revisit every build.' },
     { icon: 'spool', title: 'Filament and spool tracking', body: 'Track spools, usage and cost automatically. Know what you have on hand and what a print really costs.' },

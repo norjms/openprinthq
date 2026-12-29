@@ -27,7 +27,6 @@
   let claimErr = $state(null);
   let host = $state('');
   let fleet = $state([]);
-  let connectors = $state([]);
 
   async function loadFleet() {
     try {
@@ -38,7 +37,6 @@
       fleet = list.map((p, i) => ({ ...p, live: live[i], disp: displayState(p.id, live[i]), job: jobOf(live[i]) }));
     } catch { fleet = []; }
     alarms = await printerAlarms(basePath);
-    api.connectors().then((r) => { connectors = Array.isArray(r) ? r : (r?.connectors || []); }).catch(() => {});
   }
 
   async function load() {
@@ -207,16 +205,6 @@
             <div class="wrow">
               <div class="wtext"><b>{p.name}, {p.disp.label.toLowerCase()}</b><span class="warn-text">{needsText(p)}</span></div>
               <PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} onchange={loadFleet} />
-            </div>
-          {/each}
-        </WidgetCard>
-      {/if}
-      {#if connectors.length}
-        <WidgetCard icon="plug" title="Connected clients" subtitle="OpenPrintHQ client apps paired to this instance" href="{basePath}/app/printers">
-          {#each connectors as c (c.id)}
-            <div class="wrow">
-              <div class="wtext"><b>{c.name}</b><span class="ah-muted">{c.client?.hostname || ''}{c.client?.version ? `, client ${c.client.version}` : ''}</span></div>
-              <span class="chip {c.online ? 'ok' : ''}">{c.online ? 'Online' : 'Offline'}</span>
             </div>
           {/each}
         </WidgetCard>

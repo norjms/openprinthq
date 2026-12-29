@@ -139,7 +139,7 @@
 
   onMount(() => {
     // Status is cheap and wants to feel live. The camera snapshot is a full
-    // JPEG relayed through the connector and control-plane, so it refreshes far
+    // JPEG relayed through the control-plane, so it refreshes far
     // more slowly, WebRTC is what "live" is for; this fallback only needs to
     // look current. Polling pauses while arranging so sections don't shuffle
     // out from under the cursor.

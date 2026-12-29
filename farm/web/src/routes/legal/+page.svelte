@@ -14,7 +14,6 @@
   const APP_REPO = 'https://github.com/norjms/openprinthq';
   const UPSTREAM_REPO = 'https://github.com/norjms/openprinthq-classic';
   const ENGINE_REPO = 'https://github.com/norjms/openprinthq-engine';
-  const CLIENT_REPO = 'https://github.com/norjms/openprinthq-cloud-client';
   // Deployed commit SHAs (injected at build time via vite `define`). When present,
   // link to the exact running version; otherwise fall back to the repo default branch.
   const appCommit = (typeof __OPHQ_APP_COMMIT__ === 'string') ? __OPHQ_APP_COMMIT__ : '';
@@ -117,7 +116,6 @@
     <p class="actions">
       <a class="btn btn-primary" href={APP_SRC} rel="noopener">Application source (web and control plane)</a>
       <a class="btn btn-primary" href={ENGINE_SRC} rel="noopener">Print engine source</a>
-      <a class="btn btn-primary" href={CLIENT_REPO} rel="noopener">Client app (connector) source</a>
     </p>
     {#if appCommit || engineCommit}
       <p class="fine">Pinned to the exact version running here, {#if appCommit}app <span class="mono">{appCommit.slice(0, 10)}</span>{/if}{#if appCommit && engineCommit}, {/if}{#if engineCommit}engine <span class="mono">{engineCommit.slice(0, 10)}</span>{/if}.</p>

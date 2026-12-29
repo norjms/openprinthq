@@ -4,8 +4,7 @@
 // Why this exists rather than an SDK: the control-plane needs to mint short
 // lived, single-object URLs and nothing else. The full S3 client is a large
 // dependency tree for one signature, and bulk data must never flow through
-// here anyway, so there is no client to reuse. This is the same trade already
-// made in signing.js for connector commands.
+// here anyway, so there is no client to reuse.
 //
 // The security property being bought: a tenant never holds a long lived S3
 // secret. Previously /api/storage/credentials handed the browser the bucket

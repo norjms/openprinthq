@@ -53,15 +53,3 @@ export function printerSubnet(printers, id) {
   const p = list.find((x) => String(x?.id ?? x?.printer_id) === String(id));
   return subnet24(p?.ip_address) || defaultSubnet(list);
 }
-
-// The subnet a site connector's scan starts on: the first listed printer that is
-// routed through that connector, else null (the connector's host network is used).
-export function connectorSubnet(printers, routing, connectorId) {
-  for (const p of printerList(printers)) {
-    const pid = p?.id ?? p?.printer_id;
-    if (pid == null || String(routing?.[pid] ?? '') !== String(connectorId)) continue;
-    const s = subnet24(p?.ip_address);
-    if (s) return s;
-  }
-  return null;
-}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The point of this cache is the first second of a page load. A camera frame
-// arrives over the connector relay in a few hundred milliseconds at best, and a
+// arrives in a few hundred milliseconds at best, and a
 // grid of empty rectangles for that long makes the whole app feel dead. Showing
 // the last frame instantly, then replacing it, costs nothing and reads as
 // responsive.
@@ -152,8 +152,7 @@ export function fetchAndCache({ key, printerId, url }) {
  * fresher than `maxAgeMs`.
  *
  * Deliberately serial with a small gap. This runs in the background on every app
- * page, and the frames travel over the same connector tunnel that carries print
- * control; a burst of parallel snapshot requests to compete with that is a poor
+ * page, and the frames travel beside print control; a burst of parallel snapshot requests to compete with that is a poor
  * trade for filling a cache nobody is waiting on.
  */
 export async function warm(cameras, { maxAgeMs = 5 * 60_000, limit = MAX_ENTRIES } = {}) {

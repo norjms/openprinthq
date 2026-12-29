@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST_INSTALL_SUBNET, subnet24, defaultSubnet, exampleIp, printerList, printerSubnet, connectorSubnet } from '../src/lib/subnet.js';
+import { FIRST_INSTALL_SUBNET, subnet24, defaultSubnet, exampleIp, printerList, printerSubnet } from '../src/lib/subnet.js';
 import { subnetOf } from '../src/lib/relocate.js';
 
 test('first install (no printers) defaults to 192.168.1.0/24', () => {
@@ -54,13 +54,4 @@ test('smart plug hint: the printer subnet, else the farm default', () => {
   assert.equal(printerSubnet([], 9), '192.168.1.0/24');
   assert.equal(exampleIp(printerSubnet(list, 2), 60), '10.0.5.60');
   assert.equal(exampleIp(printerSubnet([], 1), 60), '192.168.1.60');
-});
-
-test('connector scan: first printer routed through that connector, else none', () => {
-  const list = [{ id: 1, ip_address: '192.168.1.60' }, { id: 2, ip_address: '10.9.8.7' }, { id: 3, ip_address: '10.9.9.1' }];
-  const routing = { 1: '', 2: 5, 3: 5 };
-  assert.equal(connectorSubnet(list, routing, 5), '10.9.8.0/24');
-  assert.equal(connectorSubnet(list, routing, '5'), '10.9.8.0/24');
-  assert.equal(connectorSubnet(list, routing, 7), null);
-  assert.equal(connectorSubnet([], {}, 5), null);
 });
