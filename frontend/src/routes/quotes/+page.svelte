@@ -1,13 +1,14 @@
 <script>
   import { farmName, FarmName } from '#lib/nav.svelte.js';
   import Page from '#lib/Page.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api, fmtMoney, fmtTime, fmtBytes, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
   import { page } from '$app/state';
   import PriceCalculator from '#lib/PriceCalculator.svelte';
 
+  const asked = Number(page.url.searchParams.get('quote')) || null;   // from an order's item
   let view = $state(page.url.searchParams.get('view') === 'calculator' ? 'calculator' : 'review');
   let d = $state(null);
   let cfg = $state(null);
@@ -16,7 +17,14 @@
   let reason = $state('');
   async function load() { d = await api.get('/api/quotes'); }
   async function loadCfg() { cfg = await api.get('/api/quotes/settings'); store = await api.get('/api/quotes/store'); }
-  onMount(() => { load(); loadCfg(); });
+  onMount(async () => {
+    loadCfg();
+    await load();
+    if (!asked) return;
+    if (!d.waiting.some((q) => q.id === asked)) view = 'all';
+    await tick();
+    document.querySelector(`[data-quote="${asked}"]`)?.scrollIntoView({ block: 'center' });
+  });
 
   async function approve(q) {
     if (!confirm(`Approve and send ${q.quantity} x ${q.filename} to the farm?`)) return;
@@ -55,7 +63,7 @@
 {:else if view === 'review'}
   <div class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr))">
     {#each d.waiting as q (q.id)}
-      <div class="panel p-4 flex flex-col gap-2">
+      <div class="panel p-4 flex flex-col gap-2" class:asked={q.id === asked} data-quote={q.id}>
         {#if q.previews[0]}<img src={q.previews[0]} alt="Sliced preview" class="w-full rounded-lg" style="background: var(--panel-2); max-height: 220px; object-fit: contain" />{/if}
         <div class="font-semibold break-all">{q.filename}</div>
         <div class="text-sm">Order <b>#{q.order?.number}</b> {q.order?.customer || ''}</div>
@@ -85,7 +93,7 @@
       <thead><tr><th>Quote</th><th>Status</th><th>Model</th><th>Choice</th><th class="text-right">Total</th><th>Order</th><th>When</th></tr></thead>
       <tbody>
         {#each d.quotes as q}
-          <tr>
+          <tr class:asked={q.id === asked} data-quote={q.id}>
             <td>#{q.id}</td>
             <td><span class="chip {stCls[q.status] || ''}">{q.status}</span>{#if q.error}<div class="text-xs muted">{q.error}</div>{/if}</td>
             <td class="text-sm break-all">{q.filename}<div class="text-xs muted">{q.size_mm ? q.size_mm.join(' x ') + ' mm' : ''} {q.printer || ''}</div></td>
@@ -158,3 +166,7 @@
   </div>
 {/if}
 </Page>
+
+<style>
+  .asked { outline: 2px solid var(--accent); outline-offset: -2px; }
+</style>

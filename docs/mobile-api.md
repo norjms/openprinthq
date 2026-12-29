@@ -56,7 +56,7 @@ Make keys in the hub (Settings, API keys) or with `POST /keys`:
 | Library | `GET/POST /library/files`, `GET /library/files/{id}`, `/picture`, `/slice-options`, `POST /library/files/{id}/slice`, `/queue`, `GET /library/slice-jobs/{id}` (below) |
 | Running the farm | `/printers/{name}/controls`, `/temperature`, `/speed`, `/fan`, `/air`, `/objects`, `/filament`, `/drying`, `/move`, `/extrude`, `/home`, `/calibrate`, `/power`, `/drying`, `/queue/order`, `/projects`, `/library/collections`, `/library/remove`, `/timelapses`, `/history`, `/bulk` (below) |
 | Parts | `GET /parts`, `POST /parts/{id}/adjust` |
-| Orders | `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/prioritise`, `POST /orders/{id}/status`. In `GET /orders/{id}` each line says how far it has printed: `"print": {"state": "not_sent" \| "waiting" \| "printing" \| "paused" \| "stopped" \| "done", "done": 1, "of": 2, "percent": 82, "printers": ["Maple"]}` |
+| Orders | `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/prioritise`, `POST /orders/{id}/status`. A line that came from an instant quote names it: `"quote": {"id": 5, "status": "ordered", "filename": "bracket.stl", "material": "PETG", "colour": "Black"}`, else null. In `GET /orders/{id}` each line says how far it has printed: `"print": {"state": "not_sent" \| "waiting" \| "printing" \| "paused" \| "stopped" \| "done", "done": 1, "of": 2, "percent": 82, "printers": ["Maple"]}` |
 | Products | `GET /products`, `GET/PATCH /products/{id}`, `POST /products/{id}/push`, `POST /products/{id}/live` |
 | Store sources | `GET /sources/status`, `GET /sources/search`, `GET /sources/preview`, `POST /sources/import`, `GET /jobs/{id}` |
 | Quotes | `GET /quotes`, `POST /quotes/{id}/approve`, `POST /quotes/{id}/refuse` |
