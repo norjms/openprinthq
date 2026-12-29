@@ -3,6 +3,9 @@
   GET  /   {"version": "2021.01"}
   POST /   {"files": [{"name": "plate.scad", "text": "..."}, ...], "values": {"width": 40}}
            The script comes first, then the scripts it uses. Answers the STL, or {"message", "details"} with status 422.
+  POST /letters  {"text": "Zoe", "fonts": ["Liberation Sans", ""]}
+           Answers {"fonts": [{"font", "missing"}]}: the letters each font lacks. OpenSCAD draws an empty box for one and
+           says nothing. A font without a name is OpenSCAD's own choice.
 
 A script comes from the internet and can ask for endless work. OpenSCAD therefore runs as nobody, with an empty
 environment, in a folder made for this one request, for a limited time and with limited memory.
@@ -27,6 +30,7 @@ MAX_BODY, MAX_STL, MAX_FILES, MAX_VALUES = 20_000_000, 400_000_000, 30, 300
 FILE = re.compile(r"\w[\w .()+-]{0,150}\.scad", re.I | re.A)
 NAME = re.compile(r"\$?[A-Za-z_][A-Za-z0-9_]{0,99}")
 SAID = re.compile(r"^(ERROR|WARNING|TRACE)|top level object|Can't")
+DEFAULT_FONT = "Liberation Sans:style=Regular"           # OpenSCAD's, for a text() that names none
 PLACES = threading.BoundedSemaphore(int(os.environ.get("OPENSCAD_AT_ONCE", "2")))
 
 
@@ -133,6 +137,35 @@ def make(body: bytes) -> bytes:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _has(font: str) -> tuple[str, list[tuple[int, int]]]:
+    """The font OpenSCAD ends up with for this name, and the letters it has."""
+    try:
+        said = subprocess.run(["fc-match", "-f", "%{family[0]}|%{charset}", "--", font or DEFAULT_FONT], capture_output=True,
+                              text=True, timeout=20, check=True, env=_env("/tmp")).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        raise Refused(503, "The fonts could not be read.") from e
+    family, _, ranges = said.partition("|")
+    ends = [x.split("-") for x in ranges.split()]
+    return family, [(int(x[0], 16), int(x[-1], 16)) for x in ends]
+
+
+def letters(body: bytes) -> bytes:
+    try:
+        asked = json.loads(body)
+        text, fonts = asked["text"], asked.get("fonts") or [""]
+        plain = isinstance(text, str) and isinstance(fonts, list) and all(isinstance(f, str) and "\0" not in f for f in fonts)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
+        raise Refused(400, "The request could not be read.") from e
+    if not plain or len(text) > 2000 or len(fonts) > 10 or any(len(f) > 200 for f in fonts):
+        raise Refused(400, "Send a text and at most 10 fonts.")
+    out = []
+    for f in fonts:
+        family, has = _has(f)
+        lacks = [c for c in dict.fromkeys(text) if not c.isspace() and not any(a <= ord(c) <= b for a, b in has)]
+        out.append({"font": family, "missing": "".join(lacks)})
+    return json.dumps({"fonts": out}).encode()
+
+
 def version() -> str:
     with tempfile.TemporaryDirectory() as home:           # it stops without a home it can write to
         said = subprocess.run([OPENSCAD, "--version"], capture_output=True, text=True, timeout=20, check=False, env=_env(home))
@@ -160,7 +193,11 @@ class Handler(BaseHTTPRequestHandler):
             if not size.isdigit() or int(size) > MAX_BODY:
                 self.close_connection = True
                 raise Refused(413, "These scripts are too large.")
-            self._send(200, make(self.rfile.read(int(size))), "model/stl")
+            body = self.rfile.read(int(size))
+            if self.path.rstrip("/").endswith("/letters"):
+                self._send(200, letters(body))
+            else:
+                self._send(200, make(body), "model/stl")
         except Refused as e:
             self._send(e.status, json.dumps({"message": str(e), "details": e.details}).encode())
 

@@ -17,7 +17,7 @@ from ..db import get_db
 from ..jobs import enqueue, event
 from ..models import Model, Image, ModelFile, Product, Variant, BomFilament, BomPart, Category, Designer, Event, Job
 from ..serialize import model_card, model_detail, image as ser_image, mfile, product as ser_product
-from ..services import removal, licensing, availability, importer, shelf, shop
+from ..services import removal, licensing, availability, importer, order_make, shelf, shop
 from ..services import images as imgsvc
 
 router = APIRouter(prefix="/api")
@@ -498,7 +498,7 @@ def adjustable(file_id: int, db: Session = Depends(get_db), _: Principal = Depen
     from ..services import scad
     f = _script(db, file_id)
     try:
-        return {"file": f.filename, "params": scad.read(f), "ready": scad.ready()}
+        return {"file": f.filename, "params": scad.read(f), "ready": scad.ready(), "order_text": order_make.text_param(f)}
     except scad.ScadError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -509,11 +509,44 @@ def adjust_preview(file_id: int, body: AdjustIn, db: Session = Depends(get_db), 
     return Response(_made(_script(db, file_id), body)[0], media_type="model/stl", headers={"Cache-Control": "no-store"})
 
 
+@router.post("/files/{file_id}/adjust/letters")
+def adjust_letters(file_id: int, body: AdjustIn, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+    """What to say about letters the script's font doesn't have, for the texts in these values."""
+    from ..services import scad
+    try:
+        return {"problem": scad.lacks(_script(db, file_id), body.values)}
+    except scad.ScadError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class OrderTextIn(BaseModel):
+    name: str | None = None            # one of the script's texts, or null for none
+
+
+@router.put("/files/{file_id}/adjust/order-text")
+def adjust_order_text(file_id: int, body: OrderTextIn, db: Session = Depends(get_db), _: Principal = Depends(need("write"))):
+    """Which of the script's texts takes what a customer wrote on an order."""
+    from ..services import scad
+    f = _script(db, file_id)
+    try:
+        order_make.set_text_param(f, body.name)
+    except scad.ScadError as e:
+        raise HTTPException(422, str(e)) from e
+    db.commit()
+    return {"order_text": order_make.text_param(f)}
+
+
 @router.post("/files/{file_id}/adjust")
 def adjust_keep(file_id: int, body: AdjustIn, db: Session = Depends(get_db), p: Principal = Depends(need("write"))):
     """The model with these values, kept as a new STL of the same model."""
+    mf, new = keep_adjusted(db, _script(db, file_id), body, p.actor)
+    db.commit()
+    return {"file": mfile(mf), "new": new}
+
+
+def keep_adjusted(db: Session, f: ModelFile, body: AdjustIn, actor: str | None) -> tuple[ModelFile, bool]:
+    """The STL among the model's files, and whether it is new there."""
     from ..services import geometry
-    f = _script(db, file_id)
     m, (data, values) = f.model, _made(f, body)
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", body.name or "")
     stem = " ".join(re.sub(r"\.stl$", "", stem.strip(), flags=re.I).split()).strip(". ").encode()[:180].decode("utf-8", "ignore") or f"{Path(f.filename).stem} adjusted"
@@ -529,14 +562,14 @@ def adjust_keep(file_id: int, body: AdjustIn, db: Session = Depends(get_db), p: 
         dst.write_bytes(data)
         same = existing.get(imgsvc.sha256_file(dst))
         if same:
-            return {"file": mfile(same), "new": False}
+            return same, False
         size = geometry.measure(dst)
         mf = importer.add_model_file(db, m, dst, existing)
     mf.settings = {"adjusted": {"from": f.id, "values": values}, **({"geometry": size} if size and not size.get("error") else {})}
-    event(db, f"model:{m.id}", f"Made {name} from {f.filename}", actor=p.actor)
+    event(db, f"model:{m.id}", f"Made {name} from {f.filename}", actor=actor)
     enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
-    db.commit()
-    return {"file": mfile(mf), "new": True}
+    db.flush()
+    return mf, True
 
 
 # ---------- products ----------

@@ -152,7 +152,7 @@
   </div>
 
   <h2 class="text-xl font-bold mt-8 mb-1">Label-reading AI</h2>
-  <p class="muted text-sm mb-3">The phone app reads a spool label with the phone's own AI first (Gemini Nano, Apple Intelligence or the downloaded Gemma model). When the phone cannot, or you tap <b>Ask the hub</b>, the hub sends the photo to these connections in this order and uses the first one that reads it. Label photos go to the provider you connect, under its API terms.</p>
+  <p class="muted text-sm mb-3">The phone app reads the text on a spool label itself first, on an iPhone with Apple Intelligence where that is on. When that is not enough, or you tap <b>Ask the hub</b>, the hub sends the photo to these connections in this order and uses the first one that reads it. Label photos go to the provider you connect, under its API terms.</p>
 
   <div class="panel p-3 mb-3">
     <div class="text-sm font-medium mb-2">Order the hub tries them in</div>
@@ -177,7 +177,7 @@
   </div>
 
   <h2 class="text-xl font-bold mt-8 mb-1">Imports in English</h2>
-  <p class="muted text-sm mb-3">Models imported from Printables, MakerWorld and the others sometimes come in another language. The phone app puts the name and description into English with the phone's own AI before importing; the hub does the rest (file names, long descriptions, imports from this website) with the AI connection you choose here. The original wording is kept in the model's notes.</p>
+  <p class="muted text-sm mb-3">Models imported from Printables, MakerWorld and the others sometimes come in another language. The hub puts names, descriptions and file names into English with the AI connection you choose here. The original wording is kept in the model's notes.</p>
   <div class="panel p-3 mb-3 flex flex-wrap items-center gap-3 text-sm">
     <label class="flex items-center gap-2"><input type="checkbox" bind:checked={lang.translate} /> Put imports into English</label>
     <label class="flex items-center gap-2">with

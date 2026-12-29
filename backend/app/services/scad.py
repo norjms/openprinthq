@@ -144,6 +144,8 @@ def clean(offered: list[dict], values: dict) -> dict:
             ok = isinstance(v, list) and len(v) == len(was) and all(_is_number(x) for x in v)
         else:
             ok = _is_number(v)
+        if isinstance(was, str) and isinstance(v, str) and len(v) > (p.get("max_length") or 500):
+            raise ScadError(too_long(name, v, p.get("max_length") or 500))
         if not ok:
             raise ScadError(f"{name} can't be that.")
         if p.get("options") and v not in [o["value"] for o in p["options"]]:
@@ -156,6 +158,37 @@ def clean(offered: list[dict], values: dict) -> dict:
         if v != was:
             out[p["name"]] = v
     return out
+
+
+def too_long(name: str, text: str, most: int) -> str:
+    return f"{name} has room for {most} letters. This text has {len(text)}."
+
+
+def fonts(source: str, offered: list[dict], values: dict) -> list[str]:
+    """The fonts a script draws its texts with, with these values. "" is OpenSCAD's own."""
+    names = {p["name"] for p in offered}
+    out = [str(values.get(p["name"], p["value"])) for p in offered if isinstance(p["value"], str) and "font" in p["name"].lower()]
+    out += [v for n, v in re.findall(r'(\w*font\w*)\s*=\s*"([^"\n]{0,200})"', source, re.I) if n not in names]
+    return list(dict.fromkeys(out))[:10] or [""]
+
+
+def lacks(f: ModelFile, values: dict, names: list[str] | None = None) -> str | None:
+    """What a person is told about letters a font doesn't have: they come out as empty boxes. None when all is well,
+    or when the part that makes the models can't say."""
+    source = path_of(f).read_text("utf-8", "replace")
+    offered = params(source)
+    texts = [str(values.get(p["name"], p["value"])) for p in offered
+             if isinstance(p["value"], str) and not p.get("options") and "font" not in p["name"].lower()
+             and (p["name"] in names if names is not None else p["name"] in values)]
+    if not "".join(texts).strip() or not settings().openscad_url:
+        return None
+    try:
+        r = httpx.post(settings().openscad_url.rstrip("/") + "/letters", timeout=20,
+                       json={"text": "".join(texts)[:2000], "fonts": fonts(source, offered, values)})
+        said = [(x["font"], x["missing"]) for x in r.json()["fonts"] if x["missing"]] if r.status_code == 200 else []
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return None
+    return " ".join(f"The font {font} has no {' '.join(missing)}. An empty box is drawn there." for font, missing in dict(said).items()) or None
 
 
 def _is_number(v) -> bool:
