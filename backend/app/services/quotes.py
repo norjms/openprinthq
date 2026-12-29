@@ -460,7 +460,7 @@ def on_lines(db: Session, orders: list) -> dict[int, dict]:
     """The instant quote behind an order's item, by the item's id: such an item has no product, and needs none."""
     ids = [o.id for o in orders]
     rows = db.execute(select(Quote).where(Quote.order_id.in_(ids), Quote.order_line_id.is_not(None))).scalars() if ids else []
-    return {q.order_line_id: {"id": q.id, "status": q.status, "filename": q.filename, "material": q.material, "colour": q.colour} for q in rows}
+    return {q.order_line_id: {"id": q.id, "status": q.status, "filename": q.filename, "material": (q.breakdown or {}).get("material"), "colour": q.colour} for q in rows}
 
 
 def admin_dict(db: Session, q: Quote) -> dict:
