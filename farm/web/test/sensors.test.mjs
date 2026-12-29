@@ -16,7 +16,7 @@ test('a reading as people read it', () => {
 });
 
 test('where it is read, there and back', () => {
-  for (const id of ['sensor.a', 'mqtt:zigbee2mqtt/dry box#humidity', 'mqtt:home/door']) assert.equal(entityOf(source(id)), id);
+  for (const id of ['sensor.a', 'esphome:3#binary_sensor.lid', 'mqtt:zigbee2mqtt/dry box#humidity', 'mqtt:home/door']) assert.equal(entityOf(source(id)), id);
 });
 
 test('the form sends only what its kind has', () => {

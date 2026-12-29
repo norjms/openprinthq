@@ -95,6 +95,20 @@ To move:
 
 To undo before step 5, restore the backup from step 3 and go back to the previous version.
 
+## Sensors
+
+A door, a temperature or a dry box's humidity belongs to a printer or a place, under Settings, Sensors. An alert colors it, can
+send a notification, and can hold a printer's jobs until it is over. A sensor reads one of three things, set up under Connections:
+
+- **Home Assistant**, with its address and a long-lived access token.
+- **An ESPHome device**, asked directly without Home Assistant. Add it with its address and, when its ESPHome configuration has
+  one under `api:`, its encryption key. The farm keeps the device only once it answered. It reads the device's numbers and on/off
+  sensors and never switches anything. A name such as `drybox.local` works only where the farm's machine can find it; an IP
+  address always does.
+- **A topic on your MQTT broker**.
+
+A sensor that can't be read says so and never alerts or holds a job.
+
 ## What each person may do on the farm
 
 Three steps, on the People page under Print farm:
