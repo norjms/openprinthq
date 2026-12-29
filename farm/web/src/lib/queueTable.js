@@ -68,6 +68,9 @@ const CLAUSES = [
   [/^Hardware: (.+)$/, (m) => `${m[1]}.`.replace(/ \((needs .+?) \(has (.+?)\)\)/g, ' $1, it has $2')],
   [/^Waiting for filament: (.+)$/, (m) => `Waiting for filament: ${m[1]}.`]
 ];
+/** Why the queue took this printer before another free one, until the job has ended. */
+export const chosenText = (q) => (/pending|print|run|active/i.test(q?.status || '') ? q.chosen_because || '' : '');
+
 /** Why a waiting job hasn't started, in sentences. The engine separates its reasons with " | ". */
 export function waitingText(q) {
   if (!/pending/i.test(q?.status || '') || !q.waiting_reason) return '';

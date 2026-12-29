@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Print queue, Queue settings: "Prefer printers that fail least" sends a job that several free printers can take to one that finishes that
+  material. The job says when this changed its printer. Off unless you turn it on.
 - Printers, Firmware: "Up to date" only when the printer's version was compared with the newest one. A check that failed says so and why, and a
   printer nobody publishes a list for says that. A Bambu Lab P3C, a Snapmaker U1 with paxx12's firmware, a Prusa MK3 and OctoPrint are checked too.
 - Laser Crafting shows what your xTool P2S, xTool F1 Ultra and eufyMake E1 are doing, with the E1's inks. The hub only reads them.

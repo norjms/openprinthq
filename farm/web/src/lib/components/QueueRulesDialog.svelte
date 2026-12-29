@@ -8,6 +8,7 @@
   let { onclose = () => {} } = $props();
   const RULES = [
     ['queue_fewer_swaps', 'Fewer filament changes', 'Among jobs with the same priority, the one with the filaments of the last print goes first. A job never waits longer than a day because of this.'],
+    ['queue_fewest_failures', 'Prefer printers that fail least', 'When several free printers can take a job, one with clearly more failed prints of that material in the last 180 days goes last. Prints somebody stopped are not counted. The job says when this changed its printer.'],
     ['keep_file_for_next_copy', 'Send several copies once', "Bambu Lab printers: the file stays on the printer while the next job there is another copy, so it isn't sent again. After the last copy it is deleted. Klipper printers do this by themselves."],
     ['prusa_screen_clears_plate', 'Prusa: closing the print on the screen clears the plate', "When someone closes the finished print on the printer's own screen, the plate counts as cleared and the next job may start. The Set ready button on the printer only reaches Prusa Connect."]
   ];
