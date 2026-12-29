@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Laser Crafting shows what your xTool P2S, xTool F1 Ultra and eufyMake E1 are doing, with the E1's inks. The hub only reads them.
+- Filament: Import reads the spools you export from 3D Filament Profiles (My Spools, Export, CSV), with their colors, weights, places and prices.
 - Print queue: the hub's shorter list is gone; the farm's page is the one print queue.
 - Models: an OpenSCAD file (`.scad`) can be adjusted on the model's Files tab. Change its sizes, texts and choices, see it in 3D, and save the
   result as an STL. OpenSCAD runs in a container of its own, with the BOSL2 and MCAD libraries.

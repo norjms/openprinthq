@@ -21,3 +21,5 @@ cryptography>=42
 segno==1.6.1
 brother_ql==0.9.4
 ldap3==2.9.1
+websockets==17.4
+paho-mqtt==2.1.0

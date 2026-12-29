@@ -61,6 +61,15 @@ test("another program's file: its own names for columns, and rows that can't be 
   assert.match(fromCsv('a,b\n1,2').error, /material/);
 });
 
+test('the file 3D Filament Profiles exports: its color name and code, what is left and what the spool cost', () => {
+  const r = fromCsv('\uFEFFid,brand,material,material_type,color,rgb,location,notes,remaining_grams,spool_empty_spool_weight,spool_purchase_price,spool_purchase_currency\n'
+    + '7,Polymaker,PLA,Matte,Army Blue,#3A5A7B,Shelf 1,,640,140,24.99,USD\n8,Bambu Lab,PLA,Silk,Dawn,"#FF0000,#00FF00",,gift,,,,\n9,eSUN,PETG,,Black,,,,2500,,60,USD\n');
+  assert.deepEqual(r.rows.map((x) => x.error), ['', '', '']);
+  assert.deepEqual(r.rows[0].spool, { material: 'PLA', brand: 'Polymaker', subtype: 'Matte', color_name: 'Army Blue', storage_location: 'Shelf 1', rgba: '3A5A7BFF', core_weight: 140, cost_per_kg: 24.99, weight_used: 360 });
+  assert.deepEqual(r.rows[1].spool, { material: 'PLA', brand: 'Bambu Lab', subtype: 'Silk', color_name: 'Dawn', note: 'gift', rgba: 'FF0000FF' });
+  assert.deepEqual(r.rows[2].spool, { material: 'PETG', brand: 'eSUN', color_name: 'Black', label_weight: 2500, cost_per_kg: 24, weight_used: 0 });
+});
+
 test('days since a date, for a time without a zone too', () => {
   const now = Date.parse('2026-12-28T06:00:00Z');
   assert.deepEqual(['2026-12-28T05:00:00', '2026-12-27T05:00:00Z', '2026-12-10T06:00:00', '2026-03-01', null, 'x'].map((d) => ago(d, now)), ['today', 'yesterday', '18 days ago', '10 months ago', '', '']);

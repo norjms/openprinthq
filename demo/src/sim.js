@@ -63,6 +63,16 @@ export function refusal(path) {
 const SENSOR = { printer_id: null, location_id: null, device_class: null, unit: null, value: null, alerting: false, reachable: true, block_print: false, notify_on_alert: false, alert_state: null, alert_above: null, alert_below: null, last_changed: null, shown: true };
 const SENSORS = [{ ...SENSOR, id: 1, printer_id: 1, name: 'Enclosure door', entity_id: 'binary_sensor.enclosure_door', kind: 'binary', device_class: 'door', state: 'off', alert_state: 'on', block_print: true }, { ...SENSOR, id: 1, location_id: 1, name: 'Dry box humidity', entity_id: 'mqtt:shelf/box#humidity', kind: 'numeric', unit: '%', state: '18', value: 18, alert_above: 30 }];
 const json = (d, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'application/json', ...headers }, body: typeof d === 'string' ? d : JSON.stringify(d) });
+// Two sample machines on the Laser overview. Nothing here talks to a real one.
+const machines = () => ({
+  can_change: false,
+  models: [{ id: 'p2s', label: 'xTool P2S', by: 'address' }, { id: 'f1ultra', label: 'xTool F1 Ultra', by: 'address' }, { id: 'e1', label: 'eufyMake E1', by: 'account' }],
+  machines: [
+    { id: 1, model: 'p2s', label: 'xTool P2S', name: 'Big laser', host: null, seen_at: new Date().toISOString(), status: { state: 'working', text: 'Working', elapsed_s: 754, laser_w: ['55'] } },
+    { id: 2, model: 'e1', label: 'eufyMake E1', name: 'UV printer', host: null, seen_at: new Date().toISOString(),
+      status: { state: 'idle', text: 'Idle', waste_full: 40, supplies: [['Cyan', '#00AEEF', 90], ['Magenta', '#EC008C', 41], ['Yellow', '#FFF200', 77], ['Black', '#231F20', 64], ['White', '#FFFFFF', 22], ['Gloss', '#D9E3E8', 58]].map(([label, color, percent]) => ({ label, color, percent, missing: false })) } },
+  ],
+});
 const refuse = (kind) => (kind ? json({ detail: REFUSALS[kind][1], error: REFUSALS[kind][1] }, 403, { 'x-ophq-demo': kind }) : json({ detail: 'not in the demo', error: 'not in the demo' }, 404));
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
 const clone = (o) => structuredClone(o);
@@ -271,6 +281,7 @@ export function createSim(data) {
     if (/^\/api\/sources\/(preview|plan)$/.test(path) || /\/makerworld\/preview$/.test(path)) return refuse('upload');
     if (/\/lookup$/.test(path)) return json({ detail: 'not found' }, 404);
     if ((m = path.match(/^\/api\/models\/(\d+)\/order-price$/))) { const d = raw(`${path}?quantity=1`), k = Math.max(1, num(q.get('quantity'), 1)); return d ? json(scaled(d, k)) : null; }
+    if (path === '/api/machines/v1') return json(machines());
     if (path === '/api/alerts') { const d = raw(key); if (d) return json(d); }
 
     const v = raw(key);
