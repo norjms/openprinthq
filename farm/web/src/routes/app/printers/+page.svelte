@@ -11,7 +11,6 @@
   import CameraImg from '#lib/components/CameraImg.svelte';
   import PrinterStatus from '#lib/components/PrinterStatus.svelte';
   import { cameraPresence } from '#lib/printerCameras.svelte.js';
-  import DownloadClient from '#lib/components/DownloadClient.svelte';
   import { prettyModel, printerLabel } from '#lib/models.js';
   import { markSeen, recentlyOnline } from '#lib/online.js';
   import RemovePrinterDialog from '#lib/components/RemovePrinterDialog.svelte';
@@ -92,30 +91,12 @@
     }
   }
 
-  let deploymentMode = $state('both');
-  let connectors = $state([]);            // OpenPrintHQ client apps paired to this instance
-  let showRemoteConnect = $state(false);  // local mode: user chose to reveal the connect-a-remote-printer section
-
-  // At least one Cloud Client has paired (has_client_key) with this instance.
-  // In 'remote' mode this gates whether printers can be added at all.
-  const hasPairedClient = $derived(connectors.some((c) => c.has_client_key));
-  // Any connector currently online (live tunnel up).
-  const anyClientOnline = $derived(connectors.some((c) => c.online));
-
-  async function loadConnectors() {
-    try { const r = await api.connectors(); connectors = Array.isArray(r) ? r : (r?.connectors || []); }
-    catch { /* connectors are optional; ignore */ }
-  }
-  function fmtSeen(v) { if (!v) return 'never'; const d = new Date(v); return isNaN(d) ? 'never' : d.toLocaleString(); }
-
   onMount(() => {
     load(true);
-    loadConnectors();
     loadAlarms();
     const alarmTimer = setInterval(loadAlarms, 15000);
     api.me().then((m) => { me = m; }).catch(() => {});
-    api.pubConfig().then((c) => { deploymentMode = c.deployment_mode || 'both'; }).catch(() => {});
-    timer = setInterval(() => { load(false); loadConnectors(); }, 5000);
+    timer = setInterval(() => { load(false); }, 5000);
     // Camera snapshots refresh on a slow 60s cadence (independent of the 5s
     // status poll) to keep resource use low. CameraImg keeps the last frame.
     // Which printers have a camera is read again with them, so one added elsewhere shows up on its own.
@@ -212,51 +193,8 @@
 
 <PageTitle page="Printers" />
 
-{#snippet clientStatus()}
-  {#if connectors.length}
-    <section class="card card-pad widget clients" aria-label="Connected clients">
-      <div class="w-head">
-        <span class="w-ic"><Icon name="plug" /></span>
-        <div><h2 class="ah-widget-title">Connected clients</h2><div class="ah-muted">OpenPrintHQ client apps paired to this instance</div></div>
-      </div>
-      <ul class="clist">
-        {#each connectors as c (c.id)}
-          <li>
-            <div class="ctext">
-              <b>{c.name}</b>
-              <span class="ah-muted">
-                {#if c.client?.hostname}<span class="mono" title="The machine reporting through this connector{c.client.version ? `, running client ${c.client.version}` : ''}">{c.client.hostname}</span>{', '}{/if}last seen {fmtSeen(c.last_seen)}
-              </span>
-            </div>
-            {#if c.duplicate_agents}<span class="chip danger" title="Two clients are using this connector's token and evicting each other.">Duplicate client</span>{/if}
-            {#if c.has_client_key}<span class="chip" title="A client has paired with this connector.">Paired</span>{/if}
-            <span class="chip {c.online ? 'ok' : ''}">{c.online ? 'Online' : 'Offline'}</span>
-          </li>
-          {#if c.duplicate_agents}
-            <!-- Said here, on the page whose printers are misbehaving, because
-                 that is where someone lands when this is happening. The symptom
-                 (printers dropping offline, commands not landing) looks nothing
-                 like its cause. -->
-            <li class="dupwarn ah-banner ah-banner--bad">
-              <span><strong>Two clients are sharing this connector.</strong>
-              Its session has been replaced {c.recent_session_replacements} times in the last five minutes.
-              They evict each other on every reconnect, and each eviction drops the tunnels the other one
-              owned, which shows up as printers flapping offline and commands never landing.
-              Stop the extra client: a duplicate autostart entry on one machine, a second machine using
-              the same token, or a background service and the desktop app both running. Give each site
-              its own connector instead of sharing a token.</span>
-            </li>
-          {/if}
-        {/each}
-      </ul>
-    </section>
-  {/if}
-{/snippet}
-
-{#snippet addButton(label, big = false)}
+{#snippet addButton(label)}
   {#if member}
-  {:else if deploymentMode === 'remote' && !hasPairedClient}
-    <span class="btn btn-primary {big ? '' : ''} disabled" aria-disabled="true" title="Install and pair a client app on your printers' network first. Then you can add printers."><Icon name="plus" size={16} />{label}</span>
   {:else}
     <a class="btn btn-primary" href="{basePath}/app/printers/add"><Icon name="plus" size={16} />{label}</a>
   {/if}
@@ -301,45 +239,14 @@
     <p class="muted">{limited ? 'The printers an owner picks for you on the People page show here.' : 'The farm has no printers yet. An owner adds them.'}</p>
   </div>
 {:else if printers.length === 0}
-  {@render clientStatus()}
-
-  {#if deploymentMode === 'remote'}
-    <!-- Remote: a client must be installed and paired before printers can be
-         added. The connect section sits above the empty state, and the add
-         buttons stay disabled until at least one client pairs. -->
-    <div class="card card-pad"><DownloadClient /></div>
-    <div class="card card-pad empty">
-      <span class="empty-ic"><Icon name="printer" size={28} /></span>
-      <h3>No printers yet</h3>
-      {#if hasPairedClient}
-        <p class="muted">A client is paired. Add your first printer: Bambu, Klipper (Mainsail or Fluidd), Prusa, Snapmaker and more work out of the box.</p>
-      {:else}
-        <p class="muted">Install the client app on your printers' network and pair it (above). Once a client connects, you can add printers here.</p>
-      {/if}
-      {@render addButton('Add your first printer')}
-    </div>
-  {:else}
     <div class="card card-pad empty">
       <span class="empty-ic"><Icon name="printer" size={28} /></span>
       <h3>No printers yet</h3>
       <p class="muted">Your engine is live and ready. Add your first printer: Bambu, Klipper (Mainsail or Fluidd), Prusa, Snapmaker and more work out of the box.</p>
       {@render addButton('Add your first printer')}
     </div>
-    {#if deploymentMode === 'both'}
-      <div class="card card-pad"><DownloadClient /></div>
-    {:else}
-      {#if showRemoteConnect}
-        <div class="card card-pad">
-          <DownloadClient />
-          <button class="btn btn-ghost btn-sm" onclick={() => (showRemoteConnect = false)}>Hide</button>
-        </div>
-      {:else}
-        <button class="btn btn-ghost btn-sm reveal" onclick={() => (showRemoteConnect = true)}>Add a printer that is not on the same network as OpenPrintHQ Farm</button>
-      {/if}
-    {/if}
-  {/if}
 {:else}
-  {let side = $derived(['firmware', ...(connectors.length ? ['clients'] : []), ...(deploymentMode !== 'local' ? ['connect'] : [])].some((k) => panels.has(k)))}
+  {let side = $derived(panels.has('firmware'))}
   <div class="pg fill" class:wide={!side}>
     <section class="card grid-card" aria-label="Printer grid">
       <div class="printers" class:one={tiles.across === 1}>
@@ -438,8 +345,6 @@
 
     {#if side}
     <aside class="side" aria-label="Widgets">
-      {#if panels.has('clients')}{@render clientStatus()}{/if}
-
       {#if panels.has('firmware')}
       <section class="card card-pad widget fw" aria-label="Firmware">
         <div class="w-head">
@@ -471,13 +376,6 @@
           <p class="muted">See the firmware on every printer and any update waiting for it.</p>
         {/if}
       </section>
-      {/if}
-
-      {#if deploymentMode !== 'local' && panels.has('connect')}
-        <details class="card card-pad widget connect-more">
-          <summary><span class="w-ic"><Icon name="plug" /></span><span><b>Connect printers on another network</b><span class="ah-muted">Pair the client app at that site</span></span></summary>
-          <div class="connect-more-body"><DownloadClient /></div>
-        </details>
       {/if}
     </aside>
     {/if}
@@ -524,11 +422,6 @@
   .w-head { display: flex; align-items: center; gap: 10px; }
   .w-head > div { flex: 1; min-width: 0; }
   .w-ic { width: 36px; height: 36px; flex: none; border-radius: 12px; background: var(--ah-chip-live-bg); display: grid; place-items: center; color: var(--ah-accent); }
-  .clist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .clist li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ah-row-line); }
-  .ctext { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
-  .clist .dupwarn { display: flex; font-size: 13px; line-height: 1.45; }
-  .btn.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
   .fwlist { display: flex; flex-direction: column; }
   .fwnote { grid-column: 1 / -1; margin-top: -6px; }
   .fwto { display: grid; gap: 4px; justify-items: end; font-size: 12px; }
@@ -536,10 +429,6 @@
   .fw p { margin: 0; }
   .tiny { font-size: 12px; }
   .err { color: var(--ophq-danger); }
-  .connect-more summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
-  .connect-more summary::-webkit-details-marker { display: none; }
-  .connect-more summary > span:last-child { display: flex; flex-direction: column; }
-  .connect-more-body { margin-top: 10px; }
   .empty { text-align: center; padding: 40px; display: flex; flex-direction: column; align-items: center; }
   .empty-ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty p { max-width: 48ch; margin: 8px auto 18px; }

@@ -142,7 +142,7 @@
   <button class="btn btn-ghost btn-sm hooks-toggle" onclick={() => (showHooks = !showHooks)}><Icon name={showHooks ? 'down' : 'chevron-right'} size={14} />Webhook endpoints</button>
   {#if showHooks}
     <div class="hooks">
-      <p class="muted small">Send the key as <code>Authorization: Bearer &lt;key&gt;</code>. Reachable on your LAN / via the local connector agent at the engine API; public-internet exposure is a planned follow-up.</p>
+      <p class="muted small">Send the key as <code>Authorization: Bearer &lt;key&gt;</code>. Reachable on your LAN, at the engine API; public-internet exposure is a planned follow-up.</p>
       <table class="htbl">
         <tbody>
           {#each HOOKS as h}

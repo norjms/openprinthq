@@ -58,11 +58,10 @@ function route(method, p, q) {
   if (p === '/me') return { id: 1, email: 'james@example.com', displayName: 'James Norman', role: 'owner', isOwner: true, hasAccount: true };
   if (p === '/appearance') return { config: null };
   if (p === '/pub/branding') return { branding: {} };
-  if (p === '/pub/config') return { deployment_mode: 'both', signup_enabled: true };
+  if (p === '/pub/config') return { signup_enabled: true };
   if (p === '/pub/signup-info') return { enabled: true, inviteRequired: true };
   if (p === '/instance') return { status: 'running', subdomain: 'artisanprints', engineVersion: 'openprinthq-engine:prod', createdAt: '2026-07-25T14:14:00Z', features: {} };
   if (p === '/instance/stats') return { printersOnline: 4, printersTotal: 4, activeJobs: 3, queued: F.queue.length, successRate: 96 };
-  if (p === '/connectors') return F.connectors;
   if (p === '/cameras') return F.cameras;
   if (p === '/slicer/info') return { version: '2.3.1', desktop_url: null, print_host: 'http://127.0.0.1:' + port + BASE + '/octo', desktop_print_host: null, print_host_keys: 0 };
   if ((r = m(/^\/pub\/tag\/([^/]+)$/))) return { spool: { id: 203, brand: 'Prusament', material: 'PLA', subtype: 'Galaxy', color_name: 'Orange', rgba: 'E8742AFF', remaining_weight: 190, label_weight: 1000, location: 'Print room, AMS A4', tag_uid: '04:A2:19:7C:31:5E:80' }, filament: { product_name: 'Prusament PLA Galaxy Orange', specs: { nozzle_temp_range_low: 205, nozzle_temp_range_high: 225, nozzle_temp_initial_layer: 215, bed_temp: 60, density: 1.24, flow_ratio: 0.98 } } };

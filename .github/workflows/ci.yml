@@ -191,17 +191,9 @@ jobs:
           set -euo pipefail
           find src -name '*.js' -o -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
           node --check src/server.js
-      # The signing parity suite checks the control plane against the connector agent that shipped, in its own
-      # (archived) repository.
-      - name: Fetch the shipped connector agent
-        run: |
-          set -euo pipefail
-          curl -sSfL --retry 5 --retry-all-errors https://raw.githubusercontent.com/norjms/openprinthq-cloud-client/main/agent/src/agent.js \
-            -o "$RUNNER_TEMP/agent.js"
       - name: Tests
         working-directory: farm/control-plane
         env:
-          OPHQ_AGENT_SRC: ${{ runner.temp }}/agent.js
           OPHQ_TEST_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/farm
         run: npm test
 

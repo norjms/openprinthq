@@ -19,7 +19,7 @@
     bare = false
   } = $props();
 
-  let cap = $state(null);           // { webrtc, webrtc_source, routed_via_connector, relay_available }
+  let cap = $state(null);           // { webrtc, webrtc_source, relay_available }
   // The printer's cameras, the same list as the Cameras panel: the bar switches between them by their labels.
   const cams = $derived(printerCameras(printerId));
   const shown = $derived(cams.current);
@@ -102,7 +102,6 @@
     {/if}
     {#if none}<span class="src">{cams.noneText}</span>
     {:else if sourceLabel}<span class="src mono">{sourceLabel}</span>{/if}
-    {#if !none && cap?.routed_via_connector}<span class="src mono">via connector</span>{/if}
     <span class="sp"></span>
 
     {#if !none}

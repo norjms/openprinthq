@@ -3,11 +3,11 @@
 //
 // Enabled with OPHQ_DEBUG=1 (or true/yes/on). When off, dbg() is a no-op so
 // there is zero overhead and nothing is emitted in production by default.
-// Traces are written to stderr with a timestamp + scope so the connector <->
+// Traces are written to stderr with a timestamp + scope so the
 // control-plane <-> engine path can be followed end to end when diagnosing
 // "the app can't reach my printer" type problems.
 // OPHQ_DEBUG=1 (or true/yes/on) turns everything on. It also accepts a
-// comma-separated scope list — OPHQ_DEBUG=connector,routing — because that is
+// comma-separated scope list — OPHQ_DEBUG=engine,camera — because that is
 // the obvious thing to type and it previously matched nothing at all, silently
 // disabling every trace while looking enabled.
 const RAW = (process.env.OPHQ_DEBUG || '').trim();

@@ -55,9 +55,8 @@ export { GO2RTC_URL };
 // back to env for existing deployments. Settings win so the owner can rotate a
 // leaked token from the UI without a redeploy.
 //
-// Why TURN matters here: printers behind CGNAT are exactly the population where
-// hole-punching fails, so the browser<->connector leg needs a relay to fall back
-// to. Cloudflare's STUN is free and their TURN has a free monthly allowance, and
+// Why TURN matters here: someone watching from outside can be behind a network
+// where hole-punching fails, so the browser needs a relay to fall back to. Cloudflare's STUN is free and their TURN has a free monthly allowance, and
 // it can relay over TLS/443, which survives networks that block UDP outright.
 const CF_TURN_KEY_ENV = process.env.OPHQ_CF_TURN_KEY_ID || '';
 const CF_TURN_TOKEN_ENV = process.env.OPHQ_CF_TURN_API_TOKEN || '';

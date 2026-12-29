@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- The farm no longer has the old client app's side: local connectors, the hosting mode and their settings. OpenPrintHQ Link reaches printers
+  on other networks.
 - Print queue, Queue settings: "Prefer printers that fail least" sends a job that several free printers can take to one that finishes that
   material. The job says when this changed its printer. Off unless you turn it on.
 - An adjustable model can take what a customer wrote on an order: say on the model's Adjust window which text it is. The order then offers

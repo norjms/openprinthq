@@ -124,22 +124,9 @@ export async function migrate() {
       PRIMARY KEY (user_id, printer_id)
     );
   `);
-  await pool.query(`ALTER TABLE printer_automation ADD COLUMN IF NOT EXISTS connector_id INTEGER;`);
-  await pool.query(`ALTER TABLE printer_automation ADD COLUMN IF NOT EXISTS direct_host TEXT;`);
-  await pool.query(`ALTER TABLE printer_automation ADD COLUMN IF NOT EXISTS direct_port INTEGER;`);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS connectors (
-      id         SERIAL PRIMARY KEY,
-      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name       TEXT NOT NULL DEFAULT 'connector',
-      token      TEXT UNIQUE NOT NULL,
-      last_seen  TIMESTAMPTZ,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-  `);
-  await pool.query(`ALTER TABLE connectors ADD COLUMN IF NOT EXISTS client_public_pem TEXT;`);
-  await pool.query(`ALTER TABLE connectors ADD COLUMN IF NOT EXISTS host_cidr TEXT;`);
+  // What the old client app and its tunnel kept (OPHQ-319). OpenPrintHQ Link reaches printers on other networks now.
+  for (const c of ['connector_id', 'direct_host', 'direct_port']) await pool.query(`ALTER TABLE printer_automation DROP COLUMN IF EXISTS ${c}`);
+  for (const t of ['connectors', 'smart_plug_routes', 'signing_keys']) await pool.query(`DROP TABLE IF EXISTS ${t}`);
 
   // Platform-wide learned mapping from whatever identifier a vendor happens to
   // expose during discovery to the name a human actually uses. For Bambu that
@@ -172,28 +159,6 @@ export async function migrate() {
     );
   `);
 
-  // Remember a smart plug's real LAN address. Once its ip_address is rewritten
-  // to point at the relay, the original is gone from the engine, and without it
-  // the tunnel cannot be rebuilt on the next reconnect.
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS smart_plug_routes (
-      user_id    INTEGER NOT NULL,
-      plug_id    INTEGER NOT NULL,
-      lan_ip     TEXT NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      PRIMARY KEY (user_id, plug_id)
-    );
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS signing_keys (
-      user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      public_pem  TEXT NOT NULL,
-      private_enc TEXT NOT NULL,
-      created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-  `);
-
   // Per-user appearance (Settings -> Look & Feel): theme mode, colour overrides,
   // text scale, accessibility toggles, and branding (site name, tagline, logo /
   // favicon data-URIs). A single JSON blob per user keeps it schema-light and
@@ -206,7 +171,7 @@ export async function migrate() {
     );
   `);
 
-  // Global (deployment-wide) key/value settings — e.g. deployment_mode.
+  // Global (deployment-wide) key/value settings.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS app_settings (
       key        TEXT PRIMARY KEY,
@@ -214,6 +179,8 @@ export async function migrate() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
   `);
+
+  await pool.query("DELETE FROM app_settings WHERE key = 'deployment_mode'");
 
   // Invite codes: an owner mints single-use codes (2-day TTL). Redeeming a code
   // on the public signup page creates the login user in Authentik and provisions
@@ -352,40 +319,24 @@ export async function setCircuit(userId, printerId, circuit) {
 // ---- printer automation (bed ejection / continuous printing, #20) -------
 export async function getAutomation(userId) {
   const { rows } = await pool.query(
-    'SELECT printer_id, auto_eject, eject_gcode, connector_id, direct_host, direct_port FROM printer_automation WHERE user_id = $1', [userId]);
+    'SELECT printer_id, auto_eject, eject_gcode FROM printer_automation WHERE user_id = $1', [userId]);
   const out = {};
-  for (const r of rows) out[r.printer_id] = { auto_eject: r.auto_eject, eject_gcode: r.eject_gcode || '', connector_id: r.connector_id ?? null, direct_host: r.direct_host ?? null, direct_port: r.direct_port ?? null };
+  for (const r of rows) out[r.printer_id] = { auto_eject: r.auto_eject, eject_gcode: r.eject_gcode || '' };
   return out;
 }
 export async function setAutomation(userId, printerId, patch) {
   const cur = (await pool.query(
-    'SELECT auto_eject, eject_gcode, connector_id FROM printer_automation WHERE user_id = $1 AND printer_id = $2',
+    'SELECT auto_eject, eject_gcode FROM printer_automation WHERE user_id = $1 AND printer_id = $2',
     [userId, printerId])).rows[0] || {};
   const auto_eject = patch.auto_eject !== undefined ? !!patch.auto_eject : (cur.auto_eject ?? false);
   const eject_gcode = patch.eject_gcode !== undefined ? (patch.eject_gcode || '').toString() : (cur.eject_gcode ?? '');
-  const connector_id = patch.connector_id !== undefined
-    ? (patch.connector_id === null || patch.connector_id === '' ? null : Number(patch.connector_id))
-    : (cur.connector_id ?? null);
   await pool.query(
-    `INSERT INTO printer_automation (user_id, printer_id, auto_eject, eject_gcode, connector_id) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (user_id, printer_id) DO UPDATE SET auto_eject = EXCLUDED.auto_eject, eject_gcode = EXCLUDED.eject_gcode, connector_id = EXCLUDED.connector_id`,
-    [userId, printerId, auto_eject, eject_gcode, connector_id]);
+    `INSERT INTO printer_automation (user_id, printer_id, auto_eject, eject_gcode) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id, printer_id) DO UPDATE SET auto_eject = EXCLUDED.auto_eject, eject_gcode = EXCLUDED.eject_gcode`,
+    [userId, printerId, auto_eject, eject_gcode]);
 }
 
-// ---- local connectors (outbound tunnel, #28/#29) ------------------------
 import crypto from 'node:crypto';
-export async function createConnector(userId, name) {
-  const token = 'ophqc_' + crypto.randomBytes(24).toString('hex');
-  const { rows } = await pool.query(
-    `INSERT INTO connectors (user_id, name, token) VALUES ($1, $2, $3)
-     RETURNING id, name, token, created_at`, [userId, (name || 'connector').slice(0, 60), token]);
-  return rows[0];
-}
-// ---- connector host CIDR (P2: reported host LAN subnet) ------------------
-export async function setConnectorHostCidr(connectorId, cidr) {
-  await pool.query('UPDATE connectors SET host_cidr = $2 WHERE id = $1', [connectorId, cidr || null]);
-}
-
 // ---- printer model-name mapping (P4/P5) ---------------------------------
 function normModelKey(vendor, code) {
   return [String(vendor || '').trim().toLowerCase(), String(code || '').trim().toUpperCase()];
@@ -402,17 +353,6 @@ export async function getModelName(vendor, code) {
 }
 // Fill-when-empty: only inserts a mapping if none exists (and never overwrites a
 // locked one). Returns the effective row. Admin edits use upsertModelNameForce.
-// Translate a vendor wire code to the name the user actually knows. Falls back
-// to the code itself so an unmapped model degrades to "shows something odd"
-// rather than "shows nothing".
-export async function friendlyModelName(vendor, code) {
-  if (!code) return code || '';
-  try {
-    const row = await getModelName(vendor, code);
-    return (row && row.friendly_name) || code;
-  } catch { return code; }
-}
-
 // Learn a model name from what a user typed on add. Deliberately NOT seeded
 // from any shipped list: the name comes from the person who owns the printer,
 // and a global admin curates or locks it afterwards so one typo doesn't
@@ -454,28 +394,6 @@ export async function setModelNameLock(vendor, code, locked) {
 export async function deleteModelName(vendor, code) {
   const [v, c] = normModelKey(vendor, code);
   await pool.query('DELETE FROM printer_model_names WHERE vendor = $1 AND code = $2', [v, c]);
-}
-
-export async function listConnectors(userId) {
-  const { rows } = await pool.query(
-    'SELECT id, name, last_seen, created_at, host_cidr, (client_public_pem IS NOT NULL) AS has_client_key FROM connectors WHERE user_id = $1 ORDER BY id', [userId]);
-  return rows;
-}
-export async function deleteConnector(userId, id) {
-  await pool.query('DELETE FROM connectors WHERE user_id = $1 AND id = $2', [userId, id]);
-}
-export async function getConnectorByToken(token) {
-  if (!token) return null;
-  const { rows } = await pool.query('SELECT * FROM connectors WHERE token = $1', [token]);
-  return rows[0] || null;
-}
-export async function setConnectorClientKey(userId, id, pem) {
-  await pool.query('UPDATE connectors SET client_public_pem = $3 WHERE user_id = $1 AND id = $2',
-    [userId, id, pem && pem.trim() ? pem.trim() : null]);
-}
-
-export async function touchConnector(id) {
-  await pool.query('UPDATE connectors SET last_seen = now() WHERE id = $1', [id]);
 }
 
 // ---- global app settings (deployment-wide key/value) --------------------
@@ -527,53 +445,6 @@ export async function setAppSetting(key, value) {
     `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, now())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [key, value == null ? null : String(value)]);
-}
-
-export async function setRouteDirect(userId, printerId, host, port) {
-  await pool.query(
-    `INSERT INTO printer_automation (user_id, printer_id, direct_host, direct_port) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (user_id, printer_id) DO UPDATE SET direct_host = EXCLUDED.direct_host, direct_port = EXCLUDED.direct_port`,
-    [userId, printerId, host, port]);
-}
-export async function listActiveRoutes() {
-  const { rows } = await pool.query(
-    'SELECT user_id, printer_id, connector_id, direct_host, direct_port FROM printer_automation WHERE connector_id IS NOT NULL');
-  return rows;
-}
-
-// ---- connector command-signing keys (RSA-2048) --------------------------
-export async function getSigningPublic(userId) {
-  const { rows } = await pool.query('SELECT public_pem, created_at FROM signing_keys WHERE user_id = $1', [userId]);
-  return rows[0] || null;
-}
-export async function getSigningPrivateEnc(userId) {
-  const { rows } = await pool.query('SELECT private_enc FROM signing_keys WHERE user_id = $1', [userId]);
-  return rows[0]?.private_enc || null;
-}
-export async function setSigningKey(userId, publicPem, privateEnc) {
-  await pool.query(
-    `INSERT INTO signing_keys (user_id, public_pem, private_enc, created_at) VALUES ($1, $2, $3, now())
-     ON CONFLICT (user_id) DO UPDATE SET public_pem = EXCLUDED.public_pem, private_enc = EXCLUDED.private_enc, created_at = now()`,
-    [userId, publicPem, privateEnc]);
-}
-// Insert only when the account has no key. Returns the key now in force,
-// whether this call created it or lost the race to a concurrent one.
-//
-// setSigningKey() above is an UPSERT and is correct for a deliberate rotation.
-// It is the wrong primitive for provisioning: two concurrent first-use requests
-// would both generate, and the loser's key would overwrite the winner's. A
-// connector that had already pinned the first would then reject every command
-// with a signature error that looks nothing like a race.
-export async function ensureSigningKey(userId, publicPem, privateEnc) {
-  await pool.query(
-    `INSERT INTO signing_keys (user_id, public_pem, private_enc, created_at) VALUES ($1, $2, $3, now())
-     ON CONFLICT (user_id) DO NOTHING`,
-    [userId, publicPem, privateEnc]);
-  const { rows } = await pool.query('SELECT public_pem FROM signing_keys WHERE user_id = $1', [userId]);
-  return rows[0]?.public_pem || null;
-}
-export async function deleteSigningKey(userId) {
-  await pool.query('DELETE FROM signing_keys WHERE user_id = $1', [userId]);
 }
 
 // ---- batch runs ---------------------------------------------------------
@@ -787,18 +658,6 @@ export async function setUserLogSink(userId, url) {
 export async function listUserLogSinks() {
   const { rows } = await pool.query('SELECT user_id, url FROM user_log_sinks');
   return rows;
-}
-
-// ---- smart plug LAN addresses ------------------------------------------
-export async function setPlugRoute(userId, plugId, lanIp) {
-  await pool.query(
-    `INSERT INTO smart_plug_routes (user_id, plug_id, lan_ip) VALUES ($1,$2,$3)
-     ON CONFLICT (user_id, plug_id) DO UPDATE SET lan_ip = EXCLUDED.lan_ip, updated_at = now()`,
-    [userId, plugId, lanIp]);
-}
-export async function getPlugRoutes(userId) {
-  const { rows } = await pool.query('SELECT plug_id, lan_ip FROM smart_plug_routes WHERE user_id = $1', [userId]);
-  return Object.fromEntries(rows.map((r) => [r.plug_id, r.lan_ip]));
 }
 
 // ---- print-host tokens ---------------------------------------------------

@@ -1,8 +1,8 @@
 // Log shipping for the control-plane, in two deliberately separate scopes.
 //
 //   SERVER scope  - the application's own operational logs (startup, routing,
-//                   connector transport, errors). Configured by the global
-//                   admin. MUST NOT carry tenant or connector data: a platform
+//                   errors). Configured by the global
+//                   admin. MUST NOT carry tenant data: a platform
 //                   operator watching server health has no business receiving
 //                   another party's printer activity as a side effect.
 //

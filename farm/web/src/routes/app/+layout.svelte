@@ -15,8 +15,7 @@
   //
   // The cadence is deliberately lazy. These frames are placeholders that get
   // replaced within a second by the live view, so a stale one costs nothing,
-  // while the requests travel over the same connector tunnel that carries print
-  // control. warm() skips anything already fresh and paces itself, so the steady
+  // while the requests travel beside print control. warm() skips anything already fresh and paces itself, so the steady
   // state is a handful of small requests every few minutes, not a burst.
   const REFRESH_MS = 5 * 60_000;
 

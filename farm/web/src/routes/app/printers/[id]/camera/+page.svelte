@@ -20,7 +20,7 @@
 
   // WebRTC updates itself live, so this tick only drives the snapshot fallback.
   // At 5s that fallback pulled a full JPEG from the printer through the
-  // connector and the control-plane twelve times a minute for what is a still
+  // control-plane twelve times a minute for what is a still
   // image, which is most of the bandwidth this design set out to avoid.
   $effect(() => {
     const t = setInterval(() => { tick += 1; if (cams.has !== true) cams.load(); }, 60000);

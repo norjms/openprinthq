@@ -9,14 +9,13 @@ import { Readable } from 'node:stream';
 import { randomBytes, createPublicKey, createHmac, timingSafeEqual } from 'node:crypto';
 import { pool, migrate, upsertUser, getUserByEmail, getUserById, getInstanceForUser as getInstanceForUserRaw, getCompatiblePresets,
   getCircuits, setCircuit, getAutomation, setAutomation,
-  createConnector, listConnectors, deleteConnector, setConnectorClientKey,
   getModelName, learnModelName, listModelNames, upsertModelNameForce, setModelNameLock, deleteModelName,
-  getSigningPublic, setSigningKey, deleteSigningKey, getBatchById,
+  getBatchById,
   getIntegrationToken, setIntegrationToken, getUserByIntegrationToken,
   getAppearance, setAppearance, getOwnerUserId,
   createInvite, getValidInvite, consumeInvite, listInvites, revokeInvite,
   listUsers, listAllInstances, countUsers,
-  getAppSetting, setAppSetting, setSecretSetting, friendlyModelName,
+  getAppSetting, setAppSetting, setSecretSetting,
   getUserLogSink, setUserLogSink, listUserLogSinks,
   createPrintHostToken, resolvePrintHostToken, purgePrintHostTokens,
   listPrintHostTokens, revokePrintHostToken, countPrintHostTokens,
@@ -27,12 +26,11 @@ import { garageConfigured, ensureTenantStorage, usage as storageUsage,
   setQuota as setBucketQuota, defaultQuotaBytes, clusterHealth as storageHealth,
   s3EndpointPublic, s3EndpointLan, s3EndpointEngine, s3PathPrefix, s3Region, presignTtl } from './garage.js';
 import { presign, signedRequest } from './s3sign.js';
-import { registerConnectorRoutes, connectorOnline, isConnectorOnline, proxyViaConnector, openTcpStream, connectorEvictionCount, connectorHasDuplicateAgents, connectorClientIdentity } from './connector.js';
 import { provisionForUser, ensureEngineBucketMount, ensureVault, vaultScan, vaultBase, vaultEnabled, joinVaultNetwork } from './provisioner.js';
 import { ensureSpoolman, touchSpoolman, spoolmanEnabled } from './spoolman.js';
 import { registerTagWriterRoutes, accessKeyUser } from './tagwriter.js';
 import { handsOut, typedLately } from './signin.js';
-import { fromGateway, vouched, framePassFits, gatewayConfigured } from './gateway.js';
+import { fromGateway, vouched, gatewayConfigured } from './gateway.js';
 import { API_KEY_PREFIX, SCOPES, scopeFor, presentedKey, keyCaller, normalizeScope, withoutSecrets } from './apikeys.js';
 import { holdsCredentials, keepHidden } from './credentials.js';
 import { registerGenFilamentRoutes } from './genfilament.js';
@@ -41,9 +39,7 @@ import { filamentLibrary } from './filament-library.js';
 import { registerTagPageRoutes, spoolCode } from './tagpage.js';
 import { vaultUserHeaders } from './vault-auth.js';
 import { startBatch, activeBatchForUser, advanceBatch, cancelBatch, startOrchestrator } from './batch.js';
-import { activateRoute, deactivateRoute, reconcileRoutes } from './routing.js';
-import { generateKeyPair, encryptPrivate, invalidateSigningCache, ensureKeyPair, fingerprint } from './signing.js';
-import { ensureStream, iceServers, turnCredentials, mintTurn, supportsRtsp, GO2RTC_URL } from './go2rtc.js';
+import { ensureStream, iceServers, turnCredentials, mintTurn, GO2RTC_URL } from './go2rtc.js';
 import { setSink, sinkConfigured, shipServer } from './logship.js';
 import { dbg } from './debuglog.js';
 import { fetchLinkPrinters, linkConfigured } from './link.js';
@@ -59,7 +55,7 @@ import {
   setOwnCamera, registerCamera, keepOpen, cameraFrame, resync as resyncCameras, startCameraSync, isLiveStream
 } from './cameras.js';
 import { fileName, wantsPrint, asForm, STORAGE } from './prusalink.js';
-import { playerMessage, connectorSession } from './cameraSocket.js';
+import { playerMessage } from './cameraSocket.js';
 import { cameraSource } from './camera-address.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -98,7 +94,7 @@ const app = Fastify({ logger: { serializers: { req: (req) => ({ method: req.meth
 // Without a SESSION_SECRET the cookies are signed with one made up for this run: a known default would let anyone sign
 // in as anyone.
 await app.register(cookie, { secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex') });
-// Needed for the connector's multiplexed tunnel (/api/connector/ws). Registered
+// Needed for a camera's live view (/api/camera/mse). Registered
 // before routes so the upgrade handler is in place when they're declared.
 await app.register(websocket, { options: { maxPayload: 4 * 1024 * 1024 } });
 
@@ -567,7 +563,7 @@ app.get('/api/link/printers', async (req, reply) => {
 // ---- print host (OctoPrint-compatible) ----------------------------------
 // A containerised slicer needs somewhere to send a finished plate. Rather than
 // giving it LAN access and printer credentials, it uploads here and OpenPrintHQ
-// dispatches through the connector as it does for anything else.
+// dispatches it as it does anything else.
 //
 // The protocol is OctoPrint's upload API, because every slicer worth supporting
 // already speaks it: OrcaSlicer, PrusaSlicer and Cura all ship an OctoPrint
@@ -1527,25 +1523,7 @@ app.get('/api/admin/users', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
   return { users: await listUsers() };
 });
-// Deployment-wide settings (owner-only). `deployment_mode` is one of:
-//   'local'  - printers are reached directly on the engine's own LAN; the Cloud
-//              Client download + connectors UI are hidden.
-//   'remote' - printers live on a different network reached via a Cloud Client
-//              connector; add-printer is gated until a client pairs.
-//   'both'   - both local and remote printers can be added.
-// Legacy value 'cloud' is treated as 'remote'; anything else falls back to 'both'.
-const DEPLOYMENT_MODES = ['local', 'remote', 'both'];
-function normalizeDeploymentMode(v) {
-  const m = String(v || '').toLowerCase();
-  if (m === 'cloud') return 'remote';
-  return DEPLOYMENT_MODES.includes(m) ? m : 'both';
-}
-async function getDeploymentMode() {
-  // A single-tenant farm shares its printers' network, so it starts in local mode
-  // (no connector downloads); the owner can still change it.
-  return normalizeDeploymentMode(await getAppSetting('deployment_mode', singleTenant() ? 'local' : 'both'));
-}
-
+// Deployment-wide settings (owner-only).
 // Never return the TURN token, only whether one is set and enough of the key id
 // to recognise which credential is in use. The token is write-only over the API:
 // there is no code path that reads it back out to a browser.
@@ -1559,19 +1537,15 @@ async function turnStatus() {
 app.get('/api/admin/settings', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
   return {
-    deployment_mode: await getDeploymentMode(),
     cf_turn: await turnStatus(),
     // Server scope only. This destination receives the application's own
-    // operational logs and deliberately never tenant or connector data.
+    // operational logs and deliberately never tenant data.
     server_log_url: await getAppSetting('server_log_url', '') || ''
   };
 });
 app.put('/api/admin/settings', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
   const body = req.body || {};
-  if ('deployment_mode' in body) {
-    await setAppSetting('deployment_mode', normalizeDeploymentMode(body.deployment_mode));
-  }
   // Cloudflare TURN credentials. Empty string clears; absent leaves unchanged,
   // so the UI can save other settings without having to re-enter the token.
   if ('cf_turn_key_id' in body) {
@@ -1585,7 +1559,7 @@ app.put('/api/admin/settings', async (req, reply) => {
     await setAppSetting('server_log_url', u || null);
     setSink('server', u, { job: 'openprinthq-control-plane', scope: 'server' });
   }
-  return { ok: true, deployment_mode: await getDeploymentMode(), cf_turn: await turnStatus() };
+  return { ok: true, cf_turn: await turnStatus() };
 });
 // Ask Cloudflare to mint a throwaway credential so the owner finds out the
 // token is wrong here, rather than from a camera that silently fails to
@@ -1674,13 +1648,6 @@ app.post('/api/admin/instances', async (req, reply) => {
 app.get('/api/pub/signup-info', async () => {
   return { inviteRequired: (await countUsers()) > 0, enabled: authentikConfigured() };
 });
-// Deployment-wide UI config. `deployment_mode` = 'cloud' | 'local'. Cloud shows
-// the Cloud Client downloads + local connectors and defaults printer-add to
-// "via connector"; local hides them (the engine is on the printers' LAN, so it
-// reaches them directly). Public so the UI can shape itself before login.
-app.get('/api/pub/config', async () => {
-  return { connector_ws: true, deployment_mode: await getDeploymentMode() };
-});
 // Public SITE branding = the owner's branding, so the logged-out landing page can
 // show the host's configured logo / site name. Unauthenticated (the proxy's /api/pub/ route,
 // no forward-auth). Returns ONLY the branding sub-object (logos / siteName /
@@ -1768,112 +1735,15 @@ app.put('/api/printer-automation', async (req, reply) => {
   if (ownerOnlyInTeam(req, reply, user)) return;
   const map = req.body || {};
   if (typeof map !== 'object' || Array.isArray(map)) return reply.code(400).send({ error: 'expected an object' });
-  const routeResults = {};
   for (const [pid, cfg] of Object.entries(map)) {
     const id = Number(pid);
     if (!Number.isInteger(id) || !cfg || typeof cfg !== 'object') continue;
     const patch = {};
     if ('auto_eject' in cfg) patch.auto_eject = !!cfg.auto_eject;
     if ('eject_gcode' in cfg) patch.eject_gcode = cfg.eject_gcode;
-    if ('connector_id' in cfg) patch.connector_id = cfg.connector_id;
     await setAutomation(user.id, id, patch);
-    if ('connector_id' in cfg) {
-      try { routeResults[id] = cfg.connector_id ? await activateRoute(user.id, id) : await deactivateRoute(user.id, id); }
-      catch (e) { routeResults[id] = { ok: false, reason: e.message || 'activation failed' }; }
-    }
   }
-  const out = await getAutomation(user.id);
-  if (Object.keys(routeResults).length) out._routes = routeResults;
-  return out;
-});
-
-// ---- local connectors: outbound tunnel for LAN printers (#28/#29) --------
-registerConnectorRoutes(app);
-app.get('/api/connectors', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  const list = await listConnectors(user.id);
-  // duplicate_agents surfaces the eviction alarm: repeated session replacement
-  // means two agents are sharing this token and evicting each other, which the
-  // user otherwise only sees as printers mysteriously flapping offline.
-  return list.map((c) => ({
-    ...c,
-    online: isConnectorOnline(c.id),
-    recent_session_replacements: connectorEvictionCount(c.id),
-    duplicate_agents: connectorHasDuplicateAgents(c.id),
-    // Self-reported by the agent, so decoration only — never used for auth.
-    client: connectorClientIdentity(c.id)
-  }));
-});
-app.post('/api/connectors', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const name = (req.body?.name || 'connector').toString().slice(0, 60);
-  // Provision the command-signing key pair alongside the connector. Without
-  // this, a fresh account holds a connector it cannot send signed commands to,
-  // and the first job would have to generate the key on the hot path.
-  try { await ensureKeyPair(user.id); }
-  catch (err) { app.log.error({ err, userId: user.id }, 'ensureKeyPair failed on connector create'); }
-  return await createConnector(user.id, name);
-});
-app.delete('/api/connectors/:id', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const id = Number(req.params.id);
-  if (Number.isInteger(id)) await deleteConnector(user.id, id);
-  return { ok: true };
-});
-
-// Register (or clear) a connector's own public key for mutual auth (SSH-style).
-app.patch('/api/connectors/:id', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return reply.code(400).send({ error: 'bad id' });
-  const pem = (req.body?.client_public_key ?? '').toString();
-  if (pem.trim()) {
-    try { createPublicKey(pem.trim()); }
-    catch { return reply.code(400).send({ error: 'not a valid PEM public key' }); }
-  }
-  await setConnectorClientKey(user.id, id, pem);
-  return { ok: true, has_client_key: !!pem.trim() };
-});
-
-// LAN printer discovery through a specific connector (site). The scan runs on
-// that connector's own network — where the printers actually are — not on the
-// cloud engine, so it can see LAN-only printers the cloud never could.
-app.post('/api/connectors/:id/discover', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return reply.code(400).send({ error: 'bad id' });
-  if (!connectorOnline(user.id, id)) {
-    dbg('connector', 'discover requested but connector offline', { userId: user.id, connectorId: id });
-    return { connector_online: false, devices: [] };
-  }
-  const windowMs = Math.min(Math.max(Number(req.body?.window_ms) || 4000, 1000), 12000);
-  // Optional caller-supplied subnet to scan (defaults on the agent to its host
-  // LAN). Enforce a /24 max so a scan can't fan out across a huge range.
-  let subnet = (req.body?.subnet || '').toString().trim();
-  if (subnet) {
-    const m = subnet.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d{1,2})$/);
-    if (!m || Number(m[2]) < 24 || Number(m[2]) > 32) {
-      return reply.code(400).send({ error: 'subnet must be CIDR /24 or narrower (e.g. 192.0.2.0/24)' });
-    }
-  }
-  dbg('connector', 'discover -> connector', { userId: user.id, connectorId: id, window_ms: windowMs, subnet: subnet || 'auto' });
-  const job = { kind: 'discover', window_ms: windowMs };
-  if (subnet) job.subnet = subnet;
-  const r = await proxyViaConnector(user.id, job, windowMs + 8000, id);
-  // Apply the learned friendly-name mapping to discovered devices (display only).
-  const devices = await Promise.all((r.devices || []).map(async (d) => {
-    if (d.vendor && d.model) {
-      const hit = await getModelName(d.vendor, d.model);
-      if (hit?.friendly_name) return { ...d, friendly_model: hit.friendly_name };
-    }
-    return d;
-  }));
-  dbg('connector', 'discover result', { userId: user.id, connectorId: id, found: devices.length, error: r.error || null });
-  return { connector_online: true, devices, error: r.error || null };
+  return getAutomation(user.id);
 });
 
 // ---- printer model-name mapping (P4/P5) ---------------------------------
@@ -1917,73 +1787,6 @@ app.delete('/api/admin/model-names', async (req, reply) => {
   const { vendor, code } = req.body || {};
   if (!vendor || !code) return reply.code(400).send({ error: 'vendor, code required' });
   await deleteModelName(vendor, code);
-  return { ok: true };
-});
-
-app.post('/api/connectors/test', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const b = req.body || {};
-  const host = (b.host || '').toString();
-  const port = Number(b.port) || 80;
-  if (!host) return reply.code(400).send({ error: 'host required' });
-  const r = await proxyViaConnector(user.id, {
-    host, port, scheme: (b.scheme || 'http').toString(),
-    path: (b.path || '/').toString(), method: 'GET'
-  });
-  const bytes = r.body ? Buffer.from(r.body, 'base64').length : 0;
-  return { status: r.status ?? null, error: r.error || null, bytes };
-});
-
-app.post('/api/connectors/tcp-test', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const b = req.body || {};
-  const host = (b.host || '').toString();
-  const port = Number(b.port) || 0;
-  if (!host || !port) return reply.code(400).send({ error: 'host and port required' });
-  const payload = b.payload_b64 ? Buffer.from(b.payload_b64, 'base64') : null;
-  const chunks = [];
-  const out = await new Promise((resolve) => {
-    let opened = false;
-    const t = openTcpStream(user.id, host, port);
-    const finish = (extra) => resolve({ opened, ...extra });
-    const timer = setTimeout(() => { try { t.close(); } catch {} finish({ note: 'read window elapsed' }); }, Number(b.window_ms) || 3000);
-    t.on('open', () => { opened = true; if (payload) t.write(payload); });
-    t.on('data', (d) => chunks.push(d));
-    t.on('close', (err) => { clearTimeout(timer); finish({ error: err || null }); });
-  });
-  const buf = Buffer.concat(chunks);
-  return { ...out, bytes: buf.length, preview: buf.subarray(0, 160).toString('utf8').replace(/[^\x20-\x7e]/g, '.') };
-});
-
-// ---- connector command-signing key (RSA-2048) ---------------------------
-app.get('/api/connector/signing-key', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  const k = await getSigningPublic(user.id);
-  if (!k?.public_pem) return { public_pem: null, fingerprint: null, created_at: null };
-  // The fingerprint is what an operator compares against the value their agent
-  // prints when it pins the key. Without it, trust-on-first-use has no
-  // out-of-band confirmation step and the pin is only as good as the network
-  // during pairing.
-  return { public_pem: k.public_pem, fingerprint: fingerprint(k.public_pem), created_at: k.created_at || null };
-});
-app.post('/api/connector/signing-key', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  const { publicPem, privatePem } = generateKeyPair();
-  await setSigningKey(user.id, publicPem, encryptPrivate(privatePem));
-  invalidateSigningCache(user.id);
-  // Rotation invalidates the pin held by every paired connector. Those
-  // connectors reject all commands until they are re-paired.
-  app.log.warn({ userId: user.id, fingerprint: fingerprint(publicPem) }, 'connector signing key rotated');
-  return { public_pem: publicPem, fingerprint: fingerprint(publicPem) };
-});
-app.delete('/api/connector/signing-key', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (ownerOnlyInTeam(req, reply, user)) return;
-  await deleteSigningKey(user.id);
-  invalidateSigningCache(user.id);
   return { ok: true };
 });
 
@@ -2303,58 +2106,6 @@ app.get('/api/camera/ice', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
   return { iceServers: await iceServers() };
 });
-// ---- agent-local camera relay (Option A; OctoEverywhere-style) ----------
-// For connector-routed printers the cloud engine can't reach the printer's LAN
-// camera. Instead the on-LAN agent runs go2rtc locally (Bambu RTSPS) or fetches
-// the webcam URL locally (Klipper), and relays a JPEG frame up through the
-// connector tunnel. The engine's external_camera_url is pointed at the INTERNAL
-// endpoint below (gateway-secret gated, keyed by userId+printerId) so the
-// engine's existing external-camera path just works. Architecture credit:
-// OctoEverywhere (https://github.com/QuinnDamerell/OctoPrint-OctoEverywhere, AGPL-3.0).
-async function relayCameraFrame(userId, pid, reply) {
-  const autoAll = await getAutomation(userId);
-  const connectorId = autoAll[pid]?.connector_id ?? null;
-  if (!connectorId) return reply.code(409).send({ error: 'printer is not connector-routed' });
-  const inst = await getInstanceForUser(userId);
-  const base = engineBase(inst);
-  if (!base) return reply.code(409).send({ error: 'no running instance' });
-  let printer;
-  try { printer = await (await fetch(`${base}/api/v1/printers/${pid}`)).json(); }
-  catch { return reply.code(404).send({ error: 'printer not found' }); }
-  const vendor = printer.connection_type;
-  const directHost = autoAll[pid]?.direct_host || printer.ip_address;
-  const job = vendor === 'bambu'
-    // Carry the address and access code so the connector can re-register the
-    // stream if its go2rtc restarted since registration. Without them a lost
-    // go2rtc meant frames failed forever, because the control-plane only
-    // registers a camera that is not already enabled.
-    ? { kind: 'camera-frame', vendor, name: `p${pid}`, printer_id: pid, ip: directHost, access_code: printer.access_code }
-    : { kind: 'camera-frame', vendor, snapshot_url: `http://${directHost}/webcam/?action=snapshot`, printer_id: pid };
-  const r = await proxyViaConnector(userId, job, 12000, connectorId);
-  if (!r || r.status !== 200 || !r.body) return reply.code(r?.status || 502).send({ error: withoutSecrets(r?.error) || 'frame relay failed' });
-  reply.header('content-type', (r.headers && r.headers['content-type']) || 'image/jpeg');
-  reply.header('cache-control', 'no-cache, no-store, must-revalidate');
-  return reply.send(Buffer.from(r.body, 'base64'));
-}
-// Internal (engine-facing): the printer's external_camera_url points here.
-app.get('/api/internal/camera-relay/:userId/:printerId/frame', async (req, reply) => {
-  const userId = Number(String(req.params.userId).replace(/[^0-9]/g, ''));
-  const pid = Number(String(req.params.printerId).replace(/[^0-9]/g, ''));
-  // The engine fetches this address itself and has no way to attach a header, so
-  // it carries a pass for this one printer's frames (gateway.js).
-  if (!framePassFits(req, userId, pid)) return reply.code(403).send({ error: 'forbidden' });
-  if (!userId || !pid) return reply.code(400).send({ error: 'bad id' });
-  return relayCameraFrame(userId, pid, reply);
-});
-// Browser-facing (authed): direct frame fetch for the logged-in user.
-app.get('/api/camera-relay/:printerId/frame', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  if (await denyPrinter(req, reply, user, String(req.params.printerId).replace(/[^0-9]/g, ''))) return;
-  const pid = Number(String(req.params.printerId).replace(/[^0-9]/g, ''));
-  if (!pid) return reply.code(400).send({ error: 'bad printer id' });
-  return relayCameraFrame(user.id, pid, reply);
-});
-
 // The websocket of a camera's live view, for go2rtc's own player (cameraSocket.js). Over it the player asks for the
 // video both ways at once: WebRTC, straight from go2rtc, and fragmented MP4 through the farm (MSE), which needs
 // nothing but the page's own HTTPS connection. The same sign-in and per-person printer access as the rest of the
@@ -2391,21 +2142,11 @@ app.get('/api/camera/mse/:printerId', {
     const pid = String(req.params.printerId).replace(/[^0-9]/g, '');
     if (!pid) return reply.code(400).send({ error: 'bad printer id' });
     if (await denyPrinter(req, reply, user, pid)) return;
-    const connectorId = (await getAutomation(user.id))[pid]?.connector_id ?? null;
-    if (connectorId) { req.viaConnector = { user, pid, connectorId }; return; }
     const name = await cameraStreamFor(req, user, pid);
     if (!name) return reply.code(404).send({ error: 'no camera stream for this printer' });
     req.cameraStream = name;
   }
 }, (socket, req) => {
-  if (req.viaConnector) {
-    const { user, pid, connectorId } = req.viaConnector;
-    return connectorSession(socket, async (sdp) => {
-      const r = await connectorAnswer(user, await getInstanceForUser(user.id), pid, connectorId, JSON.stringify({ type: 'offer', sdp }));
-      if (!r.answer) throw new Error(r.error);
-      return (typeof r.answer === 'string' ? JSON.parse(r.answer) : r.answer).sdp;
-    });
-  }
   const upstream = new WebSocket(`${GO2RTC_URL.replace(/^http/, 'ws')}/api/ws?src=${encodeURIComponent(req.cameraStream)}`);
   upstream.binaryType = 'arraybuffer';
   const pending = [];
@@ -2432,40 +2173,6 @@ app.get('/api/camera/mse/:printerId', {
   dbg('camera', 'live view', { stream: req.cameraStream });
 });
 
-// Connector-routed printers: the camera is on a LAN this server cannot reach, so its go2rtc could never pull it. The
-// offer goes to the connector's OWN go2rtc instead. Only the SDP crosses this server; the media then flows
-// browser <-> connector directly, which keeps camera bandwidth off the cloud host and needs no inbound port.
-// Answers {answer} or {code, error}.
-async function connectorAnswer(user, inst, printerId, connectorId, offer) {
-  const pid = Number(printerId);
-  const base = engineBase(inst);
-  if (!base) return { code: 409, error: 'no running instance' };
-  let printer;
-  try { printer = await (await fetch(`${base}/api/v1/printers/${pid}`)).json(); }
-  catch { return { code: 404, error: 'printer not found' }; }
-  const vendor = printer.connection_type;
-  const directHost = (await getAutomation(user.id))[pid]?.direct_host || printer.ip_address;
-  const job = { kind: 'camera-webrtc', vendor, name: `p${pid}`, printer_id: pid, offer };
-  if (vendor === 'bambu') {
-    job.ip = directHost;
-    job.access_code = printer.access_code;
-    // The marketing name, and whether this model has RTSP, are resolved here: the connector must never have to know
-    // that "O1D" means "H2D", so a new printer model is a database row rather than a client release.
-    job.model = await friendlyModelName('bambu', printer.model);
-    job.rtsp = supportsRtsp(printer.model);
-  } else {
-    // Klipper has no RTSPS source, but Moonraker serves MJPEG, which go2rtc re-publishes as WebRTC. The address is the
-    // PRINTER's, never external_camera_url: setupCameraRelay has pointed that at this server's own frame relay.
-    job.snapshot_url = `http://${directHost}/webcam/?action=snapshot`;
-  }
-  // Long TTL: go2rtc reads ICE servers at startup, and every rotation costs it a restart. A day is well inside
-  // Cloudflare's allowed range and keeps restarts rare.
-  job.ice_servers = await iceServers(86400);
-  const r = await proxyViaConnector(user.id, job, 20000, connectorId);
-  if (!r || !r.ok || !r.answer) return { code: 502, error: withoutSecrets(r?.error) || 'connector did not answer the WebRTC offer' };
-  return { answer: r.answer };
-}
-
 // One WebRTC offer for one answer, for programs. The web app's player uses the websocket above.
 app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
@@ -2476,16 +2183,6 @@ app.post('/api/camera/webrtc/:printerId', async (req, reply) => {
   if (!inst) return reply.code(409).send({ error: 'no running instance' });
   const offer = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
 
-  const connectorId = (await getAutomation(user.id))[pid]?.connector_id ?? null;
-  if (connectorId) {
-    const r = await connectorAnswer(user, inst, pid, connectorId, offer);
-    if (!r.answer) return reply.code(r.code).send({ error: r.error });
-    // go2rtc's answer is a complete {type, sdp}: wrapped once more, a browser silently rejects it.
-    reply.header('content-type', 'application/json');
-    return reply.send(r.answer);
-  }
-
-  // Local (same-network) printers: the cloud go2rtc can reach them directly.
   // ?stream= picks one of the printer's named cameras (GET /api/cameras); without
   // it, the printer's first camera that is switched on (cameraStreamFor).
   const name = await cameraStreamFor(req, user, pid);
@@ -2691,47 +2388,26 @@ app.get('/api/camera/capability/:printerId', async (req, reply) => {
   if (!pid) return reply.code(400).send({ error: 'bad printer id' });
   const inst = await getInstanceForUser(user.id);
   if (!inst) return reply.code(409).send({ error: 'no running instance' });
-  const autoAll = await getAutomation(user.id);
-  const connectorId = autoAll[pid]?.connector_id ?? null;
   const base = engineBase(inst);
   const turn = await turnCredentials();
   const relay_available = Boolean(turn.keyId && turn.token);
-  if (!connectorId) {
-    // The same camera list as the Cameras panel and the live view (cameras.js), so the label in the camera bar
-    // can never say something the panel does not. ?stream= is the camera the viewer picked; else its first one.
-    let cams = [];
-    try {
-      cams = (await cameraList({ base, inst, userId: user.id }, { withSource: true }))
-        .filter((c) => c.printer_id === pid && c.enabled);
-    } catch { /* engine down: no cameras known */ }
-    const wanted = String(req.query?.stream || '');
-    const cam = (wanted && cams.find((c) => c.stream_name === wanted)) || cams[0] || null;
-    // A source go2rtc got nothing from the last time it was checked is shown as pictures, so the label says so.
-    const src = cam?.live ? String(cam._source || '') : '';
-    return {
-      printer_id: pid,
-      routed_via_connector: false,
-      stream_name: cam?.stream_name || null,
-      cameras: cams.length,
-      webrtc: Boolean(src),
-      webrtc_source: /^rtsps?:/i.test(src) ? 'rtsps' : (/^https?:/i.test(src) ? 'mjpeg' : (/^rtmp:/i.test(src) ? 'rtmp' : null)),
-      relay_available,
-      fallback: 'snapshot'
-    };
-  }
-  let printer = null;
-  try { printer = await (await fetch(`${base}/api/v1/printers/${pid}`)).json(); } catch { /* best effort */ }
-  // Bambu supplies RTSPS; everything else can still go live if it exposes an
-  // MJPEG webcam, which Moonraker does by default.
-  const bambu = printer?.connection_type === 'bambu';
-  const hasWebcam = Boolean(printer?.external_camera_url) || printer?.connection_type === 'klipper';
+  // The same camera list as the Cameras panel and the live view (cameras.js), so the label in the camera bar
+  // can never say something the panel does not. ?stream= is the camera the viewer picked; else its first one.
+  let cams = [];
+  try {
+    cams = (await cameraList({ base, inst, userId: user.id }, { withSource: true }))
+      .filter((c) => c.printer_id === pid && c.enabled);
+  } catch { /* engine down: no cameras known */ }
+  const wanted = String(req.query?.stream || '');
+  const cam = (wanted && cams.find((c) => c.stream_name === wanted)) || cams[0] || null;
+  // A source go2rtc got nothing from the last time it was checked is shown as pictures, so the label says so.
+  const src = cam?.live ? String(cam._source || '') : '';
   return {
     printer_id: pid,
-    routed_via_connector: Boolean(connectorId),
-    webrtc: bambu || hasWebcam,
-    webrtc_source: bambu ? 'rtsps' : (hasWebcam ? 'mjpeg' : null),
-    // Direct video across CGNAT usually needs a relay; say so plainly rather
-    // than letting the camera fail silently on a strict network.
+    stream_name: cam?.stream_name || null,
+    cameras: cams.length,
+    webrtc: Boolean(src),
+    webrtc_source: /^rtsps?:/i.test(src) ? 'rtsps' : (/^https?:/i.test(src) ? 'mjpeg' : (/^rtmp:/i.test(src) ? 'rtmp' : null)),
     relay_available,
     fallback: 'snapshot'
   };
@@ -2803,14 +2479,7 @@ app.all('/api/engine/*', async (req, reply) => {
       req.body = keepHidden(req.body, current);
     }
   }
-  // Trace: engine calls go to the user's CLOUD engine, not their LAN connector.
-  // A LAN-discovery scan hitting this route (e.g. /discovery/scan) is therefore
-  // scanning the cloud engine's network, not the user's — visible here.
-  if (/discover|scan/i.test(enginePath)) {
-    dbg('engine', 'LAN-discovery request routed to CLOUD engine (not connector)', { userId: user.id, method, enginePath, engineBase: base, connectorOnline: connectorOnline(user.id) });
-  } else {
-    dbg('engine', 'proxy -> cloud engine', { userId: user.id, method, enginePath });
-  }
+  dbg('engine', 'proxy', { userId: user.id, method, enginePath });
   const headers = { accept: req.headers['accept'] || 'application/json' };
   let body;
   if (!['GET', 'HEAD'].includes(method) && req.body !== undefined) {
@@ -3078,7 +2747,6 @@ try {
     }
   } catch (e) { console.error('[logship] restore failed', e.message); }
   if (!gatewayConfigured()) console.warn('OPHQ_GATEWAY_SECRET is not set: nobody can sign in through the proxy. Set it here and in the proxy (docs/single-tenant.md).');
-  reconcileRoutes().catch((e) => console.error('reconcileRoutes', e.message));
   // Bring every tenant's Spoolman up after a deploy, one at a time, so engines
   // recreated by a promotion are reattached before anyone opens the app.
   if (spoolmanEnabled()) {

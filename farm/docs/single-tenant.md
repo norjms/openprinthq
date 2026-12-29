@@ -43,8 +43,7 @@ the owner.
 
 The per-tenant settings (`OPHQ_ENGINE_IMAGE`, `OPHQ_SPOOLMAN_IMAGE`, `OPHQ_DOCKER_NETWORK`, `OPHQ_VAULT_IMAGE`,
 the bucket mount) do nothing in this mode. The model library (vault) and per-tenant object storage are
-multi-tenant features. The deployment starts in local mode (printers on the same network, no cloud client
-downloads); the owner can change that in the admin settings.
+multi-tenant features.
 
 The engine reaches printers from its own container. Add printers by address; network discovery needs the engine
 on the host's network, which this compose file does not do.
@@ -88,7 +87,7 @@ installation is:
   with the reason and `needs`. `GET /api/me` answers the person's `rights`, and the pages hide or disable the rest.
 - The engine's accounts, sign-ins, own API keys, cloud and Orca Cloud logins, backups, support files and updates
   are for owners.
-- Adding a printer, changing or removing one, connectors, cameras' setup, circuits, automation, the integration
+- Adding a printer, changing or removing one, cameras' setup, circuits, automation, the integration
   token, logging and the look are for owners. The engine gateway holds to that for everyone else, people with every
   printer included, and so for their keys: 403. Restoring or resetting the engine is for owners too.
 - Stored credentials are for owners. Everyone else, whichever printers they have, gets every answer with printer
@@ -105,7 +104,7 @@ Same as the hosted service:
    `X-authentik-name` and `X-authentik-groups` to the router, and removing any copies the client sent.
 2. Add `X-ophq-gateway: <OPHQ_GATEWAY_SECRET>` to every request.
 3. Let API key requests through without forward-auth, as `docs/api-keys-and-webhooks.md` describes.
-4. WebSockets on for `/api/connector/`.
+4. WebSockets on for `/api/camera/mse/`, the cameras' live view.
 
 ## Cameras
 

@@ -22,23 +22,12 @@
   let quotaEdits = $state({});
   let quotaBusy = $state({});
 
-  // Deployment mode (local | remote | both).
-  let deploymentMode = $state('both');
-  let modeBusy = $state(false);
-  async function setMode(m) {
-    if (modeBusy || m === deploymentMode) return;
-    modeBusy = true;
-    try { const r = await api.saveAdminSettings({ deployment_mode: m }); deploymentMode = r.deployment_mode || m; msg = `Deployment mode set to ${deploymentMode}.`; }
-    catch (e) { err = e.message || 'could not change mode'; }
-    finally { modeBusy = false; }
-  }
-
   // Cloudflare TURN credentials for remote camera (WebRTC) relay. The token is
   // write-only: the server never returns it, so the field starts blank and an
   // empty submit means "leave unchanged".
   let turn = $state({ configured: false, key_id_hint: null });
   // Server-scope logging. This receives the application's own operational
-  // output and deliberately never tenant or connector data, so it is separate
+  // output and deliberately never tenant data, so it is separate
   // from the per-instance destination a tenant sets for themselves.
   let serverLogUrl = $state('');
   let logBusy = $state(false);
@@ -98,13 +87,12 @@
       api.adminUsers().catch(() => ({ users: [] })),
       api.adminInstances().catch(() => ({ instances: [] })),
       api.adminFeatures().catch(() => ({ features: [] })),
-      api.adminSettings().catch(() => ({ deployment_mode: 'both' }))
+      api.adminSettings().catch(() => ({}))
     ]);
     invites = inv.invites || [];
     users = us.users || [];
     instances = inst.instances || [];
     featureCatalog = feat.features || [];
-    deploymentMode = settings.deployment_mode || 'both';
     turn = settings.cf_turn || { configured: false, key_id_hint: null };
     serverLogUrl = settings.server_log_url || '';
     const q = {};
@@ -173,30 +161,13 @@
   {#if msg}<p class="ok">{msg}</p>{/if}
   {#if err}<p class="err" role="alert">{err}</p>{/if}
 
-  <!-- DEPLOYMENT MODE -->
-  <section class="card card-pad blk">
-    <h3>Printer hosting mode</h3>
-    <p class="muted small">Controls which kinds of printers this deployment can manage, and how the Printers page presents adding them.</p>
-    <ul class="muted small modelist">
-      <li><b>Local</b>, printers live on the <em>same network as OpenPrintHQ Farm</em> and are reached directly. The Cloud Client download and connectors UI are hidden. (You can still reveal them from the Printers page if you have a printer on another network.)</li>
-      <li><b>Remote</b>, printers live on a <em>different network</em>, reached through a Cloud Client connector installed on that LAN. Adding printers is disabled until at least one client has paired; once one does, the page unlocks.</li>
-      <li><b>Both</b>, manage local and remote printers together. Everything is available: add directly on this network <em>and</em> add via a connector.</li>
-    </ul>
-    <div class="modetoggle">
-      <button class="modebtn" class:on={deploymentMode === 'local'} disabled={modeBusy} onclick={() => setMode('local')}>Local</button>
-      <button class="modebtn" class:on={deploymentMode === 'remote'} disabled={modeBusy} onclick={() => setMode('remote')}>Remote</button>
-      <button class="modebtn" class:on={deploymentMode === 'both'} disabled={modeBusy} onclick={() => setMode('both')}>Both</button>
-    </div>
-  </section>
-
   <!-- REMOTE CAMERA RELAY (TURN) -->
   <section class="card card-pad blk">
     <h3>Remote camera relay (TURN)</h3>
     <p class="muted small">
-      Remote camera video goes straight from the viewer's browser to the Cloud Client on the
-      printer's network, so it never passes through this server. When both ends sit behind
-      restrictive NAT, which is normal on CGNAT connections, that direct path can't be
-      established and the video needs a relay to fall back to.
+      Camera video goes straight to the viewer's browser when the network allows it. Someone
+      watching from outside can be behind a network where that direct path can't be made, and
+      the video then needs a relay to fall back to.
     </p>
     <p class="muted small">
       Cloudflare's STUN service is used always and costs nothing. Adding Cloudflare Realtime
@@ -239,7 +210,7 @@
     <h3>Server logging</h3>
     <p class="muted small">
       Sends this server's own operational logs to a Grafana Loki or syslog endpoint.
-      This is the platform's application log only: startup, routing, connector transport
+      This is the platform's application log only: startup, routing
       and errors. It deliberately does not include tenant or printer activity, which
       belongs to each instance and is configured separately by its owner.
     </p>
@@ -344,12 +315,6 @@
 {/if}
 
 <style>
-  .modelist { margin: 0.3rem 0 0.5rem 1rem; padding: 0; line-height: 1.5; }
-  .modelist li { margin-bottom: 0.25rem; }
-  .modetoggle { display: inline-flex; gap: 0; border: 1px solid var(--ophq-border); border-radius: 999px; overflow: hidden; margin: 0.3rem 0; }
-  .modebtn { padding: 0.4rem 1.1rem; font-size: 0.85rem; font-weight: 600; border: none; background: var(--ophq-surface); color: var(--ophq-text-2); cursor: pointer; }
-  .modebtn.on { background: var(--ophq-primary); color: var(--ah-on-accent); }
-  .modebtn:disabled { opacity: 0.6; cursor: default; }
   .note { margin-top: 0.4rem; }
   .feats { white-space: nowrap; }
   .ftog { font-size: 0.74rem; padding: 0.2rem 0.55rem; border: 1px solid var(--ophq-border); border-radius: 999px; background: var(--ophq-surface); color: var(--ophq-text-2); cursor: pointer; }

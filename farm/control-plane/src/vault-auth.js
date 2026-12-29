@@ -8,7 +8,7 @@
  * either end.
  *
  * The secret is DERIVED from the gateway secret rather than being a new one to
- * configure, the same way the connector signing key is. That keeps deployment
+ * configure. That keeps deployment
  * unchanged, at the cost of one thing worth knowing: rotating the gateway
  * secret changes this one too, and a library container started with the old
  * value will refuse every request until it is recreated. `ensureVault` checks

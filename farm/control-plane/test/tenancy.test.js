@@ -57,7 +57,6 @@ test('the single-tenant paths never run docker', async () => {
   const src = async (f) => readFile(new URL(`../src/${f}`, import.meta.url), 'utf8');
   assert.doesNotMatch(await src('go2rtc.js'), /docker/, 'camera registration reads the engine over HTTP');
   assert.doesNotMatch(await src('cameras.js'), /child_process/);
-  assert.match(await src('routing.js'), /async function writeLanProxyMap[\s\S]{0,400}if \(singleTenant\(\)\) return;/);
   const prov = await src('provisioner.js');
   assert.match(prov, /export async function ensureEngineBucketMount[^{]*\{\s*if \(singleTenant\(\)\)/);
   assert.match(prov, /export async function ensureVault[^{]*\{\s*if \(singleTenant\(\)\)/);

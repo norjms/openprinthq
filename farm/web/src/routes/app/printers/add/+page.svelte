@@ -67,19 +67,16 @@
     try { const d = await api.printerCatalog({ limit: 2000 }); catalog = d.printers || []; }
     catch (e) { catalogErr = e.message || 'catalog unavailable'; }
     finally { catalogLoading = false; }
-    try { deploymentMode = (await api.pubConfig()).deployment_mode || 'both'; } catch { /* */ }
     try { bambuAccount = await api.cloudStatus(); } catch { /* no account sign-in */ }
-    try { const cs = await api.connectors(); connectors = Array.isArray(cs) ? cs : (cs?.items || []); } catch { /* */ }
     // Start the scan box and IP hint on the network the farm's printers are on.
     try { existing = printerList(await api.printers()); } catch { /* keep the first-install default */ }
     if (!subnetTouched) subnet = defaultSubnet(existing);
-    // Deep-link from the Connectors "Scan LAN → Add" flow.
+    // A link that names the printer.
     try {
       const q = new URLSearchParams(window.location.search);
       const vendor = q.get('vendor'); const ip = q.get('ip');
-      const conn = q.get('connector'); const serial = q.get('serial'); const model = q.get('model');
+      const serial = q.get('serial'); const model = q.get('model');
       const code = q.get('code');   // raw internal model code (e.g. Bambu 'O1D')
-      if (conn) siteConnectorId = conn;
       if (vendor && vendorByKey[vendor]) {
         pickVendor(vendorByKey[vendor]);
         if (ip) values.ip_address = ip;
@@ -190,14 +187,6 @@
   }
   const where = (p) => p.link ? `at ${p.site}${p.found_at ? ' (' + p.found_at + ')' : ''}` : p.ip_address;
 
-  // ---- sites (local connectors) ----
-  let deploymentMode = $state('both');
-  let connectors = $state([]);           // [{id,name,online}]
-  let siteConnectorId = $state('');      // '' = Direct (same network as the engine)
-  let siteScanning = $state(false);
-  let siteScanMsg = $state('');
-  const selectedSiteOnline = $derived(connectors.find((c) => String(c.id) === String(siteConnectorId))?.online ?? false);
-
   function alreadyAdded(p, ct = selected?.ct) {
     const serial = String(p.serial || '').trim().toUpperCase();
     const ip = String(p.ip_address || '').trim();
@@ -287,25 +276,6 @@
     }
   }
 
-  // Scan the selected site's LAN through its connector (not the cloud engine).
-  async function scanSiteLan() {
-    if (!siteConnectorId) return;
-    siteScanning = true; siteScanMsg = ''; scanErr = null; discovered = []; scanned = false; hiddenCount = 0;
-    try {
-      try { existing = printerList(await api.printers()); } catch { /* */ }
-      const r = await api.discoverConnector(Number(siteConnectorId), 8000);
-      if (!r.connector_online) { siteScanMsg = 'That site’s connector is offline, start the Cloud Client there, then scan again.'; }
-      else {
-        const raw = (r.devices || []).map((d) => ({ name: d.name, model: d.model, ip_address: d.ip, serial: d.serial, vendor: d.vendor }));
-        const fresh = raw.filter((p) => !alreadyAdded(p));
-        hiddenCount = raw.length - fresh.length;
-        discovered = fresh;
-        if (!raw.length) siteScanMsg = 'No printers announced on that LAN during the scan window. Confirm they’re on and in LAN mode.';
-      }
-    } catch (e) { siteScanMsg = e.message || 'scan failed'; }
-    finally { siteScanning = false; scanned = true; }
-  }
-
   function pickDiscovered(p) {
     values.name = values.name || p.name || p.model || `${KIND_LABEL[selected.ct] || 'My'} printer`;
     values.ip_address = p.ip_address;
@@ -333,15 +303,10 @@
     if (body.moonraker_port === undefined && VENDOR_PORT[selected.ct] !== undefined) {
       body.moonraker_port = VENDOR_PORT[selected.ct];
     }
-    // Connector-routed (remote-LAN) printers aren't reachable directly from a
-    // cloud-hosted engine at create time, the relay is stood up AFTER creation.
-    // Tell the engine to skip its connect pre-flight so the add can succeed; the
-    // connection is validated once the route is active below.
-    if (siteConnectorId) body.defer_connection_test = true;
     // Check the printer answers on this connection before saving it, so a wrong
     // type or port is caught here and not as a printer that never connects. An
     // engine without the check (or a check that errors) adds as before.
-    if (shouldProbe(selected.ct, { siteConnectorId, skip: skipProbe })) {
+    if (shouldProbe(selected.ct, { skip: skipProbe })) {
       checking = true;
       try {
         const p = await api.engine('/api/v1/printers/probe', { method: 'POST', body: JSON.stringify({
@@ -352,19 +317,11 @@
       checking = false;
     }
     try {
-      const created = await api.engine('/api/v1/printers/', { method: 'POST', body: JSON.stringify(body) });
+      await api.engine('/api/v1/printers/', { method: 'POST', body: JSON.stringify(body) });
       // Teach the platform this vendor+code -> friendly-name mapping (fill-when-empty;
       // never overwrites a locked or existing entry). Only when we know the raw code.
       if (modelCode && values.model && selected?.ct) {
         try { await api.learnModelName(selected.ct, modelCode, values.model); } catch { /* non-fatal */ }
-      }
-      // Route this printer through the chosen site (connector). Empty = Direct.
-      if (siteConnectorId) {
-        const pid = created?.id ?? created?.printer_id;
-        if (pid != null) {
-          try { await api.savePrinterAutomation({ [pid]: { connector_id: Number(siteConnectorId) } }); }
-          catch { /* route can be set later from Settings, Connectors */ }
-        }
       }
       goto(basePath + '/app/printers');
     } catch (e2) {
@@ -428,7 +385,6 @@
       </p>
     {/if}
 
-    {#if deploymentMode !== 'remote'}
     <div class="discover" data-testid="scan-all">
       <div class="dtitle"><b>Find printers on your network</b></div>
       <div class="scanrow">
@@ -458,7 +414,6 @@
       {#if wide.hidden}<p class="muted tiny">{wide.hidden === 1 ? 'One printer found is' : `${wide.hidden} printers found are`} already in the farm.</p>{/if}
       {#each wide.problems as t (t)}<p class="err">{t}</p>{/each}
     </div>
-    {/if}
   </div>
 
   <details class="browse">
@@ -482,45 +437,7 @@
       <button type="button" class="btn btn-ghost btn-sm" onclick={changeSel}>Change</button>
     </div>
 
-    {#if deploymentMode !== 'local'}
-    <div class="field">
-      <label for="site">Site {#if connectors.length}<span class="muted tiny">- which network is this printer on?</span>{/if}</label>
-      {#if connectors.length}
-        <select id="site" class="input" bind:value={siteConnectorId}>
-          <option value="">Direct, same network as this instance</option>
-          {#each connectors as c}<option value={String(c.id)}>{c.name}{c.online ? '' : ' (offline)'}</option>{/each}
-        </select>
-        {#if siteConnectorId}
-          <p class="muted tiny">Reached through the <b>{connectors.find((c) => String(c.id) === String(siteConnectorId))?.name}</b> connector. {selectedSiteOnline ? '' : 'That connector is currently offline, the printer is saved and will connect when the Cloud Client is running there.'}</p>
-        {/if}
-      {:else}
-        <p class="muted tiny">No local connectors yet. Printers are reached directly on this instance’s network. To add printers on a remote site, set up a connector in <a href="{basePath}/app/settings">Settings, Connectors</a>.</p>
-      {/if}
-    </div>
-    {/if}
-
-    {#if siteConnectorId}
-      <div class="discover">
-        <div class="dtitle"><b>Find printers on this site’s network</b></div>
-        <p class="muted tiny">Scans the <b>{connectors.find((c) => String(c.id) === String(siteConnectorId))?.name}</b> LAN through its connector and fills in what it finds.</p>
-        <div class="scanrow">
-          <button type="button" class="btn btn-primary btn-sm" onclick={scanSiteLan} disabled={siteScanning || !selectedSiteOnline}>{siteScanning ? 'Scanning' : 'Scan this site'}</button>
-          {#if !selectedSiteOnline}<span class="muted tiny">connector offline</span>{/if}
-        </div>
-        {#if siteScanMsg}<p class="muted tiny">{siteScanMsg}</p>{/if}
-        {#if discovered.length}
-          <div class="found">
-            {#each discovered as p}
-              <button type="button" class="foundrow" class:sel={pickedIp === p.ip_address} onclick={() => pickDiscovered(p)}>
-                <span class="fn">{p.name || prettyModel(p.model) || 'Printer'}{#if p.model}<span class="muted mono"> · {prettyModel(p.model)}</span>{/if}</span>
-                <span class="muted mono tiny">{p.ip_address}{#if p.serial} · {p.serial}{/if}</span>
-              </button>
-            {/each}
-          </div>
-          {#if hiddenCount}<p class="muted tiny">{hiddenCount} already-added hidden.</p>{/if}
-        {/if}
-      </div>
-    {:else if deploymentMode === 'local' && (selected.ct === 'bambu' || selected.ct === 'klipper')}
+    {#if selected.ct === 'bambu' || selected.ct === 'klipper'}
       <div class="discover">
         <div class="dtitle"><b>Find printers on your network</b></div>
         {#if isKlipper}

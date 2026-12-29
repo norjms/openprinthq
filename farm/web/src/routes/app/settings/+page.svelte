@@ -14,7 +14,6 @@
   import AccessKeys from '#lib/components/AccessKeys.svelte';
   import IntegrationKeys from '#lib/components/IntegrationKeys.svelte';
   import FinishPhoto from '#lib/components/FinishPhoto.svelte';
-  import Connectors from '#lib/components/Connectors.svelte';
   import LookAndFeel from '#lib/components/LookAndFeel.svelte';
   import GlobalAdmin from '#lib/components/GlobalAdmin.svelte';
   import PrinterNames from '#lib/components/PrinterNames.svelte';
@@ -75,9 +74,7 @@
       await loadCircuits();
       await loadToken();
     } catch (e) { err = e.message; }
-    try { deploymentMode = (await api.pubConfig()).deployment_mode || 'both'; } catch { /* */ }
   });
-  let deploymentMode = $state('both');
 
 
   // integrations (HA / Homepage / Prometheus)
@@ -201,7 +198,7 @@ scrape_configs:
 </PageHead>
 
 {#if tab === 'printers'}
-  <Locked needs="control"><FinishPhoto /><Connectors /></Locked>
+  <Locked needs="control"><FinishPhoto /></Locked>
 {:else if tab === 'sensors'}
   <Locked needs="control"><SensorsPanel /></Locked>
 {:else if tab === 'system'}

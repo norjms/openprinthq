@@ -1,9 +1,9 @@
-// The gateway secret (gateway.js): closed when it is not set, in the header only, and the pass in a relayed camera's address.
+// The gateway secret (gateway.js): closed when it is not set, and in the header only.
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { fromGateway, vouched, framePass, framePassFits } from '../src/gateway.js';
+import { fromGateway, vouched } from '../src/gateway.js';
 
 const S = 'made-up-gateway-secret';
 const req = (headers = {}, query = {}) => ({ headers, query });
@@ -18,18 +18,6 @@ test('identity headers count only beside the secret, and never when none is set'
 
 test('the secret does not count in an address', () => {
   assert.equal(fromGateway(req({}, { gw: S }), S), false);
-  assert.equal(framePassFits(req({}, { gw: S }), 1, 2, S), false);
-});
-
-test('a camera pass opens one printer of one account', () => {
-  const pass = framePass(1, 2, S);
-  assert.ok(pass.length > 40 && !pass.includes(S));
-  assert.equal(framePassFits(req({}, { pass }), 1, 2, S), true);
-  assert.equal(framePassFits(req({}, { pass }), 1, 3, S), false);
-  assert.equal(framePassFits(req({}, { pass }), 2, 2, S), false);
-  assert.equal(framePassFits(req({}, { pass: [pass, pass] }), 1, 2, S), false);
-  assert.equal(framePassFits(req(), 1, 2, S), false);
-  assert.equal(framePassFits(req({}, { pass: '' }), 1, 2, ''), false);
 });
 
 // The real server, started without the secret and with it.
@@ -72,23 +60,9 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.notEqual(await status(open + '/api/api-keys', { ...forged, 'x-ophq-gateway': S }), 401);
   });
 
-  test('a relayed frame needs its own pass, and no query reaches the log', async () => {
-    const at = (q) => status(`${open}/api/internal/camera-relay/7/3/frame${q}`);
-    assert.equal(await at(''), 403);
-    assert.equal(await at(`?gw=${S}`), 403);
-    assert.equal(await at(`?pass=${framePass(7, 4, S)}`), 403);
-    assert.equal(await at(`?pass=${framePass(7, 3, S)}`), 409);     // let in: there is no such routed printer here
-    assert.equal(await status(`${closed}/api/internal/camera-relay/7/3/frame`), 403);
-    assert.ok(logs.get(open).includes('/api/internal/camera-relay/7/3/frame'));
-    assert.ok(!/[?&](gw|pass)=/.test(logs.get(open)));
+  test('no query reaches the log', async () => {
+    await status(`${open}/api/me?gw=${S}`);
+    assert.ok(logs.get(open).includes('/api/me'));
+    assert.ok(!/[?&]gw=/.test(logs.get(open)));
   });
-});
-
-test('a camera address from before, or from an earlier gateway secret, is made again; the present one and others stay', async () => {
-  const { oldRelayAddress } = await import('../src/routing.js');
-  const at = (q) => `http://control-plane:3000/api/internal/camera-relay/1/2/frame?${q}`;
-  assert.ok(oldRelayAddress(at('gw=something'), 1, 2));
-  assert.ok(oldRelayAddress(at('pass=' + framePass(1, 2, 'an earlier secret')), 1, 2));
-  assert.ok(!oldRelayAddress(at('pass=' + framePass(1, 2)), 1, 2));
-  assert.ok(!oldRelayAddress('http://camera.lan/snapshot.jpg', 1, 2) && !oldRelayAddress(null, 1, 2));
 });
