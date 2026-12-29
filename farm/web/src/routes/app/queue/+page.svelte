@@ -18,7 +18,7 @@
   import { canRequeue, checkBody, copyToPrint, duplicateBody, failure, notClear, requeueBody, stopsNow, wasPrinted } from '#lib/requeue.js';
   import QueueEditDialog from '#lib/components/QueueEditDialog.svelte';
   import OtherFileDialog from '#lib/components/OtherFileDialog.svelte';
-  import { alternateFor, filamentNames, fmtWeight, madeFor, nextOrder, priorityText, readOrder, sortRows, waitingText } from '#lib/queueTable.js';
+  import { alternateFor, chosenText, filamentNames, fmtWeight, madeFor, nextOrder, priorityText, readOrder, sortRows, waitingText } from '#lib/queueTable.js';
   import { savedOrder, saveOrder } from '#lib/tableOrder.js';
   import { queueCount } from '#lib/stores/queueCount.js';
 
@@ -305,6 +305,7 @@
       note: q.note || '',
       filaments: filamentNames(q),
       waiting: waitingText(q),
+      chosen: chosenText(q),
       fileId: q.library_file_id && q.library_file_name ? q.library_file_id : null,
       plateId: q.plate_id ?? null,
       reqMaterials: Array.isArray(q.required_filament_types) ? q.required_filament_types.map((m) => String(m).toUpperCase()) : [],
@@ -780,6 +781,7 @@
             </select>
             <span data-lacks="queue">{q.printer || 'Any compatible printer'}</span>
           {/if}
+          {#if q.chosen}<span class="sub" data-testid="chosen">{q.chosen}</span>{/if}
         </span>
         <span class="st"><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span>
           {#if q.unmatched}

@@ -17,7 +17,7 @@ async function farm(page) {
     if (m !== 'GET' && p !== 'preflight') { asked.push([m, p, r.request().postDataJSON()]); return r.fulfill({ json: { id: 99 } }); }
     if (p === 'preflight') return r.fulfill({ json: { printers: [] } });
     if (p.endsWith('/objects')) return r.fulfill({ json: plate([12]) });
-    return r.fulfill({ json: [{ ...row, id: 2, status: 'pending', skip_objects: [12] }, { ...row, id: 1, status: 'completed', library_file_name: 'done.gcode.3mf', library_file_id: 8, archive_id: 80 }] });
+    return r.fulfill({ json: [{ ...row, id: 2, status: 'pending', skip_objects: [12], chosen_because: 'Fewer failed PLA prints: 1 of 41 here, 15 of 45 on X1C-1.' }, { ...row, id: 1, status: 'completed', library_file_name: 'done.gcode.3mf', library_file_id: 8, archive_id: 80 }] });
   });
   await page.route('**/engine/api/v1/archives/80/objects**', (r) => r.fulfill({ json: plate([13]) }));
   await page.route('**/engine/api/v1/archives/80', (r) => r.fulfill({ json: { id: 80 } }));
@@ -58,4 +58,14 @@ test('the two queue settings', async ({ page }) => {
   await page.getByLabel(/Send several copies once/).click();
   await expect.poll(() => asked).toContainEqual(['SETTINGS', { keep_file_for_next_copy: true }]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/queue-settings.png` });
+});
+
+test('the queue prefers printers that fail least, and the job says so', async ({ page }) => {
+  const asked = await farm(page);
+  await expect(page.getByTestId('chosen')).toHaveText('Fewer failed PLA prints: 1 of 41 here, 15 of 45 on X1C-1.');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByLabel(/Prefer printers that fail least/)).not.toBeChecked();
+  await page.getByLabel(/Prefer printers that fail least/).click();
+  await expect.poll(() => asked).toContainEqual(['SETTINGS', { queue_fewest_failures: true }]);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/queue-rules.png` });
 });

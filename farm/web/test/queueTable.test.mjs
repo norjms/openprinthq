@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alternateFor, filamentNames, fmtWeight, madeFor, nextOrder, readOrder, sortRows, waitingText } from '../src/lib/queueTable.js';
+import { alternateFor, chosenText, filamentNames, fmtWeight, madeFor, nextOrder, readOrder, sortRows, waitingText } from '../src/lib/queueTable.js';
 import { duplicateBody } from '../src/lib/requeue.js';
 
 const ROWS = [
@@ -42,6 +42,12 @@ test('the reason a job waits is the real one, in sentences', () => {
   assert.equal(say('Hardware: X1C (needs a 0.6mm nozzle (has 0.4mm))'), 'X1C needs a 0.6 mm nozzle, it has 0.4 mm.');
   assert.equal(say('Waiting for plate confirmation'), 'Waiting for plate confirmation.');
   assert.deepEqual([say(null), say('Busy: X', 'printing')], ['', '']);
+});
+
+test('why the queue took a printer is said until the job has ended', () => {
+  const why = 'Fewer failed PLA prints: 1 of 41 here, 15 of 45 on X1C-1.';
+  const say = (status, chosen_because = why) => chosenText({ status, chosen_because });
+  assert.deepEqual([say('pending'), say('printing'), say('completed'), say('printing', null)], [why, why, '', '']);
 });
 
 test('a job finds its file for another printer', () => {
