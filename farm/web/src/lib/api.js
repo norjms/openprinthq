@@ -331,6 +331,12 @@ export const api = {
   sensors: () => req('/engine/api/v1/ha-sensors/overview'),
   sensorEntities: (q) => req('/engine/api/v1/ha-sensors/entities?search=' + encodeURIComponent(q || '')),
   sensorTopic: (topic) => req('/engine/api/v1/ha-sensors/mqtt-topic?topic=' + encodeURIComponent(topic)),
+  // The bot that answers on Discord
+  chatBot: () => req('/engine/api/v1/chat-agent/config'),
+  saveChatBot: (body) => req('/engine/api/v1/chat-agent/config', { method: 'PUT', body: JSON.stringify(body) }),
+  chatLinks: () => req('/engine/api/v1/chat-agent/links?all=true'),
+  chatLinkCode: (access) => req('/engine/api/v1/chat-agent/link-codes', { method: 'POST', body: JSON.stringify({ access }) }),
+  removeChatLink: (id) => req(`/engine/api/v1/chat-agent/links/${id}`, { method: 'DELETE' }),
   esphomeDevices: () => req('/engine/api/v1/esphome-devices/'),
   esphomeEntities: (id) => req(`/engine/api/v1/esphome-devices/${id}/entities`),
   addEsphomeDevice: (body) => req('/engine/api/v1/esphome-devices/', { method: 'POST', body: JSON.stringify(body) }),

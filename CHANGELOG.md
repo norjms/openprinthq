@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Farm settings, Discord: a bot on Discord says what prints, waits and failed, and sends pictures from the printers' cameras. The page has the steps to make one.
 - Settings, Sensors: a sensor can read an ESPHome device directly, without Home Assistant. Add the device under Connections.
 - Farm, a printer's cameras: an ONVIF camera is added by its own address. The farm asks it for its streams and you pick one.
 - Orders: an item from an instant quote links to its quote, and no longer says "Unknown SKU".

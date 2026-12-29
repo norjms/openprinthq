@@ -66,7 +66,7 @@ test('what each engine request needs', () => {
     ['POST', '/library/bulk-delete'], ['POST', '/library/folders/external'], ['DELETE', '/library/trash'], ['DELETE', '/archives/3'], ['DELETE', '/projects/4'], ['PATCH', '/settings'], ['PUT', '/settings/'],
     ['POST', '/smart-plugs/2/control'], ['POST', '/maintenance/items/3/perform'], ['POST', '/alarms/3/ack'], ['POST', '/notifications/'], ['POST', '/something/new']]);
   is('control|inventory', [['POST', '/inventory/spools'], ['PATCH', '/spoolman/inventory/spools/4'], ['POST', '/spoolman/inventory/slot-assignments'], ['DELETE', '/inventory/locations/2']]);
-  is('owner', [['POST', '/auth/setup'], ['POST', '/api-keys/'], ['PATCH', '/users/2'], ['POST', '/groups'], ['POST', '/cloud/login'], ['POST', '/orca-cloud/device/start'], ['POST', '/local-backup/run'], ['POST', '/updates/apply']]);
+  is('owner', [['POST', '/auth/setup'], ['POST', '/api-keys/'], ['PATCH', '/users/2'], ['POST', '/groups'], ['POST', '/cloud/login'], ['POST', '/orca-cloud/device/start'], ['POST', '/local-backup/run'], ['POST', '/updates/apply'], ['PUT', '/chat-agent/config'], ['POST', '/chat-agent/link-codes'], ['DELETE', '/chat-agent/links/3']]);
   // Written another way, it is still the same request.
   for (const p of ['/printers/%31/print/pause', '/queue/../printers/1/print/pause', '//printers/1/print/pause', '/printers%2F1/print/pause', '/library/%2e%2e/printers/1/print/pause']) assert.equal(need('POST', p), 'control', p);
   assert.equal(need('post', '/printers/1/print/pause'), 'control');

@@ -109,6 +109,17 @@ send a notification, and can hold a printer's jobs until it is over. A sensor re
 
 A sensor that can't be read says so and never alerts or holds a job.
 
+## Discord
+
+A bot answers on Discord what prints, what waits, what failed and which printers have alarms, and sends a picture from a printer's
+camera: `picture`, `snapshot of X1C-1` or `show me X1C-1`. An owner sets it up under Farm settings, Discord, where the steps for
+making the bot on Discord are. It answers only in the channels named there and only people an owner gave a code. Each may look, or
+look and control: pause, resume, cancel (after confirming) and queue a file. Whoever controls the farm this way isn't limited to
+some printers. What the bot understands: the engine's `docs/chat-agent.md`.
+
+Pictures come from the printer's own camera, or the external one set on the printer. Cameras added on a printer's page aren't sent.
+A picture in a channel can be seen by everyone in it.
+
 ## What each person may do on the farm
 
 Three steps, on the People page under Print farm:
