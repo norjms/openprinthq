@@ -36,6 +36,7 @@ export function sourceLabel(cam) {
   if (/^rtsps?:/i.test(s)) return 'live · rtsp';
   if (/^https?:/i.test(s)) return 'live · mjpeg';
   if (/^rtmp:/i.test(s)) return 'live · rtmp';
+  if (/^onvif:/i.test(s)) return 'live · onvif';
   return 'live';
 }
 
@@ -83,7 +84,7 @@ export function kindLabel(kind) {
 export function cameraFormError(name, url, { needUrl = true } = {}) {
   if (!String(name || '').trim()) return 'Give the camera a label, such as Nozzle cam.';
   if (String(name).trim().length > 60) return 'Keep the label to 60 characters.';
-  if (needUrl && !/^(rtsps?|rtmp|https?):\/\/./i.test(String(url || '').trim())) {
+  if (needUrl && !/^(rtsps?|rtmp|https?|onvif):\/\/./i.test(String(url || '').trim())) {
     return 'The stream address starts with rtsp://, rtsps://, rtmp://, http:// or https://.';
   }
   return null;

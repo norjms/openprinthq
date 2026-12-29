@@ -57,6 +57,7 @@ import {
 import { fileName, wantsPrint, asForm, STORAGE } from './prusalink.js';
 import { playerMessage } from './cameraSocket.js';
 import { cameraSource } from './camera-address.js';
+import { onvifStreams } from './onvif.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-insecure-secret-change-me-in-prod-000000';
@@ -2326,6 +2327,14 @@ app.post('/api/cameras', async (req, reply) => {
   const row = await addCamera(scope, pid, name, source);
   resyncSoon(req.log);
   return reply.code(201).send({ id: row.id, printer_id: row.printer_id, camera_name: row.name, enabled: row.enabled });
+});
+
+// What an ONVIF camera offers to choose from. Nothing is saved: the chosen stream comes back as the address of a camera.
+app.post('/api/cameras/onvif', async (req, reply) => {
+  const user = await callerFor(req, reply, 'control'); if (!user) return;
+  if (ownerOnlyInTeam(req, reply, user)) return;
+  const { streams, error } = await onvifStreams(req.body || {});
+  return error ? reply.code(400).send({ error }) : { streams };
 });
 
 app.patch('/api/cameras/:id', async (req, reply) => {

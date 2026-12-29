@@ -98,3 +98,28 @@ test.describe('phone', () => {
     expect(await page.locator('.modal').evaluate((m) => m.scrollWidth <= m.clientWidth && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 });
+
+test('an ONVIF camera: asked for its streams, and the one picked is added with its sign-in', async ({ page }) => {
+  const seen = await sent(page), asked = [];
+  let answer = { status: 400, json: { error: 'The camera refused the user name or password.' } };
+  await page.route('**/api/cameras/onvif', (r) => { asked.push(r.request().postDataJSON()); return r.fulfill(answer); });
+  await page.goto(at('/app/printers/1'));
+  await page.getByTestId('camera-add').click();
+  await page.getByTestId('camera-label').fill('Room');
+  await page.getByTestId('camera-onvif').click();
+  await page.getByTestId('onvif-address').fill('192.0.2.60:8000');
+  await page.getByTestId('camera-username').fill('viewer');
+  await page.getByTestId('camera-password').fill('wrong');
+  await expect(page.getByTestId('camera-save')).toBeDisabled();
+  await page.getByTestId('onvif-look').click();
+  await expect(page.locator('.modal').getByRole('alert')).toHaveText('The camera refused the user name or password.');
+  answer = { status: 200, json: { streams: [{ name: 'Stream 1 (main)', url: 'onvif://192.0.2.60:8000?subtype=main' }, { name: 'Stream 2 (sub)', url: 'onvif://192.0.2.60:8000?subtype=sub' }] } };
+  await page.getByTestId('camera-password').fill(HARD);
+  await page.getByTestId('onvif-look').click();
+  await page.getByLabel('Stream 2 (sub)').check();
+  await shot(page, 'camera-onvif');
+  await page.getByTestId('camera-save').click();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  expect(asked.at(-1)).toEqual({ address: '192.0.2.60:8000', username: 'viewer', password: HARD });
+  expect(seen).toEqual([['POST', { printer_id: 1, name: 'Room', url: 'onvif://192.0.2.60:8000?subtype=sub', username: 'viewer', password: HARD }]]);
+});

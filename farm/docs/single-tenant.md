@@ -121,6 +121,12 @@ are on the camera: the farm writes `@`, `#`, `/`, `%`, spaces and the like as an
 user name and password already in it works as well. They are never shown again; Edit says that they are saved, keeps them when
 only the label or the address changes, and can remove them.
 
+For an ONVIF camera choose "ONVIF camera" there and type its address, `192.0.2.60` or `192.0.2.60:8000` when ONVIF is on another
+port, with the user name and password of its ONVIF account (many cameras want that account made in their own app first). "Find its
+streams" asks the camera, through go2rtc, and lists its video streams: usually a large and a small one. The one picked is saved as
+`onvif://192.0.2.60?subtype=...`, and go2rtc asks the camera for the stream's address each time it connects, so a camera that
+changes it keeps working. Cameras aren't found by themselves: that needs multicast, which go2rtc's container doesn't get.
+
 An RTSP camera added this way is two go2rtc streams: `p3_c4_src` pulls the camera, and `p3_c4`, the one that is shown, reads it
 through the ffmpeg in go2rtc's container. It copies picture and sound without encoding them. Some cameras need that, such as the
 Wyze v4: it sends nothing when it is asked for the picture alone, and it leaves out the decoder settings that Safari needs at

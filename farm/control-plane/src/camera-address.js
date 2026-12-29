@@ -11,7 +11,7 @@
 // refused with a message that asks for the separate boxes: a wrong guess would take part of the password for the
 // host or the path, and those are shown.
 
-const SCHEME = /^(rtsps?|rtmp|https?):\/\//i;
+const SCHEME = /^(rtsps?|rtmp|https?|onvif):\/\//i;
 const HOST = /^(\[[0-9a-f:.]+\]|[\p{L}\p{N}._-]+)(:\d{1,5})?(?=[/?#]|$)/iu;
 // What may stand unencoded in the sign-in part of an address (Go's net/url, which go2rtc reads it with).
 const LOGIN_CHARS = /^[A-Za-z0-9\-._:~!$&'()*+,;=%@]*$/;
@@ -20,7 +20,7 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 const MAX_ADDRESS = 1000;
 const MAX_LOGIN = 256;
 
-export const NOT_AN_ADDRESS = 'The stream address must be a full rtsp, rtsps, rtmp, http or https address, such as rtsp://camera.local:554/stream1.';
+export const NOT_AN_ADDRESS = 'The stream address must be a full rtsp, rtsps, rtmp, http, https or onvif address, such as rtsp://camera.local:554/stream1.';
 export const TWO_WAYS = 'This address can be read in more than one way because of the characters in its password. Take the user name and password out of the address and type them in their own boxes.';
 export const BAD_LOGIN = `The user name and password can have up to ${MAX_LOGIN} characters each, and no line breaks or other control characters.`;
 

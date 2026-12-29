@@ -33,6 +33,10 @@ const FRAME_TIMEOUT_MS = 15000;
 // The engine may first have to start the cloud camera (an H2C with LAN liveview off): that took up to 15 s.
 const ENGINE_FRAME_TIMEOUT_MS = 25000;
 
+// An ONVIF camera is kept as onvif://HOST?subtype=PROFILE: go2rtc asks the camera for that stream's address each time it
+// connects, and it is an RTSP one (onvif.js finds the streams). So it is treated as an RTSP camera throughout.
+const isRtsp = (src) => /^(rtsps?|onvif):/i.test(src || '');
+
 // ---- names -----------------------------------------------------------------
 
 /**
@@ -411,7 +415,7 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
         // live: go2rtc pulls it, so it can play as video (and did, the last time it was checked). Otherwise it is
         // shown as pictures, from the engine for a printer's own camera.
         // An added RTSP camera has nothing else to be shown with, so one that was away is always tried again as video.
-        live: Boolean(source) && (videoOf(stream) !== false || (kind === 'extra' && /^rtsps?:/i.test(source))),
+        live: Boolean(source) && (videoOf(stream) !== false || (kind === 'extra' && isRtsp(source))),
         source: source ? redact(source) : (kind === 'extra' ? null : 'engine')
       };
       // engine: the engine's own camera stream is this very camera, so it can play it where video does not.
@@ -486,7 +490,7 @@ const RESTREAM = !/^(off|0|false|no)$/i.test(process.env.OPHQ_GO2RTC_RESTREAM ||
  */
 export function streamsOf(c) {
   if (!c._source) return [];
-  if (c.kind !== 'extra' || !RESTREAM || !/^rtsps?:/i.test(c._source)) return [[c.stream_name, c._source]];
+  if (c.kind !== 'extra' || !RESTREAM || !isRtsp(c._source)) return [[c.stream_name, c._source]];
   return [[`${c.stream_name}_src`, c._source], [c.stream_name, `ffmpeg:${c.stream_name}_src#video=copy#audio=copy`]];
 }
 
@@ -540,7 +544,7 @@ export async function removeStream(name) {
 // Set to "off", cameras are opened when someone looks at them.
 const PRELOAD = !/^(off|0|false|no)$/i.test(process.env.OPHQ_GO2RTC_PRELOAD || '');
 const PRELOAD_MS = 10000;
-const steady = (c) => c.kind === 'extra' && /^rtsps?:/i.test(c._source || '');
+const steady = (c) => c.kind === 'extra' && isRtsp(c._source);
 const preloadUrl = (name) => `${GO2RTC_URL}/api/preload?src=${encodeURIComponent(name)}`;
 const opening = new Map(); // stream name -> promise
 

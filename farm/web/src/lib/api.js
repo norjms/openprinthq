@@ -412,6 +412,8 @@ export const api = {
   // fields: { name, url, username, password } (cameraPatch in cameraChoice.js).
   addCamera: (printerId, fields) =>
     req('/cameras', { method: 'POST', body: JSON.stringify({ printer_id: Number(printerId), ...fields }) }),
+  // The streams of an ONVIF camera: fields { address, username, password }, answers { streams: [{ name, url }] }.
+  onvifStreams: (fields) => req('/cameras/onvif', { method: 'POST', body: JSON.stringify(fields) }),
   updateCamera: (id, patch) => req('/cameras/' + id, { method: 'PATCH', body: JSON.stringify(patch) }),
   deleteCamera: (id) => req('/cameras/' + id, { method: 'DELETE' }),
   setOwnCamera: (printerId, kind, patch) =>
