@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Settings, Sensors: a sensor can read an ESPHome device directly, without Home Assistant. Add the device under Connections.
 - Farm, a printer's cameras: an ONVIF camera is added by its own address. The farm asks it for its streams and you pick one.
 - Orders: an item from an instant quote links to its quote, and no longer says "Unknown SKU".
 - Home and Farm overview name a Bambu Lab printer's model as people know it, H3C instead of N10, and not twice when the printer is called that.

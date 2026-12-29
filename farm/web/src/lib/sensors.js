@@ -23,8 +23,10 @@ export function alertText(s) {
 }
 
 /** Where it is read, without the engine's spelling of it. */
+export const SOURCES = { ha: 'Home Assistant', esphome: 'ESPHome', mqtt: 'MQTT' };
 export function source(entity) {
-  const id = String(entity || '');
+  const id = String(entity || ''), esphome = /^esphome:(\d+)#(.+)$/.exec(id);
+  if (esphome) return { from: 'esphome', device: Number(esphome[1]), entity: id, name: esphome[2] };
   if (!id.startsWith('mqtt:')) return { from: 'ha', entity: id };
   const [topic, path = ''] = id.slice(5).split('#');
   return { from: 'mqtt', topic, path };

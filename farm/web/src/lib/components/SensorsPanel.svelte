@@ -1,9 +1,9 @@
 <script>
-  // Settings, Sensors: what the farm reads from Home Assistant and the MQTT broker, by printer and by place.
+  // Settings, Sensors: what the farm reads from Home Assistant, the MQTT broker and ESPHome devices, by printer and by place.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
-  import { alertText, grouped, reading, source } from '#lib/sensors.js';
+  import { SOURCES, alertText, grouped, reading, source } from '#lib/sensors.js';
   import SensorDialog from '#lib/components/SensorDialog.svelte';
   import SensorSources from '#lib/components/SensorSources.svelte';
 
@@ -27,7 +27,7 @@
 
 <section class="card card-pad" aria-label="Sensors">
   <div class="head">
-    <div><h3>Sensors</h3><p class="muted">A door, a temperature, a dry box: read from Home Assistant or from a topic on your MQTT broker. An alert can hold a printer's jobs until it is over.</p></div>
+    <div><h3>Sensors</h3><p class="muted">A door, a temperature, a dry box: read from Home Assistant, an ESPHome device, or a topic on your MQTT broker. An alert can hold a printer's jobs until it is over.</p></div>
     <div class="actions">
       <button class="btn btn-ghost btn-sm" onclick={() => (sources = true)}>Connections</button>
       <button class="btn btn-primary btn-sm" onclick={() => (editing = {})}>Add a sensor</button>
@@ -42,7 +42,7 @@
         <button class="tile" class:alert={s.alerting} class:away={!s.reachable} onclick={() => (editing = s)} aria-label="{s.name}: {reading(s)}. Change">
           <span class="muted">{s.name}</span>
           <b>{reading(s)}</b>
-          <span class="sub muted">{alertText(s) || (source(s.entity_id).from === 'mqtt' ? 'MQTT' : 'Home Assistant')}{s.block_print ? ', holds jobs' : ''}</span>
+          <span class="sub muted">{alertText(s) || SOURCES[source(s.entity_id).from]}{s.block_print ? ', holds jobs' : ''}</span>
         </button>
       {/each}
     </div>

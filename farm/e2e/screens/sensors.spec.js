@@ -12,6 +12,10 @@ const ROWS = [
   { ...none, id: 1, location_id: 9, name: 'Humidity', entity_id: 'mqtt:zigbee2mqtt/dry box#humidity', kind: 'numeric', unit: '%', state: '17', value: 17, alert_above: 30 },
   { ...none, id: 2, location_id: 9, name: 'Battery', entity_id: 'mqtt:zigbee2mqtt/dry box#battery', kind: 'numeric', unit: '%', state: '80', value: 80, reachable: false }];
 
+const DEVICES = [{ id: 3, name: 'Dry box ESP', host: '192.0.2.70', port: 6053, has_key: true, connected: true, problem: null },
+  { id: 4, name: 'Shelf', host: 'shelf.local', port: 6053, has_key: false, connected: false, problem: 'No device was found under that name. Try its IP address.' }];
+const ON_IT = [{ entity_id: 'esphome:3#sensor.humidity', name: 'Humidity', kind: 'numeric', device_class: 'humidity', unit: '%', state: '17.3' }, { entity_id: 'esphome:3#binary_sensor.lid', name: 'Lid', kind: 'binary', device_class: 'door', unit: null, state: 'off' }];
+
 async function settings(page) {
   const asked = [], E = '**/engine/api/v1';
   const note = (r, json) => { asked.push([r.request().method(), new URL(r.request().url()).pathname.split('/v1/')[1], r.request().postDataJSON()]); return r.fulfill({ json }); };
@@ -23,6 +27,10 @@ async function settings(page) {
     if (u.pathname.endsWith('/mqtt-topic')) return r.fulfill({ json: { received: true, fields: [{ path: 'humidity', value: '21.4' }, { path: 'battery_low', value: 'off' }] } });
     if (u.pathname.endsWith('/entities')) return r.fulfill({ json: [{ entity_id: 'binary_sensor.k1_door', friendly_name: 'K1 door', state: 'off', domain: 'binary_sensor', device_class: 'door' }] });
     return r.fulfill({ json: ROWS });
+  });
+  await page.route(`${E}/esphome-devices/**`, (r) => {
+    if (r.request().method() === 'POST' && r.request().postDataJSON().host === '192.0.2.99') return r.fulfill({ status: 400, json: { detail: 'The device wants its encryption key. It is in the device\'s ESPHome configuration, under api.' } });
+    return r.request().method() !== 'GET' ? note(r, {}) : r.fulfill({ json: r.request().url().endsWith('/entities') ? ON_IT : DEVICES });
   });
   await page.route(`${E}/location-ha-sensors/**`, (r) => note(r, { id: 6 }));
   await page.route(`${E}/settings`, (r) => (r.request().method() === 'PATCH' ? note(r, {}) : r.fulfill({ json: { ha_enabled: true, ha_url: 'http://ha.example:8123', ha_token: '********', mqtt_enabled: false } })));
@@ -67,6 +75,45 @@ test('a topic is listened to and its value picked', async ({ page }) => {
   await expect.poll(() => asked.length).toBe(2);
   expect(asked[0]).toEqual(['POST', 'inventory/locations', { name: 'Shelf' }]);
   expect(asked[1][2]).toMatchObject({ location_id: 12, name: 'humidity', entity_id: 'mqtt:zigbee2mqtt/shelf#humidity', alert_above: 45, notify_on_alert: true });
+});
+
+test('an ESPHome device says what it has, and one is picked', async ({ page }) => {
+  const asked = await settings(page);
+  await page.getByRole('tab', { name: 'Sensors' }).click();
+  await page.getByRole('button', { name: 'Add a sensor' }).click();
+  await page.getByLabel('It belongs to').selectOption('p4');
+  await page.getByRole('button', { name: 'ESPHome' }).click();
+  await page.getByLabel('Device').selectOption('3');
+  await page.getByRole('button', { name: 'Lid off' }).click();
+  await page.getByLabel('Alert when').selectOption({ label: 'Open' });
+  await page.getByLabel(/Hold this printer/).check();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sensor-esphome.png` });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toEqual(['POST', 'ha-sensors/', { printer_id: 4, name: 'Lid', entity_id: 'esphome:3#binary_sensor.lid', kind: 'binary', device_class: 'door', unit: null, alert_state: 'on', alert_above: null, alert_below: null, notify_on_alert: false, block_print: true }]);
+});
+
+test('ESPHome devices are added and changed, and a key is only sent when typed', async ({ page }) => {
+  const asked = await settings(page);
+  await page.getByRole('tab', { name: 'Sensors' }).click();
+  await page.getByRole('button', { name: 'Connections' }).click();
+  const box = page.getByRole('region', { name: 'ESPHome devices' });
+  await expect(box.getByText('No device was found under that name')).toBeVisible();
+  await box.getByRole('button', { name: 'Change Dry box ESP' }).click();
+  await expect(box.getByLabel('Encryption key')).toHaveValue('');
+  await box.getByRole('button', { name: 'Save the device' }).click();
+  await expect.poll(() => asked.at(-1)).toEqual(['PATCH', 'esphome-devices/3', { name: 'Dry box ESP', host: '192.0.2.70', port: 6053 }]);
+  await box.getByRole('button', { name: 'Add an ESPHome device' }).click();
+  await box.getByLabel('Device name').fill('Enclosure');
+  await box.getByLabel('Device address').fill('192.0.2.99');
+  await box.getByRole('button', { name: 'Add the device' }).click();
+  await expect(box.getByRole('alert')).toContainText('wants its encryption key');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/esphome-devices.png` });
+  await box.getByLabel('Device address').fill('192.0.2.98');
+  await box.getByLabel('Encryption key').fill('QUJD');
+  await box.getByRole('button', { name: 'Add the device' }).click();
+  await expect(box.getByLabel('Encryption key')).toHaveCount(0);
+  expect(asked.at(-1)).toEqual(['POST', 'esphome-devices/', { name: 'Enclosure', host: '192.0.2.98', port: 6053, encryption_key: 'QUJD' }]);
 });
 
 test('a saved token is never shown or sent', async ({ page }) => {

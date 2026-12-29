@@ -1,9 +1,10 @@
 <script>
-  // Home Assistant and the MQTT broker the farm reads sensors from. A saved token or password is never shown: it is
+  // Home Assistant, ESPHome devices and the MQTT broker the farm reads sensors from. A saved token, key or password is never shown: it is
   // only sent when a new one is typed.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import EsphomeDevices from '#lib/components/EsphomeDevices.svelte';
   import ModalShell from '#lib/components/ModalShell.svelte';
 
   let { onclose = () => {} } = $props();
@@ -33,6 +34,7 @@
       <label>Long-lived access token<input class="input" type="password" autocomplete="off" bind:value={token} placeholder={s.has_token ? 'One is saved. Type a new one to replace it' : 'From your Home Assistant profile, Security'} /></label>
       <button class="btn btn-primary btn-sm" disabled={busy}>Save Home Assistant</button>
     </form>
+    <EsphomeDevices />
     <form onsubmit={(e) => { e.preventDefault(); mqtt(); }}>
       <h4>MQTT broker</h4>
       <p class="muted">The farm also tells this broker what its printers do, for Home Assistant and others.</p>
