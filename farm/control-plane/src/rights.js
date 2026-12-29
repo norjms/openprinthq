@@ -75,6 +75,8 @@ const ENGINE = [
   ['*', /^\/api\/v1\/(auth|mfa|users|groups|api-keys|connect|github-backup|local-backup|support|updates)(\/|$)/, 'owner'],
   ['*', /^\/api\/v1\/cloud\/(login|verify|token|logout)(\/|$)/, 'owner'],
   ['*', /^\/api\/v1\/orca-cloud(\/|$)/, 'owner'],
+  // The Discord bot: its token, and who may ask it to pause a print.
+  ['*', /^\/api\/v1\/chat-agent(\/|$)/, 'owner'],
 
   // Looking, though it is asked with a POST: a camera's video, a fresh status, a check before sending.
   ['POST', /^\/api\/v1\/printers\/(camera\/stream-token|\d+\/camera\/(webrtc|stop)|\d+\/refresh-status)\/?$/, WATCH],

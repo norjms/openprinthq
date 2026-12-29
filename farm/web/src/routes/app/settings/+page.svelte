@@ -18,6 +18,7 @@
   import GlobalAdmin from '#lib/components/GlobalAdmin.svelte';
   import PrinterNames from '#lib/components/PrinterNames.svelte';
   import InstanceLogging from '#lib/components/InstanceLogging.svelte';
+  import DiscordBot from '#lib/components/DiscordBot.svelte';
   import SensorsPanel from '#lib/components/SensorsPanel.svelte';
   import SystemPanel from '#lib/components/SystemPanel.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
@@ -191,6 +192,7 @@ scrape_configs:
       <button data-needs="owner" type="button" role="tab" aria-selected={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
       {#if isOwner}
         <button type="button" role="tab" aria-selected={tab === 'admin'} onclick={() => (tab = 'admin')}>Global admin</button>
+        <button type="button" role="tab" aria-selected={tab === 'discord'} onclick={() => (tab = 'discord')}>Discord</button>
         <button type="button" role="tab" aria-selected={tab === 'names'} onclick={() => (tab = 'names')}>Printer names</button>
       {/if}
     </div>
@@ -203,6 +205,8 @@ scrape_configs:
   <Locked needs="control"><SensorsPanel /></Locked>
 {:else if tab === 'system'}
   <Locked needs="control"><SystemPanel /></Locked>
+{:else if tab === 'discord' && isOwner}
+  <DiscordBot />
 {:else if tab === 'names' && isOwner}
   <PrinterNames />
 {:else if tab === 'look'}
