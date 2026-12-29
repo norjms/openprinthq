@@ -89,3 +89,23 @@ test('steps before shipping: ticked off, something wrong, and asked about when i
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent).toContainEqual(['PUT', '/api/order-steps', { steps: [{ id: null, name: 'Pack' }, { id: null, name: 'Check the prints' }] }]);
 });
+
+test('an item from an instant quote leads to its quote', async ({ page }, info) => {
+  const item = (id, quote, status) => line({ id, name: 'Custom print: bracket.stl', sku: 'CUSTOM-PRINT', product_id: null, model_id: null, quote: { id: quote, status, filename: 'bracket.stl', material: 'PETG', colour: 'Black' } });
+  const orders = [order({ id: 7, number: '2101', customer: 'Quote Buyer', total: 28, channel: 'woo', store: 'WooCommerce', lines: [item(71, 5, 'ordered')] }), order({ id: 8, number: '2090', customer: 'Quote Buyer', total: 28, status: 'completed', channel: 'woo', store: 'WooCommerce', lines: [item(81, 4, 'approved')] })];
+  const quote = (id, status, number) => ({ id, status, filename: 'bracket.stl', previews: [], order: { number, customer: 'Quote Buyer' }, quantity: 2, material: 'PETG', colour: 'Black', printer: 'H3C', size_mm: [40, 30, 20], breakdown: { grams: 20 }, time_s: 3600, bytes: 1000, total: 28, created_at: new Date().toISOString() });
+  await page.route('**/api/orders', (r) => r.fulfill({ json: orders }));
+  await page.route('**/api/quotes', (r) => r.fulfill({ json: { waiting: [quote(5, 'ordered', '2101')], quotes: [quote(5, 'ordered', '2101'), quote(4, 'approved', '2090')] } }));
+  await page.goto('/orders');
+  await expect(page.getByTestId('order-2101')).toContainText('waits for your review');
+  await expect(page.getByText('Unknown SKU')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Say what it is' })).toHaveCount(0);
+  await shot(page, 'orders-quote', info);
+  await page.getByRole('link', { name: 'Instant quote #5' }).click();
+  await expect(page.getByRole('tab', { name: /To review/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.asked')).toContainText('bracket.stl');
+  await page.goto('/quotes?quote=4');
+  await expect(page.getByRole('tab', { name: 'All quotes' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.asked')).toContainText('#2090');
+  await shot(page, 'quote-of-an-order', info);
+});

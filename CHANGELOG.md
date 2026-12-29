@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Orders: an item from an instant quote links to its quote, and no longer says "Unknown SKU".
 - Home and Farm overview name a Bambu Lab printer's model as people know it, H3C instead of N10, and not twice when the printer is called that.
 - The public demo answers everything the Devices page and a printer's settings ask for.
 - The farm no longer has the old client app's side: local connectors, the hosting mode and their settings. OpenPrintHQ Link reaches printers

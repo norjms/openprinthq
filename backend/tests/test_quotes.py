@@ -75,7 +75,10 @@ def test_quote_flow(env, monkeypatch, tmp_path):
         qrow = db.query(Quote).filter_by(token=tok).one()
         assert qrow.status == "ordered" and qrow.order_id == o.id
         assert farm.route_order(db, o.id)["problems"] == []      # the quote line isn't treated as an unknown SKU
-        qid = qrow.id
+        qid, oid = qrow.id, o.id
+    item = next(x for x in c.get("/api/orders").json() if x["id"] == oid)["lines"][0]      # the order's item names its quote
+    assert (item["quote"]["id"], item["quote"]["status"], item["model_id"]) == (qid, "ordered", None)
+    assert c.get(f"/api/mobile/v1/orders/{oid}").json()["lines"][0]["quote"]["id"] == qid
     lst = c.get("/api/quotes").json()
     assert [x["id"] for x in lst["waiting"]] == [qid] and lst["waiting"][0]["breakdown"]["material_cost"] is not None
     assert c.post(f"/api/quotes/{qid}/refuse", json={"reason": ""}).status_code == 400

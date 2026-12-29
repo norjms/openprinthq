@@ -58,6 +58,7 @@
           <td class="text-sm">{#each o.lines as l}<div class="py-0.5">
               {#if l.model_id && !l.parts}<a class="hover:underline" href={`/models/${l.model_id}`}>{l.qty} x {l.name}</a>{:else}<span>{l.qty} x {l.name}</span>{/if}
               {#if l.parts}<div class="text-xs muted">{#each l.parts as p, i}{i ? ', ' : 'Prints '}{p.qty} x {p.title}{p.color ? ` (${p.color})` : ''}{/each}</div>
+              {:else if l.quote}<div class="text-xs"><a class="underline" href={`/quotes?quote=${l.quote.id}`}>Instant quote #{l.quote.id}</a>{#if l.quote.status === 'ordered'} <span class="chip warn">waits for your review</span>{/if}</div>
               {:else if !l.model_id}<span class="chip bad">Unknown SKU {l.sku || '(none)'}</span>{#if l.sku && can('store')} <button class="btn sm" onclick={() => show('skus', { start: l.sku })}>Say what it is</button>{/if}{/if}
               {#each l.options || [] as x}<div class="text-xs"><span class="muted">{x.name}:</span> {x.value}</div>{/each}
               {#if l.make?.made}<div class="text-xs">Made: <a class="underline break-all" href={l.make.made.download}>{l.make.made.filename}</a> <a class="underline" href={`/models/${l.make.made.model_id}?tab=files`}>Slice it</a></div>{/if}
