@@ -145,7 +145,7 @@
         <div style="flex:1;min-width:0"><h2 class="ah-card-title">Browser add-on</h2><div class="ah-muted">Firefox, Chrome and Edge</div></div>
         {#if clipKeys.length}<span class="chip ok">{clipKeys.length} connected</span>{/if}</div>
       <p class="ah-secondary">Puts <b>Add to hub</b> on model pages and in the toolbar. For sites that only let a signed-in browser download (Thangs, MyMiniFactory, Cults3D, paid models anywhere), it sends the files from your browser too. Licenses and the designer's credit always come with the model.</p>
-      <div class="panel" style="padding:10px 14px"><b>1. Install it.</b> <span class="ah-muted">Firefox: the signed file from the hub team (<code>artisan-hub-clipper-firefox.xpi</code>), or about:debugging, This Firefox, Load Temporary Add-on. Chrome and Edge: unzip <code>artisan-hub-clipper-chromium.zip</code>, open chrome://extensions (edge://extensions), turn on Developer mode and choose Load unpacked. Store listings come later.</span></div>
+      <div class="panel" style="padding:10px 14px"><b>1. Install it.</b> <span class="ah-muted">Firefox: the signed file from the hub team (<code>openprinthq-clipper-firefox.xpi</code>), or about:debugging, This Firefox, Load Temporary Add-on. Chrome and Edge: unzip <code>openprinthq-clipper-chromium.zip</code>, open chrome://extensions (edge://extensions), turn on Developer mode and choose Load unpacked. Store listings come later.</span></div>
       <div class="panel flex flex-col gap-2" style="padding:10px 14px">
         <b>2. Make your key and paste it into the add-on, with this hub's address.</b>
         {#if clipErr}<span class="ah-field-error">{clipErr}</span>{/if}

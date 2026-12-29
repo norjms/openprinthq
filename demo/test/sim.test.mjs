@@ -193,3 +193,11 @@ test('finished stock is counted per product, and missing pieces are on their way
   send('PUT', K, { rows: [{ variant_id: row.variant_id, minimum: 5 }] });
   const now = JSON.parse(get(K).body).rows[0]; assert.deepEqual([now.count, now.minimum, now.coming], [2, 5, 3]);
 });
+
+test('devices and a printer\'s settings have an answer for everything they ask', () => {
+  const { get } = fresh(), of = (u) => JSON.parse(get(u).body);
+  assert.equal(of('/api/mobile/v1/desktop/computers').computers.length, 1); assert.deepEqual(of('/api/mobile/v1/desktop/codes').codes, []);
+  assert.match(of('/api/mobile/v1/desktop/signin/x').detail, /demo/);
+  assert.ok(of(`${E}/printers/1/auto-clear`).choices.length); assert.deepEqual(of(`${E}/printers/2/auto-clear`).choices, []);
+  assert.ok(of('/apps/farm/api/filaments/slots?printer=1').filaments.length > 3);
+});

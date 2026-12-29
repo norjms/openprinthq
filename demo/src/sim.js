@@ -73,6 +73,16 @@ const machines = () => ({
       status: { state: 'idle', text: 'Idle', waste_full: 40, supplies: [['Cyan', '#00AEEF', 90], ['Magenta', '#EC008C', 41], ['Yellow', '#FFF200', 77], ['Black', '#231F20', 64], ['White', '#FFFFFF', 22], ['Gloss', '#D9E3E8', 58]].map(([label, color, percent]) => ({ label, color, percent, missing: false })) } },
   ],
 });
+// Devices, Desktop app: one example computer. An example of what a printer's settings offer, as the engine says it.
+const computers = () => ({ computers: [{ id: 1, name: 'Desk Mac', system: 'macOS 26', version: '0.1.3', person: 'Casey Example', connected_at: new Date(Date.now() - 6 * 86400e3).toISOString(), last_seen: new Date(Date.now() - 2 * 3600e3).toISOString(), expires_at: null, this_one: false }] });
+const CAMERA_NOTE = 'The print goes on without the checks that camera makes.';
+const AUTO_CLEAR = { every_seconds: 30, window_minutes: 20, max_tries: 3, recent: [],
+  choices: [['0500_8072', 'The live view camera is blocked.', CAMERA_NOTE], ['0500_8084', 'The live view camera is dirty.', CAMERA_NOTE], ['0500_8062', 'The build plate marker was not found.', "Check that the plate is on and straight: this alert can also mean that it isn't."]]
+    .map(([code, message, note]) => ({ source: 'bambu', code, message, note, on: false, seen: 0, last_seen: null, pauses: true })),
+  kept_out: [['Heat, fans and fire', 'going on could overheat the printer'], ['Doors and covers', 'somebody may have a hand inside'], ['Filament that ran out or didn\'t load', 'the print would go on without plastic']].map(([what, why]) => ({ what, why })) };
+/** What the slot window offers: a plain filament of each material. */
+const SLOT_FILAMENTS = [['PLA', 'GFL99', 190, 240], ['PETG', 'GFG99', 220, 270], ['ABS', 'GFB99', 240, 280], ['ASA', 'GFB98', 240, 280], ['TPU', 'GFU99', 200, 250], ['PC', 'GFC99', 260, 300]]
+  .map(([type, id, low, high]) => ({ id, title: `Generic ${type}`, vendor: 'Generic', type, low, high, own: false }));
 const refuse = (kind) => (kind ? json({ detail: REFUSALS[kind][1], error: REFUSALS[kind][1] }, 403, { 'x-ophq-demo': kind }) : json({ detail: 'not in the demo', error: 'not in the demo' }, 404));
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
 const clone = (o) => structuredClone(o);
@@ -290,6 +300,11 @@ export function createSim(data) {
     if (/\/lookup$/.test(path)) return json({ detail: 'not found' }, 404);
     if ((m = path.match(/^\/api\/models\/(\d+)\/order-price$/))) { const d = raw(`${path}?quantity=1`), k = Math.max(1, num(q.get('quantity'), 1)); return d ? json(scaled(d, k)) : null; }
     if (path === '/api/machines/v1') return json(machines());
+    if (path === `${M}/desktop/computers`) return json(computers());
+    if (path === `${M}/desktop/codes`) return json({ codes: [] });
+    if (path.startsWith(`${M}/desktop/signin/`)) return json({ detail: 'In your own hub, the desktop app opens this page to be allowed in. There is no computer to connect in the demo.' }, 404);
+    if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/auto-clear$`)))) { const bambu = ['bambu'].includes(data.recorded.printers.find((p) => p.n === Number(m[1]))?.connection_type); return json(bambu ? AUTO_CLEAR : { ...AUTO_CLEAR, choices: [], kept_out: [] }); }
+    if (path === `${F}/filaments/slots`) return json({ filaments: SLOT_FILAMENTS });
     if (/^\/api\/products\/\d+\/shelf$/.test(path)) return json(raw(path) || shelf(path));
     if (path === '/api/alerts') { const d = raw(key); if (d) return json(d); }
 

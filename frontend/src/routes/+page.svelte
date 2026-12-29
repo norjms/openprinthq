@@ -1,4 +1,5 @@
 <script>
+  import { printerModel } from '#lib/printerModel.js';
   import { farmName, FarmName, farmPage } from '#lib/nav.svelte.js';
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
@@ -163,7 +164,7 @@
       <div class="flex flex-col gap-2">
         {#each farm.printers as p (p.name)}
           <div class="panel" style="padding:10px 12px">
-            <div class="flex items-center gap-[10px]"><span style="font-weight:600">{p.name}</span><span class="ah-muted">{p.model || ''}</span><span style="margin-left:auto"><PrinterStatus {p} checks={farm.checks} reasons={farm.reasons} capabilities={farm.capabilities} onchange={loadFarm} /></span></div>
+            <div class="flex items-center gap-[10px]"><span style="font-weight:600">{p.name}</span><span class="ah-muted">{printerModel(p)}</span><span style="margin-left:auto"><PrinterStatus {p} checks={farm.checks} reasons={farm.reasons} capabilities={farm.capabilities} onchange={loadFarm} /></span></div>
             <div class="flex items-center gap-[10px] ah-muted" style="margin:6px 0 4px"><span class="truncate">{p.ready ? 'Ready for the next job' : p.job || ''}</span><span class="ah-num" style="margin-left:auto">{p.eta_minutes != null && p.busy ? `${Math.floor(p.eta_minutes / 60)}h ${p.eta_minutes % 60}m left` : ''}</span></div>
             <div class="ah-progress{p.online && !p.busy && !p.ready ? ' ah-progress--attention' : ''}" role="progressbar" aria-label="Progress on {p.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p.progress || 0)}><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
           </div>
