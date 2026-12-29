@@ -1,4 +1,5 @@
 <script>
+  import { printerModel } from '#lib/printerModel.js';
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
@@ -220,7 +221,7 @@
         {@const st = p.out_of_service ? ['bad', 'Out of service'] : !p.online ? ['', 'Offline'] : p.error ? ['bad', 'Error'] : p.busy ? ['live', (p.state || '').includes('pause') ? 'Paused' : 'Printing'] : p.ready ? ['ok', 'Ready'] : ['warn', 'Needs the plate cleared']}
         <button class="ah-glass ah-card" style="text-align:left;cursor:pointer;color:inherit;font:inherit;{sel === p.name ? 'border-color:var(--ah-accent)' : ''}" onclick={() => (sel = sel === p.name ? null : p.name)}>
           <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="printer" /></div>
-            <div style="flex:1;min-width:0"><div class="ah-card-title">{p.name}</div><div class="ah-muted">{p.model || ''}</div></div>
+            <div style="flex:1;min-width:0"><div class="ah-card-title">{p.name}</div><div class="ah-muted">{printerModel(p)}</div></div>
             <span class="chip {st[0]}">{st[1]}</span></div>
           {#if p.error}<div class="text-sm" style="color:var(--ah-chip-bad-text)">{p.error}</div>{/if}
           <div class="flex items-center gap-[10px] ah-muted"><span class="truncate">{p.busy ? p.job || 'Printing' : p.ready ? 'Ready for the next job' : !p.online ? 'Not reachable' : 'Waiting for the plate to be cleared'}</span>
@@ -260,7 +261,7 @@
     <div class="panel p-4 mb-4 flex flex-col gap-3">
       <div class="flex flex-wrap items-baseline gap-3">
         <b class="text-base">{p.name}</b>
-        <span class="muted text-sm">{p.model || ''}</span>
+        <span class="muted text-sm">{printerModel(p)}</span>
         <span class="text-sm">{!p.online ? 'Offline' : p.busy ? `${paused ? 'Paused' : 'Printing'}${p.job ? `: ${p.job}` : ''}` : p.ready ? 'Ready for the next job' : 'Waiting for the plate to be cleared'}</span>
         <button class="btn sm ml-auto" onclick={() => (sel = null)}>Close</button>
       </div>
