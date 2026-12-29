@@ -706,6 +706,12 @@ def _farm_route(db, job):
     return farm.route_order(db, job.payload["order_id"])
 
 
+@handler("shelf.check")
+def _shelf_check(db, job):
+    from .services import shelf
+    return shelf.check(db)
+
+
 @handler("farm.cancel_order")
 def _farm_cancel(db, job):
     from .services import farm
@@ -1068,6 +1074,7 @@ every("slicing.check_stale", 6 * 3600, needs=_has_slices)
 every("slicing.nightly", 1800, needs=_has_slices)
 every("farm.sync", 120, needs=_farm)
 every("farm.ready_check", 120, needs=_farm)
+every("shelf.check", 600, needs=_farm)
 every("push.live", 30, needs=_phones("push_live"))
 every("push.badge", 30, needs=_phones("push_badge", farm=False))
 every("farm.watch", 30, needs=_farm)

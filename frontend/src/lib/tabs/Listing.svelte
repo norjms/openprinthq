@@ -2,6 +2,7 @@
   import { api } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
   import CopyButton from '#lib/CopyButton.svelte';
+  import ShelfStock from '#lib/ShelfStock.svelte';
   let { m, onsaved } = $props();
   const p = m.product || {};
   let f = $state({
@@ -66,6 +67,7 @@
       <h3 class="font-semibold">Made for each buyer</h3>
       <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" bind:checked={f.personalized} /> <span>Every order needs its own print file, for an engraving or a name. Its orders wait on the Orders page until you give them one; the usual file is never printed by itself.</span></label>
     </div>
+    {#if p.id && !p.personalized}<ShelfStock productId={p.id} />{/if}
     <button class="btn primary w-full" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
   </div>
 </div>

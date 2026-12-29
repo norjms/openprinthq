@@ -29,6 +29,7 @@ CAPABILITIES = {
     "spool_library": "The farm keeps the filament library: spools, filaments and slot assignments",
     "locations": "Storage and printer locations with scan codes",
     "nozzles": "Nozzles per extruder, filament paths and what each slot has loaded",
+    "held": "Add a job that waits until a person releases it (prints for stock)",
     "pin_printer": "Send a job to one named printer (Print now on a model's Print tab)",
     "alarms": "The farm's alarm feed: what every printer reports right now, with acknowledgment",
     "filament_matching": "Checks loaded filament against each job and takes a mapping when it doesn't match",
@@ -84,8 +85,8 @@ class FarmBackend:
         self._no("files")
 
     def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, max_retries=None,
-                   printer=None, start=False, filaments=None):
-        """Queue a library file. filaments: what to print it with, per slot, in place of the file's own. printer pins it to one farm printer; start (with printer) asks the farm to start
+                   printer=None, start=False, filaments=None, held=False):
+        """Queue a library file. held: it waits until a person releases it (capability "held"). filaments: what to print it with, per slot, in place of the file's own. printer pins it to one farm printer; start (with printer) asks the farm to start
         it there now when that printer is free and its bed is clear."""
         self._no("jobs")
 

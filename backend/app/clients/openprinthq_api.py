@@ -86,7 +86,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
     label = "Farm"
     BASE_CAPABILITIES = frozenset({"files", "jobs", "queue", "priority", "cancel", "printers", "commands", "snapshot",
                                    "filament", "webhooks", "library_folders", "maintenance", "preflight",
-                                   "queue_stats", "retries", "spool_library", "locations", "nozzles", "pin_printer"})
+                                   "queue_stats", "retries", "spool_library", "locations", "nozzles", "pin_printer", "held"})
     # Present only when the engine has the out-of-service / maintenance log / priority feature.
     PARITY_CAPABILITIES = frozenset({"out_of_service", "maintenance_log"})
 
@@ -528,7 +528,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return gid
 
     def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, max_retries=None,
-                   printer=None, start=False, filaments=None):
+                   printer=None, start=False, filaments=None, held=False):
         """Queue a library file. With printer (a farm printer name) the job is pinned to it and waits for it if
         it is busy; otherwise the farm picks: the connection's printer group if set, else any printer of the model
         the file was sliced for."""
@@ -541,6 +541,8 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             body["max_retries"] = max(0, min(10, int(max_retries)))
         if filaments:
             body["filament_overrides"] = filaments
+        if held:
+            body["manual_start"] = True
         gid = None if printer else self._group_id()
         if printer:
             body["printer_id"] = self.printer_id(printer)

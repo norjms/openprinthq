@@ -189,6 +189,8 @@ def transition(db: Session, fj: FarmJob, prev: str | None, live: bool):
             if c:
                 enqueue(db, "farm.check_opened", ref=f"check:{c.id}", payload={"check_id": c.id}, delay=2)
         order_progress(db, fj)
+        if fj.restock:
+            enqueue(db, "shelf.check", ref="shelf:check", delay=5)
         enqueue(db, "filament.measure", ref=f"fmeasure:{fj.id}", payload={"job_id": fj.id}, delay=90)
         if fj.printer_name and fj.status in ("completed", "failed"):
             enqueue(db, "maint.check", ref="maint:check", delay=30)
@@ -568,6 +570,7 @@ def skip_check(db: Session, c: PlateCheck, actor: str) -> PlateCheck:
 def _check_closed(db: Session, c: PlateCheck):
     from .alert_inbox import resolve
     resolve(db, f"alert:check:{c.id}", f"plate check {c.state}")
+    enqueue(db, "shelf.check", ref="shelf:check", delay=5)
 
 
 def offline_resolve(db: Session) -> list[str]:
@@ -793,10 +796,32 @@ def _job_ids(out) -> list:
     return [i if not isinstance(i, dict) else i.get("id") for i in ids if i is not None]
 
 
-def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list) -> list[tuple]:
-    """What an order line sends to the farm: [(file, quantity, label, model id, filaments or None)]."""
+def product_files(db: Session, w, p: Product, v, n: int, ref: str, who: str) -> list[tuple]:
+    """The print files of n of a product, in a color of it: [(file, quantity, label, model id, filaments or None)]."""
     from .shop import ensure_farm_file, print_files
     from .skus import color_overrides
+    files = print_files(p)
+    if not files:
+        raise ValueError(f"{p.title} has no print-ready file (sliced .3mf or .gcode) marked for production")
+    out = []
+    for f in files:
+        # uploads it first when the farm's library doesn't have it yet
+        file_ref, filaments = ensure_farm_file(f, w, f"{p.sku}__{f.filename}"), None
+        if v:
+            try:
+                slots = w.file_filaments(file_ref) if hasattr(w, "file_filaments") else []
+            except Exception:  # noqa: BLE001  it prints all the same, with the warning below
+                slots = []
+            filaments = color_overrides(p, v, slots)
+            if filaments is None:
+                event(db, ref, f"{who}: {p.title} in {v.color_name} was sent with the "
+                      "file's own colors; check the filament the farm picks", level="warn")
+        out.append((file_ref, n, f.filename, p.model_id, filaments or None))
+    return out
+
+
+def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list) -> list[tuple]:
+    """What an order line sends to the farm: [(file, quantity, label, model id, filaments or None)]."""
     if ln.file_ref:           # made for this buyer
         return [(ln.file_ref, ln.qty, "made for this order", items[0][0].model_id, None)]
     out = []
@@ -804,22 +829,7 @@ def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list) -> list[tup
         if p.personalized:
             said = "; ".join(f"{x['name']}: {x['value']}" for x in ln.options or [])
             raise ValueError(f"{p.title} is made for each buyer: give this line its own print file" + (f" ({said})" if said else ""))
-        files = print_files(p)
-        if not files:
-            raise ValueError(f"{p.title} has no print-ready file (sliced .3mf or .gcode) marked for production")
-        for f in files:
-            # uploads it first when the farm's library doesn't have it yet
-            ref, filaments = ensure_farm_file(f, w, f"{p.sku}__{f.filename}"), None
-            if v:
-                try:
-                    slots = w.file_filaments(ref) if hasattr(w, "file_filaments") else []
-                except Exception:  # noqa: BLE001  the order prints all the same, with the warning below
-                    slots = []
-                filaments = color_overrides(p, v, slots)
-                if filaments is None:
-                    event(db, f"order:{o.id}", f"Order #{o.number}: {p.title} in {v.color_name} was sent with the "
-                          "file's own colors; check the filament the farm picks", level="warn")
-            out.append((ref, n, f.filename, p.model_id, filaments or None))
+        out += product_files(db, w, p, v, n, f"order:{o.id}", f"Order #{o.number}")
     return out
 
 
@@ -910,6 +920,9 @@ def relink_reprint(db: Session, fj: FarmJob, new_id):
     for ln in _lines_with(db, fj.external_id):
         ln.farm_job_ids = [new_id if str(x) == fj.external_id else x for x in ln.farm_job_ids]
         upsert(db, new_id, {"name": fj.name, "status": "queued", "order_refs": fj.order_refs, "model_id": fj.model_id})
+    if fj.restock:            # printed for stock: the new job makes that piece now
+        new, _ = upsert(db, new_id, {"name": fj.name, "status": "queued", "model_id": fj.model_id})
+        new.restock, fj.restock = fj.restock, None
 
 
 def _lines_with(db: Session, ext_id: str) -> list[OrderLine]:
