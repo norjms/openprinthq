@@ -20,6 +20,7 @@
   import { browserTiles, keepInBrowser, normalizeTiles, shownIn } from '#lib/printerTiles.js';
   import { appearance, saveAppearance } from '#lib/stores/appearance.js';
   import { jobOf } from '#lib/printerState.js';
+  import { firmwareAnswer, firmwareSummary } from '#lib/firmware.js';
   import { canRemovePrinters, withoutPrinter } from '#lib/removePrinter.js';
 
   let loading = $state(true);
@@ -445,7 +446,7 @@
           <span class="w-ic"><Icon name="download" /></span>
           <div>
             <h2 class="ah-widget-title">Firmware</h2>
-            <div class="ah-muted">{fw ? (fw.updates_available > 0 ? `${fw.updates_available} update${fw.updates_available > 1 ? 's' : ''} available` : 'All up to date') : 'Bambu Lab, Klipper and Prusa printers'}</div>
+            <div class="ah-muted">{fw ? firmwareSummary(fw.updates || []) : 'Is there anything newer for your printers?'}</div>
           </div>
           <button class="btn btn-sm w-act" onclick={checkFirmware} disabled={fwLoading}>{fwLoading ? 'Checking' : (fw ? 'Check again' : 'Check firmware')}</button>
         </div>
@@ -453,21 +454,17 @@
         {#if fw?.updates?.length}
           <div class="fwlist">
             {#each fw.updates as u (u.printer_id)}
+              {@const a = firmwareAnswer(u)}
               <div class="fwrow">
                 <span class="fwn">{u.printer_name}{#if u.model}<span class="muted">, {prettyModel(u.model)}</span>{/if}</span>
                 <span class="mono muted fwcur">{u.current_version || 'Unknown'}</span>
-                {#if u.update_available}
-                  <span class="fwto"><span class="chip warn" title={u.latest_version || ''}>{u.latest_version ? `Update to ${u.latest_version}` : 'Update'}</span>
-                    {#if u.download_url && u.release_notes?.includes('PrusaLink')}<a href={u.download_url} target="_blank" rel="noopener noreferrer">Get the file</a>{/if}</span>
-                {:else if u.current_version}
-                  <span class="chip ok">Up to date</span>
-                {:else}
-                  <span class="chip">Unknown</span>
-                {/if}
+                <span class="fwto"><span class="chip {a.tone}" title={u.latest_version || ''}>{a.label}</span>
+                  {#if a.file}<a href={a.file} target="_blank" rel="noopener noreferrer">Get the file</a>{/if}</span>
+                {#if a.note}<span class="muted tiny fwnote">{a.note}</span>{/if}
               </div>
             {/each}
           </div>
-          <p class="muted tiny">Bambu checks Bambu's firmware feed; Klipper checks Moonraker's update manager; Prusa checks Prusa's releases. Apply updates from the printer's own screen or Mainsail. For a Prusa printer, copy the file to a USB stick, put it in the printer and restart it.</p>
+          <p class="muted tiny">Bambu Lab's and Prusa's own lists, paxx12's for the Snapmaker U1, and Moonraker's or OctoPrint's updater for the others. Nothing is installed from here. Apply updates from the printer's own screen or Mainsail. For a Prusa printer, copy the file to a USB stick, put it in the printer and restart it.</p>
         {:else if fw}
           <p class="muted">No printers to check.</p>
         {:else}
@@ -533,6 +530,7 @@
   .clist .dupwarn { display: flex; font-size: 13px; line-height: 1.45; }
   .btn.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
   .fwlist { display: flex; flex-direction: column; }
+  .fwnote { grid-column: 1 / -1; margin-top: -6px; }
   .fwto { display: grid; gap: 4px; justify-items: end; font-size: 12px; }
   .fwrow { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--ah-row-line); font-size: 13px; }
   .fw p { margin: 0; }

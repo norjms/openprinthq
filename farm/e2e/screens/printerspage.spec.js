@@ -51,6 +51,26 @@ test('the firmware list links to the file for a Prusa printer', async ({ page })
   await shot(page, 'firmware');
 });
 
+test('the firmware list never calls a check that failed up to date', async ({ page }) => {
+  const row = (printer_id, printer_name, model, current_version, status, more) => ({ printer_id, printer_name, model, current_version, status, update_available: status === 'update_available', latest_version: null, reason: null, download_url: null, release_notes: null, ...more });
+  await page.route(`${E}/firmware/updates`, (r) => r.fulfill({ json: { updates_available: 1, updates: [
+    row(1, 'P3C-01', 'P3C', '01.01.00.00', 'update_available', { latest_version: '01.01.01.01' }),
+    row(2, 'U1-01', 'Snapmaker U1', '2.2.0-paxx12-develop-7a94b56', 'newer_develop_build', { latest_version: '2.2.0-paxx12-develop-cf0fc0d' }),
+    row(3, 'Voron', 'Voron 2.4', 'v0.13.0-120', 'up_to_date'),
+    row(4, 'MK4S-01', 'MK4S', '9.0.0', 'failed', { reason: "Prusa's list of versions on GitHub couldn't be read. Try again in ten minutes." }),
+    row(5, 'A350', 'Snapmaker A350', null, 'no_source', { reason: 'There is no list of versions for this printer that OpenPrintHQ can read.' }),
+  ] } }));
+  await page.goto(HUB + '/app/printers', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Check firmware' }).click();
+  const list = page.getByRole('region', { name: 'Firmware' });
+  await expect(list.getByText("1 update available, 1 couldn't be checked, 1 newer develop build, 1 without a source, 1 up to date")).toBeVisible();
+  await expect(list.getByText('Up to date', { exact: true })).toHaveCount(1);
+  await expect(list.getByText('Newer develop build', { exact: true })).toBeVisible();
+  await expect(list.getByText('Try again in ten minutes')).toBeVisible();
+  await list.scrollIntoViewIfNeeded();
+  await shot(page, 'firmware-answers');
+});
+
 test('two tiles side by side on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(HUB + '/app/printers', { waitUntil: 'networkidle' });
