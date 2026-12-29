@@ -165,6 +165,8 @@ MIGRATIONS: list[tuple[int, str]] = [
          "ADD COLUMN IF NOT EXISTS shelf_min integer DEFAULT 0; "
          "ALTER TABLE farm_job ADD COLUMN IF NOT EXISTS restock varchar(60); "
          "CREATE INDEX IF NOT EXISTS ix_farm_job_restock ON farm_job (restock)"),
+    # the model made for an order's line, with the customer's text in it
+    (37, "ALTER TABLE shop_order_line ADD COLUMN IF NOT EXISTS made_file_id integer REFERENCES model_file(id) ON DELETE SET NULL"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

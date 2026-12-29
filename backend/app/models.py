@@ -455,6 +455,8 @@ class OrderLine(TenantMixin, Base):
     options: Mapped[list | None] = mapped_column(JSON)       # what the buyer picked or typed: [{name, value}]
     parts: Mapped[list | None] = mapped_column(JSON)         # a set: [{product_id, variant_id, qty}] (services.skus)
     file_ref: Mapped[str | None] = mapped_column(String(80))   # the farm's file made for this line, in place of the product's
+    # the STL made from an adjustable model with the customer's text (services.order_make)
+    made_file_id: Mapped[int | None] = mapped_column(ForeignKey("model_file.id", ondelete="SET NULL"))
     order: Mapped[Order] = relationship(back_populates="lines")
 
 

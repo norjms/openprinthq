@@ -6,6 +6,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 - Print queue, Queue settings: "Prefer printers that fail least" sends a job that several free printers can take to one that finishes that
   material. The job says when this changed its printer. Off unless you turn it on.
+- An adjustable model can take what a customer wrote on an order: say on the model's Adjust window which text it is. The order then offers
+  "Make it" with the words filled in, says when they are too long or the font lacks a letter, and keeps the STL. Nothing is printed by itself.
 - Models, Edit details: Finished stock counts the pieces you have on the shelf, per color. Give a lowest stock and the missing pieces go into the
   print queue as held jobs, which someone releases. A piece is counted when its plate passes the check.
 - Printers, Firmware: "Up to date" only when the printer's version was compared with the newest one. A check that failed says so and why, and a

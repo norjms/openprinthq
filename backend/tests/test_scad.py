@@ -121,3 +121,66 @@ def test_what_went_wrong_is_said(file, monkeypatch):
     assert "at most 200" in c.post(f"/api/files/{ids['plate.scad']}/adjust/preview", json={"values": {"width": 900}}).json()["detail"]
     monkeypatch.setattr(scad.httpx, "post", lambda *a, **k: httpx.Response(404, text="Not found"))
     assert "Update OpenPrintHQ" in c.post(f"/api/files/{ids['plate.scad']}/adjust/preview", json={"values": {}}).json()["detail"]
+
+
+def test_the_customers_text_from_an_order(file, monkeypatch):
+    from app.db import session_scope
+    from app.models import FarmJob, Model, Order, OrderLine, Product
+    c, ids, asked = file
+    url = f"/api/files/{ids['plate.scad']}/adjust"
+    assert c.put(f"{url}/order-text", json={"name": "width"}).status_code == 422                 # not a text
+    assert c.put(f"{url}/order-text", json={"name": "name"}).json() == {"order_text": "name"}
+    assert c.get(url).json()["order_text"] == "name"
+    said = [{"name": "Color", "value": "Blue"}, {"name": "Personalization", "value": " The\n Millers "}]
+    with session_scope() as db:
+        m = db.query(Model).filter(Model.code == "SCAD-1").one()
+        p = Product(model_id=m.id, sku="SCAD-SIGN", title="Sign", personalized=True)
+        db.add(p)
+        db.flush()
+        o = Order(channel="etsy", ext_id="s-1", number="S3301", status="processing")
+        for i, options in enumerate((said, [{"name": "Text", "value": "Bartholomew Jones"}], [{"name": "Color", "value": "Red"}])):
+            o.lines.append(OrderLine(ext_line_id=str(i), sku=p.sku, name="Sign", qty=1, product_id=p.id, options=options))
+        db.add(o)
+        db.flush()
+        oid, lids, before = o.id, [x.id for x in o.lines], db.query(FarmJob).count()
+
+    def lines():
+        return [x["make"] for x in next(x for x in c.get("/api/orders").json() if x["id"] == oid)["lines"]]
+    first, second, third = lines()
+    assert first["text"] == "The Millers" and first["problem"] is None and first["made"] is None and first["file"]["id"] == ids["plate.scad"]
+    assert second["problem"] == "Name has room for 12 letters. This text has 17." and third["text"] == ""
+    r = c.post(f"/api/orders/{oid}/lines/{lids[1]}/make", json={"values": {"name": "Bartholomew Jones"}})
+    assert r.status_code == 422 and "room for 12" in r.json()["detail"]
+    r = c.post(f"/api/orders/{oid}/lines/{lids[0]}/make", json={"values": {"name": "The Millers", "width": 55}}).json()
+    assert r["file"]["filename"] == "Order S3301 The Millers.stl" and asked[-1][2] == {"width": 55, "name": "The Millers"}
+    made = lines()[0]["made"]
+    assert made["id"] == r["file"]["id"] and c.get(made["download"]).content == stl(55)
+    with session_scope() as db:
+        assert db.query(FarmJob).count() == before and not db.get(OrderLine, lids[0]).farm_job_ids                # nothing prints
+        assert db.get(OrderLine, lids[0]).file_ref is None
+    c.put(f"{url}/order-text", json={"name": None})
+    assert lines()[1] is None and lines()[0]["file"] is None
+    assert c.post(f"/api/orders/{oid}/lines/{lids[1]}/make", json={"values": {}}).status_code == 409
+
+
+def test_letters_the_font_lacks(file, monkeypatch):
+    c, ids, _ = file
+    seen = []
+
+    def post(url, json, timeout):
+        seen.append((url, json))
+        return httpx.Response(200, json={"fonts": [{"font": "Liberation Sans", "missing": "漢😀"}]})
+    monkeypatch.setattr(scad.httpx, "post", post)
+    url = f"/api/files/{ids['plate.scad']}/adjust/letters"
+    assert c.post(url, json={"values": {"name": "漢😀"}}).json()["problem"] == "The font Liberation Sans has no 漢 😀. An empty box is drawn there."
+    assert seen[0][0].endswith("/letters") and seen[0][1] == {"text": "漢😀", "fonts": [""]}
+    assert c.post(url, json={"values": {"width": 60}}).json() == {"problem": None} and len(seen) == 1
+    monkeypatch.setattr(scad.httpx, "post", lambda *a, **k: httpx.Response(404, text="Not found"))                 # an older installation
+    assert c.post(url, json={"values": {"name": "漢"}}).json() == {"problem": None}
+
+
+def test_the_fonts_of_a_script():
+    source = 'face = "Arial";\nmy_font = "DejaVu Sans:style=Bold"; // 40\nbig = 3;\nmodule m() { text("a", font="Lobster"); text(t, font = my_font); }\n'
+    offered = scad.params(source)
+    assert scad.fonts(source, offered, {}) == ["DejaVu Sans:style=Bold", "Lobster"]
+    assert scad.fonts(source, offered, {"my_font": "Pacifico"}) == ["Pacifico", "Lobster"]

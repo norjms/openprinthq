@@ -39,4 +39,9 @@ status, stl = ask('t = "a"; cube([len(t), 1, 1]);', {"t": 'a"; cube(50); x="'})
 assert status == 200 and size(stl, 0) == 17, status
 assert ask("cube(w);", {"w=1;cube(9);w": 1})[0] == 400 and ask("cube(1);", {"w": {"a": 1}})[0] == 400
 assert ask("cube(1);", None, ("../part.scad", PART))[0] == 400
+# The letters a font lacks. OpenSCAD draws a box for them.
+r = urllib.request.Request(URL.rstrip("/") + "/letters", json.dumps({"text": "Zo\u00eb \u6f22 \U0001f600", "fonts": ["", "DejaVu Sans"]}).encode())
+with urllib.request.urlopen(r, timeout=60) as a:
+    said = json.load(a)["fonts"]
+assert said[0] == {"font": "Liberation Sans", "missing": "\u6f22\U0001f600"} and said[1]["font"] == "DejaVu Sans" and "\u6f22" in said[1]["missing"], said
 print("all good")

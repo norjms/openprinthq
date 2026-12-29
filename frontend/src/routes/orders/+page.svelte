@@ -8,6 +8,7 @@
   import NewOrder from '#lib/orders/NewOrder.svelte';
   import OtherSkus from '#lib/orders/OtherSkus.svelte';
   import OwnFile from '#lib/orders/OwnFile.svelte';
+  import Adjust from '#lib/tabs/Adjust.svelte';
   import Steps from '#lib/orders/Steps.svelte';
   import OrderSteps from '#lib/orders/OrderSteps.svelte';
   let orders = $state([]);
@@ -59,6 +60,9 @@
               {#if l.parts}<div class="text-xs muted">{#each l.parts as p, i}{i ? ', ' : 'Prints '}{p.qty} x {p.title}{p.color ? ` (${p.color})` : ''}{/each}</div>
               {:else if !l.model_id}<span class="chip bad">Unknown SKU {l.sku || '(none)'}</span>{#if l.sku && can('store')} <button class="btn sm" onclick={() => show('skus', { start: l.sku })}>Say what it is</button>{/if}{/if}
               {#each l.options || [] as x}<div class="text-xs"><span class="muted">{x.name}:</span> {x.value}</div>{/each}
+              {#if l.make?.made}<div class="text-xs">Made: <a class="underline break-all" href={l.make.made.download}>{l.make.made.filename}</a> <a class="underline" href={`/models/${l.make.made.model_id}?tab=files`}>Slice it</a></div>{/if}
+              {#if l.make?.problem}<div class="text-xs"><span class="chip warn">Text too long</span> {l.make.problem}</div>{/if}
+              {#if l.make?.file && can('models') && !l.farm_job_ids.length && !l.file_id && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('make', { order: o, line: l })}>{l.make.made ? 'Make it again' : 'Make it'}</button>{/if}
               {#if can('store') && !l.farm_job_ids.length && (l.file_id || l.options?.length) && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('file', { order: o, line: l })}>{l.file_id ? 'Has its own file' : 'Give it its own file'}</button>{/if}
             </div>{/each}{#if o.note}<div class="text-xs muted" title="Note from the buyer">"{o.note}"</div>{/if}</td>
           <td class="text-right">{fmtMoney(o.total)}</td>
@@ -94,5 +98,6 @@
 
 {#if open?.what === 'new'}<NewOrder list={skus} onclose={() => (open = null)} onsaved={() => { open = null; load(); }} />
 {:else if open?.what === 'skus'}<OtherSkus start={open.start ?? null} list={skus} onclose={() => (open = null)} onsaved={saved} />
+{:else if open?.what === 'make'}<Adjust file={open.line.make.file} order={open.order} line={open.line} onclose={() => (open = null)} onsaved={() => { open = null; load(); }} />
 {:else if open?.what === 'steps'}<Steps onclose={() => (open = null)} onsaved={() => { open = null; load(); }} />
 {:else if open?.what === 'file'}<OwnFile order={open.order} line={open.line} onclose={() => (open = null)} onsaved={() => { open = null; load(); }} />{/if}

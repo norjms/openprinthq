@@ -177,6 +177,32 @@ def line_file(order_id: int, line_id: int, body: LineFile, db: Session = Depends
     return {"id": ln.id, "file_id": body.file_id}
 
 
+class MakeIn(BaseModel):
+    values: dict = {}
+
+
+@router.post("/orders/{order_id}/lines/{line_id}/make")
+def make_for_line(order_id: int, line_id: int, body: MakeIn, db: Session = Depends(get_db), who: Principal = Depends(need("write"))):
+    """The line's adjustable model with these values, kept as an STL. Nothing is sliced or printed."""
+    from ..jobs import event
+    from ..serialize import mfile
+    from ..services import order_make
+    from .catalog import AdjustIn, keep_adjusted
+    o = db.get(Order, order_id)
+    ln = next((x for x in o.lines if x.id == line_id), None) if o else None
+    if not ln:
+        raise HTTPException(404, "order line not found")
+    f = order_make.script_of(order_make.scripts(db, [o]), ln)
+    if not f:
+        raise HTTPException(409, "This line's product has no adjustable model that takes the customer's text.")
+    text = str(body.values.get(order_make.text_param(f)) or "")
+    mf, new = keep_adjusted(db, f, AdjustIn(values=body.values, name=f"Order {o.number} {text}"[:100]), _actor(who))
+    ln.made_file_id = mf.id
+    event(db, f"order:{o.id}", f"Order #{o.number}: made {mf.filename} for {ln.name}", actor=_actor(who))
+    db.commit()
+    return {"file": mfile(mf), "new": new}
+
+
 class AliasItem(BaseModel):
     sku: str | None = Field(default=None, max_length=80)
     product_id: int | None = None

@@ -373,8 +373,10 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
         q = q.where(Order.status.in_([x.strip() for x in status.split(",")]))
     if updated_since:
         q = q.where(Order.updated_at >= updated_since)
-    rows = db.execute(q).scalars()
+    rows = list(db.execute(q).scalars())
     hub = routing(db) == "hub"
+    from ..services import order_make
+    made = order_make.scripts(db, rows)
     from ..services import order_steps, stores
     steps = order_steps.named(db)
     return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
@@ -386,7 +388,7 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
              "woo_url": f"{_pub('woo', 'url')}/wp-admin/post.php?post={o.woo_order_id}&action=edit"
                         if _pub('woo', 'url') and (o.channel or "woo") == "woo" else None,
              "note": (o.raw or {}).get("customer_note") or (o.raw or {}).get("note") or (o.raw or {}).get("message_from_buyer"),
-             "lines": [{"id": ln.id, "options": ln.options or [], "file_id": int(ln.file_ref) if (ln.file_ref or "").isdigit() else None,
+             "lines": [{"id": ln.id, "options": ln.options or [], "make": order_make.on_line(db, made, ln), "file_id": int(ln.file_ref) if (ln.file_ref or "").isdigit() else None,
                         "parts": [{"sku": (v or p).sku, "title": p.title, "color": v.color_name if v else None, "qty": n, "model_id": p.model_id}
                                   for p, v, n in items_of(db, ln)] if ln.parts else None,
                         "sku": ln.sku, "name": ln.name, "qty": ln.qty, "product_id": ln.product_id,
