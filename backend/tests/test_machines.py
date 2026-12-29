@@ -1,5 +1,6 @@
 """Lasers and UV printers (docs/machines.md), against stand-ins of our own: an xTool of either firmware on this machine,
 and the eufyMake sign-in and messages. No real machine and no maker's server is asked."""
+import asyncio
 import http.server
 import json
 import ssl
@@ -70,7 +71,7 @@ def new_laser(nowhere, monkeypatch, tmp_path):
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.x509.oid import NameOID
-    from websockets.sync.server import serve
+    from websockets.asyncio.server import serve
     k = ec.generate_private_key(ec.SECP256R1())
     n = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "laser")])
     now = datetime.now(timezone.utc)
@@ -83,9 +84,9 @@ def new_laser(nowhere, monkeypatch, tmp_path):
     tls.load_cert_chain(pem)
     box = {"button": None, "asked": [], "mode": "P_IDLE", "lid": "off"}
 
-    def handle(ws):
+    async def handle(ws):
         buf = b""
-        for got in ws:
+        async for got in ws:
             frames, buf = xtool.unframe(buf + got)
             for _, body in frames:
                 q = json.loads(body)
@@ -111,15 +112,24 @@ def new_laser(nowhere, monkeypatch, tmp_path):
                     data = {"state": box["lid"]}
                 else:
                     code = -2
-                ws.send(xtool.frame(json.dumps({"url": "/work/mode", "data": {}, "timestamp": 1}).encode()))     # to everybody
+                await ws.send(xtool.frame(json.dumps({"url": "/work/mode", "data": {}, "timestamp": 1}).encode()))     # to everybody
                 f = xtool.frame(json.dumps({"type": "response", "code": code, "transactionId": q["transactionId"], "data": data}).encode())
-                ws.send(f[:7])                                     # in two halves, as a machine may
-                ws.send(f[7:])
-    s = serve(handle, "127.0.0.1", 0, ssl=tls)
-    threading.Thread(target=s.serve_forever, daemon=True).start()
-    monkeypatch.setattr(xtool, "WS_PORT", s.socket.getsockname()[1])
+                await ws.send(f[:7])                                     # in two halves, as a machine may
+                await ws.send(f[7:])
+    ready, over, loop = threading.Event(), asyncio.Event(), asyncio.new_event_loop()
+
+    async def run():
+        async with serve(handle, "127.0.0.1", 0, ssl=tls) as s:
+            box["port"] = s.sockets[0].getsockname()[1]
+            ready.set()
+            await over.wait()
+    t = threading.Thread(target=lambda: loop.run_until_complete(run()), daemon=True)
+    t.start()
+    assert ready.wait(10)
+    monkeypatch.setattr(xtool, "WS_PORT", box.pop("port"))
     yield box
-    s.shutdown()
+    loop.call_soon_threadsafe(over.set)
+    t.join(10)
 
 
 @pytest.fixture()
