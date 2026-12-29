@@ -26,6 +26,7 @@
 
 <ModalShell title="Add spools from a CSV file" width="640px" busy={at !== null} {onclose}>
   <p class="muted">The first line names the columns. Only <b>material</b> is needed; brand, subtype, color_name, rgba, label_weight, remaining, cost_per_kg, storage_location and note are read too. A file from Export has them all. Every line becomes a new spool.</p>
+  <p class="muted">Your spools on 3D Filament Profiles come over too: on that site open My Spools, press Export, then Export My Spools (CSV), and choose the file here. A spool counts as 1 kg when new, and prices are taken in the farm's own currency.</p>
   <input type="file" accept=".csv,text/csv" onchange={open} aria-label="CSV file" disabled={at !== null} />
   {#if read?.error}<p class="err" role="alert">{read.error}</p>
   {:else if read}

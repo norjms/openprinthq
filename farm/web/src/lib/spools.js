@@ -100,10 +100,16 @@ export function toCsv(rows) {
 }
 
 const HEAD = { color: 'rgba', color_hex: 'rgba', hex: 'rgba', colour: 'rgba', colour_name: 'color_name', vendor: 'brand', manufacturer: 'brand', maker: 'brand', type: 'material', weight: 'label_weight', net_weight: 'label_weight', tare: 'core_weight', spool_weight: 'core_weight', price_per_kg: 'cost_per_kg', location: 'storage_location', comment: 'note', notes: 'note', remaining_weight: 'remaining' };
+// "Export My Spools (CSV)" from 3dfilamentprofiles.com: "color" is the name there and "rgb" the code, with several codes for a
+// spool of several colors. It says what a spool cost, not what it held when it was new.
+const PROFILES = { material_type: 'subtype', color: 'color_name', rgb: 'rgba', remaining_grams: 'remaining', spool_empty_spool_weight: 'core_weight', spool_purchase_price: 'paid' };
 const cell = (v) => String(v ?? '').trim().replace(/^'(?=[=+\-@\t\r])/, '');
 /** A CSV file read: { rows: [{ line, spool, name, error }], error }. Nothing is sent. Every row makes a new spool. */
 export function fromCsv(text) {
-  const out = Papa.parse(String(text).replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: 'greedy', transformHeader: (h) => { const k = low(h).trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); return HEAD[k] || k; } });
+  const clean = String(text).replace(/^\uFEFF/, ''), first = low(clean.split(/\r?\n/, 1)[0]);
+  const profiles = /\brgb\b/.test(first) && /\bmaterial_type\b/.test(first);
+  const names = profiles ? { ...HEAD, ...PROFILES } : HEAD;
+  const out = Papa.parse(clean, { header: true, skipEmptyLines: 'greedy', transformHeader: (h) => { const k = low(h).trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); return names[k] || k; } });
   if (!(out.meta.fields || []).includes('material')) return { rows: [], error: 'The file needs a column named "material".' };
   if (out.data.length > 2000) return { rows: [], error: 'The file has more than 2,000 spools. Split it in parts.' };
   return { error: null, rows: out.data.map((r, i) => {
@@ -118,10 +124,13 @@ export function fromCsv(text) {
     };
     txt('material', 64); txt('brand', 128); txt('subtype', 64); txt('color_name', 64); txt('storage_location', 255); txt('note', 1000);
     if (!spool.material) bad.push('no material');
-    const hex = cell(r.rgba).replace(/^#/, '').toUpperCase();
+    const hex = (profiles ? cell(r.rgba).split(',').map((c) => c.trim()).find((c) => /^#?[0-9a-f]{6}$/i.test(c)) || '' : cell(r.rgba)).replace(/^#/, '').toUpperCase();
     if (hex) { if (/^([0-9A-F]{6}|[0-9A-F]{8})$/.test(hex)) spool.rgba = hex.slice(0, 6) + 'FF'; else bad.push(`color "${hex}" isn't a code like 1F9D55`); }
     n('label_weight', 1, 100000, true); n('core_weight', 0, 10000, true); n('cost_per_kg', 0, 1000000);
+    // More left than a usual spool holds: a larger one.
+    if (profiles && Number(cell(r.remaining)) > 1000) spool.label_weight = Math.round(Number(cell(r.remaining)));
     const total = spool.label_weight ?? 1000;
+    if (profiles) { const paid = n('paid', 0, 1000000); delete spool.paid; if (paid) spool.cost_per_kg = Math.round((paid / total) * 100000) / 100; }
     n('weight_used', 0, 100000);
     if (spool.weight_used == null) { const left = n('remaining', 0, 100000); delete spool.remaining; if (left != null) spool.weight_used = Math.max(0, total - left); }
     if (spool.weight_used > total) bad.push('more is used than the spool held');

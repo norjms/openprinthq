@@ -111,11 +111,12 @@ def renew_keys(c) -> int:
             return both.rotate(tok.encode()).decode()
         except InvalidToken:
             return None                                      # neither key's: left as it is
-    for rid, tok in c.execute(text("SELECT id, secrets_enc FROM connection WHERE secrets_enc IS NOT NULL")).all():
-        t = renewed(tok)
-        if t:
-            c.execute(text("UPDATE connection SET secrets_enc = :t WHERE id = :id"), {"t": t, "id": rid})
-            done += 1
+    for table in ("connection", "craft_machine"):
+        for rid, tok in c.execute(text(f"SELECT id, secrets_enc FROM {table} WHERE secrets_enc IS NOT NULL")).all():
+            t = renewed(tok)
+            if t:
+                c.execute(text(f"UPDATE {table} SET secrets_enc = :t WHERE id = :id"), {"t": t, "id": rid})
+                done += 1
     cast = "CAST(:t AS JSON)" if c.dialect.name == "postgresql" else ":t"
     for rid, val in c.execute(text("SELECT id, value FROM setting WHERE key = :k"), {"k": ETSY_TOKENS}).all():
         tok = json.loads(val) if isinstance(val, str) and val.startswith('"') else val

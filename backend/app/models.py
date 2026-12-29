@@ -1174,6 +1174,21 @@ class SpoolMark(TenantMixin, Base):
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class CraftMachine(TenantMixin, Base):
+    """A laser or UV printer the team has (docs/machines.md). status is its last answer; secrets_enc holds what it is
+    asked with: the token an xTool gave, or the eufyMake account's key for the printer."""
+    __tablename__ = "craft_machine"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(120))
+    host: Mapped[str | None] = mapped_column(String(253))
+    secrets_enc: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[dict] = mapped_column(JSON, default=dict)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class OwnCode(TenantMixin, Base):
     """A QR code or NFC tag someone already had (on a swatch, on a spool) and what it stands for: one spool, or a
     filament. `code` is what the code says, or "NFC:" and the tag's number."""

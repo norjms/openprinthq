@@ -6,7 +6,7 @@ slicing and the farm are the hub's core. The other crafts are optional, chosen o
 | Craft | `id` | What it adds |
 |---|---|---|
 | 3D Printing | `3d_printing` | Always on. |
-| Laser Crafting | `laser` | A Laser Crafting group in the sidebar: an overview page at `/crafts/laser` and Convert files, the OpenPrintHQ Laser app at `/apps/laser`. |
+| Laser Crafting | `laser` | A Laser Crafting group in the sidebar: an overview page at `/crafts/laser` with your lasers and UV printers (`docs/machines.md`), and Convert files, the OpenPrintHQ Laser app at `/apps/laser`. |
 | Sublimation | `sublimation` | A Sublimation group with a page at `/crafts/sublimation`. Tools are coming. |
 | Graphic Art | `graphic_art` | A Graphic Art group with a page at `/crafts/graphic-art`. Tools are coming. |
 

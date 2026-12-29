@@ -12,7 +12,7 @@ from .config import settings
 from .db import init_db
 from . import auth
 from .services import installation, signin, web_pages
-from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, apps, brand, shares, filament_mapping, updates, loose_files, mobile_library, mobile_farm, mobile_print, mobile_shop, mobile_setup, desktop
+from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, machines, apps, brand, shares, filament_mapping, updates, loose_files, mobile_library, mobile_farm, mobile_print, mobile_shop, mobile_setup, desktop
 from .routers import push as push_router
 from .routers import alerts as alerts_router
 
@@ -60,6 +60,7 @@ app.include_router(desktop.pages)        # /auth/computer: the hub's pages in th
 app.include_router(clipper.router)        # browser add-on: add a model by URL, send files
 app.include_router(nav.router)            # the sidebar as data, shared with the farm
 app.include_router(crafts.router)         # crafts the installation shows tools for (docs/crafts.md)
+app.include_router(machines.router)       # lasers and UV printers (docs/machines.md)
 app.include_router(apps.router)           # desktop apps the installer runs (docs/apps.md)
 app.include_router(updates.router)        # release train and automatic updates (docs/updates.md)
 app.include_router(brand.router)          # the shop's own logo (docs/brand.md)

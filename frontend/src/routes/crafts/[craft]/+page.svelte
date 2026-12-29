@@ -6,6 +6,7 @@
   import { api } from '#lib/api.js';
   import Page from '#lib/Page.svelte';
   import { Icon } from 'openprinthq-ui';
+  import Machines from '#lib/Machines.svelte';
   const INFO = {
     laser: { id: 'laser', title: 'Laser Crafting', icon: 'laser',
       text: 'Convert laser projects between Bambu Suite (.lac), xTool Studio (.xcs, .xs), Falcon Design Space (.fds) and SVG, so a model published for one maker’s laser opens in yours.' },
@@ -47,4 +48,5 @@
       {/if}
     {/if}
   </section>
+  {#if info?.id === 'laser'}<Machines />{/if}
 </Page>
