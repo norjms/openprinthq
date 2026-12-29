@@ -26,7 +26,7 @@ test('the machines and what each is doing, and adding one', async ({ page }, inf
   await page.goto('/crafts/laser', { waitUntil: 'networkidle' });
   await expect(page.getByText('It never starts, stops or moves a machine')).toBeVisible();
   await page.getByRole('button', { name: 'Add a machine' }).click();
-  await page.getByLabel('Machine', { exact: true }).selectOption('e1');
+  await page.getByRole('combobox', { name: /^Machine/ }).selectOption('e1');
   await page.getByLabel('Email').fill('me@example.com');
   await page.getByLabel('Password').fill('not a real one');
   await shot('machines-add');
