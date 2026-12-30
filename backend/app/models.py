@@ -1199,14 +1199,15 @@ class CraftMachine(TenantMixin, Base):
 
 
 class OwnCode(TenantMixin, Base):
-    """A QR code or NFC tag someone already had (on a swatch, on a spool) and what it stands for: one spool, or a
-    filament. `code` is what the code says, or "NFC:" and the tag's number."""
+    """A QR code or NFC tag someone already had (on a swatch, on a spool) and what it stands for: one spool, a
+    filament, or a place (a shelf, a dry box, a printer's slot) by its L code. `code` is what the code says, or "NFC:" and the tag's number."""
     __tablename__ = "own_code"
     __table_args__ = (UniqueConstraint("team_id", "code", name="uq_own_code_team_code"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(500))
     spool_id: Mapped[int | None] = mapped_column(Integer)
     filament_id: Mapped[int | None] = mapped_column(Integer)
+    location_code: Mapped[str | None] = mapped_column(String(20))
     title: Mapped[str | None] = mapped_column(String(300))
     created_by: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

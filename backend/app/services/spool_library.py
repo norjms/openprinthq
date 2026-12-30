@@ -473,6 +473,7 @@ def assign(db: Session, spool_id: int, target_code: str | None = None, printer: 
     d = farm_spool_dict(out, _context(db, c))
     d["extruder_index"] = out.get("extruder_index")
     d["slot_location_id"] = out.get("slot_location_id")
+    d["printer_told"] = bool(out.get("printer_told"))       # a Bambu printer and a Snapmaker U1 take it, a Prusa has no way to
     return d
 
 

@@ -258,8 +258,8 @@ def spool_open(spool_id: int, body: OpenIn | None = None, db: Session = Depends(
 # ---------------------------------------------------------------- your own QR codes and NFC tags
 
 def _own(x) -> dict:
-    return {"id": x.id, "code": x.code, "spool_id": x.spool_id, "filament_id": x.filament_id, "title": x.title,
-            "created_by": x.created_by}
+    return {"id": x.id, "code": x.code, "spool_id": x.spool_id, "filament_id": x.filament_id,
+            "location_code": x.location_code, "title": x.title, "created_by": x.created_by}
 
 
 @router.get("/codes")
@@ -272,15 +272,17 @@ class OwnCodeIn(BaseModel):
     code: str = Field(min_length=1, max_length=500)
     spool_id: int | None = None
     filament_id: int | None = None
+    location_code: str | None = Field(None, max_length=20)
 
 
 @router.post("/codes")
 def learn_code(body: OwnCodeIn, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
-    """Remember what a QR code or NFC tag of your own stands for: a spool or a filament. A code that is already known
-    moves to the new one."""
+    """Remember what a QR code or NFC tag of your own stands for: a spool, a filament, or a place such as a shelf or a
+    printer's slot (location_code). A code that is already known moves
+    to the new one."""
     from ..services import scan as sc
     try:
-        row = sc.learn(db, body.code, body.spool_id, body.filament_id, _actor(p))
+        row = sc.learn(db, body.code, body.spool_id, body.filament_id, _actor(p), body.location_code)
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception as e:  # noqa: BLE001
