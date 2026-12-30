@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Help starts with a user guide for people who are new to OpenPrintHQ: installing it, the first steps, adding a printer, filament and the first
+  print, with pictures. Its first page lists the chapters that are still to come.
 - Farm settings, Discord: a bot on Discord says what prints, waits and failed, and sends pictures from the printers' cameras. The page has the steps to make one.
 - Settings, Sensors: a sensor can read an ESPHome device directly, without Home Assistant. Add the device under Connections.
 - Farm, a printer's cameras: an ONVIF camera is added by its own address. The farm asks it for its streams and you pick one.

@@ -3,9 +3,12 @@
 import { Marked } from 'marked';
 
 const FILES = import.meta.glob('../../../docs/*.md', { query: '?raw', import: 'default', eager: true });
+// The pictures of the user guide, by the path a guide names them with.
+const PICTURES = Object.fromEntries(Object.entries(import.meta.glob('../../../docs/guide/*.jpg', { query: '?url', import: 'default', eager: true })).map(([p, u]) => [`guide/${p.split('/').pop()}`, u]));
 const text = Object.fromEntries(Object.entries(FILES).map(([p, t]) => [p.split('/').pop().replace(/\.md$/, ''), t]));
 
 const GROUPS = [
+  ['User guide', ['guide', 'guide-install', 'guide-first-steps', 'guide-add-printer', 'guide-filament', 'guide-first-print']],
   ['Every day', ['farm', 'files', 'add-by-url', 'filament-mapping', 'alerts', 'printer-errors', 'stores', 'crafts']],
   ['Apps and phones', ['push', 'apps', 'desktop-app']],
   ['Setting up', ['sign-in', 'updates', 'brand', 'configuration']],
@@ -49,6 +52,10 @@ const md = new Marked({
     link({ href, tokens }) {
       const to = linkTo(href);
       return `<a href="${to.replace(/"/g, '&quot;')}"${/^https?:/.test(to) ? ' target="_blank" rel="noopener"' : ''}>${this.parser.parseInline(tokens)}</a>`;
+    },
+    image({ href, text: alt }) {
+      const q = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      return PICTURES[href] ? `<img src="${q(PICTURES[href])}" alt="${q(alt)}" loading="lazy">` : q(alt);
     },
     table(token) {
       const row = (cells, tag) => `<tr>${cells.map((c) => `<${tag}>${this.parser.parseInline(c.tokens)}</${tag}>`).join('')}</tr>`;
