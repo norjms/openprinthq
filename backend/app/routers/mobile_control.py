@@ -273,6 +273,10 @@ class OwnCodeIn(BaseModel):
     spool_id: int | None = None
     filament_id: int | None = None
     location_code: str | None = Field(None, max_length=20)
+    # or a printer's slot, by what a slot list says of it
+    printer: str | None = None
+    ams_id: int | None = None
+    tray_id: int | None = None
 
 
 @router.post("/codes")
@@ -282,7 +286,13 @@ def learn_code(body: OwnCodeIn, db: Session = Depends(get_db), p: Principal = De
     to the new one."""
     from ..services import scan as sc
     try:
+        if body.printer and body.location_code is None:
+            if body.ams_id is None:
+                raise HTTPException(422, "Choose the slot of the printer")
+            body.location_code = lib.slot_code(body.printer, body.ams_id, body.tray_id or 0)
         row = sc.learn(db, body.code, body.spool_id, body.filament_id, _actor(p), body.location_code)
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception as e:  # noqa: BLE001

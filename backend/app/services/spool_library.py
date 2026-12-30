@@ -289,6 +289,22 @@ def location_by_code(code: str) -> dict:
     return _call(_ophq().location_by_code, code)
 
 
+def slot_code(printer: str, ams_id: int, tray_id: int) -> str:
+    """The L code of a printer's slot. A slot that has none yet gets one."""
+    if not farm_library():
+        raise LibraryError(400, "locations with codes need the farm as the farm")
+    c = _ophq()
+    pid = _call(c.printer_id, printer)
+
+    def find(rows):
+        return next((x["code"] for x in rows or [] if x.get("printer_id") == pid and x.get("kind") in ("ams_slot", "external")
+                     and x.get("ams_id") == ams_id and (x.get("tray_id") or 0) == tray_id and x.get("code")), None)
+    code = find(_call(c.locations)) or find(_call(c.sync_printer_locations))
+    if not code:
+        raise LibraryError(404, f"{printer} has no such slot")
+    return code
+
+
 def create_spools(db: Session, body: dict, actor: str | None = None) -> dict:
     """Create quantity spools of one filament (made, with its vendor, when only the filament is described).
     body: filament_id | filament {vendor, name, material, color_hex, weight_g, spool_weight_g, price, barcode,
