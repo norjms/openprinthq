@@ -153,6 +153,28 @@ def test_a_code_of_your_own(farm, key, clean):  # noqa: F811
     assert scan("NFC:04A1B2C3")["kind"] == "unknown"
 
 
+def test_a_tag_on_a_place_and_a_tag_on_a_spool(farm, key, clean):  # noqa: F811
+    c, fake = _client(), farm[1]
+    scan = lambda code: c.get(f"{M}/scan/{code}", headers=H(key)).json()  # noqa: E731
+    learn = lambda **b: c.post(f"{M}/codes", headers=H(key), json=b)  # noqa: E731
+    slot = next(x for x in fake.locations if x["kind"] == "ams_slot")
+    r = learn(code="NFC:30488C39", location_code=slot["code"].lower())        # a blank card: only its own number is used
+    assert r.status_code == 200 and r.json()["location_code"] == slot["code"] and r.json()["title"] == slot["name"]
+    d = scan("NFC:30488C39")
+    assert d["kind"] == "ams_slot" and d["code"] == slot["code"] and "assign" in d["actions"]
+    r = learn(code="NFC:30488C40", printer="H2D", ams_id=slot["ams_id"], tray_id=slot["tray_id"])     # from the app's list of slots
+    assert r.status_code == 200 and r.json()["location_code"] == slot["code"], r.text
+    assert learn(code="NFC:30488C40", printer="H2D", ams_id=77, tray_id=0).status_code == 404
+    # Both tags of a spool lead to it, also by the longer number an AMS gives a Bambu tag. Nobody had to link them.
+    fake.spools[21].update(tag_uid="3CB5D6E400000100", tag_uids=["3CB5D6E400000100", "04C97A9EE42A81", "04CE7A9EE42A81"])
+    for uid in ("04C97A9EE42A81", "04CE7A9EE42A81", "3CB5D6E4"):
+        assert scan(f"NFC:{uid}")["spool"]["id"] == 21, uid
+    assert scan("NFC:04FFFFFFFFFFFF")["kind"] == "unknown"
+    for bad in ({"code": "NFC:04CE7A9EE42A81", "location_code": slot["code"]}, {"code": "x1", "location_code": "S21"},
+                {"code": "x1", "spool_id": 21, "location_code": slot["code"]}):
+        assert learn(**bad).status_code == 422, bad
+
+
 def test_label_sizes_and_address(farm, key, clean):  # noqa: F811
     from PIL import Image
     from app.services import labels as L

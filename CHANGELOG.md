@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- A tag or code of your own can stand for a place: a shelf, a dry box or a printer's slot. It goes by the tag's own number, so a blank MIFARE
+  or NTAG tag works without writing on it. A tag on a spool is known as soon as a printer or reader linked it, on either side of the spool.
 - Help starts with a user guide for people who are new to OpenPrintHQ: installing it, the first steps, adding a printer, filament and the first
   print, with pictures. Its first page lists the chapters that are still to come.
 - Farm settings, Discord: a bot on Discord says what prints, waits and failed, and sends pictures from the printers' cameras. The page has the steps to make one.

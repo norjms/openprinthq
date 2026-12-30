@@ -55,15 +55,37 @@ def own_code(db: Session, code: str):
     return db.execute(select(OwnCode).where(OwnCode.code == (code or "").strip()[:500])).scalar()
 
 
-def learn(db: Session, code: str, spool_id: int | None, filament_id: int | None, actor: str | None = None):
-    """Remember that `code` stands for a spool or a filament. ValueError says why it can't."""
+def tagged_spool(db: Session, code: str) -> int | None:
+    """The spool that carries the NFC tag "NFC:<number>": one the hub, a printer or a reader linked to it before."""
+    uid = re.sub(r"[^0-9A-F]", "", (code or "").strip().upper()[4:])
+    if not (code or "").strip().upper().startswith("NFC:") or len(uid) < 8 or not lib.farm_library():
+        return None
+    for s in lib._call(lib._ophq().lib_spools):
+        tags = [s.get("tag_uid"), *(s.get("tag_uids") or [])]
+        # An AMS writes a Bambu tag's four bytes with four more behind them.
+        if any(t and (t.upper() == uid or (len(uid) == 8 and len(t) == 16 and t.upper().startswith(uid))) for t in tags):
+            return int(s["id"])
+    return None
+
+
+def learn(db: Session, code: str, spool_id: int | None, filament_id: int | None, actor: str | None = None,
+          location_code: str | None = None):
+    """Remember that `code` stands for a spool, a filament or a place. ValueError says why it can't."""
     from ..models import OwnCode
     c = (code or "").strip()
-    if (spool_id is None) == (filament_id is None):
-        raise ValueError("Choose one spool or one filament")
+    if sum(x is not None for x in (spool_id, filament_id, location_code)) != 1:
+        raise ValueError("Choose one spool, one filament or one place")
     if kind_of(c) != "unknown":
         raise ValueError("That is one of the hub's own codes or a product barcode, so it already means something")
-    if spool_id is not None:
+    if location_code is not None:
+        if kind_of(location_code) != "location":
+            raise ValueError("That is not the code of a place")
+        held = tagged_spool(db, c)
+        if held is not None:
+            raise ValueError(f"That tag is on spool S{held}. Use another tag for the place")
+        location_code = normalize(location_code).upper()
+        title = lib.location_by_code(location_code).get("name") or location_code
+    elif spool_id is not None:
         s = lib.get_spool(db, spool_id)
         title = " ".join(x for x in [s.get("vendor"), s.get("material"), s.get("name")] if x) + f", spool S{spool_id}"
     else:
@@ -75,7 +97,8 @@ def learn(db: Session, code: str, spool_id: int | None, filament_id: int | None,
     if not row:
         row = OwnCode(code=c[:500])
         db.add(row)
-    row.spool_id, row.filament_id, row.title, row.created_by = spool_id, filament_id, title[:300], actor
+    row.spool_id, row.filament_id, row.location_code = spool_id, filament_id, location_code
+    row.title, row.created_by = title[:300], actor
     db.flush()
     return row
 
@@ -98,7 +121,11 @@ def resolve(db: Session, code: str) -> dict:
     mine = own_code(db, code)
     if mine and mine.filament_id is not None:
         return _filament_code(db, mine.code, mine.filament_id)
-    c = f"S{mine.spool_id}" if mine else normalize(code)
+    if mine:
+        c = mine.location_code or f"S{mine.spool_id}"
+    else:
+        held = tagged_spool(db, code)
+        c = f"S{held}" if held is not None else normalize(code)
     kind = kind_of(c)
     u = c.upper()
     out = {"kind": kind, "code": u if kind != "barcode" else c, "title": None, "subtitle": None, "actions": []}
@@ -197,7 +224,7 @@ def resolve(db: Session, code: str) -> dict:
                     "actions": ["details", "status"]})
         return out
     out.update({"title": "Unknown code", "code": (code or "").strip()[:500], "actions": ["link"],
-                "subtitle": "Choose the spool or filament it is on, and the hub knows it from then on"})
+                "subtitle": "Choose the spool, filament or place it is on, and the hub knows it from then on"})
     return out
 
 
