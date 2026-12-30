@@ -49,6 +49,27 @@ test('phone notifications panel', async ({ page }, info) => {
   await expect(panel.getByText('delivery log on (testing)')).toBeVisible();
   await panel.scrollIntoViewIfNeeded();
   if (process.env.SHOTS_DIR) await panel.screenshot({ path: `${process.env.SHOTS_DIR}/phone-push-${info.project.name}.png` });
+  // The phone app first; the other ways only when they are set up.
+  const ways = page.getByTestId('alert-ways');
+  await expect(ways.getByRole('columnheader')).toHaveText(['', '', 'Other ways', 'Alert', 'Phone app', 'Email']);
+  await expect(ways.getByText('Can be added under Connections: ntfy, Telegram, Slack.')).toBeVisible();
+  await expect(ways.getByLabel('Printer alarm: Email')).toBeChecked();
+  expect((await panel.boundingBox()).y).toBeLessThan((await ways.boundingBox()).y);
+  if (process.env.SHOTS_DIR) await ways.screenshot({ path: `${process.env.SHOTS_DIR}/alert-ways-${info.project.name}.png` });
   await panel.getByLabel('Email instead, and map filament on the web').check();
   await expect(panel.getByText("James's iPhone")).toHaveCount(0);
+});
+
+test('no other way set up: only the phone app stands in the table', async ({ page }) => {
+  await page.route('**/api/push/state', (r) => r.fulfill({ json: STATE }));
+  await page.route('**/api/farm', (r) => r.fulfill({ json: { printers: [], checks: [], queue: [], timeline: [], plates: [], history: [], maintenance: [] } }));
+  await page.route('**/api/farm/hidden-errors', (r) => r.fulfill({ json: { hidden: [] } }));
+  await page.route('**/api/farm/settings', (r) => r.fulfill({ json: {
+    plate_checks: true, order_routing: 'hub', ship_within_days: 5, max_retries: 1, route_test_orders: false, stagger_minutes: 0, turnaround_minutes: 5,
+    channels: ['push', 'email', 'ntfy', 'telegram', 'slack'], channels_configured: ['push'], urgent_events: [], alert_events: { alarm: 'Printer alarm' },
+    alert_rules: { events: { alarm: ['push', 'ntfy'] }, quiet_start: '22:00', quiet_end: '07:00', timezone: 'America/Chicago', quiet_mode: 'urgent' } } }));
+  await page.goto('/farm?view=settings');
+  const ways = page.getByTestId('alert-ways');
+  await expect(ways.getByRole('columnheader')).toHaveText(['Alert', 'Phone app']);
+  await expect(ways.getByRole('button', { name: 'Test the other ways' })).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
-"""Farm alerts: email, the phone app (push, end to end encrypted: services/push.py) and other phone channels
-(ntfy, Telegram, Slack), event rules and quiet hours.
+"""Farm alerts: the phone app is the normal way (push, end to end encrypted: services/push.py). Email, ntfy, Telegram
+and Slack are other ways. Event rules and quiet hours.
 
-Channel credentials live in the team's "Phone alerts" connection (encrypted). Which events go to which channel,
+Channel credentials live in the team's "Other ways to get alerts" connection (encrypted). Which events go to which channel,
 and the quiet hours, are the team setting `alert_rules`. During quiet hours only urgent events go out (or none,
 or everything, per `quiet_mode`). Sending happens in the `alerts.send` job so a slow channel never holds up a
 webhook or a plate check.
@@ -231,7 +231,7 @@ def send_test() -> tuple[bool, str]:
     from ..db import SessionLocal
     chans = [c for c in configured() if c not in ("email", "push")]
     if not chans:
-        return False, "no phone channel is filled in"
+        return False, "None of the other ways is set up yet: ntfy, Telegram or Slack, under Connections."
     db = SessionLocal()
     try:
         out = deliver(db, {"title": "OpenPrintHQ test alert", "message": "Farm alerts reach this channel.",
