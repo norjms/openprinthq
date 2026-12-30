@@ -1,0 +1,198 @@
+# Add your filament
+
+At the end of this chapter the hub knows which filament you own, how much is left, and which spool sits in which printer.
+
+A **spool** is one reel of filament on your shelf. Each spool you add gets its own number: #12 in the list, S12
+on its label. The spools are kept in Spoolman, a program that the installer sets up with the hub. You don't have to open
+it.
+
+You need a hub that is installed and signed in ([Install OpenPrintHQ](guide-install.md)). To put a spool in a printer you
+also need the printer in the farm ([Add your first printer](guide-add-printer.md)). A kitchen scale helps for spools that
+are already open.
+
+## Add a spool
+
+1. In the menu, open **Print**, then **Filament**.
+2. Press **Add spool**.
+3. In **Find it in SpoolmanDB**, type at least three letters of the maker, material or color. SpoolmanDB is an open list of
+   filaments.
+4. If your filament is in the list, press it. It fills in the maker, material, color and, where known, the weights. If it
+   says "Nothing found. Fill it in below.", go on by hand.
+5. Check the other fields. The table below explains them.
+6. Press **Add spool**.
+
+You see "Added the spool." and the spool is at the top of the list, unless you sorted the list another way.
+
+![The Filament page with its list of spools](guide/filament-list.jpg)
+
+| Field | What to put in it |
+|---|---|
+| **Material** | PLA, PETG, ABS and so on. The only field you must fill in. |
+| **Type** | A special kind, such as Matte or Silk. |
+| **Maker** | The brand. You can change it later, but not empty it. |
+| **Color name** | The name on the box. |
+| **Color** | Press the colored box and pick the color. |
+| **Location** | Where you keep it, such as Shelf A. Type a new place or pick one you used before. |
+| **Filament when full (g)** | The weight of the filament on a new spool, without the reel. Often 1000. |
+| **Filament left (g)** | Leave it empty for a full spool. For an open one, see below. |
+| **Empty reel (g)** | The weight of the bare reel. You need it for weighing. If you don't know it, leave it empty. |
+| **Price per kg** | Used for the cost of a print. You can change it later, but not empty it. |
+| **Last dried** | The day you last dried it, if you did. |
+| **How many** | How many equal spools to add, up to 50. |
+| **Note** | Anything the next person should know. |
+
+![The Add spool window](guide/filament-add.jpg)
+
+### A spool that is already open
+
+Add it as if it were full, then weigh it.
+
+1. Put the spool on the scale with its reel.
+2. In the list, press the button with the dots at the end of the spool's row.
+3. Press **Weigh with the reel on**.
+4. Type the weight under **On the scale (g)**.
+5. Check **Empty reel (g)**. The window shows how much filament that leaves.
+6. Press **Save**.
+
+## Add several at once
+
+For equal spools, set **How many** before you press the button. It then says, for example, **Add 5 spools**.
+
+Count the new rows in the list afterwards. If some spools could not be added, the message can still name the full number.
+Add the missing ones again.
+
+## Import a list from a file
+
+If your spools are in a spreadsheet, save it as a CSV file. That is a plain text file with commas between the columns, and
+every spreadsheet program can make one. The first line names the columns:
+
+```
+material,brand,subtype,color_name,rgba,label_weight,remaining,cost_per_kg,storage_location,note
+PLA,Example Filament,Matte,Black,1A1A1A,1000,640,19.99,Shelf A,
+PETG,Example Filament,,Clear blue,3FA7D6,1000,1000,24.50,Shelf B,for lamps
+```
+
+Only `material` is needed. `rgba` is the color as a six-character code, `label_weight` is the filament on a full spool and
+`remaining` is what is left, both in grams.
+
+1. On the Filament page, press **Import**.
+2. Choose your file.
+3. Read the list. Lines that can't be used are at the top and say why. They are left out.
+4. Press the button that says how many it will add, such as **Add 12 spools**.
+
+Every line becomes a new spool, so don't import the same file twice. Drying dates are not taken over.
+
+If you keep your spools on the 3D Filament Profiles website, its export works here too. The window says how to get it.
+Compare the list with your account before you press **Add**.
+
+## Say which printer a spool is in
+
+This tells the hub which spool to take a print's filament from. It doesn't move any filament.
+
+A **slot** is one place for a spool at a printer. On a Bambu Lab printer it is one of the places in an AMS, the box that
+feeds several spools, or the holder outside it (**External spool**). On other printers it is the extruder, or a
+toolhead when the printer has several.
+
+1. Put the spool in the printer.
+2. On the Filament page, press the button with the dots in the spool's row.
+3. Press **Say where it is loaded**.
+4. Pick the **Printer** and the **Slot**.
+5. Press **Save**.
+
+The column **Where** now shows the printer and the slot. A slot holds one spool, so a new one takes the place of the old
+one.
+
+Good to know:
+
+- Bambu Lab's own spools have a tag that the AMS reads. The hub finds those by themselves.
+- On a Bambu Lab printer, the slot also gets the spool's material and color. Its flow calibration goes back to the
+  default. If you calibrated that slot on the printer, choose your calibration there again.
+- If your printer's slots are missing in the list (the Bambu Lab P3C), open **Print**, **Farm overview**, tab
+  **Filament**. Press **Pick** or **Load** beside the slot and choose the spool.
+- If a Snapmaker U1 offers only **Extruder**, it was added without its model. Remove the printer and
+  [add it again](guide-add-printer.md) with the model Snapmaker U1.
+
+### Move a spool to another slot
+
+Take it out of the old slot first. If you skip this, it counts as being in both.
+
+1. In the column **Where**, press the small x beside the old slot. You see "Taken out of its slot."
+2. Choose **Say where it is loaded** and pick the new slot.
+
+Do the same first step when a spool goes back to the shelf. If **Where** still names the old slot, press **Edit** and
+change **Location**.
+
+## Which printers count filament by themselves
+
+When a print ends, the hub can take what it used off the spool. This works only for some printers, and only when the
+spool is linked to its slot.
+
+| Printer | Taken off by itself? |
+|---|---|
+| Bambu Lab | Yes |
+| Klipper, print with one toolhead | Yes |
+| Klipper, print with several toolheads (such as a multicolor print on a Snapmaker U1) | No |
+| Prusa, OctoPrint, Duet | No |
+| FlashForge, MKS, older Snapmaker | No |
+
+The Filament page says that what a print uses is taken off by itself. For the printers with a "No", it is not. Weigh the
+spool after a large print, or press **Edit** and type what is left in **Filament left (g)**.
+
+Weigh Bambu Lab and Klipper spools now and then too. The count is an estimate, and a print can be missed, for example when
+Spoolman was not running as it ended.
+
+## Print a label
+
+A label has the spool's name and a code that your phone can scan. You need label paper and any printer that prints PDF
+files.
+
+1. Press the button with the dots in the spool's row, then **Print label**. For several spools, tick them and press
+   **Labels**.
+2. Pick the **Label size**. **Letter sheet of 30 (Avery 5160)** fills a normal sheet of paper.
+3. Leave **File** at **PDF, one label on each page**.
+4. Look at the address under **The code leads to**. It must be one your phone can open. If you change it, press
+   **Use this address**.
+5. Press **Open the file**. The PDF opens in a new tab.
+6. Print it at 100 percent, not "fit to page".
+
+Print one label first and scan it with your phone before you print the rest.
+
+## See what runs low
+
+- In the list, the bar under **Left** changes color when 15 percent or less is left. Press the head of the column **Left**
+  to sort by it.
+- The hub also warns you when a spool in a printer runs low. Open **Print**, **Farm overview**, tab **Settings**, and set
+  the grams at **Say a loaded spool is low at**. It starts at 150 g. There is no warning while an unopened spool of the
+  same filament is on your shelf.
+- Spools on the shelf give no warning. Look through the list before you order.
+
+## Empty spools
+
+Put a used-up spool in the archive. It leaves the list but keeps its number and history.
+
+1. Press the button with the dots in its row, then **Archive**. When spools are at zero and not in a printer, a button
+   such as **Archive 3 empty** does them all.
+2. To see them, press **Archive** above the list. **Put back** returns one to your stock.
+
+An owner can let the hub do this: tick **Archive a spool by itself when this much or less is left** and set the grams.
+
+**Delete** can't be undone and removes the spool's history. Use it only for a spool you added by mistake.
+
+If you buy refills without a reel, choose **Put a refill on this reel** instead. The spool is full again and its label
+stays good.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| No **Add spool** button | You may only look. An owner can give you the permission "Adjust stock and create purchase orders" on the People page. |
+| "Engine unreachable" and "Spoolman server is not reachable" | Spoolman is not running. Wait a minute and press **Retry**. If it stays, restart the computer that runs the hub. |
+| "The file needs a column named "material"." | The first line of your file must name the columns, and one must be `material`. |
+| A line in the import says that a color "isn't a code like 1F9D55" | Put the color's name under `color_name` and only the code under `rgba`. |
+| "The spool held 1000 g. Check the reel's weight." | The scale shows more than a full spool. Correct **Empty reel (g)**. |
+| **Say where it is loaded** is missing | There is no printer in the farm yet, or the spool is in the archive. |
+| A spool stays full after prints | Check that it is linked to the right slot, then look at the table of printers above. |
+
+## Next
+
+- [Make your first print](guide-first-print.md)

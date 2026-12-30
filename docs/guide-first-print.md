@@ -1,0 +1,166 @@
+# Make your first print
+
+This guide takes one file from your computer to a finished part.
+
+You need:
+
+- OpenPrintHQ installed, with you signed in. See [First steps](guide-first-steps.md).
+- One printer in the farm that shows **Ready**. See [Add a printer](guide-add-printer.md).
+- Filament loaded in that printer. See [Filament](guide-filament.md).
+- A small, simple model with a flat underside.
+
+## What slicing is
+
+A printer can't read a 3D model. A program called a slicer cuts the model into thin layers and writes the moves for each one, called G-code, for one exact printer and filament.
+
+So a sliced file belongs to one printer model. Never print it on another one: the print head can hit the plate or the frame.
+
+## Pick your way
+
+| What you have | Go to |
+|---|---|
+| A file you sliced yourself, ending in `.gcode.3mf` or `.gcode` | [Way A](#way-a-you-already-have-a-sliced-file) |
+| A model, ending in `.stl`, `.obj` or `.3mf` | [Way B](#way-b-let-the-farm-slice-it) |
+
+Both ways use **Loose files**, the place for files that aren't part of a product yet. Leave the **Slicing** page for later: it needs a separate slicer service that a new installation doesn't have.
+
+## Get the printer ready first
+
+Do this before you queue anything. The queue is the list of prints waiting for a printer. When the printer is free, a queued print starts **by itself**.
+
+1. Take everything off the plate, the flat surface the printer prints on.
+2. Check that the printer has the material you want to print, and enough of it.
+3. In the sidebar, open **Print** > **Printers**. Check that your printer shows **Ready**. If it shows **Clear plate** and the plate is empty, press **Clear plate**.
+
+**Queue one print at a time for each printer.** The farm doesn't wait for you to empty the plate. If a second print is in line, it starts on top of the first one.
+
+## Upload your file
+
+1. In the sidebar, open **Library** > **Models**.
+2. Press **Upload files**.
+3. Pick your file. The **Loose files** tab opens with your file in the list, the newest at the top.
+
+Now look at the button in your file's row. A sliced file has **Add to queue**. A model has **Slice**.
+
+![The Loose files tab, with sliced files and models in one list](guide/first-print-files.jpg)
+
+## Way A: you already have a sliced file
+
+### Which file your printer takes
+
+| Printer | File | How to get it |
+|---|---|---|
+| Bambu Lab | `.gcode.3mf` | In Bambu Studio or OrcaSlicer: **Export plate sliced file** |
+| Klipper (such as a Voron or a Snapmaker U1) | `.gcode` or `.gcode.3mf` | In OrcaSlicer: **Export G-code file** |
+| Prusa | `.gcode` or `.gcode.3mf` | In PrusaSlicer: export the G-code, see below |
+| Others | `.gcode` | Export plain G-code from your slicer |
+
+**PrusaSlicer:** it often writes `.bgcode`, a packed form of G-code that you can't queue here. Turn off binary G-code in the printer settings, then export again. Some versions have it under **Configuration** > **Preferences** > **Other**. The new file must end in `.gcode`.
+
+**More than one plate:** export each plate as its own file. From a file with several plates, only one plate prints.
+
+### Queue it
+
+1. Check that the plate is empty. If you have several printers of this model, empty all of them: the farm may pick any.
+2. In your file's row, press **Add to queue**. A bar says that the file was added to the print queue.
+3. Press **View queue** in that bar. It is also in the sidebar: **Print** > **Print queue**.
+4. Look at the **Printer** column of your job:
+   - It says **Any** and your printer's model: leave it. The job goes to that printer by itself.
+   - It says **Unassigned (auto)**: open the list and choose your printer. Without this the job never starts. Plain `.gcode` files always need it.
+
+Choose only a printer that the file was sliced for. A plain `.gcode` file doesn't tell the farm which printer or filament it is for, so the farm can't warn you.
+
+Go on with [Watch it print](#watch-it-print).
+
+## Way B: let the farm slice it
+
+The farm can slice for these printers:
+
+- **Bambu Lab:** A1, A1 mini, A2L, P1P, P1S, P2S, X1, X1 Carbon, X1E, X2D, H2S, H2D, H2D Pro, H2C and H3C
+- **Prusa:** MK3S, MK3S+, MK3.5, MK4, MK4S and CORE One
+- **Voron:** 2.4 with a 250, 300 or 350 bed. The size must be in the printer's model or name, such as "Voron 2.4 350".
+- **Snapmaker:** U1
+
+Is yours not in the list? Slice on your own computer and use Way A. Do the same if the model must be turned or needs supports, the extra pieces that hold up overhanging parts. The farm slices the model as it lies in the file.
+
+1. In your file's row, press **Slice**. A window opens.
+2. If you see **Plate**, choose the plate you want.
+3. Under **Printer**, choose your printer.
+4. Leave **Process** as it is. It sets things such as the layer height.
+5. Under **Filaments on this plate**, check each row. Choose the slot, the place in the printer, that holds the right spool. If there are no slots to choose, pick the filament preset that matches what you loaded.
+6. Leave the tick at **Add to the print queue for** your printer **when slicing finishes** only if the plate is empty now. The print starts right after slicing.
+7. Press **Slice & queue**. (Without the tick it says **Slice**.)
+
+You should see **Sliced and added to the print queue for** your printer. The sliced file is in **Loose files** too. Without the tick, find it there and press **Add to queue**, as in Way A.
+
+## Watch it print
+
+1. Open **Print** > **Print queue**. Your job changes from **Pending** to **Printing**.
+2. Go to the printer. It should heat up and move.
+3. Stay for the first layer. If it doesn't stick to the plate, stop the print.
+
+![The print queue, with held jobs that wait for you to release them](guide/first-print-queue.jpg)
+
+**Klipper printers:** look at the printer itself about a minute after the start. If Klipper refuses the print, the queue may still say **Printing**, and later even **Completed**. The printer's own screen has the reason.
+
+You can also watch from your desk:
+
+- **Print** > **Printers**, then your printer: percent, layer and time left under **Printing progress**.
+- **Print** > **Cameras**: a picture from each printer that has a camera, refreshed every 2 seconds.
+
+## Pause or stop
+
+1. Open **Print** > **Printers** and press your printer's name.
+2. Under **Printing progress**, press the pause button. Press the same button to resume.
+3. To stop for good, press the square stop button, then **Confirm**. A stopped print can't be continued.
+
+Check that the printer did it. If it didn't, use the printer's own screen.
+
+Two buttons stop at once and ask nothing: **Stop** on the **Print queue** page, and **Emergency stop** at the top of the printer's page.
+
+## When it is finished
+
+1. Let the plate cool, then take everything off it.
+2. Open **Print** > **Farm overview**. On the tab **Plate checks**, find your print.
+3. If the part is good, press **Passed, set Ready**. If it isn't, press **Failed...**, choose what went wrong and press **Record failure**.
+
+If there is no plate check, open the printer's page. It says **Print finished** and "Clear the build plate, then mark it clear." Press **Clear plate**.
+
+Your printer shows **Ready** again. Your first print is done.
+
+## Print it again
+
+1. Empty the plate.
+2. Open **Print** > **Print queue** and find your job.
+3. Press **Reprint**. For a print that failed or was stopped, the button says **Requeue**.
+4. If you are asked **Is the plate clear?**, look at it, then press **The plate is clear, queue it**. To start it later, press **Queue it, but hold it until I release it**. A held job waits in the box **Held** until you press **Release**.
+
+## If something goes wrong
+
+The reason is under your job on the **Print queue** page.
+
+| What you see | What to do |
+|---|---|
+| No **Upload files** button | No farm is connected, or your account may not queue prints. |
+| "OrcaSlicer has no profile for this printer model yet" | The farm can't slice for this printer. Slice on your computer and use Way A. |
+| The job stays **Pending** with **Unassigned (auto)** | Choose your printer in the list. The **Print** button doesn't start it. |
+| "Cannot specify both printer_id and target_model" | Leave the job on **Any**. It goes to a free printer of that model. |
+| "Which file prints on ...?" | The file was sliced for another printer. Close the window and slice the model for this one. |
+| "... is printing." or "... is offline." | The job waits and then starts by itself. If you can't empty the plate in time, open the job's menu (three dots), press **Remove** and queue it again later. |
+| "Filament doesn't match on ..." | Load the material and color the file was sliced for. Or press **Map filament**, choose a loaded spool of the same material and press **Start**. |
+| The job is in the box **Held** | Press **Release** and read what is missing. If it is filament, load a fuller spool, then release it. |
+| "Raw .gcode files can't be printed on Bambu printers in network mode" | Export it as `.gcode.3mf`. |
+| "... can only print plain .gcode files" | Export it as `.gcode`. |
+| "The printer rejected the print command" | Turn on Developer Mode on the Bambu Lab printer, restart it and press **Requeue**. |
+| "The printer accepted the file but never started printing" | Look for a question or an error on the printer's screen, then press **Requeue**. |
+| "Failed to upload to Moonraker" | Check that your Klipper printer is on and connected, then press **Requeue**. |
+| "Failed to upload/start on OctoPrint" | Prusa printers show this too. Check that it is on, connected and asks nothing on its screen, then press **Requeue**. |
+
+Before every **Requeue**, look at the plate. A failed print may have left plastic on it.
+
+## Next
+
+- **Make it a product:** **Library** > **Add model** keeps the photos, files and price of a design together.
+- **Print from your slicer:** [the desktop app](desktop-app.md) slices on your computer and sends the plates to this queue.
+- **Sell what you print:** [connect a store](stores.md).
+- **Hear when a print ends or fails:** [alerts](alerts.md).

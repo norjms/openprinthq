@@ -80,6 +80,7 @@
   .doc :global(ul) { list-style: disc; padding-left: 22px; }
   .doc :global(ol) { list-style: decimal; padding-left: 22px; }
   .doc :global(li) { margin: 4px 0; }
+  .doc :global(img) { display: block; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ah-segment); }
   .doc :global(code) { font: 13px var(--ah-font-mono, ui-monospace, monospace); background: var(--ah-segment); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
   .doc :global(pre) { background: var(--ah-segment); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
   .doc :global(pre code) { background: none; padding: 0; overflow-wrap: normal; }

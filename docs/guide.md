@@ -1,0 +1,80 @@
+# User guide
+
+This guide is for people who use OpenPrintHQ. It says what to press, what you should see, and what to do when it goes differently.
+
+OpenPrintHQ is new, and so is this guide. The chapters below with a link are written. For the rest, this page names the closest guide there is today.
+
+## Start here
+
+Read these five in order. At the end your printer has made something.
+
+1. [Install OpenPrintHQ](guide-install.md): what you need, the setup page, and how to tell that it worked.
+2. [Sign in and look around](guide-first-steps.md): the menu, alerts, your team, and the first settings.
+3. [Add your first printer](guide-add-printer.md): Bambu Lab, Klipper, Prusa, OctoPrint and Snapmaker.
+4. [Add your filament](guide-filament.md): your spools, and which one is in which printer.
+5. [Make your first print](guide-first-print.md): from a file to a finished part.
+
+## Your hub
+
+| To do this | Read |
+| --- | --- |
+| Install it | [Install OpenPrintHQ](guide-install.md) |
+| Set it up the first time | [Sign in and look around](guide-first-steps.md) |
+| Update it, back it up, restore it | [Updates](updates.md). A chapter on backups is still to come |
+| Let other people in | [Sign in and look around](guide-first-steps.md), and [Signing in](sign-in.md) for how it works |
+| Connect other services | [Configuration](configuration.md) has every setting. A chapter is still to come |
+| Use it away from home | Still to come |
+
+## Printers
+
+| To do this | Read |
+| --- | --- |
+| Add a printer | [Add your first printer](guide-add-printer.md) |
+| Control a Bambu Lab, Klipper, Prusa or other printer | [The print farm](farm.md). A chapter for each brand is still to come |
+| Understand an error on a printer | [Printer errors in plain words](printer-errors.md) |
+| Add a camera | Still to come |
+| Look after a printer: maintenance, firmware, power | Still to come |
+| Add a sensor | [The print farm](farm.md#sensors) |
+
+## Models and printing
+
+| To do this | Read |
+| --- | --- |
+| Add a model or a file | [Make your first print](guide-first-print.md), [Models and loose files](files.md) and [Add a model by URL](add-by-url.md) |
+| Find models on the web | [Add a model by URL](add-by-url.md) |
+| Slice a model and start a print | [Make your first print](guide-first-print.md) |
+| Run the print queue | [The print farm](farm.md). A chapter is still to come |
+| Watch, stop, finish or recover a print | [Make your first print](guide-first-print.md) |
+| Look back: history, projects, statistics | Still to come |
+
+## Filament
+
+| To do this | Read |
+| --- | --- |
+| Keep track of your spools | [Add your filament](guide-filament.md) |
+| Match a file's colors to loaded spools | [Filament mapping](filament-mapping.md) |
+| Print labels | [Add your filament](guide-filament.md#print-a-label) |
+| Scan labels and write NFC tags | Still to come |
+
+## Shop
+
+| To do this | Read |
+| --- | --- |
+| Connect a store and put a product on sale | [Stores](stores.md) |
+| Fill orders | [Stores](stores.md). A chapter is still to come |
+| Give instant quotes | [Stores](stores.md) |
+| Count parts and keep a shopping list | Still to come |
+
+## Phones, computers and other machines
+
+| To do this | Read |
+| --- | --- |
+| Get told on your phone | [Alerts](alerts.md) and [Phone app notifications](push.md) |
+| Set up and use the phone app | Still to come |
+| Print from a slicer on your computer | [The desktop app](desktop-app.md) |
+| Use a slicer in the browser | [Desktop apps](apps.md) |
+| Laser, sublimation and graphic art | [Crafts](crafts.md), and [Lasers and UV printers](machines.md) |
+
+## When you are stuck
+
+Every chapter ends with the things that go wrong most often. Search all guides with the box on the Help page. Something missing or broken? **Report a problem** on the same page opens OpenPrintHQ's public list on GitHub. Everyone can read it, so leave out addresses, keys and customers' names.
