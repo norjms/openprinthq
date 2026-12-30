@@ -6,7 +6,7 @@ credentials. The phone never holds those credentials.
 
 - Base URL: `https://<hub>/api/mobile/v1`, for example `https://hub.example.com/api/mobile/v1`
 - Interactive reference: `https://<hub>/api/docs` (tag "mobile")
-- Push notifications: ntfy, see "Push" below
+- Push notifications: sealed messages through a push relay (`docs/push.md`); other ways, such as ntfy: see "Push" below
 
 ## Keys
 
@@ -561,14 +561,18 @@ The farm's filaments with their print settings, as on its Filament page. `GET /m
 
 ## Push
 
-The hub publishes alerts to its own ntfy server. On the phone install the ntfy app, then:
+The phone app registers with the hub and gets sealed messages through the push relay: `docs/push.md`. That is the normal way.
+
+A hub can also send its alerts to ntfy, Telegram or Slack. `GET /push` names the ways that are set up in `channels`; `ntfy` is null
+on a hub that doesn't use it. To read them in the ntfy app:
 
 - Server: your ntfy server, for example `https://ntfy.example.com`
 - Topic: the topic set in the hub's alerts connection
 - Sign in with a ntfy user that can read the topic. A good setup gives the phone user read access only and
   gives anonymous users no access.
 
-Which events alert is set in the hub under Alerts. `POST /push/test` sends a test message.
+Which alerts go where is set in the hub under Farm, Settings. `POST /push/test` sends a test to ntfy, Telegram and Slack,
+`POST /push/devices/test` to the caller's own phones.
 
 ## Errors
 

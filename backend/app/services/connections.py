@@ -43,10 +43,10 @@ KINDS = {
     "spoolman": ("Spoolman", ["url", "public_url"], [], "Spoolman base URL."),
     "manyfold": ("Manyfold", ["url", "public_url", "library_path"], ["client_id", "client_secret"],
                  "OAuth app credentials; library_path is the team library as Manyfold sees it."),
-    "alerts": ("Phone alerts", ["ntfy_url", "telegram_chat_id"], ["ntfy_token", "telegram_bot_token", "slack_webhook_url"],
-               "Where farm alerts go besides email. ntfy: the full topic URL (https://ntfy.sh/your-topic or your own server) "
+    "alerts": ("Other ways to get alerts", ["ntfy_url", "telegram_chat_id"], ["ntfy_token", "telegram_bot_token", "slack_webhook_url"],
+               "The phone app is the normal way and needs nothing here. Alerts can also go to these. ntfy: the full topic URL (https://ntfy.sh/your-topic or your own server) "
                "and an access token if the topic is protected. Telegram: a bot token from @BotFather and your chat id. "
-               "Slack: an incoming webhook URL. Fill in any or all; which events go where is on the Farm page."),
+               "Slack: an incoming webhook URL. Fill in the ones you want; which alerts go where is under Farm, Settings."),
     "labelprinter": ("Label printers", ["printers"], [],
                      "Network label printers for spool and location labels. printers is a list: name, kind (brother_ql "
                      "or zpl), host, port (9100), model (QL-820NWB, ...), tape (62x29, 62, 62x100 or 29x90 for Brother; "

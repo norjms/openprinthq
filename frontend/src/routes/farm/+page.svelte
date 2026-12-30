@@ -38,6 +38,11 @@
   let q = $state('');
   let found = $state(null);
   let st = $state(null);      // farm settings
+  // The phone app is the normal way to get alerts; the others show once they are set up.
+  const WAYS = { push: 'Phone app', email: 'Email', ntfy: 'ntfy', telegram: 'Telegram', slack: 'Slack' };
+  const others = $derived((st?.channels || []).filter((c) => c !== 'push' && st.channels_configured.includes(c)));
+  const missing = $derived((st?.channels || []).filter((c) => c !== 'push' && c !== 'email' && !st.channels_configured.includes(c)));
+  const shown = $derived(['push', ...others]);
   async function loadSettings() { st = await api.get('/api/farm/settings'); }
   async function saveSettings(patch, msg = 'Saved') {
     st = await attempt(() => api.put('/api/farm/settings', patch), msg);
@@ -446,23 +451,29 @@
           <label class="text-sm flex items-center gap-2"><input type="checkbox" disabled={!edit} checked={st.route_test_orders} onchange={(e) => saveSettings({ route_test_orders: e.target.checked })} /> Send test orders too</label>
         </div>
       </div>
-      <div class="panel p-4 mt-4">
+      <PhonePush />
+      <div class="panel p-4 mt-4" data-testid="alert-ways">
         <div class="flex flex-wrap items-center gap-3 mb-3">
-          <h2 class="font-semibold mr-auto">Alerts</h2>
-          <span class="text-xs muted">Set up: {st.channels_configured.length ? st.channels_configured.join(', ') : 'nothing yet'}</span>
-          {#if can('connections')}<a class="btn sm" href="/connections">Phone alert channels</a>{/if}
-          {#if can('farm_control')}<button class="btn sm" onclick={testAlerts}>Send a test</button>{/if}
+          <h2 class="font-semibold mr-auto">Which alerts go where</h2>
+          {#if can('connections')}<a class="btn sm" href="/connections">{others.length ? 'Other ways' : 'Add another way'}</a>{/if}
+          {#if can('farm_control') && others.some((c) => c !== 'email')}<button class="btn sm" onclick={testAlerts}>Test the other ways</button>{/if}
         </div>
+        <p class="text-sm mb-3">Alerts come to the phone app.
+          {#if others.length}This installation also sends them in other ways.{/if}
+          {#if missing.length}<span class="muted">Can be added under Connections: {missing.map((c) => WAYS[c]).join(', ')}.</span>{/if}</p>
         <div class="scroll-x">
           <table class="grid">
-            <thead><tr><th>Event</th>{#each st.channels as ch}<th class="text-center">{ch}</th>{/each}</tr></thead>
+            <thead>
+              {#if others.length}<tr><th></th><th></th><th class="text-center" colspan={others.length}>Other ways</th></tr>{/if}
+              <tr><th>Alert</th>{#each shown as ch}<th class="text-center">{WAYS[ch] || ch}</th>{/each}</tr>
+            </thead>
             <tbody>
               {#each Object.entries(st.alert_events) as [ev, label]}
                 <tr>
-                  <td>{label}{#if st.urgent_events.includes(ev)} <span class="chip bad">urgent</span>{/if}</td>
-                  {#each st.channels as ch}
+                  <td>{label}{#if st.urgent_events.includes(ev)}{' '}<span class="chip bad">urgent</span>{/if}</td>
+                  {#each shown as ch}
                     <td class="text-center"><input type="checkbox" disabled={!edit} checked={(st.alert_rules.events[ev] || []).includes(ch)}
-                      title={st.channels_configured.includes(ch) ? '' : `${ch} isn't set up yet`} onchange={() => toggleChannel(ev, ch)} /></td>
+                      aria-label="{label}: {WAYS[ch] || ch}" onchange={() => toggleChannel(ev, ch)} /></td>
                   {/each}
                 </tr>
               {/each}
@@ -478,9 +489,8 @@
               <option value="urgent">only urgent alerts</option><option value="none">nothing</option><option value="off">everything (no quiet hours)</option>
             </select></label>
         </div>
-        <p class="text-xs muted mt-2">Print-finished and print-failed alerts carry a photo from the printer's camera when it has one (ntfy and Telegram; Slack and email get a link).</p>
+        {#if others.length}<p class="text-xs muted mt-2">ntfy and Telegram get the camera's photo with a finished or failed print. Slack and email get a link.</p>{/if}
       </div>
-      <PhonePush />
     {/if}
 
   {:else if view === 'queue' || view === 'history' || view === 'search'}

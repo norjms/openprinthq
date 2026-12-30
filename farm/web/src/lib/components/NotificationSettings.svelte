@@ -78,10 +78,10 @@
 
 <div class="card card-pad notif">
   <div class="nh">
-    <span class="eyebrow">Notifications</span>
-    <button class="btn btn-ghost btn-sm" onclick={() => { adding = !adding; f = newForm(); }}>{adding ? 'Close' : 'Add channel'}</button>
+    <span class="eyebrow">Other ways to get alerts</span>
+    <button class="btn btn-ghost btn-sm" onclick={() => { adding = !adding; f = newForm(); }}>{adding ? 'Close' : 'Add another way'}</button>
   </div>
-  <p class="muted">Get alerted on print events via Discord, Telegram, email, Pushover, ntfy or a generic webhook.</p>
+  <p class="muted">The OpenPrintHQ phone app is the normal way to get alerts and needs nothing here. The farm can also send print events to Discord, Telegram, email, Pushover, ntfy or a webhook.</p>
 
   {#if adding}
     <div class="form">
@@ -113,7 +113,7 @@
   {#if loading}
     <p class="muted">Loading</p>
   {:else if providers.length === 0}
-    <p class="muted small">No channels yet.</p>
+    <p class="muted small">None set up.</p>
   {:else}
     <div class="plist">
       {#each providers as p (p.id)}

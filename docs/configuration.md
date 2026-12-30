@@ -157,7 +157,7 @@ Teams connect AI providers under **Connections**: a local Ollama server, OpenAI 
 | `HUB_SMTP_FROM` | `OpenPrintHQ <hub@localhost>` | Sender address. |
 | `HUB_ALERT_TO` | empty | Where alerts go, comma list. |
 
-Push alerts (ntfy, Telegram) are set per team in the UI.
+The phone app is the normal way to get alerts (below). ntfy, Telegram and Slack are other ways, set per team under Connections; which alerts go where is under Farm, Settings.
 
 ## Phone app notifications
 
