@@ -112,7 +112,7 @@ A card says **Passed** when its answer is good.
 20. Press **Verify**.
 21. If you see **Let the installer manage your DNS at Cloudflare**, paste the token and press **Verify**. Without Cloudflare, press **Do this later**.
 22. If you chose email, fill in its card and press **Verify**.
-23. In **Choose where backups go**, type a folder such as `/srv/artisanhub-backups`. A folder on another disk is safer.
+23. In **Choose where backups go**, type a folder such as `/srv/openprinthq-backups`. A folder on another disk is safer.
 24. Type a **Backup passphrase** twice, at least 12 characters. Write it down somewhere else: nobody can open a backup without it.
 25. Press **Verify**.
 
