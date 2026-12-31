@@ -155,13 +155,15 @@
     {/if}
   </fieldset>
 
+  <!-- A firmware restart, and saving, which ends in one, stops a running print for good. -->
   <fieldset class="grp" disabled={!connected || busy}>
     <span class="gl">Firmware</span>
     <div class="btns">
-      <button class="btn btn-ghost btn-sm" onclick={() => ask('Firmware restart', g('FIRMWARE_RESTART'))}>Firmware restart</button>
-      <button class="btn btn-ghost btn-sm" onclick={() => ask('Save config (restarts firmware)', g('SAVE_CONFIG'), true)}>Save config</button>
+      <button class="btn btn-ghost btn-sm" disabled={printing} onclick={() => ask('Firmware restart', g('FIRMWARE_RESTART'))}>Firmware restart</button>
+      <button class="btn btn-ghost btn-sm" disabled={printing} onclick={() => ask('Save config (restarts firmware)', g('SAVE_CONFIG'), true)}>Save config</button>
       <button class="btn btn-danger btn-sm" onclick={() => ask('EMERGENCY STOP (M112)', () => api.klipperEmergencyStop(printerId), true)}>⨯ Emergency stop</button>
     </div>
+    {#if printing}<p class="muted tiny">Both restart the printer's firmware, which ends the print. They open when it is done.</p>{/if}
   </fieldset>
 
   {#if pending}
