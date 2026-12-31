@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Shopify and Etsy are a preview: they were only tried with pretend shops so far. Connections, the product page and the guide say so.
+- Add a printer marks the brands nobody has tried on a real printer "not tested yet". Tried are Bambu Lab, a Prusa MK4S and a
+  Snapmaker U1. The guide has the list, and the apps show it when a printer is added.
 - A print you start again on the printer's own screen is followed like any other: the last one's plate check and alert close, and its
   filament is taken off the spools in the slots it prints from.
 - New alert: a print feeds from a slot without a spool. Set the spool before the print ends and its filament is counted.

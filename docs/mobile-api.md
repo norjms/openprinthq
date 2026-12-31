@@ -496,7 +496,7 @@ Quotes (`GET /quotes`) carry `customer_name` and `customer_email` from the store
 
 | Call | What |
 |---|---|
-| `GET /printer-kinds` [owner] | `{kinds: [{key, label, about, serial, code: access_code \| api_key \| null, code_needed, port, note}], network}`: what each kind asks for, and the network to look on. |
+| `GET /printer-kinds` [owner] | `{kinds: [{key, label, about, serial, code: access_code \| api_key \| null, code_needed, port, note, tested}], network}`: what each kind asks for, and the network to look on. `tested` is false for a kind nobody has tried on a real printer; its `label` and `note` say so. |
 | `POST /printer-finder` [owner] | `{network}`, one of your own with at most 1,024 addresses. |
 | `GET /printer-finder` [owner] | `{running, scanned, total, found: [{kind, label, name, address, model, serial, port}]}`, without the printers the farm has. |
 | `POST /printers` [owner] | `{kind, name, address, port?, serial?, code?, model?, location?, anyway?}`. 409 with the reason when it doesn't answer, until it is sent again with `anyway`. |

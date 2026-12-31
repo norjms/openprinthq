@@ -10,7 +10,7 @@ Read these first five in order. At the end your printer has made something.
 
 1. [Install OpenPrintHQ](guide-install.md): what you need, the setup page, and how to tell that it worked.
 2. [Sign in and look around](guide-first-steps.md): the menu, alerts, your team, and the first settings.
-3. [Add your first printer](guide-add-printer.md): Bambu Lab, Klipper, Prusa, OctoPrint and Snapmaker.
+3. [Add your first printer](guide-add-printer.md): Bambu Lab, Klipper and Prusa step by step, and which printers haven't been tested yet.
 4. [Add your filament](guide-filament.md): your spools, and which one is in which printer.
 5. [Make your first print](guide-first-print.md): from a file to a finished part.
 

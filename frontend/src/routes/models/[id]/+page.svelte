@@ -20,6 +20,7 @@
   import CreateOrder from '#lib/CreateOrder.svelte';
   import { can } from '#lib/session.svelte.js';
   import { licenseChip } from '#lib/license.js';
+  import { isPreview, PREVIEW_HINT } from '#lib/preview.js';
 
   let m = $state(null);
   let ordering = $state(false);
@@ -145,13 +146,14 @@
             <button class="btn primary" onclick={push} disabled={!stores.some((s) => s.enabled && s.connected)}>{listed.length ? 'Update store listings' : 'Push to stores (draft)'}</button>
             {#if can('store')}<button class="btn" onclick={() => (ordering = true)}>Create order</button>{/if}
           </div>
-          {#if !stores.length}<div class="mt-3 text-sm muted">No store is connected. Connect WooCommerce, Shopify or Etsy under <a class="underline" href="/connections">Connections</a>.</div>{/if}
+          {#if !stores.length}<div class="mt-3 text-sm muted">No store is connected. Connect WooCommerce under <a class="underline" href="/connections">Connections</a>. Shopify and Etsy are there too, as a preview.</div>{/if}
           <div class="mt-3 flex flex-col gap-2">
             {#each stores as s (s.channel)}
               {@const [cls, txt] = stateChip(s)}
               <div class="ah-store-row">
                 <div class="flex items-center gap-2">
                   <span class="font-semibold flex-1">{s.label}</span>
+                  {#if isPreview(s.channel)}<span class="chip warn" title={PREVIEW_HINT}>preview</span>{/if}
                   <span class="chip {cls}">{txt}</span>
                   {#if can('store')}
                     <button class="toggle sm {s.enabled ? 'on' : ''}" aria-label={`Sell on ${s.label}`} title={s.enabled ? `Sold on ${s.label}` : `Not sold on ${s.label}`} onclick={() => sellOn(s, !s.enabled)}></button>
