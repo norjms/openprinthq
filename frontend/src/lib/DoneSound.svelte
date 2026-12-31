@@ -1,5 +1,5 @@
 <script>
-  // Settings > General: a sound in this browser when a print is done, for this person.
+  // Settings, Just for you: a sound in this browser when a print is done, for this person.
   import { playDone } from 'openprinthq-ui';
   import { api } from './api.js';
   import { session } from './session.svelte.js';

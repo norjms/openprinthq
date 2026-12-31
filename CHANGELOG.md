@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **One Settings page.** The hub's settings, the farm's settings and the ones that were a tab of Farm overview are together under Admin,
+  Settings, in groups by what you want to do, with a box to find one. Everyone sees what they may change, as before. Old addresses and
+  bookmarks open the right place. A farm without the hub keeps its own page.
+- Text size, solid cards and the aids for reading are each person's own now and count on every page. Before, they were the farm's, for
+  everybody, and the text size did nothing.
 - Shopify and Etsy are a preview: they were only tried with pretend shops so far. Connections, the product page and the guide say so.
 - Add a printer marks the brands nobody has tried on a real printer "not tested yet". Tried are Bambu Lab, a Prusa MK4S and a
   Snapmaker U1. The guide has the list, and the apps show it when a printer is added.

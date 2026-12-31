@@ -57,7 +57,7 @@
 </ModalShell>
 
 <style>
-  form { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; margin-bottom: 1.4rem; } h4 { margin: 0; } p { margin: 0; font-size: 0.86rem; }
-  label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; width: 100%; } .check { flex-direction: row; align-items: center; gap: 0.5rem; }
-  .two { display: grid; grid-template-columns: 1fr 110px; gap: 0.6rem; width: 100%; } .even { grid-template-columns: 1fr 1fr; } .input { width: 100%; } .err { color: var(--ophq-danger); }
+  form { display: flex; flex-direction: column; gap: 8.5px; align-items: flex-start; margin-bottom: 19.5px; } h4 { margin: 0; } p { margin: 0; font-size: calc(12px * var(--ophq-text-scale, 1)); }
+  label { display: flex; flex-direction: column; gap: 3.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); width: 100%; } .check { flex-direction: row; align-items: center; gap: 7px; }
+  .two { display: grid; grid-template-columns: 1fr 110px; gap: 8.5px; width: 100%; } .even { grid-template-columns: 1fr 1fr; } .input { width: 100%; } .err { color: var(--ophq-danger); }
 </style>

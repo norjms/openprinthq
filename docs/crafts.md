@@ -18,7 +18,7 @@ Crafting overview says how to add the tools, and the sidebar has no Convert file
 ## Choosing
 
 - At first-run setup: the installer passes `crafts` to `POST /api/setup/v1/initialize` (`docs/setup-api.md`).
-- Later: Settings, Crafts, or the API below. Changing the crafts needs the hub owner, or the settings permission in
+- Later: Settings, This installation, Crafts, or the API below. Changing the crafts needs the hub owner, or the settings permission in
   the installation's first team (which the installer's key has).
 
 ## `GET /api/crafts/v1`

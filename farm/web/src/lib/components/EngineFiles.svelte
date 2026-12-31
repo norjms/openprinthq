@@ -1,5 +1,6 @@
 <script>
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import Icon from '#lib/components/AppIcon.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
   import { onMount } from 'svelte';
@@ -529,7 +530,7 @@
             <label for="mp">Max printers preheating at once <span class="muted">(per circuit)</span></label>
             <input id="mp" class="input mp-in" type="number" min="1" max="20" bind:value={batchMaxPreheat} disabled={batchBusy} />
           </div>
-          <p class="muted hint">Printers on different circuits preheat in parallel. Set circuits in <a href="{basePath}/app/settings">Settings, Power circuits</a>. You can override the wait any time from the <a href="{basePath}/app/queue">queue</a>.</p>
+          <p class="muted hint">Printers on different circuits preheat in parallel. Set circuits in <a href={settingsLink(basePath, 'printing', 'power-circuits')}>Settings, Power circuits</a>. You can override the wait any time from the <a href="{basePath}/app/queue">queue</a>.</p>
         {:else}
           <p class="muted hint">All selected printers will start at once (no heat-up staggering).</p>
         {/if}

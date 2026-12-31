@@ -1,5 +1,6 @@
 <script>
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import { onMount } from 'svelte';
   import { can } from '#lib/rights.js';
   import { api } from '#lib/api.js';
@@ -212,7 +213,7 @@
           {/each}
         </WidgetCard>
       {/if}
-      <WidgetCard icon="cog" title="Instance" subtitle={instance?.status ? `Status: ${instance.status}` : ''} href="{basePath}/app/settings">
+      <WidgetCard icon="cog" title="Instance" subtitle={instance?.status ? `Status: ${instance.status}` : ''} href={settingsLink(basePath, 'installation', 'machine')}>
         <div class="kv">
           <div><span class="ah-muted">Instance</span><span class="mono">{instance?.subdomain ?? ''}</span></div>
           <div><span class="ah-muted">Access</span><span class="mono">{host}</span></div>

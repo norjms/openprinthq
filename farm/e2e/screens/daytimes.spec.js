@@ -16,10 +16,13 @@ async function settings(page, more) {
   return put;
 }
 
+const ELSEWHERE = "under a hub these cards are on the hub's Settings page (frontend/tests/settings.spec.js): run this with a build at the site root";
+
 test('a night price and quiet hours are saved with the browser\'s time zone', async ({ page }) => {
+  test.skip(BASE.startsWith('/apps/'), ELSEWHERE);
   await page.setViewportSize({ width: 1440, height: 1100 });
   const put = await settings(page, { energy_price_source: 'fixed', energy_price_times: '', queue_no_new_jobs: '' });
-  await page.goto(at('/app/settings'));
+  await page.goto(at('/app/settings?tab=costs'));
   const prices = page.getByTestId('price-times'), quiet = page.getByTestId('no-new-jobs');
   await prices.getByRole('checkbox').check();
   await prices.getByRole('button', { name: 'Add a time' }).click();
@@ -29,6 +32,7 @@ test('a night price and quiet hours are saved with the browser\'s time zone', as
   await prices.getByLabel('Price per kWh').fill('0.09');
   await prices.getByRole('button', { name: 'Save' }).click();
   await expect(prices).toContainText('Saved.');
+  await page.goto(at('/app/settings?tab=printing'));
   await quiet.getByRole('checkbox').check();
   await quiet.getByLabel('No new jobs from').fill('21:30');
   await quiet.getByRole('button', { name: 'Save' }).click();
@@ -41,8 +45,9 @@ test('a night price and quiet hours are saved with the browser\'s time zone', as
 });
 
 test('an engine without these settings shows neither', async ({ page }) => {
+  test.skip(BASE.startsWith('/apps/'), ELSEWHERE);
   await settings(page, {});
-  await page.goto(at('/app/settings'));
+  await page.goto(at('/app/settings?tab=costs'));
   await expect(page.getByText('per kWh').first()).toBeVisible();
   await expect(page.getByTestId('price-times')).toHaveCount(0);
 });
@@ -56,7 +61,7 @@ test('a farm page plays the sound when another print is done', async ({ page }) 
     OscillatorNode.prototype.start = function (...a) { window.played++; return real.apply(this, a); };
   });
   await page.route('**/api/stats', (r) => { if (new URL(r.request().url()).pathname !== '/api/stats') return r.fallback(); asked++; return r.fulfill({ json: { last_done: done } }); });
-  await page.goto(at('/app/settings'));
+  await page.goto(at('/app/statistics'));
   await page.mouse.click(700, 60);             // browsers want a click before the first sound
   await expect.poll(() => asked).toBeGreaterThan(0);
   await page.clock.fastForward(31000);

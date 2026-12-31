@@ -66,12 +66,12 @@
 </script>
 
 {#if loaded && status}
-  <div class="card card-pad orca" id="orca-cloud">
+  <div class="ah-glass ah-card orca" id="orca-cloud">
     <div class="oh">
-      <span class="eyebrow">Orca Cloud account</span>
-      <span class="chip {status.connected ? 'ok' : 'accent'}">{status.connected ? 'connected' : 'not connected'}</span>
+      <h2 class="ah-card-title">Orca Cloud account</h2>
+      <span class="chip {status.connected ? 'ok' : 'accent'}">{status.connected ? 'Connected' : 'Not connected'}</span>
     </div>
-    <p class="muted">
+    <p class="ah-muted">
       Sign the farm in to the Orca Cloud account your OrcaSlicer desktop uses, so the Slice dialog offers the same
       printers, processes and filaments you saved in OrcaSlicer.
     </p>
@@ -86,7 +86,7 @@
       <div class="pair">
         <span class="evh">Approve this code in Orca Cloud</span>
         <div class="code mono">{pairing.user_code}</div>
-        <p class="muted tiny">
+        <p class="ah-muted">
           Open <a href={pairing.verification_uri_complete || pairing.verification_uri} target="_blank" rel="noopener noreferrer">Orca Cloud's approval page</a>,
           signed in to the account your OrcaSlicer desktop uses, and approve the code. This page notices on its own.
         </p>
@@ -102,13 +102,11 @@
 {/if}
 
 <style>
-  .orca { margin-top: 1.2rem; }
   .oh { display: flex; align-items: center; justify-content: space-between; }
-  .orca > p { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; max-width: 72ch; }
-  .evh { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 0.4rem 0 0.4rem; }
-  .code { font-size: 1.6rem; letter-spacing: 0.18em; font-weight: 600; margin: 0.2rem 0 0.6rem; }
-  .tiny { font-size: 0.85rem; }
-  .acts { margin-top: 0.4rem; }
-  .ok-msg { color: var(--ophq-success); font-size: 0.88rem; margin: 0.7rem 0 0; }
-  .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0.7rem 0 0; }
+  .evh { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 5.5px 0 5.5px; }
+  .code { font-size: calc(22.5px * var(--ophq-text-scale, 1)); letter-spacing: 0.18em; font-weight: 600; margin: 3px 0 8.5px; }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
+  .acts { margin-top: 5.5px; }
+  .ok-msg { color: var(--ophq-success); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
+  .err { color: var(--ophq-danger); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
 </style>

@@ -85,7 +85,7 @@
     if (e.key === 'Escape') { jump = false; userMenu = false; bell = false; }
   }
   // A new hub doesn't know where it stands. The first person who may change settings tells it, by their browser's clock:
-  // quiet hours and the nightly slicing go by it. Settings, General changes it.
+  // quiet hours and the nightly slicing go by it. Settings, This installation changes it.
   function tellZone() {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (zone && session.me?.time_zone_set === false && can('settings')) api.put('/api/settings', { timezone: zone }).catch(() => {});
@@ -157,7 +157,7 @@
           {#if userMenu}
             <div class="ah-glass ah-menu" role="menu">
               <div style="padding:6px 10px"><b>{me.user.name || me.user.username}</b><div class="ah-muted">{ROLE_LABEL[me.team?.role] || 'API key'}{me.user.email ? `, ${me.user.email}` : ''}</div></div>
-              <a href="/settings" onclick={() => (userMenu = false)}><Icon name="cog" size={16} />Appearance and settings</a>
+              <a href="/settings" onclick={() => (userMenu = false)}><Icon name="cog" size={16} />Settings</a>
               <!-- B35: the one password for everything signed in to with OpenPrintHQ, changed on the hub's own page. -->
               <a href="/account/password/change" data-sveltekit-reload>Change password</a>
               {#if me.two_factor}<a href="/account/two-factor" data-sveltekit-reload>Two-factor sign-in</a>{/if}

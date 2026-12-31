@@ -63,7 +63,7 @@ You need a smart plug that runs **Tasmota**. Other kinds can't be added on a pag
 5. Press **Add plug**.
 
 The panel shows whether the printer is on. If the plug measures, it shows the watts too, and each print's electricity goes into
-its cost. Set your price in **Farm settings**, **General**, **Currency & electricity rate**.
+its cost. Set your price in **Settings**, **Costs**, **Currency and electricity**.
 
 **Turn off** always asks first. While the printer has a print on it, or its nozzle is still hot, it says so. Cutting the power
 then ends the print, and the hot nozzle's fan stops too.
@@ -72,21 +72,21 @@ then ends the print, and the hot nozzle's fan stops too.
 
 A sensor can watch a printer's enclosure or a dry box. It comes from Home Assistant, an ESPHome device or an MQTT broker.
 
-1. Open **Farm settings**, **Sensors**, **Connections**, and fill in the one you use.
+1. Open **Settings**, **Sensors**, press **Connections**, and fill in the one you use.
 2. Press **Add a sensor**, and pick the printer or place it belongs to and the value to read.
 3. Type a limit under **Alert above** or **Alert below**.
 4. Tick **Send a notification when it begins** and press **Save**.
 
 When the value goes past the limit, the hub's **Alerts** shows it and your phone gets it. Which channels get it is under
-**Print**, **Farm overview**, **Settings**, in the line **Sensor past its limit**. You get one message each time it goes past the limit, not one
+**Settings**, **Alerts**, in the line **Sensor past its limit**. You get one message each time it goes past the limit, not one
 for every reading.
 
 For a printer's sensor you can also tick **Hold this printer's jobs until it is over**.
 
 ## The computer your hub runs on
 
-**Farm settings**, **System** shows its processor, memory and disk. Its own updates and a restart are on the installer's page:
-open **Settings**, **Updates** and press **Open the installer**. Do it when nothing prints, right after a backup.
+**Settings**, **This installation** shows its processor, memory and disk under **How the machine is doing**. Its own updates and a restart are on the installer's page:
+open **Settings**, **Updates and backups** and press **Open the installer**. Do it when nothing prints, right after a backup.
 
 ## When something goes wrong
 

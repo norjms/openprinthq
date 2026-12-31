@@ -32,7 +32,7 @@ Order statuses are shown in the hub's terms:
 | `cancelled` | `cancelled` | `canceled` |
 | refunded | refunded or voided | fully refunded |
 
-- **To the printers:** with Farm overview, Settings, Store orders on "Hub sends them", every paid order goes to the print queue
+- **To the printers:** with Settings, Shop and orders, Store orders on "Hub sends them", every paid order goes to the print queue
   by itself. With "Queue by hand" (a new hub starts so), press **Send to printers** on the order. The same button sends what
   could not go the first time; nothing is sent twice.
 - **Canceled or refunded in full:** every print of the order that has not started leaves the queue. A running print goes on.

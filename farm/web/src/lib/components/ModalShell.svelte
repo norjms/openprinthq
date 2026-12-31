@@ -31,18 +31,18 @@
 <style>
   .overlay {
     position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
-    background: rgba(0,0,0,0.55); backdrop-filter: blur(3px); padding: 1rem;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(3px); padding: 14px;
   }
-  .modal { background: var(--ah-solid-panel); width: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); }
+  .modal { background: var(--ah-solid-panel); width: 100%; padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 28px); }
   .mhead {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
-    padding: 1rem 1.1rem 0.8rem; border-bottom: 1px solid var(--ophq-border-soft);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding: 14px 15.5px 11px; border-bottom: 1px solid var(--ophq-border-soft);
   }
-  .mhead h3 { margin: 0; font-size: 1.05rem; }
-  .mbody { padding: 1rem 1.1rem; overflow-y: auto; }
+  .mhead h3 { margin: 0; font-size: calc(14.5px * var(--ophq-text-scale, 1)); }
+  .mbody { padding: 14px 15.5px; overflow-y: auto; }
   .mfoot {
-    display: flex; justify-content: flex-end; gap: 0.5rem;
-    padding: 0.8rem 1.1rem; border-top: 1px solid var(--ophq-border-soft); background: var(--ophq-bg-2);
+    display: flex; justify-content: flex-end; gap: 7px;
+    padding: 11px 15.5px; border-top: 1px solid var(--ophq-border-soft); background: var(--ophq-bg-2);
   }
-  .tiny { font-size: 0.8rem; }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
 </style>

@@ -25,16 +25,16 @@
   });
 </script>
 
-<section class="card card-pad" aria-label="Sensors">
+<section class="ah-glass ah-card" aria-label="Sensors">
   <div class="head">
-    <div><h3>Sensors</h3><p class="muted">A door, a temperature, a dry box: read from Home Assistant, an ESPHome device, or a topic on your MQTT broker. An alert can hold a printer's jobs until it is over.</p></div>
+    <div><h2 class="ah-card-title">Sensors</h2><p class="ah-muted">A door, a temperature, a dry box: read from Home Assistant, an ESPHome device, or a topic on your MQTT broker. An alert can hold a printer's jobs until it is over.</p></div>
     <div class="actions">
       <button class="btn btn-ghost btn-sm" onclick={() => (sources = true)}>Connections</button>
       <button class="btn btn-primary btn-sm" onclick={() => (editing = {})}>Add a sensor</button>
     </div>
   </div>
   {#if err}<p class="err" role="alert">{err}</p>{/if}
-  {#if rows && !rows.length}<p class="muted">No sensors yet.</p>{/if}
+  {#if rows && !rows.length}<p class="ah-muted">No sensors yet.</p>{/if}
   {#each groups as g (g.key)}
     <h4>{g.name}</h4>
     <div class="tiles">
@@ -53,12 +53,12 @@
 {#if sources}<SensorSources onclose={() => { sources = false; load(); }} />{/if}
 
 <style>
-  .head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start; }
-  .head > div:first-child { flex: 1 1 320px; } .actions { display: flex; gap: 0.5rem; }
-  h3 { margin: 0 0 0.25rem; } h4 { margin: 1.1rem 0 0.5rem; font-size: 0.95rem; } p { margin: 0; font-size: 0.88rem; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.6rem; }
-  .tile { display: flex; flex-direction: column; gap: 0.15rem; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 0.7rem 0.85rem; border: 1px solid var(--ophq-border); border-radius: 12px; background: transparent; }
-  .tile:hover { border-color: var(--ophq-accent); } .tile b { font-size: 1.25rem; font-weight: 600; } .sub { font-size: 0.78rem; }
-  .alert { border-color: var(--ophq-danger); } .alert b { color: var(--ophq-danger); } .away b { font-size: 0.95rem; color: var(--ophq-text-2); }
+  .head { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .head > div:first-child { flex: 1 1 320px; } .actions { display: flex; gap: 7px; }
+  h4 { margin: 15.5px 0 7px; font-size: calc(13.5px * var(--ophq-text-scale, 1)); } p { margin: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8.5px; }
+  .tile { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 10px 12px; border: 1px solid var(--ophq-border); border-radius: 12px; background: transparent; }
+  .tile:hover { border-color: var(--ophq-accent); } .tile b { font-size: calc(17.5px * var(--ophq-text-scale, 1)); font-weight: 600; } .sub { font-size: calc(12px * var(--ophq-text-scale, 1)); }
+  .alert { border-color: var(--ophq-danger); } .alert b { color: var(--ophq-danger); } .away b { font-size: calc(13.5px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
   .err { color: var(--ophq-danger); }
 </style>

@@ -99,7 +99,8 @@
           "label": "Farm settings",
           "icon": "cog",
           "app": "farm",
-          "farm_path": "/app/settings"
+          "farm_path": "/app/settings",
+          "alone": true
         }
       ]
     },

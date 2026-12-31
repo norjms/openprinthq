@@ -45,7 +45,7 @@ def test_farm_items_link_to_an_installed_farm():
     assert by_id(farm)["models"]["href"] == "/" and by_id(farm)["models"]["app"] == "hub"
 
 
-FARM_GROUP = ["Projects", "Statistics", "Print reports", "Timelapses", "Farm settings"]
+FARM_GROUP = ["Projects", "Statistics", "Print reports", "Timelapses"]
 
 
 @needs_list
@@ -63,7 +63,7 @@ def test_the_farm_group_shows_only_with_the_farms_own_pages():
     paths = {i["label"]: i["farm_path"] for i in group["items"]}
     assert paths == {"Projects": "/app/projects",
                      "Statistics": "/app/statistics", "Print reports": "/app/reports",
-                     "Timelapses": "/app/timelapses", "Farm settings": "/app/settings"}
+                     "Timelapses": "/app/timelapses"}
     for it in group["items"]:
         assert it["app"] == "farm" and it["href"] == "https://hub.example/apps/farm" + it["farm_path"]
     # Files and Slicer are tabs of the hub's Models and Slicing pages, which count as current there (farm_match).

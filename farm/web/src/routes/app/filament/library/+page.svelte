@@ -2,6 +2,7 @@
   // The filaments the hub knows: added here once, they are on the printers' screens and in the slicer.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import { onMount, onDestroy } from 'svelte';
   import Icon from '#lib/components/AppIcon.svelte';
   import { api } from '#lib/api.js';
@@ -83,7 +84,7 @@
   {#key edit}<FilamentEditor {info} start={edit.form} saved={edit.saved} onsaved={saved} onclose={() => (edit = null)} ondelete={edit.form.id ? () => (gone = edit.saved) : null} />{/key}
 {:else}
   {#if bambu.length && !info.bambu.signed_in}
-    <div class="note warn">Filaments reach printer screens through your Bambu account, and the farm is signed out of it. <a href="{basePath}/app/settings">Sign in under Settings</a>.</div>
+    <div class="note warn">Filaments reach printer screens through your Bambu account, and the farm is signed out of it. <a href={settingsLink(basePath, 'accounts', 'bambu')}>Sign in under Settings</a>.</div>
   {:else if stuck.length}
     <div class="note warn"><span>{fullName(stuck[0].f.vendor, stuck[0].f.name)} is not on the {short(stuck[0].m)} yet. {stuck[0].r.text}</span><button data-needs="control" class="btn btn-sm" onclick={retry}>Send again</button></div>
   {/if}

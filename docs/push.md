@@ -2,7 +2,7 @@
 
 The OpenPrintHQ app on iPhone, iPad and Android gets every hub alert as a notification: problems (alarms, failed
 prints, filament that needs mapping), print updates (started, paused, finished) and order updates (new, shipped,
-canceled). Which alerts go to the app is set per event under Farm, Settings, Alerts, in the `push` column; every
+canceled). Which alerts go to the app is set per event under Settings, Alerts, in the `push` column; every
 alert is on by default.
 
 ## How it works
@@ -77,8 +77,8 @@ The relay and Apple can read that number; nothing goes with it. It needs a relay
 
 | Who | Where | Choices |
 |---|---|---|
-| Each person | the app, or Farm, Settings, Phone app notifications | Phone notifications; email instead (alerts by email, filament mapping on the hub's web pages); neither. Nobody gets phone notifications until they turn them on. |
-| The installation (settings permission) | Farm, Settings, Phone app notifications | Use the relay, or off (people who turned notifications on get email instead). The relay address. |
+| Each person | the app, or Settings, Alerts, Phone app notifications | Phone notifications; email instead (alerts by email, filament mapping on the hub's web pages); neither. Nobody gets phone notifications until they turn them on. |
+| The installation (settings permission) | Settings, Alerts, Phone app notifications | Use the relay, or off (people who turned notifications on get email instead). The relay address. |
 
 The relay address is the team setting `push_relay_url`, else `HUB_PUSH_RELAY_URL`. Any relay running
 openprinthq-push-relay with keys for the app build works, so an installation can run its own.

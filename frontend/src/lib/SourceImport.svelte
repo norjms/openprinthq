@@ -132,7 +132,7 @@
     {#if pv.files_in_browser && !pv.by_hand}
       <p class="mt-3 text-xs p-2 rounded-lg" style="background:color-mix(in srgb, var(--warn) 10%, transparent)"><b>Files come from your browser:</b> {pv.platform_label} only lets a signed-in browser download. Details, photos and the license import now; then use the add-on's <i>Send files</i> on the model page, or drop the files on the model's Files tab.{#if pv.download_page} <a class="underline" target="_blank" rel="noreferrer" href={pv.download_page}>Open the download page</a>{/if}</p>
     {/if}
-    {#if accountNote}<p class="mt-3 text-xs" style="color:var(--warn)">{accountNote}: connect it in <a class="underline" href="/settings">Settings</a>. Photos, details and license still import without it.</p>{/if}
+    {#if accountNote}<p class="mt-3 text-xs" style="color:var(--warn)">{accountNote}: connect it in <a class="underline" href="/settings?tab=accounts#site-accounts">Settings</a>. Photos, details and license still import without it.</p>{/if}
     {#if plan}
       <div class="mt-3 text-sm">
         <label class="lbl" for="imp-cat">Category</label>

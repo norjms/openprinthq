@@ -85,12 +85,12 @@
 </script>
 
 {#if loaded && status}
-  <div class="card card-pad bambu">
+  <div class="ah-glass ah-card bambu" id="bambu">
     <div class="bh">
-      <span class="eyebrow">Bambu account</span>
-      <span class="chip {connected ? 'ok' : 'accent'}">{connected ? 'connected' : status.sign_in_expired ? 'sign-in expired' : 'not connected'}</span>
+      <h2 class="ah-card-title">Bambu account</h2>
+      <span class="chip {connected ? 'ok' : 'accent'}">{connected ? 'Connected' : status.sign_in_expired ? 'Sign-in expired' : 'Not connected'}</span>
     </div>
-    <p class="muted">Sign in to your Bambu Lab account so Add printer can take a Bambu printer's access code from the account (leave the code empty), and so the slicer can use your cloud presets.</p>
+    <p class="ah-muted">Sign in to your Bambu Lab account so Add printer can take a Bambu printer's access code from the account (leave the code empty), and so the slicer can use your cloud presets.</p>
 
     {#if connected}
       <div class="kv mono">
@@ -100,7 +100,7 @@
       {#if devices}
         <span class="evh">Printers on this account</span>
         {#if devices.length === 0}
-          <p class="muted tiny">No printers are bound to this account.</p>
+          <p class="ah-muted">No printers are bound to this account.</p>
         {:else}
           <div class="devs">
             {#each devices as d (d.dev_id)}
@@ -139,19 +139,17 @@
 {/if}
 
 <style>
-  .bambu { margin-top: 1.2rem; }
   .bh { display: flex; align-items: center; justify-content: space-between; }
-  .bambu > p { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; max-width: 72ch; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-  .fld { display: flex; flex-direction: column; gap: 0.3rem; }
-  .fld label { font-size: 0.8rem; color: var(--ophq-text-2); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .fld { display: flex; flex-direction: column; gap: 4px; }
+  .fld label { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
   .fld.end { justify-content: flex-end; flex-direction: row; align-items: flex-end; }
-  .evh { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 0.9rem 0 0.4rem; }
-  .devs { display: flex; flex-direction: column; gap: 0.35rem; }
-  .dev { display: flex; flex-direction: column; gap: 0.1rem; font-size: 0.88rem; }
-  .tiny { font-size: 0.8rem; }
-  .acts { margin-top: 1rem; }
-  .ok-msg { color: var(--ophq-success); font-size: 0.88rem; margin: 0.7rem 0 0; }
-  .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0.7rem 0 0; }
+  .evh { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 12.5px 0 5.5px; }
+  .devs { display: flex; flex-direction: column; gap: 5px; }
+  .dev { display: flex; flex-direction: column; gap: 1.5px; font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
+  .acts { margin-top: 14px; }
+  .ok-msg { color: var(--ophq-success); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
+  .err { color: var(--ophq-danger); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
   @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
 </style>

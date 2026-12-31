@@ -1,4 +1,4 @@
-// The sound for a print that is done (Settings, General), for every app that shares the sidebar. The hub's counts carry
+// The sound for a print that is done (Settings, Just for you), for every app that shares the sidebar. The hub's counts carry
 // `last_done` for a person who turned it on: a page plays the sound when that changes. With several pages open, the
 // one that sees it first plays it.
 const KEPT = 'ophq-last-done';

@@ -72,7 +72,7 @@ deletes its user name and password.
 
 The hub looks at one camera of each printer for these:
 
-- the photo at the end of a print, which comes with the message and stays with the print. **Farm settings**, **Photo at the end of a print** says when it is taken
+- the photo at the end of a print, which comes with the message and stays with the print. **Settings**, **Printing**, **Photo at the end of a print** says when it is taken
 - the plate check before a print, if you turned it on for that printer
 - timelapses, one picture for each layer, except on Prusa and OctoPrint printers: they don't say when a layer is done
 - failure detection and the Discord bot, if you set them up

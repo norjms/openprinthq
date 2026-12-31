@@ -14,6 +14,7 @@
   // with it: `allPlates` slices every plate (one file each), `beforeSlice` makes the project's new version first and
   // returns fields for the slice request (its folder), and `extraBody` adds fields such as fit_to_bed.
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import { onMount } from 'svelte';
   import Icon from '#lib/components/AppIcon.svelte';
   import PresetSelect from '#lib/components/PresetSelect.svelte';
@@ -286,7 +287,7 @@
       {#if orcaCloudStatus && orcaCloudStatus !== 'ok'}
         <p class="note">
           Your own OrcaSlicer printers and presets show here once the farm is signed in to your Orca Cloud account,
-          the one your OrcaSlicer desktop uses. <a href="{basePath}/app/settings#orca-cloud">Connect Orca Cloud</a>
+          the one your OrcaSlicer desktop uses. <a href={settingsLink(basePath, 'accounts', 'orca-cloud')}>Connect Orca Cloud</a>
         </p>
       {/if}
 

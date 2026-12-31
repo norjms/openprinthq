@@ -24,7 +24,7 @@ anything left open after two weeks.
 | Order couldn't go to the farm (`order_problem`) | Try again; open the order |
 | Order may ship late (`order_late`) | Print it sooner (high or urgent priority); move the due date (1, 2, 3 or 7 days); open the farm timeline |
 | Custom print to review (`quote_ordered`) | Approve it; refuse it (with a reason for the customer); look at it first |
-| An update is ready (`update_ready`, from the installer) | OpenPrintHQ itself: open Settings, Updates (`docs/updates.md`). Another part, such as OrcaSlicer: open the installer's update page (`/manage`, on a computer). Or not now |
+| An update is ready (`update_ready`, from the installer) | OpenPrintHQ itself: open Settings, Updates and backups (`docs/updates.md`). Another part, such as OrcaSlicer: open the installer's update page (`/manage`, on a computer). Or not now |
 | A nightly backup failed (`backup_failed`, from the installer) | Open the installer's Backups page (`/manage/#backups`, on a computer), which says why and can try again. Or not now. Closes by itself with the next good backup. When it fails during quiet hours, it is sent when they end, if it is still open then |
 
 Filament and ready have their own screens in the web dashboard and the app. The others are described by the hub
@@ -67,14 +67,14 @@ gets it. Code: `services/no_spool.py`; the farm's event is `print_missing_spool_
 
 A printer with a sensor in its door (Bambu Lab's X1 series, for one) says when it stands open. The hub makes a yellow alert when that lasts
 5 minutes while ABS, ASA, PC, nylon, PPA or PPS prints, and closes it when the door is shut or the print ends. The
-minutes and the filaments are under Farm overview, Settings; 0 minutes turns it off. A printer without the sensor, or
+minutes and the filaments are under Settings, Printing; 0 minutes turns it off. A printer without the sensor, or
 one that doesn't say what it is printing, never makes this alert.
 
 ## What reaches each person
 
 `/alerts?tab=choices` (and the app's Settings): each person turns kinds on or off for their own phone and email,
 in four groups (problems, needs you, print updates, orders). The inbox still lists everything. Which channels each
-kind can use at all is the team setting under Farm, Settings, Alerts. The choice counts for the hub's alert list too:
+kind can use at all is the team setting under Settings, Alerts. The choice counts for the hub's alert list too:
 someone on it who turned a kind off gets no mail about it, and nobody gets the same alert by mail twice. Without a mail
 server (`HUB_SMTP_HOST`) no alert can come by email: the page says so, and the log names who got nothing.
 

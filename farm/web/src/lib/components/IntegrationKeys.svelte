@@ -60,10 +60,10 @@
   const scopeLabel = (s) => SCOPES.find((x) => x.key === s)?.label || s;
 </script>
 
-<div class="card card-pad">
-  <span class="eyebrow">Integration keys</span>
-  <p class="muted">
-    For apps that run this farm for you, such as the OpenPrintHQ hub, n8n or your own scripts. The app sends the key as
+<div class="ah-glass ah-card">
+  <h2 class="ah-card-title">Farm keys</h2>
+  <p class="ah-muted">
+    For apps that work with the print farm directly, such as n8n or your own scripts. The app sends the key as
     <code>Authorization: Bearer ophqk_</code> and can use OpenPrintHQ's API as far as the key's scope allows.
     Sign-in, people, keys and backups always need you, never a key.
   </p>
@@ -72,11 +72,11 @@
     <div class="fresh">
       <p class="strong">Copy this now. It is not shown again.</p>
       <div class="tokrow">
-        <input class="input mono tok" readonly value={fresh.token} aria-label="New integration key" />
+        <input class="input mono tok" readonly value={fresh.token} aria-label="New farm key" />
         <button class="btn btn-ghost btn-sm" onclick={copyKey}>{copied ? 'Copied' : 'Copy'}</button>
         <button class="btn btn-ghost btn-sm" onclick={() => (fresh = null)}>Done</button>
       </div>
-      <p class="muted tiny">{fresh.label}, {scopeLabel(fresh.scope)}{fresh.expiresAt ? `, until ${fmt(fresh.expiresAt)}` : ', no expiry'}.
+      <p class="ah-muted">{fresh.label}, {scopeLabel(fresh.scope)}{fresh.expiresAt ? `, until ${fmt(fresh.expiresAt)}` : ', no expiry'}.
         The installer connects the hub for you. To do it by hand: in the hub, Admin, Connections, Farm.</p>
     </div>
   {/if}
@@ -94,11 +94,11 @@
     {#each offered as s}
       <label class="scope" class:on={scope === s.key}>
         <input type="radio" name="ik-scope" value={s.key} checked={scope === s.key} onchange={() => (picked = s.key)} />
-        <span><span class="strong">{s.label}</span><span class="muted tiny"> {s.help}</span></span>
+        <span><span class="strong">{s.label}</span>{" "}<span class="muted tiny">{s.help}</span></span>
       </label>
     {/each}
   </div>
-  <button class="btn btn-sm" onclick={mint} disabled={busy}>Create key</button>
+  <button class="btn btn-sm make" onclick={mint} disabled={busy}>Create key</button>
 
   {#if keys.length}
     <div class="tablewrap">
@@ -128,34 +128,35 @@
         </tbody>
       </table>
     </div>
-    <p class="muted tiny">Revoking a key stops the app that uses it straight away.</p>
+    <p class="ah-muted">Revoking a key stops the app that uses it straight away.</p>
   {:else}
-    <p class="muted tiny">No integration keys yet.</p>
+    <p class="ah-muted">No farm keys yet.</p>
   {/if}
 
   {#if err}<p class="err">{err}</p>{/if}
 </div>
 
 <style>
-  .mintrow { display: flex; gap: 0.6rem; align-items: center; margin: 0.9rem 0 0.6rem; flex-wrap: wrap; }
-  .mintrow .input { flex: 1 1 14rem; }
-  .sel { flex: 0 0 12rem; }
-  .scopes { display: grid; gap: 0.4rem; margin: 0 0 0.8rem; }
-  .scope { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.55rem 0.7rem; border: 1px solid var(--ophq-border-soft); border-radius: 8px; cursor: pointer; }
+  .make { align-self: flex-start; }
+  .mintrow { display: flex; gap: 8.5px; align-items: center; margin: 12.5px 0 8.5px; flex-wrap: wrap; }
+  .mintrow .input { flex: 1 1 196px; }
+  .sel { flex: 0 0 168px; }
+  .scopes { display: grid; gap: 5.5px; margin: 0 0 11px; }
+  .scope { display: flex; gap: 8.5px; align-items: flex-start; padding: 7.5px 10px; border: 1px solid var(--ophq-border-soft); border-radius: 8px; cursor: pointer; }
   .scope.on { border-color: var(--ophq-primary); }
-  .scope input { margin-top: 0.2rem; }
-  .fresh { border: 1px solid var(--ophq-primary); border-radius: 8px; padding: 0.8rem; margin: 0.9rem 0; }
-  .fresh .strong { margin: 0 0 0.5rem; }
+  .scope input { margin-top: 3px; }
+  .fresh { border: 1px solid var(--ophq-primary); border-radius: 8px; padding: 11px; margin: 12.5px 0; }
+  .fresh .strong { margin: 0 0 7px; }
   .strong { font-weight: 600; }
-  .tokrow { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-  .tok { flex: 1 1 16rem; }
-  .tablewrap { overflow-x: auto; margin-top: 0.9rem; }
-  .keys { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-  .keys th { text-align: left; color: var(--ophq-faint); font-weight: 600; padding: 0.4rem 0.6rem 0.4rem 0; white-space: nowrap; }
-  .keys td { padding: 0.45rem 0.6rem 0.45rem 0; border-top: 1px solid var(--ophq-border-soft); }
+  .tokrow { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .tok { flex: 1 1 224px; }
+  .tablewrap { overflow-x: auto; margin-top: 12.5px; }
+  .keys { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  .keys th { text-align: left; color: var(--ophq-faint); font-weight: 600; padding: 5.5px 8.5px 5.5px 0; white-space: nowrap; }
+  .keys td { padding: 6.5px 8.5px 6.5px 0; border-top: 1px solid var(--ophq-border-soft); }
   .act { white-space: nowrap; text-align: right; }
   .danger { background: var(--ophq-err); border-color: var(--ophq-err); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .tiny { font-size: 0.82rem; }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
   .err { color: var(--ophq-err); }
 </style>

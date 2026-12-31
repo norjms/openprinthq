@@ -42,6 +42,13 @@ test('a page taken out of the sidebar is gone from it, and still there to bring 
   assert.equal(send('PUT', '/api/me/prefs', { hidden_pages: ['orders', 'settings'] }).status, 200);
   assert.ok(!ids('/api/nav/v1').includes('orders') && ids('/api/nav/v1').includes('settings')); assert.ok(ids('/api/nav/v1?all=true').includes('orders'));
 });
+test('text size and the aids stay in the browser, and the farm\'s pages follow them', () => {
+  const { get, send } = fresh(), look = () => JSON.parse(get('/api/nav/v1').body).look;
+  assert.deepEqual(look(), {});
+  assert.equal(send('PUT', '/api/me/prefs', { reduce_transparency: 'on', text_scale: 1.2, a11y: ['font', 'nonsense'] }).status, 200);
+  assert.deepEqual(look(), { reduce_transparency: 'on', text_scale: 1.2, a11y: ['font'] });
+  assert.ok(!JSON.parse(get('/api/nav/v1').body).groups.some((g) => g.items.some((i) => i.id === 'farm-settings')));
+});
 test('the nozzles of a printer are answered', () => { const n = JSON.parse(fresh().get(`${E}/printers/1/nozzles`).body).nozzles; assert.ok(n.length && n.every((x) => x.diameter_mm > 0)); });
 test('everything goes back at the reset', () => {
   const { s, get } = fresh(); const url = `${E}/printers/`;

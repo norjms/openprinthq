@@ -1,12 +1,10 @@
-// Regression for the model-name mapping feature (P4/P5): the owner-only Printer
-// Names tab lists mappings, and the learn endpoint fills-when-empty.
+// Regression for the model-name mapping feature (P4/P5): the owner-only list
+// of model names shows mappings, and the learn endpoint fills-when-empty.
 import { test, expect } from '@playwright/test';
 
-test('Printer names tab shows the model-name mappings', async ({ page }) => {
-  await page.goto('/app/settings');
-  await page.getByRole('tab', { name: 'Printer names' }).click();
-  // The section label renders as an .eyebrow span (not a semantic heading).
-  await expect(page.locator('.eyebrow', { hasText: /^Printer names$/ })).toBeVisible();
+test('the list of printer model names shows the model-name mappings', async ({ page }) => {
+  await page.goto('/app/settings?tab=printing');
+  await expect(page.getByRole('heading', { name: 'Names of printer models' })).toBeVisible();
   // seeded mapping should be visible (O1D -> H2D)
   await expect(page.getByText('H2D', { exact: true }).first()).toBeVisible();
 });

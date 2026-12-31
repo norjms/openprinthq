@@ -10,7 +10,7 @@
 import { writable, derived, get } from 'svelte/store';
 import { api } from '#lib/api.js';
 import {
-  DEFAULT_CONFIG, DEFAULT_BRANDING, normalizeConfig,
+  DEFAULT_A11Y, DEFAULT_CONFIG, DEFAULT_BRANDING, normalizeConfig,
   applyAppearance, writeAppearanceCookie, resolveLogo
 } from '#lib/theme.js';
 
@@ -20,6 +20,25 @@ export const branding = derived(appearance, ($a) => $a.branding || { ...DEFAULT_
 export const activeLogo = derived(appearance, ($a) => resolveLogo($a.branding));
 
 let loaded = false;
+// What this person chose in the hub's Settings, Just for you (the hub's list of pages brings it, `look`): it goes
+// before the farm's own saved look, on this screen only. Never saved with the farm's.
+let mine = null;
+const shown = (cfg) => (mine ? { ...cfg, ...(mine.transparency ? { transparency: mine.transparency } : {}),
+  ...(mine.textScale ? { textScale: mine.textScale } : {}), ...(mine.a11y ? { a11y: mine.a11y } : {}) } : cfg);
+
+/** The person's own look, from the hub: { reduce_transparency, text_scale, a11y }, only what they chose. */
+export function useLook(look) {
+  mine = look ? {
+    // The hub says "reduce transparency"; the farm keeps "glass on or off".
+    transparency: { on: 'off', off: 'on', auto: 'auto' }[look.reduce_transparency],
+    textScale: look.text_scale,
+    a11y: look.a11y && Object.fromEntries(Object.keys(DEFAULT_A11Y).map((k) => [k, look.a11y.includes(k)]))
+  } : null;
+  const cfg = shown(get(appearance));
+  applyAppearance(cfg);
+  writeAppearanceCookie(cfg);
+}
+
 let authedLoaded = false; // true once the signed-in user's own config loaded
 
 // Fetch + apply the saved config. Safe to call on any page; no-ops if unauthed.
@@ -32,8 +51,8 @@ export async function loadAppearance() {
     const resp = await api.appearance();
     const cfg = normalizeConfig(resp?.config ?? resp);
     appearance.set(cfg);
-    applyAppearance(cfg);
-    writeAppearanceCookie(cfg);
+    applyAppearance(shown(cfg));
+    writeAppearanceCookie(shown(cfg));
     authedLoaded = true;
     return cfg;
   } catch {
@@ -56,7 +75,7 @@ export async function loadPublicBranding() {
       const cur = get(appearance);
       const cfg = normalizeConfig({ ...cur, branding: { ...cur.branding, ...b } });
       appearance.set(cfg);
-      applyAppearance(cfg); // refreshes the favicon if branded
+      applyAppearance(shown(cfg)); // refreshes the favicon if branded
     }
   } catch { /* offline or no owner: keep the built-in name */ }
   return get(appearance);
@@ -66,8 +85,8 @@ export async function loadPublicBranding() {
 export function applyLocal(cfg) {
   const norm = normalizeConfig(cfg);
   appearance.set(norm);
-  applyAppearance(norm);
-  writeAppearanceCookie(norm);
+  applyAppearance(shown(norm));
+  writeAppearanceCookie(shown(norm));
   return norm;
 }
 

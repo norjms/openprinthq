@@ -32,12 +32,12 @@
 <Page title={info ? info.title : 'Crafts'} description={info ? 'An optional craft. Settings, Crafts chooses which ones this hub shows.' : ''}>
   <section class="ah-glass ah-card">
     {#if !info}
-      <p>There is no craft called {page.params.craft}. <a href="/settings?tab=crafts">See the crafts</a>.</p>
+      <p>There is no craft called {page.params.craft}. <a href="/settings?tab=installation#crafts">See the crafts</a>.</p>
     {:else}
       <h2 class="ah-card-title" style="display:flex;align-items:center;gap:10px"><Icon name={info.icon} size={20} />{info.title}</h2>
       <p>{info.text}</p>
       {#if crafts && !on}
-        <p class="ah-muted">This craft is off, so the sidebar leaves it out. Turn it on in <a href="/settings?tab=crafts">Settings, Crafts</a>.</p>
+        <p class="ah-muted">This craft is off, so the sidebar leaves it out. Turn it on in <a href="/settings?tab=installation#crafts">Settings, Crafts</a>.</p>
       {/if}
       {#if info.id === 'laser'}
         {#if laserApp === true}

@@ -243,7 +243,7 @@ def license_changes(changes: list[tuple[str, str]], public_url: str, unread: lis
     for u in unread or []:
         texts.append(f"{u['label']} could not be read, so {u['models']} model{'' if u['models'] == 1 else 's'} from it "
                      f"{'was' if u['models'] == 1 else 'were'} not checked: {u['why'].rstrip('.')}. You are told again "
-                     "only after it worked in between. Settings, Model sites shows how it stands.")
+                     "only after it worked in between. Settings, Accounts and model sites shows how it stands.")
     return Email(
         subject=f"OpenPrintHQ: {n} model license change{'' if n == 1 else 's'}" if n else "OpenPrintHQ: some model licenses could not be checked",
         heading="Model licenses changed" if n else "Model licenses not checked",

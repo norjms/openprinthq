@@ -297,7 +297,7 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
         line = f"{where}: {data.get('sensor') or 'a sensor'} reads {data.get('state') or 'past its limit'}"
         event(db, "farm", line, level="warn")
         notify(db, "sensor_alert", line, "It went past the limit set for it. Its tile in the farm's settings, under Sensors, shows "
-               "what it reads now.", link=_link("/apps/farm/app/settings?tab=sensors"),
+               "what it reads now.", link=_link("/settings?tab=sensors"),
                ref=f"alert:sensor:{where}:{data.get('sensor') or ''}"[:200], subject={"printer": who, "sensor": data.get("sensor")})
         return {"event": name}
     if name == "print.no_spool":

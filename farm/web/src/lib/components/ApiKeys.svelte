@@ -27,9 +27,9 @@
 </script>
 
 {#if keys.length}
-  <div class="card card-pad akeys">
-    <span class="eyebrow">Old engine keys</span>
-    <p class="muted">These were made for the print engine itself, which no other program can reach. Use an integration key, above, for scripts and other programs, and revoke these.</p>
+  <div class="ah-glass ah-card akeys">
+    <h2 class="ah-card-title">Old engine keys</h2>
+    <p class="ah-muted">These were made for the print engine itself, which no other program can reach. Use a farm key, above, for scripts and other programs, and revoke these.</p>
     <div class="klist">
       {#each keys as k (k.id)}
         <div class="krow" class:off={!k.enabled}>
@@ -53,16 +53,14 @@
 {/if}
 
 <style>
-  .akeys { margin-top: 1.2rem; }
-  p { margin: 0.3rem 0 0; font-size: 0.88rem; max-width: 72ch; }
-  code { font-family: var(--font-mono); font-size: 0.8rem; background: var(--ophq-bg-2); padding: 0.05rem 0.3rem; border-radius: 4px; }
-  .klist { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.9rem; }
-  .krow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface); }
+  code { font-family: var(--font-mono); font-size: calc(12px * var(--ophq-text-scale, 1)); background: var(--ophq-bg-2); padding: 0.5px 4px; border-radius: 4px; }
+  .klist { display: flex; flex-direction: column; gap: 7px; margin-top: 12.5px; }
+  .krow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8.5px 11px; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface); }
   .krow.off { opacity: 0.6; }
-  .kname { font-weight: 600; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .kname { font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .kp { font-weight: 400; color: var(--ophq-text-2); }
-  .kmeta { font-size: 0.78rem; margin-top: 0.15rem; }
-  .kacts { display: flex; gap: 0.35rem; flex: none; }
-  .chip { font-size: 0.68rem; padding: 0.05rem 0.4rem; border: 1px solid var(--ophq-border); border-radius: 999px; color: var(--ophq-muted); }
+  .kmeta { font-size: calc(12px * var(--ophq-text-scale, 1)); margin-top: 2px; }
+  .kacts { display: flex; gap: 5px; flex: none; }
+  .chip { font-size: calc(12px * var(--ophq-text-scale, 1)); padding: 0.5px 5.5px; border: 1px solid var(--ophq-border); border-radius: 999px; color: var(--ophq-muted); }
   .err { color: var(--ophq-danger); }
 </style>

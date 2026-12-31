@@ -7,6 +7,9 @@ const BASE = process.env.BASE_PATH || '';
 const PORT = Number(process.env.SCREENS_PORT || 4173);
 const SHOTS = process.env.SHOTS_DIR || '';
 
+// Under /apps/farm these cards are on the hub's Settings page (frontend/tests/settings.spec.js): run this with a build at the site root.
+test.skip(BASE.startsWith('/apps/'), "the hub's Settings has these cards");
+
 test('channels get what is ticked, and a test tells the truth', async ({ page }) => {
   const sent = [];
   let list = [{ id: 1, name: 'OpenPrintHQ', provider_type: 'webhook', enabled: true, config: { webhook_url: 'https://hub.example/hooks/openprinthq/shop' }, on_print_complete: true },
@@ -21,7 +24,7 @@ test('channels get what is ticked, and a test tells the truth', async ({ page })
     return r.fulfill({ json: list.at(-1) });
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`http://127.0.0.1:${PORT + 1}${BASE}/app/settings`);
+  await page.goto(`http://127.0.0.1:${PORT + 1}${BASE}/app/settings?tab=alerts`);
   const box = page.locator('.notif'), row = (name) => box.locator('.prov').filter({ hasText: name });
   await expect(row('OpenPrintHQ').getByText('This hub')).toBeVisible();
   await expect(row('OpenPrintHQ').getByRole('button', { name: 'Delete' })).toHaveCount(0);

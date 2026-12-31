@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const groups = (page) => page.locator('.ah-sidebar__nav .ah-group-label');
 
 test('Settings, Crafts turns Laser Crafting on and off and the sidebar follows', async ({ page }) => {
-  await page.goto('/settings?tab=crafts', { waitUntil: 'networkidle' });
+  await page.goto('/settings?tab=installation', { waitUntil: 'networkidle' });
   await expect(page.getByText('Always on', { exact: true })).toBeVisible();
   const laser = page.getByRole('switch', { name: 'Laser Crafting' });
   await expect(laser).toHaveAttribute('aria-checked', 'false');
@@ -21,14 +21,14 @@ test('Settings, Crafts turns Laser Crafting on and off and the sidebar follows',
   await expect(page.locator('.ah-sidebar__nav a.ah-nav', { hasText: /^Laser overview$/ })).toBeVisible();
   await expect(page.locator('.ah-sidebar__nav a.ah-nav', { hasText: /^Convert files$/ })).toHaveCount(0);
 
-  await page.goto('/settings?tab=crafts', { waitUntil: 'networkidle' });
+  await page.goto('/settings?tab=installation', { waitUntil: 'networkidle' });
   await page.getByRole('switch', { name: 'Laser Crafting' }).click();
   await expect(page.getByRole('switch', { name: 'Laser Crafting' })).toHaveAttribute('aria-checked', 'false');
   await expect(groups(page).filter({ hasText: /^Laser Crafting$/ })).toHaveCount(0);
 });
 
-test('the shop logo card is on Settings, Shop and crafts', async ({ page }) => {
-  await page.goto('/settings?tab=crafts', { waitUntil: 'networkidle' });
+test('the shop logo card is on Settings, Shop and orders', async ({ page }) => {
+  await page.goto('/settings?tab=shop', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { name: "Your shop's logo" })).toBeVisible();
   await expect(page.getByText('No logo yet')).toBeVisible();
   await expect(page.getByText('Upload a logo')).toBeVisible();

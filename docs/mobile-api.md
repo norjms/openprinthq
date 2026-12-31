@@ -17,7 +17,7 @@ Authorization: Bearer ahk_<prefix>_<secret>
 X-Hub-Instance: <the app install's id>     (when the key is tied to an instance)
 ```
 
-Make keys in the hub (Settings, API keys) or with `POST /keys`:
+Make keys in the hub (Settings, Keys and other apps) or with `POST /keys`:
 
 ```json
 {"name": "Workshop iPhone", "scopes": ["read", "write"], "expires_in_days": 90,
@@ -269,7 +269,7 @@ A part that fails (for example the farm down) is left out and named in `errors`;
 
 ### Connecting a phone by QR code
 
-The usual way to connect a phone. In the hub, Settings, API keys, **Connect a phone**: choose what the phone can
+The usual way to connect a phone. In the hub, Admin, Devices, **Connect a phone**: choose what the phone can
 do (View only, View and act, Everything I can do) and for how long (30 days, 90 days, 1 year, no expiry), then
 **Show QR code**. The code works once, for 10 minutes; the page shows a countdown and then "connected".
 
@@ -571,7 +571,7 @@ on a hub that doesn't use it. To read them in the ntfy app:
 - Sign in with a ntfy user that can read the topic. A good setup gives the phone user read access only and
   gives anonymous users no access.
 
-Which alerts go where is set in the hub under Farm, Settings. `POST /push/test` sends a test to ntfy, Telegram and Slack,
+Which alerts go where is set in the hub under Settings, Alerts. `POST /push/test` sends a test to ntfy, Telegram and Slack,
 `POST /push/devices/test` to the caller's own phones.
 
 ## Errors

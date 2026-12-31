@@ -15,7 +15,6 @@
   import Plates from '#lib/farm/Plates.svelte';
   import Filament from '#lib/farm/Filament.svelte';
   import Alarms from '#lib/farm/Alarms.svelte';
-  import PhonePush from '#lib/farm/PhonePush.svelte';
   import CameraFull from '#lib/farm/CameraFull.svelte';
   import CameraTile from '#lib/farm/CameraTile.svelte';
   import NoPrinters from '#lib/farm/NoPrinters.svelte';
@@ -24,11 +23,13 @@
     queue: ['Print queue', 'Jobs waiting and printing, as the hub sees them.'], filament: ['Filament', 'What is loaded in each printer, and the spools the farm knows.'] };
   let view = $state(page.url.searchParams.get('view') || 'checks');
   // The sidebar links here with ?view=; follow it when the same page is opened with another view.
-  $effect(() => { const v = page.url.searchParams.get('view') || 'checks'; if (v !== view) { view = v; if (v === 'settings') loadSettings(); if (v === 'history') loadStats(); } });
+  $effect(() => { const v = page.url.searchParams.get('view') || 'checks'; if (v !== view) { view = v; if (v === 'history') loadStats(); } });
+  // The farm's settings are in Settings; the old address of the tab leads there.
+  $effect(() => { if (view === 'settings') goto('/settings?tab=alerts', { replace: true }); });
   // One print queue: with the farm's own pages at hand, theirs is the page.
   $effect(() => { const to = view === 'queue' && farmPage('/app/queue'); if (to) location.replace(to); });
   function pick(k) {
-    view = k; if (k === 'settings') loadSettings(); if (k === 'history') loadStats();
+    view = k; if (k === 'history') loadStats();
     goto(k === 'checks' ? '/farm' : `/farm?view=${k}`, { replace: true, reset: false });
   }
   let tick = $state(Date.now());
@@ -38,33 +39,6 @@
   let form = $state({ reason: '', note: '', reprint: false, set_ready: true });
   let q = $state('');
   let found = $state(null);
-  let st = $state(null);      // farm settings
-  // The phone app is the normal way to get alerts; the others show once they are set up.
-  const WAYS = { push: 'Phone app', email: 'Email', ntfy: 'ntfy', telegram: 'Telegram', slack: 'Slack' };
-  const others = $derived((st?.channels || []).filter((c) => c !== 'push' && st.channels_configured.includes(c)));
-  const missing = $derived((st?.channels || []).filter((c) => c !== 'push' && c !== 'email' && !st.channels_configured.includes(c)));
-  const shown = $derived(['push', ...others]);
-  async function loadSettings() { st = await api.get('/api/farm/settings'); }
-  async function saveSettings(patch, msg = 'Saved') {
-    st = await attempt(() => api.put('/api/farm/settings', patch), msg);
-  }
-  function toggleChannel(ev, ch) {
-    const cur = st.alert_rules.events[ev] || [];
-    const next = cur.includes(ch) ? cur.filter((c) => c !== ch) : [...cur, ch];
-    saveSettings({ alert_rules: { events: { ...st.alert_rules.events, [ev]: next } } });
-  }
-  async function testAlerts() {
-    const r = await attempt(() => api.post('/api/farm/alerts/test'));
-    toast(r.message, r.ok ? 'ok' : 'bad', 8000);
-  }
-  async function setRouting(v) {
-    const msg = v === 'hub'
-      ? 'Send paid WooCommerce orders to the farm from the hub?'
-      : 'Stop sending orders to the farm? Order jobs are then queued by hand.';
-    if (!confirm(msg)) return;
-    await saveSettings({ order_routing: v }, 'Order routing changed');
-  }
-
   let loadErr = $state('');
   async function load() {
     try { d = await api.get('/api/farm'); loadErr = ''; } catch (e) { loadErr = e.message || String(e); return; }
@@ -141,7 +115,7 @@
     try { const r = await attempt(() => api.post('/api/farm/sync')); toast(`Synced ${r.jobs} jobs`); await load(); }
     finally { busy = false; }
   }
-  // With starts spread out (Settings, Farm), Ready is set a little later than the check is answered.
+  // With starts spread out (Settings, Printing), Ready is set a little later than the check is answered.
   const readyText = (r, printer) => (!r.ready_set && r.ready_due
     ? `${printer} is set Ready at ${new Date(r.ready_due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, so that printers don't heat up together`
     : `${printer} is Ready`);
@@ -186,7 +160,6 @@
 
   onMount(() => {
     load();
-    if (view === 'settings') loadSettings();     // opened straight at ?view=settings
     if (view === 'history') loadStats();
     const t = setInterval(load, 30000);
     // Cameras: a new picture about every 2 s while the page is in view. A tile asks again only once its last
@@ -208,7 +181,7 @@
 
 {#if d}
   <div class="ah-tabs" role="tablist" aria-label="Farm">
-    {#each [['checks', `Plate checks${d.checks.length ? ` (${d.checks.length})` : ''}`], ...(has('alarms') ? [['alarms', `Alarms${alarmSum?.active ? ` (${alarmSum.active})` : ''}`]] : []), ['printers', 'Printers'], ['cameras', 'Cameras'], ['queue', `Queue (${d.queue.length})`], ['timeline', 'Timeline'], ['maintenance', 'Maintenance'], ['plates', 'Build plates'], ['filament', 'Filament'], ['history', 'History'], ['search', 'Search'], ['settings', 'Settings']] as [k, l]}
+    {#each [['checks', `Plate checks${d.checks.length ? ` (${d.checks.length})` : ''}`], ...(has('alarms') ? [['alarms', `Alarms${alarmSum?.active ? ` (${alarmSum.active})` : ''}`]] : []), ['printers', 'Printers'], ['cameras', 'Cameras'], ['queue', `Queue (${d.queue.length})`], ['timeline', 'Timeline'], ['maintenance', 'Maintenance'], ['plates', 'Build plates'], ['filament', 'Filament'], ['history', 'History'], ['search', 'Search']] as [k, l]}
       <button role="tab" aria-selected={view === k} onclick={() => pick(k)}>{l}</button>
     {/each}
   </div>
@@ -399,7 +372,7 @@
         </table>
       </div>
     {/if}
-    {#if d.plate_checks_on && can('settings')}<p class="text-xs muted mt-4">Plate checks are on. <button class="underline" onclick={toggleGate}>Turn off</button></p>{/if}
+    {#if d.plate_checks_on && can('settings')}<p class="text-xs muted mt-4">Plate checks are on. <button class="underline" onclick={toggleGate}>Turn off</button>. More about them in <a class="underline" href="/settings?tab=printing#plate-checks">Settings</a>.</p>{/if}
 
   {:else if view === 'alarms'}
     <Alarms onchange={loadAlarmSummary} />
@@ -411,93 +384,6 @@
     <Plates />
   {:else if view === 'filament'}
     <Filament printers={d.printers} />
-  {:else if view === 'settings'}
-    {#if !st}<p class="ah-muted">Loading...</p>{:else}
-      {@const edit = can('settings')}
-      <div class="grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr))">
-        <div class="panel p-4 flex flex-col gap-3">
-          <h2 class="font-semibold">Plate checks and starts</h2>
-          <label class="text-sm flex items-center gap-2"><input type="checkbox" disabled={!edit} checked={st.plate_checks} onchange={(e) => saveSettings({ plate_checks: e.target.checked })} /> Open a plate check when a print ends</label>
-          <label class="text-sm">Staggered start: at least
-            <input class="input inline-block" style="width: 5rem" type="number" min="0" max="60" step="0.5" disabled={!edit} value={st.stagger_minutes}
-              onchange={(e) => saveSettings({ stagger_minutes: Number(e.target.value) })} /> minutes between printers starting</label>
-          <label class="text-sm">Clearing a plate takes about
-            <input class="input inline-block" style="width: 5rem" type="number" min="0" max="240" disabled={!edit} value={st.turnaround_minutes}
-              onchange={(e) => saveSettings({ turnaround_minutes: Number(e.target.value) })} /> minutes (used by the timeline)</label>
-          <label class="text-sm">Say a loaded spool is low at
-            <input class="input inline-block" style="width: 5rem" type="number" min="0" max="5000" step="10" disabled={!edit} value={st.filament_low_g}
-              onchange={(e) => saveSettings({ filament_low_g: Number(e.target.value) })} /> g (not while a sealed roll of it is on the shelf)</label>
-          {#if st.door_materials}
-            <label class="text-sm">Say a printer's door is open after
-              <input class="input inline-block" style="width: 5rem" type="number" min="0" max="240" disabled={!edit} value={st.door_minutes}
-                onchange={(e) => saveSettings({ door_minutes: Number(e.target.value) })} /> minutes of printing (0: never)</label>
-            <label class="text-sm">Filaments that need the door shut
-              <input class="input" type="text" disabled={!edit} value={st.door_materials.join(', ')}
-                onchange={(e) => saveSettings({ door_materials: e.target.value.split(',').map((m) => m.trim()).filter(Boolean) })} /></label>
-            <p class="text-xs muted">Only printers with a sensor in the door say that it is open. PLA, PETG and TPU print fine with an open door.</p>
-          {/if}
-          <p class="text-xs muted">When several plates are passed together the hub sets the printers Ready one at a time, so they don't all heat up at once. Prints that start on their own count too. 0 turns it off.</p>
-        </div>
-        <div class="panel p-4 flex flex-col gap-3">
-          <h2 class="font-semibold">Store orders</h2>
-          <div class="flex gap-2">
-            <button class="btn {st.order_routing === 'hub' ? 'primary' : ''}" disabled={!edit || st.order_routing === 'hub'} onclick={() => setRouting('hub')}>Hub sends them</button>
-            <button class="btn {st.order_routing === 'off' ? 'primary' : ''}" disabled={!edit || st.order_routing === 'off'} onclick={() => setRouting('off')}>Queue by hand</button>
-          </div>
-          <p class="text-xs muted">{st.order_routing === 'hub'
-            ? 'Paid orders go to the farm from the hub (the approved print files). Canceled orders pull jobs that have not started. When every job has printed, the order in WooCommerce or Shopify gets a private note.'
-            : 'Orders are not sent to the farm by themselves: press Send to printers on the Orders page, or queue their prints by hand.'}</p>
-          <label class="text-sm">Orders should ship within
-            <input class="input inline-block" style="width: 5rem" type="number" min="1" max="60" disabled={!edit} value={st.ship_within_days}
-              onchange={(e) => saveSettings({ ship_within_days: Number(e.target.value) })} /> days of being placed (the default due date)</label>
-          <label class="text-sm">If an order print fails, retry it
-            <input class="input inline-block" style="width: 4.5rem" type="number" min="0" max="10" disabled={!edit} value={st.max_retries}
-              onchange={(e) => saveSettings({ max_retries: Number(e.target.value) })} /> time(s) automatically (farms that support it)</label>
-          <label class="text-sm flex items-center gap-2"><input type="checkbox" disabled={!edit} checked={st.route_test_orders} onchange={(e) => saveSettings({ route_test_orders: e.target.checked })} /> Send test orders too</label>
-        </div>
-      </div>
-      <PhonePush />
-      <div class="panel p-4 mt-4" data-testid="alert-ways">
-        <div class="flex flex-wrap items-center gap-3 mb-3">
-          <h2 class="font-semibold mr-auto">Which alerts go where</h2>
-          {#if can('connections')}<a class="btn sm" href="/connections">{others.length ? 'Other ways' : 'Add another way'}</a>{/if}
-          {#if can('farm_control') && others.length}<button class="btn sm" onclick={testAlerts}>Send a test</button>{/if}
-        </div>
-        <p class="text-sm mb-3">Alerts come to the phone app.
-          {#if others.length}This installation also sends them in other ways.{/if}
-          {#if missing.length}<span class="muted">Can be added under Connections: {missing.map((c) => WAYS[c]).join(', ')}.</span>{/if}</p>
-        <div class="scroll-x">
-          <table class="grid">
-            <thead>
-              {#if others.length}<tr><th></th><th></th><th class="text-center" colspan={others.length}>Other ways</th></tr>{/if}
-              <tr><th>Alert</th>{#each shown as ch}<th class="text-center">{WAYS[ch] || ch}</th>{/each}</tr>
-            </thead>
-            <tbody>
-              {#each Object.entries(st.alert_events) as [ev, label]}
-                <tr>
-                  <td>{label}{#if st.urgent_events.includes(ev)}{' '}<span class="chip bad">urgent</span>{/if}</td>
-                  {#each shown as ch}
-                    <td class="text-center"><input type="checkbox" disabled={!edit} checked={(st.alert_rules.events[ev] || []).includes(ch)}
-                      aria-label="{label}: {WAYS[ch] || ch}" onchange={() => toggleChannel(ev, ch)} /></td>
-                  {/each}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-        <div class="flex flex-wrap items-end gap-3 mt-4 text-sm">
-          <label>Quiet hours from <input class="input inline-block" style="width: 6rem" type="time" disabled={!edit} value={st.alert_rules.quiet_start} onchange={(e) => saveSettings({ alert_rules: { quiet_start: e.target.value } })} /></label>
-          <label>to <input class="input inline-block" style="width: 6rem" type="time" disabled={!edit} value={st.alert_rules.quiet_end} onchange={(e) => saveSettings({ alert_rules: { quiet_end: e.target.value } })} /></label>
-          <label>Time zone <input class="input inline-block" style="width: 12rem" disabled={!edit} value={st.alert_rules.timezone} onchange={(e) => saveSettings({ alert_rules: { timezone: e.target.value } })} /></label>
-          <label>During quiet hours
-            <select class="input inline-block" style="width: auto" disabled={!edit} value={st.alert_rules.quiet_mode} onchange={(e) => saveSettings({ alert_rules: { quiet_mode: e.target.value } })}>
-              <option value="urgent">only urgent alerts</option><option value="none">nothing</option><option value="off">everything (no quiet hours)</option>
-            </select></label>
-        </div>
-        {#if others.length}<p class="text-xs muted mt-2">ntfy and Telegram get the camera's photo with a finished or failed print. Slack and email get a link.</p>{/if}
-      </div>
-    {/if}
-
   {:else if view === 'queue' || view === 'history' || view === 'search'}
     {#if view === 'search'}
       <form class="flex gap-2 mb-4" onsubmit={(e) => { e.preventDefault(); search(); }}>

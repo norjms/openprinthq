@@ -131,3 +131,19 @@ def test_pages_taken_out_of_the_sidebar(real_auth):  # noqa: F811
     c.put("/api/me/prefs", json={"hidden_pages": []})
     assert ids() == before
     assert c.put("/api/me/prefs", json={"hidden_pages": ["x" * 61]}).status_code == 422
+
+
+def test_text_size_and_aids_are_one_persons_and_reach_the_farms_pages(real_auth):  # noqa: F811
+    """The farm's pages read the look from the menu's data. Who never chose sends nothing, so the farm's own look stands."""
+    _, uid = _user(None, team_role="member")
+    _, other = _user(None, team_role="member")
+    c = as_user(uid, 1)
+    assert c.get("/api/nav/v1").json()["look"] == {}
+    r = c.put("/api/me/prefs", json={"reduce_transparency": "on", "text_scale": 1.254, "a11y": ["motion", "font", "font"]})
+    assert r.status_code == 200 and r.json()["prefs"]["text_scale"] == 1.25 and r.json()["prefs"]["a11y"] == ["font", "motion"]
+    assert c.get("/api/nav/v1").json()["look"] == {"reduce_transparency": "on", "text_scale": 1.25, "a11y": ["font", "motion"]}
+    c.put("/api/me/prefs", json={"done_sound": True})                   # another choice leaves the look as it was
+    assert c.get("/api/nav/v1").json()["look"]["text_scale"] == 1.25
+    for bad in ({"text_scale": 3}, {"text_scale": 0.1}, {"a11y": ["<b>"]}, {"a11y": "font"}):
+        assert c.put("/api/me/prefs", json=bad).status_code == 422, bad
+    assert as_user(other, 1).get("/api/nav/v1").json()["look"] == {}

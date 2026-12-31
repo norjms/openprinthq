@@ -37,7 +37,7 @@
 
   {#if tab === 'choices'}
     {#if choices}
-      <p class="text-sm muted mb-3">Choose what reaches your phone and your email. The list here keeps everything either way, and the hub owner sets which channels each alert can use under Farm, Settings, Alerts.</p>
+      <p class="text-sm muted mb-3">Choose what reaches your phone and your email. The list here keeps everything either way, and the hub's owner and admins set which ways each alert can go in Settings, Alerts.</p>
       <div class="grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr))" data-testid="alert-choices">
         {#each choices.groups as g (g.id)}
           <div class="panel p-4">

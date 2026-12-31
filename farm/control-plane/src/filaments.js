@@ -346,7 +346,7 @@ export const fingerprint = (preset) => createHash('sha256').update(JSON.stringif
 /** Why Bambu's cloud didn't take one, in words. */
 export function cloudWhy(status, message) {
   const m = String(message || '');
-  if (status === 401) return { why: 'signed_out', text: 'The farm is signed out of Bambu Lab. Sign in under Farm settings.' };
+  if (status === 401) return { why: 'signed_out', text: 'The farm is signed out of Bambu Lab. Sign in under Settings, Bambu account.' };
   if (/\b14\b|limit|exceed|quota/i.test(m)) return { why: 'full', text: 'Your Bambu account has no room for more filaments. Delete some you no longer use in Bambu Studio.' };
   if (/captcha|cloudflare|challenge|418|429/i.test(m)) return { why: 'later', text: 'Bambu Lab is turning requests away right now. The farm tries again by itself.' };
   return { why: 'later', text: 'Bambu Lab did not answer as expected. The farm tries again by itself.' };

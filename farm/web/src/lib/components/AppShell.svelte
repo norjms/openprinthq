@@ -11,7 +11,7 @@
   import Icon from '#lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
   import { api } from '#lib/api.js';
-  import { branding } from '#lib/stores/appearance.js';
+  import { branding, useLook } from '#lib/stores/appearance.js';
   import { crumbDetail } from '#lib/stores/crumb.js';
   import { queueCount } from '#lib/stores/queueCount.js';
   import { withoutPrinters } from '#lib/rights.js';
@@ -34,7 +34,7 @@
   onMount(() => {
     // Only now: a first draw that differs from the server's keeps the server's icons.
     nav = firstNav();
-    loadHubNav().then((d) => (nav = d));
+    loadHubNav().then((d) => { nav = d; if (d.fromHub) useLook(d.look || null); });
     api.myInstance().then((i) => { features = i?.features || {}; }).catch(() => {});
     api.me().then((m) => (me = m)).catch(() => {});
     // The counts follow the farm: read when the app opened and never again, the queue's stayed at an old number.
@@ -122,7 +122,7 @@
   // Everything the palette can jump to: the sidebar, then the farm's own pages.
   const jumpItems = $derived([
     ...groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, icon: i.icon, group: g.label, reload: i.reload }))),
-    ...[...FARM_PAGES, ...extraPages].filter((p) => !p.hidden && !groups.some((g) => g.items.some((i) => i.farm && i.path === p.path)))
+    ...[...FARM_PAGES, ...extraPages].filter((p) => !p.hidden && !(p.alone && nav.fromHub) && !groups.some((g) => g.items.some((i) => i.farm && i.path === p.path)))
       .map((p) => ({ href: basePath + p.path, label: hubPageOf(nav, p.path) ? p.tab : p.label, icon: p.icon, group: hubPageOf(nav, p.path)?.label || 'Farm' }))
   ]);
 
@@ -230,7 +230,8 @@
           {#if accountOpen}
             <div class="menu" role="menu">
               {#if me?.email}<div class="menu-who"><b>{me.displayName || me.email}</b><span class="ah-muted">{me.email}</span></div>{/if}
-              <a role="menuitem" href="{basePath}/app/settings"><Icon name="cog" size={16} />Farm settings</a>
+              {#if nav.fromHub}<a role="menuitem" href="/settings" data-sveltekit-reload><Icon name="cog" size={16} />Settings</a>
+              {:else}<a role="menuitem" href="{basePath}/app/settings"><Icon name="cog" size={16} />Farm settings</a>{/if}
               <a role="menuitem" href="{basePath}/app/statistics"><Icon name="chart" size={16} />Farm statistics</a>
               <a role="menuitem" href="{basePath}/legal"><Icon name="file-text" size={16} />Source code and license</a>
               <a role="menuitem" class="out" href={signOut} data-sveltekit-reload data-sveltekit-preload-data="off">Sign out</a>

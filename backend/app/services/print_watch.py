@@ -5,7 +5,7 @@ printers themselves report does, so the hub looks at them every 30 seconds (`far
 alert, and one that goes on or ends closes it. A print that follows on a finished one, "Print again" on the printer's
 screen for one, shows that the plate was cleared, however soon it started. An alarm the printer no longer reports closes
 its alert. So is a door that stands open while a filament prints that needs the
-warmth inside: a yellow one, after a few minutes, for the materials and the time set under Farm, Settings.
+warmth inside: a yellow one, after a few minutes, for the materials and the time set under Settings, Printing.
 
 It also gives every print a short code, so a button on a phone's notification (POST /printers/{name}/answer) stops the
 print it was shown for and never the one that came after it.

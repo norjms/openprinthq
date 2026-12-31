@@ -205,7 +205,7 @@ def from_site(body: FromSiteIn, db: Session = Depends(get_db), p: Principal = De
     if not sources.reads_files(db, platform):
         label = sources.PLATFORM_LABEL[platform]
         why = (f"{label} only gives its files to a person. Download the model there and add the file"
-               if platform in sources.BROWSER_FILES else f"{label} needs an account first: hub Settings, Model sites")
+               if platform in sources.BROWSER_FILES else f"{label} needs an account first: hub Settings, Accounts and model sites")
         raise HTTPException(409, why)
     _farm()
     j = enqueue(db, "library.from_site", ref=f"{platform}:{ext}", payload={"platform": platform, "id": ext, "url": page},

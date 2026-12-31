@@ -1,6 +1,13 @@
-# Keep the build context to what the Dockerfile copies (frontend/, ui/, docs/, backend/requirements.txt, backend/app).
+# Keep the build context to what the Dockerfile copies (frontend/, ui/, docs/, backend/requirements.txt, backend/app, and
+# from the farm only its settings cards' source, farm/web/src/lib, which the hub's Settings page has built in).
 # The farm, laser, caddy and outside have their own Dockerfiles and ignore files.
-farm
+farm/*
+!farm/web
+farm/web/*
+!farm/web/package.json
+!farm/web/src
+farm/web/src/*
+!farm/web/src/lib
 laser
 caddy
 outside

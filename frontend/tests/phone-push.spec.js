@@ -1,4 +1,4 @@
-// Farm > Settings > Phone app notifications: the disclaimer from the relay's own status, a person's choice and
+// Settings, Alerts, Phone app notifications: the disclaimer from the relay's own status, a person's choice and
 // phones, and the installation switch. The push answers are stood in for.
 import { test, expect } from '@playwright/test';
 
@@ -41,7 +41,7 @@ test('phone notifications panel', async ({ page }, info) => {
     channels_configured: ['push', 'email'], urgent_events: ['alarm'], alert_events: ev,
     alert_rules: { events: { print_done: ['push'], alarm: ['push', 'email'], order_new: ['push'] },
       quiet_start: '22:00', quiet_end: '07:00', timezone: 'America/Chicago', quiet_mode: 'urgent' } } }));
-  await page.goto('/farm?view=settings');
+  await page.goto('/settings?tab=alerts');
   const panel = page.getByTestId('phone-push');
   await expect(panel.getByText('How phone notifications work')).toBeVisible();
   await expect(panel.getByText('It cannot read it')).toBeVisible();
@@ -52,7 +52,7 @@ test('phone notifications panel', async ({ page }, info) => {
   // The phone app first; the other ways only when they are set up.
   const ways = page.getByTestId('alert-ways');
   await expect(ways.getByRole('columnheader')).toHaveText(['', '', 'Other ways', 'Alert', 'Phone app', 'Email']);
-  await expect(ways.getByText('Can be added under Connections: ntfy, Telegram, Slack.')).toBeVisible();
+  await expect(ways).toContainText('Can be added under Connections: ntfy, Telegram, Slack.');
   await expect(ways.getByLabel('Printer alarm: Email')).toBeChecked();
   expect((await panel.boundingBox()).y).toBeLessThan((await ways.boundingBox()).y);
   if (process.env.SHOTS_DIR) await ways.screenshot({ path: `${process.env.SHOTS_DIR}/alert-ways-${info.project.name}.png` });
@@ -68,7 +68,7 @@ test('no other way set up: only the phone app stands in the table', async ({ pag
     plate_checks: true, order_routing: 'hub', ship_within_days: 5, max_retries: 1, route_test_orders: false, stagger_minutes: 0, turnaround_minutes: 5,
     channels: ['push', 'email', 'ntfy', 'telegram', 'slack'], channels_configured: ['push'], urgent_events: [], alert_events: { alarm: 'Printer alarm' },
     alert_rules: { events: { alarm: ['push', 'ntfy'] }, quiet_start: '22:00', quiet_end: '07:00', timezone: 'America/Chicago', quiet_mode: 'urgent' } } }));
-  await page.goto('/farm?view=settings');
+  await page.goto('/settings?tab=alerts');
   const ways = page.getByTestId('alert-ways');
   await expect(ways.getByRole('columnheader')).toHaveText(['Alert', 'Phone app']);
   await expect(ways.getByRole('button', { name: 'Send a test' })).toHaveCount(0);
@@ -80,7 +80,7 @@ test('without a mail server the page says that no alert can come by email', asyn
   await page.route('**/api/farm/hidden-errors', (r) => r.fulfill({ json: { hidden: [] } }));
   await page.route('**/api/farm/settings', (r) => r.fulfill({ json: { plate_checks: true, order_routing: 'hub', channels: ['push', 'email'], channels_configured: ['push'], urgent_events: [], alert_events: {},
     alert_rules: { events: {}, quiet_start: '22:00', quiet_end: '07:00', timezone: 'Europe/Berlin', quiet_mode: 'urgent' } } }));
-  await page.goto('/farm?view=settings');
+  await page.goto('/settings?tab=alerts');
   const panel = page.getByTestId('phone-push');
   await expect(panel.getByTestId('no-mail')).toContainText('no mail server');
   await expect(panel.getByLabel('Email instead, and map filament on the web')).toBeDisabled();

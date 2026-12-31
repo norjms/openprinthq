@@ -84,9 +84,11 @@ page of the farm refuses.
 Then connect the two:
 
 1. Open the farm through your proxy and press **Set up the farm**. Its first person becomes its owner.
-2. In **Farm settings**, under **Integration keys**, make a key that may **control** the farm.
+2. In **Farm settings**, under **Keys**, **Farm keys**, make a key that may **control** the farm.
 3. In the hub, open **Admin**, **Connections**, **Farm**. Enter the farm's address as the hub's container reaches it, such as
    `http://192.0.2.10:8088/apps/farm`, and the key. Press **Save and test**.
+
+From then on the farm's settings are in the hub too, on its one **Settings** page.
 
 The farm's printers then show in the hub, and the farm reports to the hub by itself within ten minutes.
 

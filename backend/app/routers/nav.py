@@ -122,7 +122,7 @@ def nav(request: Request, all: bool = False, db: Session = Depends(get_db)):
         return {"version": load()["version"], "product": "OpenPrintHQ", "installation": None, "groups": [],
                 "farm": {"kind": None, "label": "The farm", "app": None}}
     farm = farm_info()
-    from ..services import apps, crafts
+    from ..services import apps, crafts, themes
     on = crafts.chosen()
     doc = resolve(load(), farm, on, apps.registered(), laser="laser" not in on or crafts.laser_tools())
     doc["installation"] = p.get("team_name")
@@ -130,6 +130,7 @@ def nav(request: Request, all: bool = False, db: Session = Depends(get_db)):
     # What this person took out of their sidebar; with ?all=true the groups have those pages too, for choosing.
     u = db.get(User, p["user_id"]) if p.get("user_id") else None
     doc["hidden"] = list(((u.prefs if u else None) or {}).get("hidden_pages") or [])
+    doc["look"] = themes.look(u.prefs if u else None)       # the farm's pages look the way the person chose here
     if not all:
         doc["groups"] = without(doc["groups"], doc["hidden"])
     return doc
