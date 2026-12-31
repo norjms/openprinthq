@@ -244,6 +244,19 @@ def test_check_url_refuses_a_name_that_resolves_inside():
     assert check_url("https://ok.example.com/a", _resolver({"ok.example.com": ["93.184.215.14"]}))[1] == "ok.example.com"
 
 
+def test_a_picture_sent_as_plain_data_is_a_picture():
+    """Thangs' thumbnails come as application/octet-stream."""
+    from app.services.safe_fetch import fetch, FetchError
+    res, plain = _resolver({"a.example.com": ["93.184.215.14"]}), {"content-type": "application/octet-stream"}
+    t = _transport({("a.example.com", "/p.png"): (200, plain, _png_bytes()),
+                    ("a.example.com", "/p.bin"): (200, plain, b"MZ not a picture"),
+                    ("a.example.com", "/p.html"): (200, {"content-type": "text/html"}, _png_bytes())})
+    assert fetch("https://a.example.com/p.png", "image", resolver=res, transport=t).content == _png_bytes()
+    for other in ("/p.bin", "/p.html"):
+        with pytest.raises(FetchError, match="expected an image"):
+            fetch("https://a.example.com" + other, "image", resolver=res, transport=t)
+
+
 def _transport(routes):
     def handler(request: httpx.Request):
         key = (request.headers["host"], request.url.path)

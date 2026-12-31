@@ -4,23 +4,22 @@
   import { api, ago } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
   import { jobName } from '#lib/jobNames.js';
+  import { session } from '#lib/session.svelte.js';
   import { Icon } from 'openprinthq-ui';
   let jobs = $state([]);
   let state = $state('');
   let open = $state(null);
   async function load() { jobs = await api.get('/api/jobs' + (state ? `?state=${state}` : '')); }
-  onMount(() => { load(); loadHas(); const t = setInterval(load, 5000); return () => clearInterval(t); });
+  onMount(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); });
   async function run(name, force = false) { await attempt(() => api.post(`/api/actions/${name}${force ? '?force=true' : ''}`), 'Queued'); load(); }
   async function retry(j) { await attempt(() => api.post(`/api/jobs/${j.id}/retry`), 'Retrying'); load(); }
-  // What each button needs to do anything: a folder of the team's, or a service that is connected and on.
-  const ALL = [['scan-library', 'Scan the designer library folder', 'folder:deltaprints'], ['scan-inbox', 'Scan the inbox folder', 'folder:inbox'],
-    ['refresh-parts', 'Refresh InvenTree', 'inventree'], ['refresh-spools', 'Refresh Spoolman', 'spoolman'],
-    ['sync-stock', 'Push stock to WooCommerce', 'woo'], ['poll-orders', 'Pull WooCommerce orders', 'woo'],
-    ['manyfold-rescan', 'Rescan Manyfold', 'manyfold'], ['manyfold-link', 'Link Manyfold models', 'manyfold'],
-    ['setup', 'Set up connected apps (order notices from your stores, farm webhook, starter categories)']];
-  let has = $state(null);       // null: not known, so every button shows
-  const RUN = $derived(ALL.filter(([, , needs]) => !needs || !has || has.includes(needs)));
-  async function loadHas() { try { has = (await api.get('/api/jobs/sources')).has; } catch { has = null; } }
+  const has = $derived({ ...session.me?.links, ...session.me?.folders });
+  // Only what this hub has: [action, label, what it needs].
+  const RUN = $derived([['scan-library', 'Scan the designer library folder', has.deltaprints], ['scan-inbox', 'Scan the inbox folder', has.inbox],
+    ['refresh-parts', 'Refresh InvenTree', has.inventree], ['refresh-spools', 'Refresh spools', true],
+    ['sync-stock', 'Push stock to WooCommerce', has.woo], ['poll-orders', 'Pull WooCommerce orders', has.woo],
+    ['manyfold-rescan', 'Rescan the model library', true], ['manyfold-link', 'Link Manyfold models', has.manyfold],
+    ['setup', 'Set up connected apps (order notices from your stores, farm webhook, starter categories)', true]].filter((r) => r[2]));
 </script>
 
 <Page title="Sync health" description="Every push, import and sync is a job. Failures retry automatically with backoff; you can retry them here.">
@@ -34,7 +33,7 @@
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="sync" /></div><div style="flex:1"><h3 class="ah-widget-title">Run now</h3><div class="ah-muted">Each one queues a job</div></div></div>
     <div class="flex flex-col gap-2">
       {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start" onclick={() => run(k)}>{l}</button>{/each}
-      {#if !has || has.includes('folder:deltaprints')}<button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Import every folder again, changed or not">Import the designer library again</button>{/if}
+      {#if has.deltaprints}<button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Import every folder again, changed or not">Import the designer library again</button>{/if}
     </div>
   </section>
 {/snippet}

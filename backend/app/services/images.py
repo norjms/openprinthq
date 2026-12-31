@@ -3,7 +3,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from PIL import Image as PILImage, ImageOps
+from PIL import Image as PILImage, ImageChops, ImageOps, ImageStat
 
 from ..config import settings
 
@@ -70,6 +70,28 @@ def render(sha: str, original: Path) -> dict:
             cp.thumbnail((px, px), PILImage.Resampling.LANCZOS)
             cp.save(out, "WEBP", quality=82 if name == "thumb" else 86, method=4)
     return {"width": w, "height": h}
+
+
+def look(path: str | Path):
+    """A small copy to compare pictures by (same_look), or None when it cannot be read."""
+    try:
+        with PILImage.open(path) as im:
+            im = ImageOps.exif_transpose(im)
+            size, im = im.size, im.convert("RGBA")
+            on = PILImage.new("RGBA", im.size, (255, 255, 255, 255))
+            on.alpha_composite(im)
+            return size[0] / max(size[1], 1), on.convert("RGB").resize((64, 64), PILImage.Resampling.BOX)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def same_look(a, b) -> bool:
+    """The same picture saved again (as WebP, say, or a little smaller)? Such a pair differs by under 1 of 255 on
+    average; the closest two different photos seen in one model differ by 3, and by far more in some spot."""
+    if a is None or b is None or abs(a[0] - b[0]) > 0.02:
+        return False
+    apart = ImageChops.difference(a[1], b[1])
+    return max(ImageStat.Stat(apart).mean) < 1.5 and max(top for _, top in apart.getextrema()) < 48
 
 
 def web_jpeg(sha: str, original: Path, max_px: int = 2000) -> Path:

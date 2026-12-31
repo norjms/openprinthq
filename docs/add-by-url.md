@@ -79,6 +79,22 @@ is stripped; designers are created or matched per site. New codes for the new si
 - A web page's `license` (JSON-LD, `rel=license`, a creativecommons.org link) maps like any CC text; no license is
   `UNKNOWN`, which is never sellable.
 
+### The weekly check
+
+Once a week, or with **Check now** under Settings, Model sites, the hub reads the license of each model from Thingiverse,
+Creality Cloud, Thangs and MyMiniFactory again (`RECHECKED` in `backend/app/sources/__init__.py`). Nothing it finds changes
+the license you recorded.
+
+- A changed license or a model that is gone is written to the model's history and mailed once. It is told again only when it
+  changes again.
+- A page that names no license says nothing about yours, so it is left alone.
+- A site that could not be read is mailed once, with the reason, and shown under Settings, Model sites until a check works.
+
+## Hardware in a description
+
+Screws, magnets and the like that a description lists become parts on the Materials tab when InvenTree is connected. Without it
+the list is kept in the model's private notes.
+
 ## Safety
 
 - **SSRF**: links people paste and photo/file links from sites' answers go through `services/safe_fetch.py`:

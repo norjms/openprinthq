@@ -33,6 +33,7 @@ export const JOB_NAMES = {
   'makerworld.import': 'Import from MakerWorld',
   'source.import': 'Import from a model site',
   'model.purge': 'Delete a model for good',
+  'model.new_files': 'Take in new files of a model',
   'model.estimate_filament': "Estimate a model's filament",
   'license.recheck': "Check models' licenses again",
   'license.grants_check': 'Check commercial licenses',

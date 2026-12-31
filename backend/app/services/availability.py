@@ -289,6 +289,16 @@ def all_products(db: Session, live_only=False):
     return db.execute(q).scalars().all()
 
 
+def out_of_supplies(db: Session) -> list[Product]:
+    """The live products not one of which can be built from what is on hand."""
+    snap, out = load_snapshot(db), []
+    for p in all_products(db, live_only=True):
+        a = product_availability(db, p, snap)
+        if (a.get("units") or 0) == 0 and a.get("has_bom", True):
+            out.append(p)
+    return out
+
+
 def _asked_for(db: Session, fil_req: dict, fil_info: dict) -> dict[str, list[dict]]:
     """What people put on the shopping list from an alert, by the list's filament keys: {key: [{index, for, by}]}. It
     joins the row of the same filament, or gets one of its own. Someone asked for it, so at least one spool is bought

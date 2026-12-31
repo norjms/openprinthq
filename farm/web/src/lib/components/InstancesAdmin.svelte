@@ -8,6 +8,9 @@
 
   let authorized = $state(false);
   let checked = $state(false);
+  // One farm for one team (an OpenPrintHQ installation): people are invited in the hub, and a code made here would do
+  // nothing.
+  let team = $state(false);
   let invites = $state([]);
   let users = $state([]);
   let instances = $state([]);
@@ -83,7 +86,7 @@
 
   async function loadAll() {
     const [inv, us, inst, feat, settings] = await Promise.all([
-      api.adminInvites().catch(() => ({ invites: [] })),
+      team ? { invites: [] } : api.adminInvites().catch(() => ({ invites: [] })),
       api.adminUsers().catch(() => ({ users: [] })),
       api.adminInstances().catch(() => ({ instances: [] })),
       api.adminFeatures().catch(() => ({ features: [] })),
@@ -127,6 +130,7 @@
   onMount(async () => {
     try {
       await api.adminSummary();
+      team = !!(await api.me()).team;
       authorized = true;
       await loadAll();
     } catch { authorized = false; }
@@ -228,6 +232,12 @@
   </section>
 
   <!-- INVITES -->
+  {#if team}
+  <section class="card card-pad blk">
+    <h3>Inviting people</h3>
+    <p class="muted small">You invite people, and choose what they may do and which printers they use, on the <a href="/people">People page</a> of the hub. They can open the farm with the same sign-in.</p>
+  </section>
+  {:else}
   <section class="card card-pad blk">
     <h3>Invite codes</h3>
     <p class="muted small">Single-use, valid for 2 days. Redeemed on the signup page.</p>
@@ -255,6 +265,7 @@
       </table></div>
     {:else}<p class="muted small">No invite codes yet.</p>{/if}
   </section>
+  {/if}
 
   <!-- INSTANCES -->
   <section class="card card-pad blk">

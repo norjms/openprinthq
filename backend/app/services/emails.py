@@ -232,16 +232,22 @@ def license_reminder(notes: list[str], public_url: str) -> Email:
     )
 
 
-def license_changes(changes: list[tuple[str, str]], public_url: str) -> Email:
-    """``changes``: (what changed, the model's page) for each model."""
+def license_changes(changes: list[tuple[str, str]], public_url: str, unread: list[dict] | None = None) -> Email:
+    """``changes``: (what changed, the model's page) for each model. ``unread``: sites whose models could not be
+    checked, {"label", "models", "why"}."""
     n = len(changes)
+    texts = []
+    if n:
+        texts.append("These designs changed license since you downloaded them. Your saved license record shows the terms "
+                     "at download time; review whether you want to keep selling.")
+    for u in unread or []:
+        texts.append(f"{u['label']} could not be read, so {u['models']} model{'' if u['models'] == 1 else 's'} from it "
+                     f"{'was' if u['models'] == 1 else 'were'} not checked: {u['why'].rstrip('.')}. You are told again "
+                     "only after it worked in between. Settings, Model sites shows how it stands.")
     return Email(
-        subject=f"OpenPrintHQ: {n} model license change{'' if n == 1 else 's'}",
-        heading="Model licenses changed",
-        paragraphs=[
-            "These designs changed license since you downloaded them. Your saved license record shows the terms "
-            "at download time; review whether you want to keep selling."
-        ],
+        subject=f"OpenPrintHQ: {n} model license change{'' if n == 1 else 's'}" if n else "OpenPrintHQ: some model licenses could not be checked",
+        heading="Model licenses changed" if n else "Model licenses not checked",
+        paragraphs=texts,
         items=changes,
         reason=_ALERTS,
         sender=_host(public_url),

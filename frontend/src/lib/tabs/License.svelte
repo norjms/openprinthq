@@ -3,10 +3,10 @@
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   let { m, onsaved } = $props();
-  const L = m.license;
-  let code = $state(L.code);
-  let note = $state(L.note || '');
-  let override = $state(L.credit_override || '');
+  const L = $derived(m.license);       // what is saved: the warnings and the credit line follow a save
+  let code = $state(m.license.code);
+  let note = $state(m.license.note || '');
+  let override = $state(m.license.credit_override || '');
   let designerId = $state(m.designer_id ?? '');
   let designers = $state([]);
   let ev = $state([]);
@@ -68,7 +68,7 @@
       {#if code === 'BY-ND'}<p class="text-sm muted">No derivatives: sell prints of the file as published. Don't remix, rescale with changes, or re-share modified files.</p>{/if}
       {#if code === 'BY-SA'}<p class="text-sm muted">Share-alike: if you remix this model, your remix files must be released under CC BY-SA too. Selling prints is fine.</p>{/if}
       <div><label class="lbl" for="ln">Note (where the license came from, membership, permission email…)</label><input id="ln" class="input" bind:value={note} /></div>
-      {#if L.checked_at}<p class="text-xs muted">License last read {ago(L.checked_at)}.{#if ['makerworld', 'printables'].includes(m.source_platform)} The hub doesn't check it again, because the site asks that only people read it.{:else} The hub checks it again every week and emails you if the designer changes it.{/if}</p>{/if}
+      {#if L.checked_at}<p class="text-xs muted">License last read {ago(L.checked_at)}.{#if L.rechecked} The hub checks it again every week and emails you if the designer changes it.{:else if ['makerworld', 'printables'].includes(m.source_platform)} The hub doesn't check it again, because the site asks that only people read it.{:else} The hub doesn't check it again.{/if}</p>{/if}
       {#if L.commercial}
         <div class="text-sm p-3 rounded-lg border line">
           {#if !L.commercial.recorded}No commercial license recorded for {m.designer || 'this designer'} yet. <a class="underline" href="/licenses">Record it</a> so you're reminded before it lapses.

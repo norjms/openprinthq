@@ -2,9 +2,11 @@
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session } from '#lib/session.svelte.js';
   import FilamentRequest from '#lib/FilamentRequest.svelte';
   let { m, onsaved } = $props();
   const p = m.product;
+  const counted = $derived(!!session.me?.links?.inventree);     // parts are InvenTree's: without it there are none to pick
   let fil = $state(p.filaments.map((x) => ({ ...x })));
   let parts = $state(p.parts.map((x) => ({ ...x })));
   let inv = $state([]);
@@ -121,8 +123,8 @@
 
   <div class="panel p-5">
     <div class="flex items-center justify-between mb-3">
-      <div><h3 class="font-semibold">Parts per unit</h3><p class="text-sm muted">Magnets, screws, inserts, boxes, labels. Stock lives in InvenTree.</p></div>
-      <button class="btn sm" onclick={() => (showNew = !showNew)}>{showNew ? 'Cancel' : 'New part'}</button>
+      <div><h3 class="font-semibold">Parts per unit</h3><p class="text-sm muted">Magnets, screws, inserts, boxes, labels. {counted ? 'Stock lives in InvenTree.' : 'Their stock is counted in InvenTree, which is not connected. Connect it under Connections to add parts here.'}</p></div>
+      {#if counted}<button class="btn sm" onclick={() => (showNew = !showNew)}>{showNew ? 'Cancel' : 'New part'}</button>{/if}
     </div>
     {#if showNew}
       <div class="border line rounded-xl p-3 mb-3 grid grid-cols-2 gap-2">
@@ -138,7 +140,7 @@
         <button class="btn primary col-span-2" onclick={createPart} disabled={!np.name}>Create in InvenTree and add</button>
       </div>
     {/if}
-    <div class="relative mb-3">
+    {#if counted}<div class="relative mb-3">
       <input class="input" placeholder="Search parts to add…" bind:value={search} />
       {#if matches.length}
         <div class="absolute z-10 mt-1 w-full panel shadow-lg max-h-72 overflow-auto">
@@ -149,7 +151,7 @@
           {/each}
         </div>
       {/if}
-    </div>
+    </div>{/if}
     <table class="grid">
       <thead><tr><th>Part</th><th>Qty</th>{#if hasColors}<th>Only for</th>{/if}<th>In stock</th><th></th></tr></thead>
       <tbody>

@@ -2,7 +2,7 @@
 
 Manyfold's library is a folder shared by the hub (HUB_LIBRARY_ROOT, /srv/library by default) and the
 Manyfold container (HUB_MANYFOLD_LIBRARY_PATH, the same folder as Manyfold sees it). The hub writes model
-folders there and touches `.rescan`; a watcher next to Manyfold runs the scan and writes `.manyfold-index.json`
+folders there and touches `.rescan` (the job manyfold.rescan, also for OpenPrintHQ's own model library); a watcher next to Manyfold runs the scan and writes `.manyfold-index.json`
 (path -> public_id). No API credentials are needed for the main flow.
 """
 import json
@@ -22,10 +22,6 @@ class ManyfoldClient:
     @property
     def root(self) -> Path:
         return Path(settings().library_root)
-
-    def request_rescan(self):
-        p = self.root / ".rescan"
-        p.write_text("1")
 
     def index(self) -> dict[str, dict]:
         p = self.root / ".manyfold-index.json"

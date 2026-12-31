@@ -1,4 +1,5 @@
 """Teams: switching, members and roles, invites, connected services, and the platform admin view."""
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -17,6 +18,7 @@ from ..services import connections as conns, teams as tsvc
 from ..tenant import bind_session, set_team
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("hub.teams")
 
 
 def _iso(d):
@@ -44,21 +46,23 @@ def _owners_left(db: Session, team_id: int, excluding: int | None = None) -> int
     return db.execute(q).scalar()
 
 
-def _invite_view(i: Invite) -> dict:
+def _invite_view(db: Session, i: Invite) -> dict:
     now = datetime.now(timezone.utc)
     exp = i.expires_at if i.expires_at.tzinfo else i.expires_at.replace(tzinfo=timezone.utc)
     return {"id": i.id, "email": i.email, "name": i.name, "kind": i.kind, "team_id": i.team_id,
-            "team": tsvc.invite_target(i), "role": i.role, "perms": i.perms, "needs_account": bool(i.ak_url),
+            "team": tsvc.invite_target(i), "role": i.role, "perms": i.perms, "needs_account": tsvc.needs_password(db, i),
             "created_at": _iso(i.created_at), "expires_at": _iso(i.expires_at), "expired": exp < now}
 
 
 def _send_invite(db: Session, inv: Invite, raw: str, by: User | None) -> dict:
-    """Arrange the Authentik login, then return the hub link (and email it when SMTP is set up)."""
+    """Arrange their login, then return the hub link (and email it when SMTP is set up)."""
     try:
         login = tsvc.provision_login(inv, db)
     except Exception as e:  # noqa: BLE001
         db.rollback()
-        raise HTTPException(502, f"could not set up their sign-in in Authentik: {getattr(e, 'message', e)}")
+        log.warning("invite: the login could not be set up (%s)", getattr(e, "message", None) or type(e).__name__)
+        raise HTTPException(502, "The invite was not made: the hub's user directory did not take the login. "
+                                 "Try again in a moment.")
     db.commit()
     link = f"{settings().public_url}/invite/{raw}"
     target = tsvc.invite_target(inv)
@@ -75,7 +79,7 @@ def _send_invite(db: Session, inv: Invite, raw: str, by: User | None) -> dict:
         except Exception:  # noqa: BLE001
             mailed = False
     return {"link": link, "emailed": mailed, "account": login["account"], "signup_url": login.get("signup_url"),
-            "note": login.get("note"), "invite": _invite_view(inv)}
+            "note": login.get("note"), "invite": _invite_view(db, inv)}
 
 
 def _check_grant(p: Principal, role: str, perms: list[str] | None) -> list[str] | None:
@@ -131,7 +135,7 @@ def team_info(db: Session = Depends(get_db), p: Principal = Depends(need("read")
     if "invite" in (p.get("perms") or []):
         invs = db.execute(select(Invite).where(Invite.team_id == t.id, Invite.kind == "join", Invite.accepted_at.is_(None),
                                                Invite.revoked.is_(False)).order_by(Invite.id.desc())).scalars()
-        out["invites"] = [_invite_view(i) for i in invs]
+        out["invites"] = [_invite_view(db, i) for i in invs]
     return out
 
 
@@ -296,22 +300,22 @@ def invite(body: InviteIn, db: Session = Depends(get_db), p: Principal = Depends
 
 def _cancel(db: Session, inv: Invite):
     inv.revoked = True
-    if inv.ak_invitation and inv.ak_invitation.startswith("lldap:"):
-        # The login made for them is removed again, unless they had already chosen its password.
+    uid = inv.ak_invitation.split(":", 1)[1] if (inv.ak_invitation or "").startswith("lldap:") else None
+    if uid and tsvc.password_never_chosen(db, uid, inv.email):
+        # The login made for them is removed again. If the directory does not answer it stays, unfinished, and its links
+        # stop working; a new invite then finishes it.
         from ..models import PasswordLink
-        uid = inv.ak_invitation.split(":", 1)[1]
-        links = db.execute(select(PasswordLink).where(PasswordLink.uid == uid)).scalars().all()
         try:
             from ..clients import lldap_api
             ld = lldap_api.client()
-            if ld and not any(link.used_at for link in links):
+            if ld:
                 ld.delete_user(uid)
-        except Exception:  # noqa: BLE001
-            pass
-        for link in links:
-            if not link.used_at:
+            for link in db.execute(select(PasswordLink).where(PasswordLink.uid == uid)).scalars():
                 db.delete(link)
-    elif inv.ak_invitation:
+        except Exception as e:  # noqa: BLE001
+            log.warning("invite canceled, but its unfinished login stays (%s)", getattr(e, "message", None) or type(e).__name__)
+            tsvc.expire_password_links(db, uid)
+    elif inv.ak_invitation and not uid:
         try:
             from ..clients import authentik_api
             ak = authentik_api.client()
@@ -319,6 +323,11 @@ def _cancel(db: Session, inv: Invite):
                 ak.delete_invitation(inv.ak_invitation)
         except Exception:  # noqa: BLE001
             pass
+    else:
+        try:
+            tsvc.drop_invited_access(db, inv)
+        except Exception as e:  # noqa: BLE001
+            log.warning("invite canceled, but its login keeps the hub's group (%s)", getattr(e, "message", None) or type(e).__name__)
     db.commit()
 
 
@@ -345,7 +354,7 @@ def invite_info(token: str, db: Session = Depends(get_db), user: User | None = D
     if not inv:
         raise HTTPException(404, "this invite is no longer valid")
     return {"team": tsvc.invite_target(inv), "kind": inv.kind, "role": inv.role, "email": inv.email,
-            "signup_url": inv.ak_url, "signed_in": bool(user),
+            "signup_url": inv.ak_url if tsvc.needs_password(db, inv) else None, "signed_in": bool(user),
             "matches": bool(user and (user.email or "").lower() == inv.email.lower()),
             "signed_in_as": user.email if user else None}
 
@@ -576,7 +585,7 @@ def add_person(body: PersonIn, db: Session = Depends(get_db), p: Principal = Dep
 def platform_invites(db: Session = Depends(get_db), p: Principal = Depends(need("platform"))):
     rows = db.execute(select(Invite).where(Invite.accepted_at.is_(None), Invite.revoked.is_(False))
                       .order_by(Invite.id.desc())).scalars()
-    return [_invite_view(i) for i in rows]
+    return [_invite_view(db, i) for i in rows]
 
 
 @router.delete("/platform/invites/{invite_id}")
@@ -784,6 +793,7 @@ def platform_remove_person(user_id: int, db: Session = Depends(get_db), p: Princ
     for m in list(u.memberships):
         _revoke_access(db, m.team_id, u.id)
         db.delete(m)
+    _push_printers(db)
     db.commit()
     removed = tsvc.drop_hub_access_if_unused(db, u)
     return {"ok": True, "hub_access_removed": removed}

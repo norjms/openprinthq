@@ -22,6 +22,7 @@ BROWSER_FILES = {*by_hand.SITES, "thangs", "myminifactory", "cults3d"}
 # Sites whose terms ban programs that read them. The hub makes no request to these at all: no search, details,
 # photos, files, license checks or Internet Archive copies. What it knows comes from the person's own page and download.
 BY_HAND = by_hand.SITES
+RECHECKED = ("thingiverse", "creality", "thangs", "myminifactory")     # where the weekly license check looks
 SEARCH_PAGE = by_hand.SEARCH_PAGE          # where the person searches such a site
 # Hosts each site is recognised on (the add-on's host permissions are the same list).
 SITE_HOSTS = {"makerworld": ["makerworld.com"], "printables": ["printables.com"], "thingiverse": ["thingiverse.com"],
@@ -58,7 +59,8 @@ def detect(url: str) -> tuple[str, str]:
 
 
 def status(db: Session) -> dict:
-    out = {}
+    from ..kv import setting
+    out, unread = {}, setting(db, "license_unread") or {}
     needs = {"makerworld": None, "thingiverse": "everything (App Token)", "creality": "file downloads",
              "printables": None, "thangs": None, "myminifactory": None,
              "cults3d": "reading models on the server (API key); files always come through the browser add-on"}
@@ -67,6 +69,7 @@ def status(db: Session) -> dict:
         out[p] = {"label": PLATFORM_LABEL[p], "connected": bool(a.get("access_token") or a.get("token")),
                   "account": a.get("account"), "name": a.get("name"), "connected_at": a.get("connected_at"),
                   "needs_account_for": needs[p], "files_in_browser": p in BROWSER_FILES,
+                  "license_unread": unread.get(p),      # why the last weekly license check could not read it
                   "by_hand": p in BY_HAND, "search_page": SEARCH_PAGE.get(p)}
     return out
 
@@ -245,9 +248,10 @@ def files_and_pictures(db: Session, n: dict) -> tuple[list[tuple[str, bytes]], o
 
 
 def current_license(db: Session, platform: str, ext_id: str) -> str | None:
-    """For the weekly re-check: the license the site shows today (None if the model is gone)."""
+    """For the weekly re-check: the license the site shows today, "" when the page names none, None when the model is
+    gone."""
     try:
-        return fetch(db, platform, ext_id).get("license_raw")
+        return fetch(db, platform, ext_id).get("license_raw") or ""
     except ApiError as e:
         if e.status == 404:
             return None
