@@ -128,3 +128,15 @@ test('with one desktop for everyone the page says no shared folder is opened in 
   await expect(page.getByTestId('shared-folders')).toContainText('Everyone shares the same desktops now, so they open no shared folders.');
   await check(page, info, 'people_hub_shared_folders_one_desktop');
 });
+
+test("someone who does not own the hub gets the team's page at the address of the whole hub", async ({ page }) => {
+  const errors = [], asked = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('request', (r) => { if (r.url().includes('/api/platform/')) asked.push(r.url()); });
+  await page.route('**/api/me', async (r) => { const a = await r.fetch(), me = await a.json(); me.user.platform_admin = false; await r.fulfill({ response: a, json: me }); });
+  await page.goto('/people?view=hub', { waitUntil: 'networkidle' });
+  await expect(page).toHaveURL(/\/people$/);
+  await expect(page.getByRole('heading', { name: 'Invite someone' })).toBeVisible();
+  expect(errors).toEqual([]);
+  expect(asked).toEqual([]);
+});
