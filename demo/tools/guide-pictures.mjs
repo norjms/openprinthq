@@ -14,7 +14,9 @@ const PICTURES = [
   { name: 'phone-connect', at: '/devices#phone', show: '#phone' },
   { name: 'models-page', at: '/models/1', show: [290, 64, 1136, 710] },
   { name: 'models-review', at: '/slicing?tab=review', show: [290, 64, 1136, 654] },
-  { name: 'slicers-laser', at: '/crafts/laser', show: [290, 306, 1136, 304] }
+  { name: 'slicers-laser', at: '/crafts/laser', show: [290, 306, 1136, 304] },
+  { name: 'settings', at: '/settings?tab=printing', show: [290, 64, 1136, 798] },
+  { name: 'alert-settings', at: '/settings?tab=alerts', show: '[data-testid=alert-ways]' }
 ];
 
 const [dist, out] = process.argv.slice(2);

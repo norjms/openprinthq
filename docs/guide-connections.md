@@ -6,7 +6,7 @@ place, or a program of your own. Nothing here is needed to print. Read only the 
 ## Where to look
 
 - **Admin** > **Connections** has the services the whole hub works with. Owners and people with the role Admin may open it.
-- **The farm's settings** have what belongs to the printers: sensors, Discord, dashboards and keys. You need the right to control the
+- **Admin** > **Settings** has what belongs to the printers: sensors, Discord, dashboards and keys. You need the right to control the
   farm. Where only an owner may change something, this chapter says so.
 
 | You want | Go to |
@@ -40,7 +40,7 @@ messages elsewhere too.
 
 | | From the hub | From the farm |
 |---|---|---|
-| Where | **Connections**, the card **Other ways to get alerts** | The farm's settings, **Other ways to get alerts** |
+| Where | **Connections**, the card **Other ways to get alerts** | **Settings**, **Alerts**, **Other ways to get alerts** |
 | Ways | ntfy, Telegram, Slack | Discord, Telegram, ntfy, Pushover, email, a webhook (a web address of your own) |
 | Tells | Everything the hub alerts about, orders too. It keeps the quiet hours. | Printers and prints only |
 | Camera picture | ntfy and Telegram, for a print that finished or failed. Slack gets a link. | Discord, Telegram, ntfy and Pushover |
@@ -55,12 +55,12 @@ Set up a service in one of the two, or you get prints twice.
    - **Telegram:** write to @BotFather on Telegram to make a bot, and paste its **Telegram bot token**. Then add your **Telegram chat id**.
    - **Slack:** a **Slack webhook URL**, which Slack makes for you.
 3. Press **Save and test**. "OpenPrintHQ test alert" should arrive.
-4. Choose which alerts go there: **Print** > **Farm overview** > **Settings**, under **Which alerts go where**.
+4. Choose which alerts go there: **Admin** > **Settings**, **Alerts**, under **Which alerts go where**.
 
 **From the farm**, for Discord:
 
 1. In Discord, open your channel's settings and make a webhook. Copy its address.
-2. In the farm's settings, find **Other ways to get alerts** and press **Add another way**.
+2. In **Settings**, **Alerts**, find **Other ways to get alerts** and press **Add another way**.
 3. Type a **Name**, choose the **Type** **Discord** and paste the **Webhook URL**.
 4. Tick what it should tell under **Notify on**, and press **Add channel**.
 5. Press **Test** on its line. A message should arrive.
@@ -71,7 +71,7 @@ To end it, press **Delete** on its line. The line **This hub** stays: it brings 
 
 Here you ask and the bot answers. Only an owner can set it up.
 
-1. In the farm's settings, choose **Discord**. Under **How to make the bot**, do steps 1 to 4. They are on Discord's own site.
+1. In **Settings**, **Alerts**, find **Discord bot**. Under **How to make the bot**, do steps 1 to 4. They are on Discord's own site.
 2. Tick **The bot answers on Discord**.
 3. Paste the **Bot token** and, under **Channels it answers in**, the channel's ID.
 4. Press **Save**. After a few seconds the line under the title says **On**.
@@ -100,19 +100,19 @@ It works both ways, with a setting for each.
 You get how many printers are online, printing and waiting, and each printer's state, progress and temperatures. An owner sets this
 up. Home Assistant must be able to open your hub's address.
 
-1. In the farm's settings, find the card that starts with **Integrations** and choose **Home Assistant**.
+1. In **Settings**, **Sensors**, find **Show the farm on another dashboard** and choose **Home Assistant**.
 2. Press **Copy**.
 3. Paste it into Home Assistant's `configuration.yaml` file and restart Home Assistant.
 
 You should find a sensor called **OpenPrintHQ Farm** there. It counts the printers that are online. The rest is in its attributes.
 
-The text holds a secret token, so keep it private. To end it, press **Regenerate**: everything that uses the old token is shut out. The
+The text holds a secret token, so keep it private. To end it, press **New token**: everything that uses the old token is shut out. The
 same card has the text for two dashboard programs, Homepage and Prometheus.
 
 ### Use its sensors in the farm
 
 1. In Home Assistant, open your profile, then Security, and make a long-lived access token.
-2. In the farm's settings, choose **Sensors** and press **Connections**.
+2. In **Settings**, choose **Sensors** and press **Connections**.
 3. Under **Home Assistant**, type its **Address** and paste the **Long-lived access token**.
 4. Press **Save and test Home Assistant**.
 
@@ -124,7 +124,7 @@ end it, empty the **Address** and save.
 A broker passes messages between smart devices. Each kind of message has a name, called a topic. If you run a broker, the farm can
 read sensors from it, and tells it what your printers do.
 
-1. In the farm's settings, choose **Sensors** and press **Connections**.
+1. In **Settings**, choose **Sensors** and press **Connections**.
 2. Under **MQTT broker**, fill in **Address**, **Port**, **User name** and **Password**. Tick **Encrypted (TLS)** if your broker uses it.
 3. Press **Save and test the broker**.
 
@@ -161,7 +161,7 @@ A key lets a program in without your password. There are two kinds.
 
 | | For models, orders and stock | For printers and the queue |
 |---|---|---|
-| Where | The hub's settings, **API keys** | The farm's settings, **Integration keys** |
+| Where, in **Settings**, **Keys and other apps** | **API keys** | **Farm keys** |
 | Who may make one | Owners, and people with the role Admin | Everyone with the farm, up to their own rights |
 | It may do | What you may do with models, stock, the queue and printers. No settings. | What you choose: **Read**, **Submit**, **Control** or **Status feed** |
 | Description | Your hub's address followed by `/api/docs` | [API keys and webhooks](../farm/docs/api-keys-and-webhooks.md) |

@@ -63,7 +63,7 @@ Every store shows how many you can make from the filament and parts you have, mi
 
 ## Who sends orders to the printers
 
-A new hub doesn't print orders by itself. The setting is **Store orders**, in the farm's settings:
+A new hub doesn't print orders by itself. The setting is **Store orders**, in **Settings**, **Shop and orders**:
 
 - **Queue by hand:** you press **Send to printers** on each order. Start with this.
 - **Hub sends them:** every paid order goes to the print queue at once.

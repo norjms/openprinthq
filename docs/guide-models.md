@@ -37,10 +37,10 @@ What comes along depends on the site:
 
 | Site | What the hub brings |
 |---|---|
-| Thingiverse | Everything, files too. The hub needs a free App Token first, in **Settings**, **Model sites**. |
+| Thingiverse | Everything, files too. The hub needs a free App Token first, in **Settings**, **Accounts and model sites**. |
 | Creality Cloud | Details and photos. For the files it needs your account, in the same place. |
 | Thangs, MyMiniFactory | Details and photos. You download the files yourself. |
-| Cults3D | Details and photos, once an API key is in **Settings**, **Model sites**. You download the files yourself. |
+| Cults3D | Details and photos, once an API key is in **Settings**, **Accounts and model sites**. You download the files yourself. |
 | Printables, MakerWorld | Only the link and the name. These sites ask that only people read them, so the hub never does. |
 | Another page, or a link straight to a file | What the page says about itself, and the model files it links to |
 
@@ -178,7 +178,7 @@ farm's library; when you make a model of one, the hub takes a copy. A backup hol
 |---|---|
 | "you don't have permission to add and edit models ..." | Ask an owner to change your role on **People**. |
 | "That ... link is not a model page; open the model and copy its link" | You copied a search or a profile. Open the model itself. |
-| "Thingiverse only works with an App Token" | Make one as the page says, and save it in **Settings**, **Model sites**. |
+| "Thingiverse only works with an App Token" | Make one as the page says, and save it in **Settings**, **Accounts and model sites**. |
 | "Imported ...", but the tab **Files** is empty | The site gives files only to a signed-in person. Download them and drop them there. |
 | "... was left out: ... is not a kind of file the hub uses" | Export the model as STL or 3MF, then add that. |
 | "No printer is set up here yet." | [Tell the hub about your printer](#once-tell-the-hub-about-your-printer). |
