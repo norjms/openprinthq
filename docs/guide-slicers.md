@@ -121,7 +121,7 @@ The program's **Open** and **Save** windows show these folders under **Files**:
 | **Shared** | Folders the owner shares, if each person has a desktop of their own |
 
 To bring a file from your computer, drop it on the program's screen, or use the panel at its side. The owner can switch this off, in **Settings**,
-**Files in the desktop apps**.
+**This installation**, **Files in the desktop apps**.
 
 A file that can't be sent moves to **Send to hub**, **Not sent**, with a note that says why.
 
@@ -135,7 +135,7 @@ A file that can't be sent moves to **Send to hub**, **Not sent**, with a note th
 
 ## Lasers and UV printers
 
-Turn on **Laser Crafting** in **Settings**, under the crafts, to have it in the menu.
+Turn on **Laser Crafting** in **Settings**, **This installation**, to have it in the menu.
 
 ### See what they are doing
 

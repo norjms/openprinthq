@@ -86,7 +86,7 @@ top of what is still on the plate.
 2. Tick **Wait for a cleared plate** if it is off.
 
 If you pass several plates at once, the hub sets the printers Ready some minutes apart, so they don't heat up together. That is
-**Staggered start** in the farm's settings.
+**Staggered start** in **Settings**, **Printing**.
 
 ## The queue's settings
 
@@ -104,7 +104,7 @@ a new hub. The others are:
 
 ## Keep the night quiet
 
-You can't give one job a start time, but you can set hours in which no job starts. In the farm's settings, find **Hours without new
+You can't give one job a start time, but you can set hours in which no job starts. In **Settings**, **Printing**, find **Hours without new
 jobs**, tick **Start no jobs into these hours**, choose the times and press **Save**.
 
 A job that would still be printing in these hours waits until they are over, unless it is too long to ever fit between them. A print that

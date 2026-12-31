@@ -169,7 +169,7 @@ When a phone's time is nearly up, the app says so 14 days before. Connect it aga
 | "This hub's address starts with http:// ..." | The app only uses an address that starts with `https://`. Ask whoever runs the hub for it. |
 | "This key has expired. Connect the phone again." | Make a new code under **Devices** and scan it. |
 | Printers are missing on the phone | You see the printers you were given. An owner changes that on **People**. |
-| "Phone notifications are off for this hub." | Somebody who may change the hub's settings turns them on in **Print** > **Farm overview** > **Settings**, under **Phone app notifications**. |
+| "Phone notifications are off for this hub." | Somebody who may change the hub's settings turns them on in **Admin** > **Settings**, **Alerts**, under **Phone app notifications**. |
 | The test message doesn't come | On that same page, look at your phone's line and at **Relay**. It must say "answering". Check that the phone allows notifications for the app. |
 | "The code expired. Show a new one." on the TV | Choose **Show a code** again. |
 
