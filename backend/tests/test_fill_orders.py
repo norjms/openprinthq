@@ -155,6 +155,30 @@ def test_a_partial_refund_leaves_the_rest_of_the_order(env, shop_floor):
         assert _work(db) == [] and len(f.farm.cancelled) == n and [ln.qty for ln in o.lines] == [1]
 
 
+def test_a_refund_of_everything_pulls_every_print(env, shop_floor):
+    """A refund that names each item, as the stores make it when the whole order is paid back."""
+    from app.db import session_scope
+    from app.services import shop, stores
+    f = shop_floor
+    raw = f.order((f.first, 2), (f.second, 1))
+    gid = f"gid://shopify/Order/{_s.randbelow(10**9)}"
+    fy = {"id": gid, "legacyResourceId": "2", "name": "#5002", "createdAt": datetime.now(timezone.utc).isoformat(), "displayFinancialStatus": "PAID",
+          "displayFulfillmentStatus": "UNFULFILLED", "totalPriceSet": {"shopMoney": {"amount": "40.00", "currencyCode": "USD"}},
+          "lineItems": {"nodes": [{"id": "a", "sku": f.first, "name": "One", "quantity": 1, "currentQuantity": 1}]}}
+    with session_scope() as db:
+        o, t = shop.upsert_order(db, raw), stores.upsert_order(db, stores.normalize_shopify(fy))
+        _work(db)
+        sent = [i for x in (o, t) for ln in x.lines for i in ln.farm_job_ids]
+        assert len(sent) == 3
+        f.refunds[raw["id"]] = [{"line_items": [{"quantity": -li["quantity"], "meta_data": [{"key": "_refunded_item_id", "value": str(li["id"])}]}
+                                                for li in raw["line_items"]]}]
+        shop.upsert_order(db, {**raw, "status": "refunded", "refunds": [{"id": 9, "total": "-40.00"}]})
+        fy["lineItems"]["nodes"][0]["currentQuantity"] = 0
+        stores.upsert_order(db, stores.normalize_shopify({**fy, "displayFinancialStatus": "REFUNDED"}))
+        _work(db)
+        assert set(sent) <= {c[0] if isinstance(c, tuple) else c for c in f.farm.cancelled} and len(o.lines) == 2 and len(t.lines) == 1
+
+
 def test_an_edited_shopify_order_makes_what_is_left(env, shop_floor):
     from app.db import session_scope
     from app.services import stores

@@ -845,6 +845,7 @@ def etsy_status(r: dict) -> str:
 
 def normalize_shopify(o: dict) -> dict:
     money = ((o.get("totalPriceSet") or {}).get("shopMoney") or {})
+    off = shopify_status(o) in ("cancelled", "refunded", "failed")
     return {"channel": "shopify", "ext_id": o["id"], "number": str(o.get("name") or o.get("legacyResourceId")).lstrip("#"),
             "status": shopify_status(o), "customer": ((o.get("customer") or {}).get("displayName")),
             "total": _money(money.get("amount")), "currency": money.get("currencyCode") or o.get("currencyCode"),
@@ -852,9 +853,10 @@ def normalize_shopify(o: dict) -> dict:
             "raw": {"name": o.get("name"), "legacy_id": o.get("legacyResourceId"), "note": o.get("note"),
                     "financial": o.get("displayFinancialStatus"), "fulfillment": o.get("displayFulfillmentStatus"),
                     "refunded": _money((((o.get("totalRefundedSet") or {}).get("shopMoney")) or {}).get("amount")) or None},
-            # currentQuantity: without what an edit or a refund took off the order
+            # currentQuantity: without what an edit or a refund took off the order. One that is off as a whole keeps its items,
+            # so that their prints are found and pulled.
             "lines": [{"ext_line_id": li["id"], "sku": li.get("sku"), "name": li.get("name"),
-                       "qty": int(li["currentQuantity"] if li.get("currentQuantity") is not None else li.get("quantity") or 1),
+                       "qty": int(li["currentQuantity"] if li.get("currentQuantity") is not None and not off else li.get("quantity") or 1),
                        "variant_ext_id": (li.get("variant") or {}).get("id"), "product_ext_id": (li.get("product") or {}).get("id"),
                        "options": options([("Option", li.get("variantTitle"))] if li.get("variantTitle") not in (None, "Default Title") else [])
                        + options((a.get("key"), a.get("value")) for a in li.get("customAttributes") or [])}

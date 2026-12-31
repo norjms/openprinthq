@@ -291,6 +291,10 @@ def test_refusing_one_item_leaves_the_rest_of_the_order(counter, monkeypatch):
 
 
 def test_quotes_without_a_store_answer_in_words(counter):
+    from app.db import session_scope
+    from app.models import Setting
+    with session_scope() as db:
+        db.query(Setting).filter_by(key="shop_currency").delete()       # another test's store said it
     r = counter.hub.post("/api/quotes/store", json={"open": True})
     assert r.status_code == 409 and "not connected" in r.json()["detail"]
     assert counter.hub.put("/api/quotes/settings", json={"currency": "eur"}).json()["currency"] == "EUR"

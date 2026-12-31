@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from .clients.base import ApiError, said
 from .services.connections import NotConnected
 from .config import settings
 from .db import init_db
@@ -74,6 +75,15 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 async def _not_connected(request: Request, exc: NotConnected):
     """A button for something that is not connected says so, instead of failing without a word."""
     return JSONResponse({"detail": str(exc)}, status_code=409)
+
+
+@app.exception_handler(ApiError)
+async def _outside(request: Request, exc: ApiError):
+    """A connected program that is down or says no: which one, and what it said."""
+    name = {"inventree": "InvenTree", "woocommerce": "WooCommerce", "openprinthq": "The farm"}.get(exc.service, str(exc.service).capitalize())
+    logging.getLogger("hub").warning("%s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse({"detail": f"{name} does not answer" if exc.status is None or exc.status in (502, 503, 504) else f"{name} said: {said(exc)[:300]}"},
+                        status_code=502)
 
 
 @app.on_event("startup")

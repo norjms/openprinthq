@@ -74,7 +74,7 @@ BOOL_FIELDS = {"verify_tls"}
 class NotConnected(RuntimeError):
     def __init__(self, kind: str):
         label = KINDS.get(kind, (kind,))[0]
-        super().__init__(f"{label} is not connected. Connect it on the Connections page (under Admin).")
+        super().__init__(f"{label} is not connected for this team (Admin > Connections)")
         self.kind = kind
 
 

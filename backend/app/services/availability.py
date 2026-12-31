@@ -344,11 +344,18 @@ def planner(db: Session, include: str = "live") -> dict:
     asked = _asked_for(db, fil_req, fil_info)
 
     parts_out = []
-    for pid, req in sorted(part_req.items()):
+    low = {}            # at or under its "Low at": what brings it back over that, on top of the open orders
+    for pid, pc in snap.parts.items():
+        if pc.minimum_stock and pc.in_stock - pc.allocated - snap.part_demand.get(pid, 0) <= pc.minimum_stock:
+            low[pid] = snap.part_demand.get(pid, 0) + pc.minimum_stock
+            users[f"part:{pid}"].add(f"Low at {pc.minimum_stock:g}")
+    for pid, req in sorted({**dict.fromkeys(low, 0.0), **part_req}.items()):
         pc = snap.parts.get(pid)
         on_hand = (pc.in_stock - pc.allocated) if pc else 0
         on_order = pc.on_order if pc else 0
         short = max(0.0, req - on_hand)
+        if pid in low:
+            short, req = max(short, low[pid] - on_hand, 1.0), max(req, low[pid])
         sup = (pc.suppliers or [None])[0] if pc and pc.suppliers else None
         pack = (sup or {}).get("pack_qty") or 1
         parts_out.append({"part_id": pid, "name": pc.name if pc else f"Part {pid}", "ipn": pc.ipn if pc else None,

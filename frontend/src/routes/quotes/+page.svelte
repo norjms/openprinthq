@@ -76,7 +76,7 @@
         <div class="text-xs muted">{q.size_mm ? `${q.size_mm.join(' x ')} mm, ` : ''}{q.breakdown.grams} g each, {fmtTime(q.time_s)} each, {fmtBytes(q.bytes)}</div>
         {#if q.error}<div class="text-sm" role="alert" style="color:var(--bad)">{q.error}</div>{/if}
         {#if q.order?.status === 'on-hold'}<div class="text-sm"><span class="chip warn">on hold</span> Look in the store whether it is paid.</div>{/if}
-        <div class="text-sm">{q.breakdown.paid != null ? 'Paid' : 'Price'} <b>{fmtMoney(q.breakdown.paid ?? q.total)}</b>{#if q.breakdown.paid != null && Math.abs(q.breakdown.paid - q.total) > 0.01} <span class="chip warn">the quote was {fmtMoney(q.total)}</span>{/if} <span class="text-xs muted">(cost {fmtMoney((q.breakdown.material_cost || 0) + (q.breakdown.machine_cost || 0))} each)</span></div>
+        <div class="text-sm">{q.breakdown.paid != null ? 'Paid' : 'Price'} <b>{fmtMoney(q.breakdown.paid ?? q.total)}</b>{#if q.breakdown.paid != null && Math.abs(q.breakdown.paid - q.total) > 0.01}<span class="chip warn" style="margin-left:.4rem">the quote was {fmtMoney(q.total)}</span>{/if} <span class="text-xs muted">(cost {fmtMoney((q.breakdown.material_cost || 0) + (q.breakdown.machine_cost || 0))} each)</span></div>
         <a class="text-xs underline" href={`/api/quotes/${q.id}/model`}>Download the customer's file</a>
         {#if can('farm_queue')}
           {#if refusing === q.id}
@@ -137,7 +137,7 @@
       {:else}
         <div class="text-sm muted">The hidden "Custom 3D print" product is created as a draft the first time you open quotes.{#if store?.error} {store.error}{/if}</div>
       {/if}
-      <p class="text-sm muted">Quotes are sold through WooCommerce only. The form customers use is an add-on for WordPress. It adds a draft page "Custom 3D prints", which you publish in WordPress when you're ready. For a WordPress you run yourself, put this file in <span class="ah-mono">wp-content/mu-plugins</span>, beside the WordPress add-on from <a class="underline" href="/connections">Connections</a>.</p>
+      <p class="text-sm muted">Quotes are sold through WooCommerce only. The form customers use is an add-on for WordPress. It adds a draft page "Custom 3D prints", which you publish in WordPress when you're ready. For a WordPress you run yourself, put this file in <span class="ah-mono">wp-content/mu-plugins</span>, beside the WordPress add-on from <a class="underline" href="/connections">Connections</a>. A store that the installer runs has it already.</p>
       {#if can('connections')}<div><button class="btn sm" onclick={form}>Quote form for WordPress</button></div>{/if}
       {#if can('store')}
         <div class="flex gap-2">

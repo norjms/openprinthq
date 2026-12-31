@@ -57,9 +57,9 @@ def spoolman_page() -> str | None:
 # ---------- me / stats ----------
 @router.get("/api/me")
 def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
+    from ..services.shop import currency
     from ..clients import public_url
     from ..models import User
-    from ..services.shop import currency
     from ..services.teams import user_teams
     woo = public_url("woo", "url")
     dam = public_url("dam", "host")
@@ -69,10 +69,9 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
         teams = user_teams(db, u) if u else []
         prefs = themes.normalize(u.prefs) if u else {}
     return {"user": {k: p.get(k) for k in ("username", "email", "name", "kind", "user_id", "platform_admin")},
-            "prefs": prefs,
+            "prefs": prefs, "currency": currency(db),
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
             "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
-            "currency": currency(db),
             "no_printers": bool(p.get("no_printers")),   # an owner has not picked any for them yet
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
                       "models": settings().models_url or None,
@@ -148,6 +147,7 @@ def unresolved_failures(db: Session) -> int:
 
 @router.get("/api/stats")
 def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read"))):
+    from ..services import stores
     models = db.execute(select(func.count(Model.id)).where(Model.status != "archived")).scalar()
     live = db.execute(select(func.count(Product.id)).where(Product.live.is_(True))).scalar()
     on_woo = db.execute(select(func.count(Product.id)).where(Product.woo_product_id.is_not(None))).scalar()
@@ -160,13 +160,13 @@ def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read")))
         a = availability.product_availability(db, p, snap)
         if (a.get("units") or 0) == 0 and a.get("has_bom", True):
             blocked.append({"model_id": p.model_id, "sku": p.sku, "title": p.title})
-    from ..services.stores import connected_channels
-    return {"models": models, "live": live, "on_woo": on_woo, "stores": connected_channels(), "open_orders": open_orders, "jobs_failed": failed,
+    return {"models": models, "live": live, "on_woo": on_woo, "open_orders": open_orders, "jobs_failed": failed,
             "jobs_pending": queued, "live_out_of_supplies": blocked,
             "licenses_attention": _license_attention(db),
             "plate_checks": _plate_checks(db),
             **_alerts_open(db),
             "quotes_waiting": _quotes_waiting(db), "last_done": _last_done(db, me_),
+            "stores": stores.connected_channels(),          # Etsy's fee is asked about before many go live
             "images": db.execute(select(func.count(Image.id))).scalar()}
 
 
@@ -302,8 +302,11 @@ def adjust_part(part_id: int, body: Adjust, db: Session = Depends(get_db), p: Pr
         inv.add_stock(part_id, body.delta, loc, note)
     elif body.delta < 0:
         left = -body.delta
-        batch = []
-        for it in inv.stock(part=part_id, in_stock="true"):
+        batch, items = [], inv.stock(part=part_id, in_stock="true")
+        there = sum(float(it["quantity"]) for it in items)
+        if left > there:
+            raise HTTPException(409, f"InvenTree has only {there:g} of it, so nothing was taken off")
+        for it in items:
             take = min(left, float(it["quantity"]))
             if take > 0:
                 batch.append({"pk": it["pk"], "quantity": take})
@@ -360,21 +363,35 @@ def planner_csv(include: str = "live", db: Session = Depends(get_db), _: Princip
 
 
 @router.post("/api/planner/purchase-orders")
-def make_pos(db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
-    plan = availability.planner(db, "live")
-    by_supplier: dict = {}
+def make_pos(include: str = "live", db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    """An order per supplier in InvenTree, for the packs the page shows. The parts are read again before, so that nothing is
+    ordered that is on an order already, and after, so that the page and a second press know of these."""
+    from ..services.inventory import refresh_parts
+    inv = inventree()
+    refresh_parts(db)
+    plan = availability.planner(db, include)
+    by_supplier, left_out = {}, []
     for item in plan["parts"]:
         s = item["supplier"]
-        if item["buy_packs"] > 0 and s and s.get("supplier_id"):
-            by_supplier.setdefault(s["supplier_id"], []).append((s["supplier_part_id"], item["buy_packs"] * (s.get("pack_qty") or 1)))
+        if item["buy_packs"] <= 0:
+            continue
+        if s and s.get("supplier_id") and s.get("supplier_part_id"):
+            by_supplier.setdefault(s["supplier_id"], []).append((s["supplier_part_id"], item["buy_packs"]))
+        else:
+            left_out.append(item["name"])
     created = []
-    inv = inventree()
-    for sid, lines in by_supplier.items():
-        po = inv.create_purchase_order(sid, description="OpenPrintHQ shopping list")
-        for spid, qty in lines:
-            inv.add_po_line(po["pk"], spid, qty)
-        created.append(po.get("reference") or po["pk"])
-    return {"purchase_orders": created}
+    try:
+        for sid, lines in by_supplier.items():
+            po = inv.create_purchase_order(sid, description="OpenPrintHQ shopping list")
+            created.append(po.get("reference") or po["pk"])
+            for spid, packs in lines:       # InvenTree counts an order's lines in the supplier's packs
+                inv.add_po_line(po["pk"], spid, packs)
+    finally:
+        if created:
+            refresh_parts(db)
+            event(db, "team", f"Purchase orders in InvenTree: {', '.join(str(x) for x in created)}", actor=p.actor)
+            db.commit()
+    return {"purchase_orders": created, "no_supplier": left_out}
 
 
 # ---------- orders ----------

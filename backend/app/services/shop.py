@@ -421,6 +421,8 @@ def upsert_order(db: Session, o: dict) -> Order:
     by_line = {ln.woo_line_id: ln for ln in row.lines}
     seen = set()
     quote_lines = []
+    if row.status in ("cancelled", "refunded", "failed"):
+        back = {}               # the whole order is off: its items stay on it, for on_order to pull their prints
     for li in o.get("line_items") or []:
         n = int(li.get("quantity") or 1) - back.get(str(li["id"]), 0)
         if n <= 0:              # paid back: nothing of it is made
@@ -502,7 +504,7 @@ def consume_order(db: Session, order_id: int) -> dict:
             if left <= 0:
                 break
         if batch:
-            inventree().remove_stock(batch, notes=f"OpenPrintHQ: Woo order #{o.number}")
+            inventree().remove_stock(batch, notes=f"OpenPrintHQ: order #{o.number}")
         removed.append({"part": pid, "qty": qty, "short": max(0, left)})
     o.consumed = True
     if not removed:

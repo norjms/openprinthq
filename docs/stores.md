@@ -162,3 +162,39 @@ until you say that it is paid. Marking it shipped changes only its status here.
 A job for a color goes to the farm with that color on the slot it belongs to: the only filament of a one-color file, or the
 one that isn't one of the product's fixed colors (**Materials** tab, "follows the color"). When that can't be told, the job
 goes out with the file's own colors and the order's history says so.
+
+## Instant quotes
+
+A customer uploads a model in your WooCommerce shop and gets a price at once. A paid quote waits on the hub's Quotes page until
+you approve it; then it is sliced in the chosen material and queued. Shopify and Etsy have no quotes.
+
+1. On **Quotes, Settings**, set your markup, setup fee, minimum and the materials and colors you offer. Untick or remove what
+   you have run out of: customers can pick everything that is listed.
+2. The form is an add-on for WordPress. Press **Quote form for WordPress** and put the file in `wp-content/mu-plugins`, beside
+   the WordPress add-on (see WooCommerce above). A store that the installer runs has it already, and takes files up to 50 MB.
+3. Press **Open on the store**. In WordPress, publish the page "Custom 3D prints".
+
+- **What is printed is what was paid for.** A quote can be changed in another tab after it went into the cart; the order keeps
+  the pieces, the material and the price of the cart. The review shows the amount paid.
+- **A quote that runs out** (Quote valid, days) leaves the cart before it is paid for, and the customer's file is deleted. An
+  order that waits for its payment keeps the file for 30 days.
+- **Canceled and refunded orders** take their quote with them: it leaves the review, and what waits in the print queue is
+  pulled.
+- **An approved quote that does not reach the print queue** goes back to the review with the reason, and an alert tells you.
+- **Refusing** sends your reason to the customer as a note on the order. The refund is yours to make in WooCommerce. An order
+  with nothing else on it is put on hold.
+- **Upload limit:** the smaller one of the hub's (Largest file) and WordPress's own, which is often as low as 2 MB. The form
+  says which. Raise `upload_max_filesize` and `post_max_size` in your PHP settings if you need more.
+
+## Parts, boxes and other things you buy
+
+Parts are counted in [InvenTree](https://inventree.org), a separate program that you run yourself; the installer does not set
+it up. Connect it on Connections with its address and an API token. Filament, finished pieces and prints for stock work without
+it. Without it, orders take no parts off anything.
+
+- **Shopping list:** what open orders, the print queue and each product's buffer need and nobody has, and every part at its
+  "Low at" number.
+- **Create purchase orders** makes one order per supplier in InvenTree, in the supplier's packs, for the products the page
+  shows. Check and place them there. Parts without a supplier in InvenTree are named, not ordered.
+- **When something arrives:** receive the order in InvenTree, or add the pieces on the Inventory page. Add new spools on the
+  Filament page, then press **Take off the list** on the Shopping list if somebody had asked for that filament.

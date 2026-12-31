@@ -4,23 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
-- Quotes: what is printed is what was paid for, also when the quote was changed after it went into the cart. The review shows the amount paid.
-- Quotes: a canceled or refunded order takes its quote with it. A quote that runs out leaves the cart before it is paid for.
-- Quotes: an approved quote that does not reach the print queue goes back to the review with the reason. A button for something that is not
-  connected says so.
-- Quotes: the form for WordPress can be downloaded from the Quotes page, and the currency can be set where no store is connected.
-- Orders: canceling pulls every print that has not started, also when only part of the order had gone to the farm.
-- Orders: a paid WooCommerce order sends its New order alert. Connecting a store with old orders does not send one for each.
-- Orders: a partial refund shows on the order. What was paid back is not made; if it is in the print queue already, it is pulled or you are told.
-- Orders: send a paid order to the printers, or the rest of it, from the Orders page. A paid order that was made in the hub can be canceled.
-- Create order has the colors and the text for WooCommerce orders too, and a due date is the same day on every page.
-- Shopify: an order that was edited prints what is left of it, and one with nothing open to ship is not called shipped.
-- Stores: weight and box size reach WooCommerce in the store's own units. Press Update store listings on products sent before to correct them.
-- Stores: a product that goes live on Shopify is put in the online shop. The test of the connection names the permissions the app still lacks.
-- Stores: when a store refuses a product, the reason stands on the product's page. One refused product no longer keeps the others on old stock
-  numbers, and a product that was deleted in WooCommerce can be sent again.
-- Stores: the hub asks before Etsy charges a listing fee, leaves Etsy's automatic renewal off, and takes a listing out of the shop while it can't be made.
-- Prices are shown in your shop's currency. A product whose colors you remove sells in one color again.
+- A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
+  gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C.
+- Labels: with more than 300 ticked spools you get one file for each 300. Before, the rest was left out without a word.
+- Label printers: Brother's 38 x 90 mm labels print. Before, that size always failed. Settings no longer says that the phone app adds label
+  printers: it prints on the ones you add in the hub.
+- A UPC barcode learned on an Android phone is known on an iPhone too, and the other way round.
 - Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
   beside a loaded one.
 - The P3C's seven slots can be chosen for a spool, and the H3C's and P3C's slots have their names everywhere: AMS 3H slot 5, AMS-B slot 2,
@@ -436,6 +425,26 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   (`HUB_ORCASLICER_DESKTOPS=per-person`), People (Whole hub) lists the desktops' files under "Desktop files", with
   who has one open now and who has left the hub, and the owner removes a desktop's files there after confirming.
 
+- Shopping list: Create purchase orders asks InvenTree for the packs the page shows, for the products the page shows, and once. A part at its
+  Low at is on the list.
+- Inventory: more than there is can't be taken off. Without InvenTree the pages say what it is for and where to connect it.
+- Quotes: what is printed is what was paid for, also when the quote was changed after it went into the cart. The review shows the amount paid.
+- Quotes: a canceled or refunded order takes its quote with it. A quote that runs out leaves the cart before it is paid for.
+- Quotes: an approved quote that does not reach the print queue goes back to the review with the reason. A button for something that is not
+  connected says so.
+- Quotes: the form for WordPress can be downloaded from the Quotes page, and the currency can be set where no store is connected.
+- Orders: canceling pulls every print that has not started, also when only part of the order had gone to the farm.
+- Orders: a paid WooCommerce order sends its New order alert. Connecting a store with old orders does not send one for each.
+- Orders: a partial refund shows on the order. What was paid back is not made; if it is in the print queue already, it is pulled or you are told.
+- Orders: send a paid order to the printers, or the rest of it, from the Orders page. A paid order that was made in the hub can be canceled.
+- Create order has the colors and the text for WooCommerce orders too, and a due date is the same day on every page.
+- Shopify: an order that was edited prints what is left of it, and one with nothing open to ship is not called shipped.
+- Stores: weight and box size reach WooCommerce in the store's own units. Press Update store listings on products sent before to correct them.
+- Stores: a product that goes live on Shopify is put in the online shop. The test of the connection names the permissions the app still lacks.
+- Stores: when a store refuses a product, the reason stands on the product's page. One refused product no longer keeps the others on old stock
+  numbers, and a product that was deleted in WooCommerce can be sent again.
+- Stores: the hub asks before Etsy charges a listing fee, leaves Etsy's automatic renewal off, and takes a listing out of the shop while it can't be made.
+- Prices are shown in your shop's currency. A product whose colors you remove sells in one color again.
 - Shared folders for OrcaSlicer in the browser: on People (Whole hub) the owner keeps a list of folders and gives each
   person no access, read only, or read and write (LLDAP groups `share-<slug>-read` and `share-<slug>-write`); owners
   always write. The installation reads the list (`GET /api/platform/shares`, with its own key) when it starts someone's

@@ -7,9 +7,6 @@
 if (!defined('ABSPATH')) {
     exit;
 }
-if (!defined('ARTISAN_HUB_HOST')) {
-    define('ARTISAN_HUB_HOST', ''); // set in wp-config.php: the hub's host name
-}
 
 function artisan_quote_hub($method, $path, $args = array()) {
     $key = function_exists('artisan_hub_key') ? artisan_hub_key() : get_option('artisan_hub_api_key');
@@ -19,7 +16,8 @@ function artisan_quote_hub($method, $path, $args = array()) {
     $args = array_merge(array('method' => $method, 'timeout' => 60), $args);
     $args['headers'] = array_merge($args['headers'] ?? array(), array('Authorization' => 'Bearer ' . $key));
     // on the installation's own network the connector knows a nearer address
-    $hub = defined('ARTISAN_HUB_API') ? ARTISAN_HUB_API : 'https://' . ARTISAN_HUB_HOST;
+    // (read here, not at the top: this file can load before the connector, which sets both)
+    $hub = defined('ARTISAN_HUB_API') ? ARTISAN_HUB_API : 'https://' . (defined('ARTISAN_HUB_HOST') ? ARTISAN_HUB_HOST : '');
     $resp = wp_safe_remote_request($hub . $path, $args);
     if (is_wp_error($resp)) {
         return new WP_Error('artisan_quote', 'The quote service is not answering. Please try again shortly.', array('status' => 502));
