@@ -185,7 +185,7 @@ test('storage locations are added, changed and deleted', async ({ page }) => {
   await expect.poll(() => sent.at(-1)).toEqual(['PATCH', '/inventory/locations/51', { name: 'Dry box 1', kind: 'drybox', parent_id: null, note: null }]);
   await page.getByRole('button', { name: 'Delete Dry cabinet' }).click();
   await expect(page.getByRole('dialog')).toContainText('Move them to another location first');
-  await page.getByRole('dialog').getByText('Close', { exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
   await page.getByRole('button', { name: 'Delete Dry box 1' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect.poll(() => sent.at(-1).slice(0, 2)).toEqual(['DELETE', '/inventory/locations/51']);

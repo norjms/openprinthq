@@ -120,12 +120,11 @@
   <ModalShell title="Delete {box.l.name}?" width="440px" {busy} onclose={close}>
     {#if box.l.spool_count}
       <p>It holds {spools(box.l.spool_count)}. Move {box.l.spool_count === 1 ? 'it' : 'them'} to another location first.</p>
-      {#snippet footer()}<button class="btn" onclick={close}>Close</button>{/snippet}
     {:else}
       <p>Its label and tags stop working. What is inside it stays, on its own. Sensors set up at this location are deleted too.</p>
       {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
-      {#snippet footer()}{@render foot('Delete', remove, true)}{/snippet}
     {/if}
+    {#snippet footer()}{#if box.l.spool_count}<button class="btn" onclick={close}>OK</button>{:else}{@render foot('Delete', remove, true)}{/if}{/snippet}
   </ModalShell>
 {:else if box?.is === 'gone'}
   <ModalShell title="Remove the old slots?" width="440px" {busy} onclose={close}>
