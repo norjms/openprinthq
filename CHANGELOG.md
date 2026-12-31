@@ -4,6 +4,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
+  gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C.
 - Labels: with more than 300 ticked spools you get one file for each 300. Before, the rest was left out without a word.
 - Label printers: Brother's 38 x 90 mm labels print. Before, that size always failed. Settings no longer says that the phone app adds label
   printers: it prints on the ones you add in the hub.
