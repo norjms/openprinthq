@@ -43,7 +43,7 @@ EVENT_FLAGS = ("on_print_start", "on_print_complete", "on_print_failed", "on_pri
                "on_printer_error", "on_ai_failure_detection", "on_plate_not_empty", "on_filament_low",
                "on_maintenance_due", "on_queue_job_added", "on_queue_job_assigned", "on_queue_job_started",
                "on_queue_job_waiting", "on_queue_job_skipped", "on_queue_job_failed", "on_queue_completed",
-               "on_ha_sensor_alert", "on_location_ha_sensor_alert")
+               "on_ha_sensor_alert", "on_location_ha_sensor_alert", "on_print_missing_spool_assignment")
 COMMANDS = {"set_ready": "clear-plate", "clear_plate": "clear-plate", "pause": "print/pause",
             "resume": "print/resume", "stop": "print/stop", "cancel": "print/stop", "reconnect": "connect"}
 # Commands that take query parameters on the engine: command -> (route, params from args)

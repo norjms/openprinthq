@@ -971,7 +971,8 @@ OPHQ_PRINTS = {"print_complete": "queue.job_completed", "print_failed": "queue.j
                "print_stopped": "queue.job_cancelled"}
 OPHQ_OUTCOMES = {"print_complete": "completed", "print_failed": "failed", "print_stopped": "cancelled"}
 OPHQ_ALERTS = {"printer_offline": "printer.offline", "printer_error": "alarm.raised", "ai_failure_detection": "vision.failure_detected",
-               "ha_sensor_alert": "sensor.alert", "location_ha_sensor_alert": "sensor.alert"}
+               "ha_sensor_alert": "sensor.alert", "location_ha_sensor_alert": "sensor.alert",
+               "print_missing_spool_assignment": "print.no_spool"}
 
 
 def ophq_event_text(name: str, body: dict) -> str:
@@ -1012,6 +1013,8 @@ async def ophq_hook(request: Request, team_slug: str | None = None, db: Session 
     name = name or str(body.get("event") or "")
     event(db, "openprinthq", ophq_event_text(name, body))
     if name in OPHQ_PRINTS:
+        from ..services import print_watch
+        print_watch.over(db, body.get("printer"))
         # The print webhook carries no queue id: the task finds the queue item that just ended on that printer.
         reason = body.get("reason")
         pdata = {"printer_name": body.get("printer"), "job_name": body.get("filename"),
@@ -1028,7 +1031,7 @@ async def ophq_hook(request: Request, team_slug: str | None = None, db: Session 
         data = {"printer_name": body.get("printer_name") or body.get("printer"), "message": body.get("message"),
                 "detail": None if detail in (None, "", "No details available") else detail,
                 "code": body.get("error_code") or body.get("code"), "confidence": body.get("confidence"),
-                **{k: body[k] for k in ("sensor", "state", "location") if body.get(k)}}
+                **{k: body[k] for k in ("sensor", "state", "location", "missing_slots", "missing_slot_keys", "print_over") if body.get(k)}}
         enqueue(db, "farm.event", payload={"event": OPHQ_ALERTS[name], "data": data}, max_attempts=3)
     else:
         enqueue(db, "farm.sync", ref="farm:sync", delay=3)

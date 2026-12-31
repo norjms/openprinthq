@@ -31,6 +31,7 @@ EVENTS = {
     "door_open": ("Door open during a print that needs it shut", False),
     "waiting_filament": ("Job waiting for filament", False),
     "filament_low": ("Filament running low in a printer", False),
+    "spool_missing": ("Printing from a slot without a spool", False),
     "filament_short": ("Not enough filament for the queue", False),
     "waiting_ready": ("Job waiting for a printer to be ready (plate to clear)", False),
     "order_printed": ("Order fully printed", False),

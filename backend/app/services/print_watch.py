@@ -2,7 +2,9 @@
 
 The farm's queue never says that a print was paused, and it knows nothing of a print started at the printer. What the
 printers themselves report does, so the hub looks at them every 30 seconds (`farm.watch`): a print that pauses is an
-alert, and one that goes on or ends closes it. So is a door that stands open while a filament prints that needs the
+alert, and one that goes on or ends closes it. A print that follows on a finished one, "Print again" on the printer's
+screen for one, shows that the plate was cleared, however soon it started. An alarm the printer no longer reports closes
+its alert. So is a door that stands open while a filament prints that needs the
 warmth inside: a yellow one, after a few minutes, for the materials and the time set under Farm, Settings.
 
 It also gives every print a short code, so a button on a phone's notification (POST /printers/{name}/answer) stops the
@@ -11,10 +13,11 @@ print it was shown for and never the one that came after it.
 import hashlib
 from datetime import datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..kv import set_setting, setting
-from ..models import now
+from ..models import Alert, now
 from . import printer_status
 
 KEPT = "farm_prints"       # setting: {printer: {job, since, paused}} for the printers with a print on them
@@ -29,6 +32,11 @@ def paused(x: dict) -> bool:
 def code(name: str, row: dict) -> str:
     return hashlib.sha256(f"{name}\n{row.get('job') or ''}\n{row['since']}".encode()).hexdigest()[:12]
 
+
+# A look can still show a print that just ended: one is only sure to run when the next look shows it too.
+SURE = timedelta(seconds=45)
+# The end of the print before is told up to this long after the next one started.
+LATE_END = timedelta(minutes=2)
 
 DOOR_MINUTES = 5
 # ABS, ASA, PC and nylon warp and split in a draft. PLA, PETG and TPU print better with the door open.
@@ -95,6 +103,11 @@ def see(db: Session, printers: list[dict]) -> dict:
             from .farm import skip_waiting
             skip_waiting(db, name, "The plate was cleared and another print started", now() - timedelta(minutes=2))
             resolve_prefix(db, f"alert:over:{name}:", "another print started")
+        elif now() - datetime.fromisoformat(row["since"]) >= SURE:
+            # Started again within moments: the end of the print before was told after this one was seen.
+            from .farm import skip_waiting
+            skip_waiting(db, name, "The plate was cleared and another print started", datetime.fromisoformat(row["since"]) + LATE_END)
+            resolve_prefix(db, f"alert:over:{name}:", "another print started")
         _door(db, name, x, row, old, rule)
         if row["paused"] and old is not None and not (same and old.get("paused")):
             notify(db, "print_paused", f"{name} paused {row['job'] or 'a print'}", x.get("error_message") or x.get("error") or "",
@@ -106,18 +119,61 @@ def see(db: Session, printers: list[dict]) -> dict:
     return is_
 
 
+def over(db: Session, name: str | None) -> None:
+    """The farm says that a print ended on this printer. What prints there from now on is another print, also when it has
+    the same name and started before the next look."""
+    from .alert_inbox import resolve
+    from .no_spool import print_ended
+    if not name:
+        return
+    print_ended(db, name)
+    was = dict(setting(db, KEPT) or {})
+    if was.pop(name, None) is not None:
+        set_setting(db, KEPT, was)
+        resolve(db, f"alert:paused:{name}", "the print ended")
+        resolve(db, f"alert:door:{name}", "the print ended")
+
+
+# The farm's message of an alarm can be ahead of its list of them.
+ALARM_SETTLES = timedelta(minutes=2)
+
+
+def alarms_over(db: Session, feed: dict[str, list]) -> int:
+    """Closes the alerts of alarms the printers no longer report: the farm says when an alarm starts, and only its list of
+    active ones that it is over. `feed`: {printer: its active alarms}, for the printers that could be asked."""
+    from .alert_inbox import _aware, close
+    n = 0
+    for a in db.execute(select(Alert).where(Alert.kind == "alarm", Alert.state == "open")).scalars():
+        s = a.subject or {}
+        rows = feed.get(s.get("printer"))
+        if rows is None or now() - _aware(a.updated_at or a.created_at) < ALARM_SETTLES:
+            continue
+        norm = printer_status.norm
+        codes = {norm(c) for c in (s.get("code"), s.get("alarm_code")) if norm(c)}
+        active = {norm(c) for r in rows for c in (r.get("code"), r.get("full_code")) if norm(c)}
+        if codes & active if codes else rows:
+            continue
+        close(db, a, "resolved", "hub", "the printer no longer reports it")
+        n += 1
+    return n
+
+
 def look(db: Session, printers: list[dict] | None = None) -> dict:
     """The job behind it: every printer, now."""
     if printers is None:
         from ..clients import farm
         printers = (farm().printers() or {}).get("printers") or []
+    closed = alarms_over(db, {x.get("name"): x["_alarms"] for x in printers
+                              if x.get("online") is not False and x.get("_alarms") is not None})
     printers = printer_status.annotate(db, printers)
     # A printer taken out of the farm has no print anymore.
     names, was = {x.get("name") for x in printers}, dict(setting(db, KEPT) or {})
     if set(was) - names:
         set_setting(db, KEPT, {k: v for k, v in was.items() if k in names})
     is_ = see(db, printers)
-    return {"printing": len(is_), "paused": sum(1 for r in is_.values() if r["paused"])}
+    from . import no_spool
+    return {"printing": len(is_), "paused": sum(1 for r in is_.values() if r["paused"]), "alarms_over": closed,
+            "spools_set": no_spool.look(db)}
 
 
 def one(db: Session, c, name: str) -> dict:
