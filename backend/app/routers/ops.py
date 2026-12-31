@@ -613,20 +613,42 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
     uploads = []
     if ctype.startswith("multipart/"):
         form = await request.form()
-        meta = json.loads(form.get("meta") or "{}")
+        try:
+            meta = json.loads(form.get("meta") or "{}")
+        except ValueError:
+            raise HTTPException(400, "meta is not valid JSON") from None
         uploads = [f for k, f in form.multi_items() if k == "files" and hasattr(f, "filename")]
     else:
-        meta = await request.json()
-    if not meta.get("name") and not meta.get("code"):
+        try:
+            meta = await request.json()
+        except ValueError:
+            raise HTTPException(400, "the body is not valid JSON") from None
+    if not isinstance(meta, dict) or not (meta.get("name") or meta.get("code")):
         raise HTTPException(400, "name (or an existing code) is required")
+    for k in ("price", "grams"):
+        try:
+            meta[k] = float(meta[k]) if meta.get(k) not in (None, "") else None
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"{k} must be a number") from None
+        if meta[k] is not None and not 0 <= meta[k] < 1e8:
+            raise HTTPException(400, f"{k} must be a number")
     work = Path(settings().data_dir) / "ingest" / uuid.uuid4().hex
     work.mkdir(parents=True)
+
+    def place(name: str) -> Path:
+        """A folder for each file, so that two with one name don't end up as one. hub.json is the folder's own."""
+        if name == "hub.json":
+            return work / name
+        n = sum(1 for _ in work.iterdir())
+        (work / f"{n:04d}").mkdir()
+        return work / f"{n:04d}" / (name or "file")
+
     try:
         for f in uploads:
-            with open(work / Path(f.filename).name, "wb") as out:
+            with open(place(Path(f.filename).name), "wb") as out:
                 shutil.copyfileobj(f.file, out)
         for item in meta.pop("images_b64", []) or []:
-            (work / Path(item["filename"]).name).write_bytes(base64.b64decode(item["data"]))
+            place(Path(item["filename"]).name).write_bytes(base64.b64decode(item["data"]))
         # Only public sites, checked at every hop (services/safe_fetch.py): these addresses come from whoever calls.
         for kind, urls in (("image", meta.pop("image_urls", []) or []), ("file", meta.pop("file_urls", []) or [])):
             for url in urls:
@@ -635,11 +657,12 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
                 except safe_fetch.FetchError as e:
                     raise HTTPException(e.status, f"{str(url)[:200]}: {e.message}") from None
                 name = Path(unquote(urlsplit(url).path)).name or got.filename or f"{uuid.uuid4().hex}.jpg"
-                to = os.path.normpath(os.path.join(work, name))
+                to = os.path.normpath(place(name))
                 if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
                     raise HTTPException(400, f"{str(url)[:200]}: the address names no file")
                 Path(to).write_bytes(got.content or b"")
-        m = importer.import_generic_folder(db, work, meta)
+        notes: list[str] = []
+        m = importer.import_generic_folder(db, work, meta, notes)
         prod = m.product
         if meta.get("sku"):
             prod.sku = meta["sku"]
@@ -647,10 +670,11 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
             prod.price = meta["price"]
         event(db, f"model:{m.id}", f"Created/updated via API by {p.actor}")
         enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
-        enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+        from ..tasks import after_new_files
+        after_new_files(db, m)
         db.commit()
         d = model_detail(m)
-        return {"id": m.id, "code": m.code, "url": f"{settings().public_url}/models/{m.id}", "model": d}
+        return {"id": m.id, "code": m.code, "notes": notes, "url": f"{settings().public_url}/models/{m.id}", "model": d}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

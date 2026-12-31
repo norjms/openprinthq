@@ -286,7 +286,7 @@ async def upload_images(model_id: int, files: list[UploadFile] = File(...), role
     m = load_model(db, model_id)
     existing = {i.sha256: i for i in m.images}
     sort = max([i.sort for i in m.images] or [0])
-    added = []
+    added, notes = [], []
     with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
         for f in files:
             dst = Path(td) / Path(f.filename or "upload.jpg").name
@@ -296,13 +296,15 @@ async def upload_images(model_id: int, files: list[UploadFile] = File(...), role
             img = importer.add_image(db, m, dst, role, sort, None, existing)
             if img:
                 added.append(img.id)
+            else:
+                notes.append(f"{dst.name[:60]} was left out: it can't be read as a picture")
     if m.images and not any(i.role == "hero" for i in m.images):
         first = sorted(m.images, key=lambda i: i.sort)[0]
         first.role = "hero"
     event(db, f"model:{m.id}", f"Added {len(added)} image(s)", actor=p.actor)
     enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
     db.commit()
-    return {"added": added}
+    return {"added": added, "notes": notes}
 
 
 class ImageIn(BaseModel):
@@ -358,26 +360,34 @@ def delete_image(image_id: int, db: Session = Depends(get_db), p: Principal = De
 @router.post("/models/{model_id}/files")
 async def upload_files(model_id: int, files: list[UploadFile] = File(...), db: Session = Depends(get_db),
                        p: Principal = Depends(need("write"))):
+    """Add files to a model: a ZIP is unpacked, a photo goes to the photos, and notes says what was left out."""
+    from ..sources.base import store_files
+    from ..tasks import after_new_files
     m = load_model(db, model_id)
-    existing = {f.sha256: f for f in m.files}
-    added = []
+    pictures = len(m.images)
     with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
-        for f in files:
-            dst = Path(td) / Path(f.filename or "model.stl").name
+        paths = []
+        for n, f in enumerate(files):
+            dst = Path(td) / f"{n:04d}" / (Path(f.filename or "").name or "model.stl")
+            dst.parent.mkdir()
             with open(dst, "wb") as out:
                 shutil.copyfileobj(f.file, out)
-            if dst.suffix.lower() in imgsvc.IMAGE_EXT:
-                importer.add_image(db, m, dst, "gallery", 1000, None, {i.sha256: i for i in m.images})
-                continue
-            mf = importer.add_model_file(db, m, dst, existing)
-            if mf:
-                added.append(mf.id)
+            paths.append(dst)
+        new, notes = store_files(db, m, paths, td, say_existing=True, by_hand=True)
+    added = [f.id for f in new]
+    pictures = len(m.images) - pictures
+    if m.images and not any(i.role == "hero" for i in m.images):
+        min(m.images, key=lambda i: i.sort).role = "hero"
     m.library_rel = importer.library_folder(m)
     importer.copy_preview_images(m)
-    event(db, f"model:{m.id}", f"Added {len(added)} file(s)", actor=p.actor)
-    enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+    if added:
+        event(db, f"model:{m.id}", f"Added {len(added)} file(s)", actor=p.actor)
+        after_new_files(db, m)
+    if pictures:
+        event(db, f"model:{m.id}", f"Added {pictures} image(s)", actor=p.actor)
+        enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
     db.commit()
-    return {"added": added}
+    return {"added": added, "photos": pictures, "notes": notes}
 
 
 class FileIn(BaseModel):
@@ -442,10 +452,13 @@ async def replace_file(file_id: int, file: UploadFile = File(...), db: Session =
     try:
         out = slicing.replace_file(db, old, new, p.actor)
     except ValueError as e:
-        if fresh and new.library_rel and new.library_rel != old.library_rel:
+        if fresh and new.library_rel:
             (Path(settings().library_root) / new.library_rel).unlink(missing_ok=True)
         db.rollback()
         raise HTTPException(400, str(e))
+    if fresh:                        # usually the old one's name, which is free now
+        importer.take_name(m, new, dst.name)
+        out["file"] = new.filename
     event(db, f"model:{m.id}", f"Replaced {out['replaced']} with {out['file']}", actor=p.actor)
     if out.get("bom_updated"):
         enqueue(db, "store.sync_stock", ref="stock:all", delay=5)

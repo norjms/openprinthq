@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
-  import { attempt } from '#lib/toast.svelte.js';
+  import { attempt, leftOut } from '#lib/toast.svelte.js';
   import Dropzone from '#lib/Dropzone.svelte';
   import SourceImport from '#lib/SourceImport.svelte';
   import { page } from '$app/state';
@@ -24,6 +24,7 @@
       for (const x of files) fd.append('files', x);
       const r = await attempt(() => fetch('/api/v1/ingest', { method: 'POST', body: fd, credentials: 'same-origin' })
         .then(async (res) => { const j = await res.json(); if (!res.ok) throw new Error(j.detail || res.statusText); return j; }), 'Model created');
+      leftOut(r.notes);
       goto(`/models/${r.id}`);
     } finally { busy = false; }
   }
@@ -60,7 +61,7 @@
       <p class="text-xs muted mt-1">Attach purchase receipts or permission emails on the model's License tab afterwards.</p></div>
   </div>
   <div class="panel p-5">
-    <Dropzone onfiles={(fs) => (files = [...files, ...fs])} label="Drop photos and model files" />
+    <Dropzone onfiles={(fs) => (files = [...files, ...fs])} label="Drop photos and model files, or a ZIP of them" />
     <ul class="mt-3 text-sm space-y-1 max-h-72 overflow-auto">
       {#each files as x, i}<li class="flex justify-between"><span class="truncate">{x.name}</span><button class="muted" onclick={() => files.splice(i, 1)}>remove</button></li>{/each}
     </ul>

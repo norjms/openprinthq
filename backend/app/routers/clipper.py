@@ -187,9 +187,10 @@ async def send_files(request: Request, files: list[UploadFile] = File(...), mode
     total = 0
     paths = []
     try:
-        for f in files:
+        for i, f in enumerate(files):
             name = Path((f.filename or "file").replace("\\", "/")).name[-150:] or "file"
-            dst = work / name
+            dst = work / f"{i:04d}" / name
+            dst.parent.mkdir()
             n = 0
             with dst.open("wb") as out:
                 while True:

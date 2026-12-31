@@ -232,7 +232,7 @@ def _scan_inbox(db, job):
         db.flush()
         event(db, f"model:{m.id}", f"Imported from inbox folder {folder.name}")
         enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
-        enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=60)
+        after_new_files(db, m)
         done_dir.mkdir(parents=True, exist_ok=True)
         target = done_dir / f"{time.strftime('%Y%m%d-%H%M%S')}_{folder.name}"
         folder.rename(target)
@@ -410,11 +410,12 @@ def _purge(db, job):
 
 
 def after_new_files(db, m):
-    """Files were added to a model outside an import (the browser add-on's Send files): library rescan, slicing,
+    """Files were added to a model outside a link import (Add model, the Files tab, a script, the inbox, the browser
+    add-on's Send files): library rescan, slicing,
     filament estimate and the farm library copy, as an import does."""
     if not m.files:
         return
-    enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=120)
+    enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
     from .services import slicing as _sl
     _sl.after_import(db, m)
     if m.product and not sum(b.grams or 0 for b in m.product.filaments):

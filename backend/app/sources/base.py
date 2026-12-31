@@ -246,15 +246,28 @@ ZIP_MAX_TOTAL = 2_000_000_000
 ZIP_MAX_ENTRIES = 500
 
 
-def store_files(db: Session, model: Model, paths: list[Path], td: str, say_existing: bool = False) -> tuple[list, list[str]]:
-    """Add model files (zips unpacked, with limits) to a model and its Manyfold library folder.
-    Answers (new ModelFile rows, notes). A file already in the model (same SHA-256) is not added twice."""
+def store_files(db: Session, model: Model, paths: list[Path], td: str, say_existing: bool = False,
+                by_hand: bool = False) -> tuple[list, list[str]]:
+    """Add model files (zips unpacked, with limits) to a model and its library folder.
+    Answers (new ModelFile rows, notes). A file already in the model (same SHA-256) is not added twice.
+    by_hand: a person dropped these themselves. Their photos and every kind the hub keeps are taken, out of a ZIP
+    too, and the notes name each file that was not."""
     import zipfile
     from ..services import importer
+    from ..services import images as imgsvc
     have = {f.sha256: f for f in model.files}
+    pictures = {i.sha256: i for i in model.images}
     added, notes = [], []
+    kinds = tuple(importer.MODEL_EXT) + (".zip",) if by_hand else MODEL_EXT
+    if by_hand:
+        kinds += tuple(imgsvc.IMAGE_EXT)
 
     def one(p: Path):
+        if by_hand and p.suffix.lower() in imgsvc.IMAGE_EXT:
+            sort = max([i.sort for i in model.images] or [0]) + 10
+            if importer.add_image(db, model, p, "gallery", sort, None, pictures) is None:
+                notes.append(f"{p.name[:60]} was left out: it can't be read as a picture")
+            return
         before = len(have)
         mf = importer.add_model_file(db, model, p, have)
         if mf is not None and len(have) > before:
@@ -264,8 +277,10 @@ def store_files(db: Session, model: Model, paths: list[Path], td: str, say_exist
 
     for fp in paths:
         if fp.suffix.lower() != ".zip":
-            if fp.name.lower().endswith(MODEL_EXT):
+            if fp.name.lower().endswith(kinds):
                 one(fp)
+            elif by_hand:
+                notes.append(f"{fp.name[:60]} was left out: {fp.suffix[1:11].upper() or 'this'} is not a kind of file the hub uses")
             else:
                 notes.append(f"{fp.name[:60]} skipped: not a model file (STL, 3MF, STEP, OBJ, F3D, SCAD, G-code, ZIP)")
             continue
@@ -275,16 +290,22 @@ def store_files(db: Session, model: Model, paths: list[Path], td: str, say_exist
                 if len(infos) > ZIP_MAX_ENTRIES or sum(zi.file_size for zi in infos) > ZIP_MAX_TOTAL:
                     notes.append(f"{fp.name[:60]} skipped: more than {ZIP_MAX_ENTRIES} files or 2 GB unpacked")
                     continue
+                left = []
                 for zi in infos:
                     low = zi.filename.lower()
-                    if not low.endswith(MODEL_EXT) or low.endswith(".zip") or zi.file_size > 800_000_000 \
-                            or "__macosx/" in low:
+                    if "__macosx/" in low or low.rsplit("/", 1)[-1].startswith("."):
+                        continue
+                    if not low.endswith(kinds) or low.endswith(".zip") or zi.file_size > 800_000_000:
+                        left.append(Path(zi.filename.replace("\\", "/")).name[:60])
                         continue
                     out = Path(td) / "unz" / re.sub(r'[<>:"\\|?*]+', "_", Path(zi.filename.replace("\\", "/")).name)
                     out.parent.mkdir(exist_ok=True)
                     out.write_bytes(z.read(zi))
                     one(out)
-        except zipfile.BadZipFile:
+                if by_hand and left:
+                    more = f" and {len(left) - 4} more" if len(left) > 4 else ""
+                    notes.append(f"Left out of {fp.name[:60]}: {', '.join(left[:4])}{more}")
+        except (zipfile.BadZipFile, RuntimeError, NotImplementedError):      # damaged, locked with a password, odd packing
             notes.append(f"{fp.name[:60]} is not a readable ZIP")
     return added, notes
 

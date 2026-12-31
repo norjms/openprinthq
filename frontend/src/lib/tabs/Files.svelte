@@ -2,7 +2,7 @@
   import { farmName, FarmName } from '#lib/nav.svelte.js';
   import { onMount } from 'svelte';
   import { api, fmtBytes, fmtTime } from '#lib/api.js';
-  import { attempt, toast } from '#lib/toast.svelte.js';
+  import { attempt, leftOut, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
   import Dropzone from '#lib/Dropzone.svelte';
   import Adjust from './Adjust.svelte';
@@ -35,7 +35,13 @@
 
   async function upload(files) {
     busy = true;
-    try { await attempt(() => api.upload(`/api/models/${m.id}/files`, files), 'Uploaded'); await done(); } finally { busy = false; }
+    try {
+      const r = await attempt(() => api.upload(`/api/models/${m.id}/files`, files));
+      const got = [r.added.length && `${r.added.length} file${r.added.length === 1 ? '' : 's'}`, r.photos && `${r.photos} photo${r.photos === 1 ? '' : 's'}`];
+      if (got.some(Boolean)) toast(`Added ${got.filter(Boolean).join(' and ')}`);
+      leftOut(r.notes);
+      await done();
+    } finally { busy = false; }
   }
   async function setPrint(f, v) {
     await attempt(() => api.patch(`/api/files/${f.id}`, { is_print_file: v }), v ? `Marked for production. ${FarmName()} will get it.` : 'Unmarked');
@@ -133,7 +139,7 @@
       </tbody>
     </table>
   </div>
-  <div class="mt-4"><Dropzone onfiles={upload} {busy} label="Drop STL, 3MF (project or sliced), G-code, STEP, F3D or OpenSCAD files" /></div>
+  <div class="mt-4"><Dropzone onfiles={upload} {busy} label="Drop STL, 3MF (project or sliced), G-code, STEP, F3D or OpenSCAD files, or a ZIP of them" /></div>
 </div>
 
 {#if adjusting}<Adjust file={adjusting} onclose={() => (adjusting = null)} onsaved={() => { adjusting = null; done(); }} />{/if}

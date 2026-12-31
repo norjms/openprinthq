@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import shutil
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..jobs import event
 from ..models import Model, Image, ModelFile, Category, Designer, Product, BomFilament
 from . import images as imgsvc
 from .threemf import parse_3mf, parse_gcode_header, guess_slicer
@@ -169,7 +171,44 @@ def add_image(db: Session, model: Model, src: Path, role: str, sort: int, source
     return img
 
 
+_LAST_EXT = re.compile(r"((?:\.b?gcode)?\.[^.]+)$", re.I)      # .gcode.3mf is one ending
+
+
+def free_name(model: Model, name: str, sha: str | None = None) -> str:
+    """The name this file gets in the model: its own, or 'part (2).stl' when another file is there under it. A file
+    on disk that the hub has no row for is left alone too, unless it is this very file (sha)."""
+    folder = Path(settings().library_root) / library_folder(model)
+    taken = {n.lower() for f in model.files for n in (f.filename, Path(f.library_rel or f.filename).name)}
+
+    def free(n: str) -> bool:
+        if n.lower() in taken:
+            return False
+        there = folder / n
+        return not there.exists() or (sha is not None and there.is_file() and imgsvc.sha256_file(there) == sha)
+
+    ext = m.group(1) if (m := _LAST_EXT.search(name)) and m.start() else ""
+    stem, n, out = name[:len(name) - len(ext)], 2, name
+    while not free(out):
+        out, n = f"{stem} ({n}){ext}", n + 1
+    return out
+
+
+def take_name(model: Model, mf: ModelFile, name: str):
+    """Give a file the name it was uploaded with, once nothing else has it (a new version of a file, after the old
+    one went)."""
+    if not mf.library_rel or mf.filename == name:
+        return
+    lib = Path(settings().library_root)
+    rest = [f for f in model.files if f is not mf]
+    to = (Path(mf.library_rel).parent / name).as_posix()
+    if any(name.lower() in (f.filename.lower(), Path(f.library_rel or "").name.lower()) for f in rest) or (lib / to).exists():
+        return
+    (lib / mf.library_rel).rename(lib / to)
+    mf.filename, mf.library_rel = name, to
+
+
 def add_model_file(db: Session, model: Model, src: Path, existing: dict, copy_to_library: bool = True) -> ModelFile | None:
+    """Add a file to a model, under a name of its own: a file is never written over another one."""
     sha = imgsvc.sha256_file(src)
     if sha in existing:
         return existing[sha]
@@ -178,7 +217,8 @@ def add_model_file(db: Session, model: Model, src: Path, existing: dict, copy_to
         parsed = parse_3mf(str(src), src.name)
     elif src.suffix.lower() in (".gcode",):
         parsed = parse_gcode_header(str(src))
-    mf = ModelFile(sha256=sha, filename=src.name, kind=kind_for(src, parsed), bytes=src.stat().st_size)
+    name = free_name(model, src.name, sha) if copy_to_library else src.name
+    mf = ModelFile(sha256=sha, filename=name, kind=kind_for(src, parsed), bytes=src.stat().st_size)
     if parsed:
         mf.plates = parsed.get("plates")
         mf.print_seconds = parsed.get("print_seconds")
@@ -189,10 +229,10 @@ def add_model_file(db: Session, model: Model, src: Path, existing: dict, copy_to
     else:
         mf.slicer = guess_slicer(src.name)
     if copy_to_library:
-        lib_rel = f"{library_folder(model)}/{src.name}"
+        lib_rel = f"{library_folder(model)}/{name}"
         dst = Path(settings().library_root) / lib_rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+        if not dst.exists():          # there already: the same contents (free_name)
             tmp = dst.with_name(dst.name + ".part")
             shutil.copyfile(src, tmp)
             tmp.replace(dst)
@@ -331,8 +371,9 @@ def copy_preview_images(model: Model, n: int = 4):
             shutil.copyfile(src, dst)
 
 
-def import_generic_folder(db: Session, folder: Path, overrides: dict | None = None) -> Model:
-    """Inbox / API folder: anything with images + model files. hub.json may provide fields."""
+def import_generic_folder(db: Session, folder: Path, overrides: dict | None = None, notes: list | None = None) -> Model:
+    """Inbox / API folder: anything with images + model files, ZIPs unpacked. hub.json may provide fields. What was
+    left out, and why, is added to notes and written to the model's history."""
     o = dict(overrides or {})
     hj = folder / "hub.json"
     if hj.exists():
@@ -353,17 +394,14 @@ def import_generic_folder(db: Session, folder: Path, overrides: dict | None = No
         db.add(model)
         db.flush()
     apply_fields(db, model, o)
-    existing_imgs = {i.sha256: i for i in model.images}
-    existing_files = {f.sha256: f for f in model.files}
-    sort = max([i.sort for i in model.images] or [0])
-    for p in sorted(folder.rglob("*")):
-        if not p.is_file() or p.name.startswith("."):
-            continue
-        if p.suffix.lower() in imgsvc.IMAGE_EXT:
-            sort += 10
-            add_image(db, model, p, "gallery", sort, None, existing_imgs)
-        elif p.suffix.lower() in MODEL_EXT:
-            add_model_file(db, model, p, existing_files)
+    paths = [p for p in sorted(folder.rglob("*")) if p.is_file() and not p.name.startswith(".") and p != hj]
+    with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
+        from ..sources.base import store_files
+        _, left_out = store_files(db, model, paths, td, by_hand=True)
+    for n in left_out:
+        event(db, f"model:{model.id}", n, level="warn")
+    if notes is not None:
+        notes += left_out
     if model.images and not any(i.role == "hero" for i in model.images):
         first = sorted(model.images, key=lambda i: i.sort)[0]
         first.role, first.sort = "hero", 0

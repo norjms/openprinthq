@@ -1,15 +1,19 @@
 <script>
   import Glyph from '#lib/Glyph.svelte';
   import { api } from '#lib/api.js';
-  import { attempt } from '#lib/toast.svelte.js';
+  import { attempt, leftOut, toast } from '#lib/toast.svelte.js';
   import Dropzone from '#lib/Dropzone.svelte';
   let { m, onsaved } = $props();
   let busy = $state(false);
-  let list = $state([...m.images_all]);
+  let list = $derived([...m.images_all]);     // moved and removed photos change it here first
   async function upload(files) {
     busy = true;
-    try { await attempt(() => api.upload(`/api/models/${m.id}/images`, files, { role: 'gallery' }), 'Photos added, sending to the DAM'); onsaved?.(); }
-    finally { busy = false; }
+    try {
+      const r = await attempt(() => api.upload(`/api/models/${m.id}/images`, files, { role: 'gallery' }));
+      if (r.added.length) toast(r.added.length === 1 ? 'Photo added' : 'Photos added');
+      leftOut(r.notes);
+      onsaved?.();
+    } finally { busy = false; }
   }
   async function patch(im, body) {
     await attempt(() => api.patch(`/api/images/${im.id}`, body));
@@ -18,8 +22,11 @@
   async function move(i, d) {
     const j = i + d;
     if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    await api.post(`/api/models/${m.id}/images/order`, list.map((x) => x.id));
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    list = next;
+    await attempt(() => api.post(`/api/models/${m.id}/images/order`, next.map((x) => x.id)));
+    onsaved?.();
   }
   async function remove(im) {
     if (!confirm('Remove this photo from the hub? The DAM copy is kept.')) return;
