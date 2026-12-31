@@ -3,9 +3,10 @@
 import { filamentUnits, filamentExternals } from '#lib/filamentSlots.js';
 import { displayState } from '#lib/printerState.js';
 
-/** The slots a printer can load from: { code, trayId, type, color }. An empty slot is left out. */
+/** The slots a printer can load from: { code, trayId, type, color }. An empty slot is left out, and one that is fed by hand (an AMS-B, an
+ * external spool on a rack printer). */
 export const loadSlots = (live) => [...filamentUnits(live).flatMap((u) => u.slots), ...filamentExternals(live)]
-  .filter((s) => !s.empty).map(({ code, trayId, type, color }) => ({ code, trayId, type, color }));
+  .filter((s) => !s.empty && !s.byHand).map(({ code, name, trayId, type, color }) => ({ code: name || code, trayId, type, color }));
 
 /** Why a printer cannot do `what` ('load', 'unload' or 'command') now, or '' when it can. */
 export function whyNot(p, what) {
