@@ -310,6 +310,10 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         p = self._by_name(name)
         return self._shape(p, self._status(p["id"]), self._active_alarms(int(p["id"])))
 
+    def printer_serials(self) -> dict[str, str]:
+        """{serial number: name}, to know a printer again that got another name."""
+        return {str(p["serial_number"]): p["name"] for p in self._printers_raw() if p.get("serial_number") and p.get("name")}
+
     def printers_full(self):
         out = []
         for p in self._printers_raw():

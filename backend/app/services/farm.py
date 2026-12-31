@@ -27,7 +27,8 @@ from ..clients.base import ApiError
 from ..config import settings
 from ..jobs import enqueue, event
 from ..kv import setting, set_setting
-from ..models import FarmJob, PlateCheck, PrintRecord, Model, Order, OrderLine, Product
+from ..models import (FarmJob, MaintPlan, MaintTask, Model, Order, OrderLine, PlateCheck, PrinterProfile, PrintRecord,
+                      Product)
 
 log = logging.getLogger("hub.farm")
 
@@ -403,9 +404,40 @@ def _say_over(db: Session, printer: str, name: str | None, model_id: int | None,
                   ref=ref, subject=subject)
 
 
+# Where the hub writes a printer down by its name in the farm.
+NAMED = ((PrinterProfile, "farm_printer"), (FarmJob, "printer_name"), (PrintRecord, "printer_name"),
+         (PlateCheck, "printer_name"), (MaintPlan, "printer_name"), (MaintTask, "printer_name"))
+
+
+def follow_names(db: Session, today: dict[str, str]) -> dict:
+    """A printer that got another name in the farm keeps its slicing, maintenance, plate checks and history here.
+
+    The hub knows a farm's printers by their names, so a renamed one was a new printer without any of them (OPHQ-339).
+    Its serial number tells that it is the same one: `today` is {serial number: name}. Answers {old name: new name}.
+    """
+    known = dict(setting(db, "farm_printer_names") or {})
+    before = list(known.values())
+    moved = {known[i]: n for i, n in today.items() if known.get(i, n) != n and before.count(known[i]) == 1}
+    if moved:
+        # A printer profile without a farm printer of its own goes by its own name, which stays.
+        for prof in db.execute(select(PrinterProfile).where(PrinterProfile.name.in_(moved))).scalars():
+            prof.farm_printer = prof.farm_printer or prof.name
+        db.flush()
+        for model, field in NAMED:
+            for row in db.execute(select(model).where(getattr(model, field).in_(moved))).scalars():
+                setattr(row, field, moved[getattr(row, field)])
+        for old, new in moved.items():
+            event(db, "farm", f"{old} is called {new} in the farm now; its slicing, maintenance and history go with it")
+    if {**known, **today} != known:
+        set_setting(db, "farm_printer_names", {**known, **today})
+    return moved
+
+
 def sync(db: Session) -> dict:
     """Pull the farm's queue: every active job, plus the most recent finished ones."""
     w = _client()
+    if hasattr(w, "printer_serials"):
+        follow_names(db, w.printer_serials())
     seen, new, changed = set(), 0, 0
     act = w.queue(statuses=list(ACTIVE), limit=500) or {}
     done = w.queue(statuses=list(DONE), limit=50, sort="job_id_desc") or {}

@@ -51,7 +51,7 @@
   import { setCrumb } from '#lib/stores/crumb.js';
 
   import { printerLabel, printerImage, printerTitle } from '#lib/models.js';
-  import { markSeen, recentlyOnline } from '#lib/online.js';
+  import { forgetSeen, markSeen, recentlyOnline } from '#lib/online.js';
   import { appearance, saveAppearance as persistAppearance } from '#lib/stores/appearance.js';
   import {
     orderedSections, resolveLayout, hasOverride, layoutFromDraft, mergeLayout
@@ -63,6 +63,8 @@
   let error = $state(null);       // 'not-found' | 'no-instance' | string
   let st = $state(null);
   let meta = $state(null);
+  // What a button could not do. Kept apart from `error`, which the status read every 3 s clears.
+  let notice = $state('');
   let acting = $state(null);
   let timer = null;
   let klipperHomed = $state(null);
@@ -161,7 +163,7 @@
   // onMount alone wouldn't refresh.
   $effect(() => {
     const _id = id;
-    camFailing = false; camTick = 0;
+    camFailing = false; camTick = 0; notice = '';
     api.printer(_id).then((m) => (meta = m)).catch(() => {});
     loadStatus(true);
   });
@@ -186,7 +188,7 @@
   async function toggleLight() {
     acting = 'light';
     try { await api.chamberLight(id, !st?.chamber_light); await loadStatus(false); }
-    catch (e) { error = e.message || 'Could not switch the light.'; }
+    catch (e) { notice = e.message || 'The light could not be switched.'; }
     finally { acting = null; }
   }
 
@@ -217,7 +219,7 @@
   async function resume() {
     if (!again.length) return control('print/resume', 'resume');
     acting = 'resume';
-    try { await again[0].run(false); } catch (e) { error = e.message || 'resume failed'; } finally { acting = null; }
+    try { await again[0].run(false); } catch (e) { notice = e.message || 'The print did not go on.'; } finally { acting = null; }
   }
 
   let clearingHms = $state(false);
@@ -229,7 +231,7 @@
       await loadStatus(false);
       await loadAlarms();
     } catch (e) {
-      error = e.message || 'could not clear alerts';
+      notice = e.message || 'The alerts could not be cleared.';
     } finally { clearingHms = false; }
   }
 
@@ -243,22 +245,34 @@
 
   // ---- actions ------------------------------------------------------------
   async function control(action, label) {
-    acting = label;
+    acting = label; notice = '';
     try {
       await api.printerAction(id, action);
       await api.printerAction(id, 'refresh-status').catch(() => {});
       await loadStatus(false);
     } catch (e) {
-      error = e.message || `${label} failed`;
+      notice = e.message || `The printer did not ${label}.`;
     } finally { acting = null; }
   }
+  // By the real connection, not the smoothed one: after Disconnect the page called it online for 90 more seconds.
+  const linked = $derived(!!st?.connected);
   async function toggleConnection() {
-    await control(online ? 'disconnect' : 'connect', online ? 'disconnect' : 'connect');
+    acting = 'connection'; notice = '';
+    try {
+      if (linked) { await api.printerAction(id, 'disconnect'); forgetSeen(id); }
+      else {
+        await api.printerAction(id, 'connect');
+        for (let i = 0; i < 8 && !st?.connected; i++) { await new Promise((r) => setTimeout(r, 1000)); await loadStatus(false); }
+        if (!st?.connected) notice = 'The printer still doesn\'t answer. Its address and access code are under Settings.';
+      }
+      await loadStatus(false);
+    } catch (e) { notice = e.message || 'The connection could not be changed.'; }
+    finally { acting = null; }
   }
   async function clearPlate() {
     acting = 'clear';
     try { await api.clearPlate(id); await loadStatus(false); }
-    catch (e) { error = e.message || 'could not clear the plate'; }
+    catch (e) { notice = e.message || 'The plate could not be marked as clear.'; }
     finally { acting = null; }
   }
 
@@ -272,7 +286,7 @@
       else await api.printerAction(id, 'print/stop');
       await api.printerAction(id, 'refresh-status').catch(() => {});
       await loadStatus(false);
-    } catch (e) { error = e.message || 'emergency stop failed'; }
+    } catch (e) { notice = e.message || 'The emergency stop did not get through. Use the power switch.'; }
     finally { acting = null; }
   }
 
@@ -515,6 +529,8 @@
     </div>
   {/if}
   {#if error}<div class="ah-banner ah-banner--bad" role="alert">{error}</div>{/if}
+  {#if notice}<div class="ah-banner ah-banner--bad" role="alert" data-testid="action-error"><span class="atext">{notice}</span><button class="btn btn-sm" onclick={() => (notice = '')}>Dismiss</button></div>{/if}
+  {#if meta?.out_of_service}<div class="ah-banner" data-testid="out-of-service"><Icon name="wrench" size={18} /><span class="atext"><b>Out of service</b><span class="amore">{meta.out_of_service_reason ? `${meta.out_of_service_reason}. ` : ''}It gets no new jobs until someone presses Back in service on the hub's Farm page.</span></span></div>{/if}
 
   {#if askClear}
     <ClearAlertsDialog name={st?.name || meta?.name} why={pause.info?.why} onclose={() => (askClear = false)}
@@ -545,7 +561,7 @@
         <button class="tb rm" onclick={() => (removeOpen = true)} data-testid="remove-printer"><Icon name="trash" size={16} />Remove printer</button>
       {/if}
       <button data-needs="control" class="tb" onclick={toggleConnection} disabled={!!acting}>
-        <Icon name="plug" size={16} />{online ? 'Disconnect' : 'Connect'}
+        <Icon name="plug" size={16} />{acting === 'connection' ? (linked ? 'Disconnecting' : 'Connecting') : linked ? 'Disconnect' : 'Connect'}
       </button>
       <button class="tb" onclick={() => control('refresh-status', 'refresh')} disabled={!!acting}
               aria-label="Refresh live status"><Icon name="refresh" size={16} />{acting === 'refresh' ? 'Refreshing' : 'Refresh'}</button>
@@ -618,7 +634,7 @@
   <PrinterSettingsModal
     printerId={id}
     name={st?.name || meta?.name || 'Printer'}
-    isKlipper={isKlipper}
+    isKlipper={isKlipper} printer={meta}
     chamberHeater={!!meta?.chamber_heater}
     showFilamentPanel={meta?.show_filament_panel !== false}
     showBedEjection={!!meta?.show_bed_ejection} {canEject}
@@ -627,7 +643,12 @@
     notes={meta?.notes || ''}
     onclose={() => (settingsOpen = false)}
     onalerts={loadAlarms}
-    onsave={(cfg) => { meta = { ...meta, ...cfg }; if (cfg.klipper_overrides) setTimeout(() => loadStatus(false), 4000); }}
+    onsave={({ reconnects, ...cfg }) => {
+      meta = { ...meta, ...cfg };
+      if (cfg.name) { st = { ...st, name: cfg.name }; fleet = fleet.map((p) => (String(p.id) === String(id) ? { ...p, name: cfg.name } : p)); }
+      if (reconnects) forgetSeen(id);
+      if (reconnects || cfg.klipper_overrides) setTimeout(() => loadStatus(false), 4000);
+    }}
     ondelete={() => goto(basePath + '/app/printers')} />
 {/if}
 

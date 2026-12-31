@@ -9,9 +9,13 @@
   import PrinterHardware from '#lib/components/PrinterHardware.svelte';
   import AutoClear from '#lib/components/AutoClear.svelte';
   import { klipperPickOptions } from '#lib/klipperControls.js';
+  import { connectionChanges, connectionFields, connectionForm, connectionProblem, reachesAnew } from '#lib/printerConnection.js';
+  import { KEY_HELP, keyProblem, shouldProbe } from '#lib/addPrinter.js';
 
   let {
     printerId, name = 'Printer', isKlipper = false,
+    // The saved printer: its name, address, port, model and kind of connection.
+    printer = null,
     chamberHeater = false, showFilamentPanel = true, showBedEjection = false, canEject = true,
     // Klipper: what the printer's own config offers (live status) and the
     // user's saved picks. The light / chamber sensor are only chosen without
@@ -29,6 +33,10 @@
     light: klipperOverrides?.light || '',
     chamber: klipperOverrides?.chamber || ''
   });
+  // What the farm knows the printer by. The saved access code or key is never shown.
+  let conn = $state(connectionForm(printer));
+  const fields = $derived(connectionFields(printer));
+  let refused = $state('');      // the printer doesn't answer there, or turned the key away
   const kc = $derived(klipperControls);
   const lightOptions = $derived(klipperPickOptions(kc?.light_candidates, 'light'));
   const chamberOptions = $derived(klipperPickOptions(kc?.chamber_candidates, 'chamber'));
@@ -37,10 +45,30 @@
   let confirmDelete = $state(false);
   let deleting = $state(false);
 
-  async function save() {
-    saving = true; err = null;
+  /** Why the farm could not use this address, port or key; '' when it can, or nobody can say before it is saved. */
+  async function tryFirst(changes) {
+    if (!reachesAnew(changes) || !shouldProbe(fields.kind)) return '';
+    let p;
     try {
+      p = await api.engine('/api/v1/printers/probe', { method: 'POST', body: JSON.stringify({
+        ip_address: changes.ip_address || printer.ip_address, connection_type: fields.kind,
+        port: changes.moonraker_port || printer.moonraker_port, api_key: changes.moonraker_api_key
+      }) });
+    } catch { return ''; }
+    if (p?.ok === false) return `${p.label} doesn't answer at this address on port ${p.port}. Check that the printer is on and the address is right.`;
+    // Without a new key the saved one was not tried, so only a new one can be wrong here.
+    return p?.key_ok === false && changes.moonraker_api_key ? keyProblem(fields.kind, true) : '';
+  }
+
+  async function save(anyway = false) {
+    const changes = printer ? connectionChanges(printer, conn) : null;
+    err = printer ? connectionProblem(printer, conn) || null : null;
+    if (err) return;
+    saving = true; refused = '';
+    try {
+      if (!anyway && (refused = await tryFirst(changes))) return;
       const body = {
+        ...(changes || {}),
         chamber_heater: cfg.chamberHeater,
         show_filament_panel: cfg.showFilamentPanel,
         show_bed_ejection: cfg.showBedEjection,
@@ -54,7 +82,11 @@
         body.klipper_overrides = overrides;
       }
       await api.updatePrinter(printerId, body);
+      // The hub knows printers by name: it looks at the farm again now rather than at its next round.
+      if (changes?.name) fetch('/api/farm/sync', { method: 'POST' }).catch(() => {});
+      const { access_code, moonraker_api_key, ...shown } = changes || {};
       onsave?.({
+        ...shown, reconnects: reachesAnew(changes) || !!changes?.model,
         notes: body.notes,
         chamber_heater: cfg.chamberHeater, show_filament_panel: cfg.showFilamentPanel, show_bed_ejection: cfg.showBedEjection,
         ...(body.klipper_overrides ? { klipper_overrides: body.klipper_overrides } : {})
@@ -89,6 +121,26 @@
     </div>
 
     <div class="mbody">
+      {#if printer}
+      <section data-testid="printer-connection" oninput={() => { err = null; refused = ''; }}>
+        <h4>Name and connection</h4>
+        <label class="pick" for="pc-name"><span>Name</span><input id="pc-name" class="input" maxlength="100" bind:value={conn.name} /></label>
+        <label class="pick" for="pc-ip"><span>IP address or host name</span><input id="pc-ip" class="input" maxlength="253" autocomplete="off" bind:value={conn.ip_address} /></label>
+        {#if fields.port}<label class="pick" for="pc-port"><span>Port</span><input id="pc-port" class="input" inputmode="numeric" bind:value={conn.port} /></label>{/if}
+        {#if fields.secret}
+          <label class="pick" for="pc-secret">
+            <span>{fields.secret.label}</span>
+            <input id="pc-secret" class="input" maxlength={fields.kind === 'bambu' ? 20 : 255} autocomplete="off" placeholder="Leave empty to keep the saved one" bind:value={conn.secret} />
+            {#if KEY_HELP[fields.kind]}<span class="muted tiny block">{KEY_HELP[fields.kind]}</span>{/if}
+          </label>
+        {/if}
+        <label class="pick" for="pc-model">
+          <span>Model</span><input id="pc-model" class="input" maxlength="50" autocomplete="off" bind:value={conn.model} />
+          {#if fields.kind === 'bambu'}<span class="muted tiny block">Such as X1C, P1S, H2D or A1 Mini. Its camera, chamber and nozzle controls go by this.</span>{/if}
+        </label>
+      </section>
+      {/if}
+
       <section>
         <h4>Note</h4>
         <label class="sr-only" for="pnote">Note about this printer</label>
@@ -195,12 +247,17 @@
         {/if}
       </section>
 
-      {#if err}<p class="err">{err}</p>{/if}
     </div>
 
+    <!-- Beside the buttons, so it is seen wherever the window is scrolled to. -->
+    {#if err}<p class="err msg" role="alert">{err}</p>{/if}
+    {#if refused}
+      <div class="msg" role="alert" data-testid="connection-refused"><p class="err">{refused}</p>
+        <button class="btn btn-ghost btn-sm" onclick={() => save(true)} disabled={saving}>Save anyway</button></div>
+    {/if}
     <div class="mfoot">
       <button class="btn btn-ghost btn-sm" onclick={() => onclose?.()} disabled={saving || deleting}>Cancel</button>
-      <button class="btn btn-primary btn-sm" onclick={save} disabled={saving || deleting}>{saving ? 'Saving' : 'Save'}</button>
+      <button class="btn btn-primary btn-sm" onclick={() => save()} disabled={saving || deleting}>{saving ? 'Saving' : 'Save'}</button>
     </div>
   </div>
 </div>
@@ -223,6 +280,7 @@
   .block { display: block; margin-top: 0.2rem; line-height: 1.45; }
   .tiny { font-size: 0.78rem; }
   .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0; }
+  .msg { padding: 0.7rem 1.2rem; border-top: 1px solid var(--ophq-border-soft); display: grid; gap: 0.5rem; justify-items: start; }
   section.danger { border-top: 1px solid var(--ophq-border-soft); padding-top: 0.9rem; }
   section.danger h4 { color: var(--ophq-danger); }
   .del { color: var(--ophq-danger); border-color: rgba(230,103,103,0.35); }

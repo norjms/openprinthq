@@ -44,6 +44,7 @@ BBL,Bambu Lab H3C,marlin,1,true,aux-fan; MQTT
 BBL,Bambu Lab P1P,marlin,1,false,MQTT
 BBL,Bambu Lab P1S,marlin,1,false,aux-fan; MQTT
 BBL,Bambu Lab P2S,marlin,1,false,MQTT
+BBL,Bambu Lab P3C,marlin,1,false,MQTT
 BBL,Bambu Lab X1,marlin,1,false,MQTT
 BBL,Bambu Lab X1 Carbon,marlin,1,false,aux-fan; MQTT
 BBL,Bambu Lab X1E,marlin,1,true,aux-fan; MQTT

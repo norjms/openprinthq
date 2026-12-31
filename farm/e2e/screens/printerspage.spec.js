@@ -202,3 +202,78 @@ test('when the photo at the end of a print is taken', async ({ page }) => {
   await expect.poll(() => body).toEqual({ finish_photo_delay_seconds: 25 });
   await shot(page, 'finish-photo');
 });
+
+test('a printer picked by maker and model gets the short model name, and a wrong serial number is said', async ({ page }) => {
+  const sent = [];
+  await page.route(`${E}/printers/`, (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    const body = r.request().postDataJSON();
+    sent.push(body);
+    return body.defer_connection_test ? r.fulfill({ json: { id: 9 } })
+      : r.fulfill({ status: 400, json: { detail: { code: 'printer_says_nothing', message: 'The printer accepts the access code but sends nothing for this serial number.' } } });
+  });
+  await page.goto(HUB + '/app/printers/add?vendor=bambu', { waitUntil: 'networkidle' });
+  await page.getByLabel('Display name *').fill('X1 Carbon #1');
+  await page.getByLabel('IP address or host name *').fill('192.0.2.72');
+  await page.getByLabel('Serial number *').fill('00M00A000000000');
+  await page.getByLabel(/Access code/).fill('12345678');
+  await page.getByRole('button', { name: 'Add printer' }).click();
+  const box = page.getByTestId('printer-refused');
+  await expect(box).toContainText('sends nothing for this serial number');
+  await box.scrollIntoViewIfNeeded();
+  await shot(page, 'add-wrong-serial');
+  await box.getByRole('button', { name: 'Add anyway' }).click();
+  await expect.poll(() => sent.map((b) => !!b.defer_connection_test)).toEqual([false, true]);
+});
+
+test('a PrusaLink password the printer turns away is said before the printer is saved', async ({ page }) => {
+  let added = 0;
+  await page.route(`${E}/printers/probe`, (r) => r.fulfill({ json: { ok: true, key_ok: r.request().postDataJSON().api_key === 'right' } }));
+  await page.route(`${E}/printers/`, (r) => { if (r.request().method() === 'POST') { added++; return r.fulfill({ json: { id: 9 } }); } return r.fallback(); });
+  await page.goto(HUB + '/app/printers/add?vendor=prusa', { waitUntil: 'networkidle' });
+  await page.getByLabel('Display name *').fill('MK4S');
+  await page.getByLabel('IP address or host name *').fill('192.0.2.73');
+  await page.getByLabel('PrusaLink password *').fill('wrong');
+  await page.getByRole('button', { name: 'Add printer' }).click();
+  await expect(page.getByTestId('printer-refused')).toContainText("doesn't accept this password");
+  await shot(page, 'add-wrong-password');
+  expect(added).toBe(0);
+  await page.getByLabel('PrusaLink password *').fill('right');
+  await page.getByRole('button', { name: 'Add printer' }).click();
+  await expect.poll(() => added).toBe(1);
+});
+
+test("a printer's name, address and access code are changed in its settings", async ({ page }) => {
+  let patch;
+  await page.route(`${E}/printers/1/auto-clear`, (r) => r.fulfill({ status: 404, json: { detail: 'not here' } }));
+  await page.route(`${E}/printers/1/nozzles*`, (r) => r.fulfill({ json: NOZZLES }));
+  await page.route(`${E}/maintenance/printers/1`, (r) => r.fulfill({ json: { total_print_hours: 412.2, maintenance_items: [] } }));
+  await page.route(`${E}/printers/1`, (r) => { if (r.request().method() === 'PATCH') { patch = r.request().postDataJSON(); return r.fulfill({ json: {} }); } return r.fallback(); });
+  await page.goto(HUB + '/app/printers/1', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Printer settings' });
+  await expect(box.getByLabel('Name', { exact: true })).toHaveValue('H2D-01');
+  await box.getByLabel('Name', { exact: true }).fill('');
+  await box.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(box.getByRole('alert')).toHaveText('The printer needs a name.');
+  await box.getByLabel('Name', { exact: true }).fill('Left H2D');
+  await box.getByLabel('IP address or host name').fill('192.0.2.99');
+  await box.getByLabel('Access code').fill('87654321');
+  await shot(page, 'printer-connection');
+  await box.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(box).toHaveCount(0);
+  expect(patch).toMatchObject({ name: 'Left H2D', ip_address: '192.0.2.99', access_code: '87654321' });
+  expect(patch).not.toHaveProperty('model');
+});
+
+test('a tile says what its button could not do, and that the printer is out of service', async ({ page }) => {
+  await page.route(`${E}/printers/`, async (r) => { const got = await r.fetch(); const list = await got.json(); return r.fulfill({ json: list.map((p) => (p.id === 1 ? { ...p, out_of_service: true, out_of_service_reason: 'Waiting for a new hotend' } : p)) }); });
+  await page.route(`${E}/printers/1/print/pause`, (r) => r.fulfill({ status: 409, json: { detail: 'The printer is in a step that cannot be paused' } }));
+  await page.goto(HUB + '/app/printers', { waitUntil: 'networkidle' });
+  const tile = page.getByRole('article', { name: 'H2D-01' });
+  await expect(tile.getByTestId('out-of-service')).toHaveText('Out of service: Waiting for a new hotend');
+  await expect(tile.getByRole('button', { name: 'Resume print' })).toBeDisabled();
+  await tile.getByRole('button', { name: 'Pause printer' }).click();
+  await expect(tile.getByTestId('tile-error')).toHaveText('The printer is in a step that cannot be paused');
+  await shot(page, 'tile-says');
+});
