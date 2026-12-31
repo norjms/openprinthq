@@ -43,7 +43,10 @@
   });
   $effect(() => { id; load(); });
 
+  // Etsy asks money for every listing that goes into the shop, so nobody does that without having read it.
+  const etsyFee = $derived(stores.some((s) => s.channel === 'etsy' && s.enabled && s.connected && s.status !== 'active'));
   async function toggleLive() {
+    if (!p.live && etsyFee && !confirm("Etsy charges you its listing fee when this goes into your Etsy shop. The listing ends after four months: the hub does not turn on Etsy's automatic renewal, which charges the fee again.\n\nTurn off Etsy on this page to keep the product off it.\n\nGo live?")) return;
     busyLive = true;
     try {
       await attempt(() => api.post(`/api/products/${p.id}/live`, { live: !p.live }), p.live ? 'Hiding on the store…' : 'Going live…');
@@ -62,7 +65,7 @@
   const draftOn = $derived(listed.filter((s) => !['active', 'publish'].includes(s.status)));
   async function sellOn(s, enabled) {
     const r = await attempt(() => api.put(`/api/products/${p.id}/stores/${s.channel}`, { enabled }),
-                            enabled ? `Sells on ${s.label}` : `Taken off ${s.label}`);
+                            enabled ? `Sells on ${s.label}. Press ${listed.length ? 'Update store listings' : 'Push to stores'} to send it there.` : `Taken off ${s.label}`);
     if (r) m.product.stores = r.stores;
   }
   const stockText = (st) => {
@@ -72,7 +75,7 @@
     return Object.entries(st).map(([k, v]) => `${names[k] || k} ${v}`).join(', ');
   };
   const stateChip = (s) => (!s.enabled ? ['', 'not sold here'] : !s.ext_id ? ['', 'not listed yet'] :
-    ['active', 'publish'].includes(s.status) ? ['live', 'live'] : ['', s.status || 'draft']);
+    ['active', 'publish'].includes(s.status) ? ['live', 'live'] : s.status === 'unpublished' ? ['bad', 'not in the shop'] : ['', s.status || 'draft']);
   let delInfo = $state(null);
   let delCode = $state('');
   async function archiveIt() {
@@ -154,7 +157,7 @@
                 </div>
                 {#if s.enabled}
                   {#if !s.connected}<div class="text-xs" style="color:var(--warn)">{s.label} is saved but not signed in (Connections).</div>{/if}
-                  {#if s.error}<div class="text-xs" style="color:var(--bad)">{s.error}</div>{/if}
+                  {#if s.error}<div class="text-xs" role="alert" style="color:var(--bad)">{s.error}</div>{/if}
                   <div class="text-xs muted flex flex-wrap gap-x-3">
                     {#if s.synced_at}<span>pushed {ago(s.synced_at)}</span>{/if}
                     {#if stockText(s.stock)}<span>{stockText(s.stock)}</span>{/if}

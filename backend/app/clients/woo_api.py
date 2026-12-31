@@ -112,6 +112,9 @@ class WooClient(BaseClient):
     def system_status(self):
         return self.get("/system_status")
 
+    def setting_values(self, group) -> dict:
+        return {s.get("id"): s.get("value") for s in self.settings_group(group) or []}
+
     def settings_group(self, group):
         return self.get(f"/settings/{group}")
 

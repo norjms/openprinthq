@@ -58,3 +58,31 @@ test('an open order of a store that is gone is finished here', async ({ page }, 
   await gone.getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => sent).toContainEqual(['/api/orders/1/status', { status: 'cancelled' }]);
 });
+
+test('a product says why a store refused it, in the currency of the shop, and asks before Etsy charges', async ({ page }, info) => {
+  const sent = [];
+  await page.route('**/api/me', async (r) => { const d = await (await r.fetch()).json(); return r.fulfill({ json: { ...d, currency: 'EUR' } }); });
+  const list = await (await page.request.get('/api/models?per=1')).json();
+  const id = list.items[0].id;
+  const on = (channel, label, x = {}) => ({ channel, label, enabled: true, connected: true, ext_id: '9', status: 'draft', error: null, stock: { p: 3 }, synced_at: new Date().toISOString(), ...x });
+  await page.route(`**/api/models/${id}`, async (r) => {
+    const d = await (await r.fetch()).json();
+    d.product = { ...(d.product || {}), id: 1, sku: 'GEAR', title: 'Gear housing', price: 19.5, live: false, variants: [], filaments: [], parts: [],
+      stores: [on('woo', 'WooCommerce', { error: 'Invalid parameter(s): sku (sku: The SKU is already in use)' }), on('shopify', 'Shopify', { status: 'unpublished' }), on('etsy', 'Etsy')] };
+    return r.fulfill({ json: d });
+  });
+  await page.route('**/api/products/1/live', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: { stores: ['etsy'] } }); });
+  await page.goto(`/models/${id}`);
+  await expect(page.getByText('€19.50').first()).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'The SKU is already in use' })).toBeVisible();
+  await expect(page.getByText('not in the shop')).toBeVisible();
+  await shot(page, 'product-refused', info);
+  let asked = '';
+  page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });
+  await page.getByRole('button', { name: 'Toggle live' }).click();
+  expect(asked).toContain('listing fee');
+  expect(sent).toEqual([]);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Toggle live' }).click();
+  await expect.poll(() => sent).toEqual([{ live: true }]);
+});

@@ -47,6 +47,7 @@ def now():
 
 def config(db: Session) -> dict:
     c = {**DEFAULTS, **(setting(db, "quote_settings") or {})}
+    c["currency"] = setting(db, "shop_currency") or c["currency"]
     return c
 
 

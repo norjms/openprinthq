@@ -125,6 +125,10 @@ def test(channel: str) -> tuple[bool, str]:
     c = client(channel)
     if channel == "shopify":
         info = c.shop_info()
+        missing = c.missing_scopes()
+        if missing:
+            return False, (f"connected to {info.get('name')}, but the app may not do everything yet. Add these scopes to it in the "
+                           f"Shopify Dev Dashboard and install it again: {', '.join(missing)}")
         return True, f"connected to {info.get('name')} ({info.get('myshopifyDomain')})"
     if not _etsy_tokens().get("refresh_token"):
         return False, "saved; now use Connect Etsy to sign in to the shop"
@@ -133,6 +137,16 @@ def test(channel: str) -> tuple[bool, str]:
 
 
 # ---------- Etsy sign-in (OAuth 2.0 with PKCE) ----------
+
+def store_currency(channel: str) -> str | None:
+    """The currency a store sells in, asked of the store itself."""
+    if channel == "woo":
+        from ..clients import woo
+        return woo().setting_values("general").get("woocommerce_currency")
+    if channel == "shopify":
+        return client("shopify").shop_info().get("currencyCode")
+    return client("etsy").shop().get("currency_code")
+
 
 def etsy_redirect_uri() -> str:
     return f"{settings().public_url.rstrip('/')}/oauth/etsy/callback"
@@ -455,10 +469,28 @@ def push_product(db: Session, product_id: int, channel: str, actor: str | None =
         row.error = e.message[:1000]
         raise
     row.stock_pushed, row.synced_at, row.error = stock, now(), None
+    if channel == "shopify" and p.live:
+        _publish_shopify(db, row)
     enqueue(db, "farm.sync_product", ref=f"product:{p.id}", payload={"product_id": p.id}, delay=5)
     event(db, f"model:{p.model_id}", f"Pushed to {LABEL[channel]} as {'live' if p.live else 'draft'} "
                                      f"(listing {row.ext_id})", actor=actor)
     return {"channel": channel, "ext_id": row.ext_id, "status": row.status, "stock": stock, **out}
+
+
+def _publish_shopify(db: Session, row: StoreListing) -> None:
+    """Active is not enough on Shopify: a product made by an app is in no sales channel until it is published there."""
+    row.status = "unpublished"
+    db.commit()         # the listing is there, whatever becomes of publishing it
+    c, refs = client("shopify"), dict(row.refs or {})
+    try:
+        refs["publication"] = refs.get("publication") or c.online_store()
+        c.publish(row.ext_id, refs["publication"])
+    except ApiError as e:
+        if "access denied" in e.message.lower() or "write_publications" in e.message or "read_publications" in e.message:
+            raise PermanentError("It is in Shopify, but the hub may not put it in the online shop. Add the scopes read_publications "
+                                 "and write_publications to the app in the Shopify Dev Dashboard and install it again") from e
+        raise
+    row.refs, row.status = refs, "active"
 
 
 def _push_shopify(db: Session, p: Product, row: StoreListing, stock: dict) -> dict:
@@ -581,7 +613,7 @@ def _push_etsy(db: Session, p: Product, row: StoreListing, stock: dict) -> dict:
     data = {"title": etsy_title(p.title), "description": _text(p), "who_made": o["who_made"], "when_made": o["when_made"],
             "is_supply": False, "taxonomy_id": int(o["taxonomy_id"]), "shipping_profile_id": int(o["shipping_profile_id"]),
             "return_policy_id": int(o["return_policy_id"]) if o.get("return_policy_id") else None,
-            "tags": etsy_tags(p.model.tags), "should_auto_renew": True, "type": "physical"}
+            "tags": etsy_tags(p.model.tags), "type": "physical"}
     if p.weight_g:
         data.update({"item_weight": round(float(p.weight_g), 1), "item_weight_unit": "g"})
     dims = [x.strip() for x in re.split(r"[x×*]", p.dims_cm or "") if x.strip()]
@@ -594,11 +626,14 @@ def _push_etsy(db: Session, p: Product, row: StoreListing, stock: dict) -> dict:
     if not lid:
         price = p.price or next((v.price for v in _active_variants(p) if v.price), 0)
         res = c.create_draft_listing({**data, "quantity": max(1, total), "price": round(float(price), 2),
-                                      "readiness_state_id": int(o["readiness_state_id"])})
+                                      # Every renewal is a fee of Etsy's: the shop owner turns it on there if they want it.
+                                      "should_auto_renew": False, "readiness_state_id": int(o["readiness_state_id"])})
         lid = str(res["listing_id"])
         refs = {}
     else:
         c.update_listing(lid, data)
+        if not total:           # out of the shop before its numbers change
+            _etsy_state(c, lid, p.live, 0)
     row.ext_id = lid
     # pictures: upload new ones in order, drop the ones no longer shown
     want = _images(p)[:10]
@@ -618,7 +653,9 @@ def _push_etsy(db: Session, p: Product, row: StoreListing, stock: dict) -> dict:
                 raise
         have.pop(k)
     refs["images"] = have
-    inv = c.update_inventory(lid, _etsy_inventory(db, p, stock))
+    # Etsy refuses a listing in which nothing is in stock. It is out of the shop then, so a 1 there sells nothing.
+    first = next(iter(stock), None)
+    inv = c.update_inventory(lid, _etsy_inventory(db, p, stock if total or first is None else {**stock, first: 1}))
     by_sku = {x.get("sku"): x.get("product_id") for x in (inv or {}).get("products") or []}
     refs["variants"] = {str(v.id): by_sku[v.sku] for v in _active_variants(p) if v.sku in by_sku}
     row.refs = refs
@@ -629,10 +666,12 @@ def _push_etsy(db: Session, p: Product, row: StoreListing, stock: dict) -> dict:
 
 
 def _etsy_state(c, lid, live: bool, total: int) -> str:
+    """In the shop while it is live and can be made. An expired listing stays so: renewing it is a fee, and the shop owner's
+    choice."""
     cur = (c.get_listing(lid) or {}).get("state") or "draft"
-    if live and cur != "active" and total > 0:
+    if live and cur not in ("active", "expired") and total > 0:
         cur = c.update_listing(lid, {"state": "active"}).get("state", "active")
-    elif not live and cur == "active":
+    elif cur == "active" and (not live or total <= 0):
         cur = c.update_listing(lid, {"state": "inactive"}).get("state", "inactive")
     return cur
 
@@ -651,14 +690,27 @@ def set_live(db: Session, product_id: int, channel: str, live: bool, actor: str 
         return {"skipped": "not on the store"} if this_store_only else push_product(db, product_id, channel, actor)
     if channel == "shopify":
         client("shopify").set_status(row.ext_id, "ACTIVE" if live else "DRAFT")
-        row.status = "active" if live else "draft"
+        row.status = "draft"
+        if live:
+            _publish_shopify(db, row)
     else:
         stock = _stock(db, p)
         row.status = _etsy_state(client("etsy"), row.ext_id, live, sum(stock.values()))
-    row.synced_at = now()
+    row.synced_at, row.error = now(), None
     event(db, f"model:{p.model_id}", f"{'Went live' if live else 'Hidden'} on {LABEL[channel]}", actor=actor)
     sync_stock(db, channel, product_id)
     return {"channel": channel, "status": row.status}
+
+
+def note_error(db: Session, product_id: int, channel: str, text: str) -> None:
+    """Why a store did not take the product, on the product, until it does."""
+    p = db.get(Product, product_id)
+    if not p:
+        return
+    if channel == "woo":
+        p.woo_error = text
+    else:
+        listing(db, p, channel, create=True).error = text
 
 
 def remove_listing(db: Session, product: Product, channel: str) -> str | None:
@@ -706,10 +758,11 @@ def sync_stock(db: Session, channel: str | None = None, product_id: int | None =
                 c.set_quantities(loc, {items[k]: q for k, q in stock.items() if k in items},
                                  key=f"hub-{p.id}-{int(time.time())}-{sum(stock.values())}")
             else:
-                c = client("etsy")
-                c.update_inventory(row.ext_id, _etsy_inventory(db, p, stock))
-                if p.live and sum(stock.values()) > 0 and row.status != "active":
-                    row.status = _etsy_state(c, row.ext_id, True, sum(stock.values()))
+                c, total = client("etsy"), sum(stock.values())
+                if total > 0:
+                    c.update_inventory(row.ext_id, _etsy_inventory(db, p, stock))
+                if p.live and (total <= 0 or row.status != "active"):
+                    row.status = _etsy_state(c, row.ext_id, True, total)
         except ApiError as e:
             row.error = f"stock: {e.message}"[:1000]
             errors.append(f"{LABEL[row.channel]} {p.sku}: {e.message[:120]}")
@@ -839,6 +892,8 @@ def upsert_order(db: Session, n: dict) -> Order:
         row = Order(channel=n["channel"], ext_id=str(n["ext_id"]), number=n["number"], status=n["status"])
         db.add(row)
     prev = row.status if row.id else None
+    from .shop import learn_currency
+    learn_currency(db, n.get("currency"))
     for k in ("number", "status", "customer", "total", "currency", "is_test", "placed_at", "raw"):
         if n.get(k) is not None or k in ("customer",):
             setattr(row, k, n.get(k) if n.get(k) is not None else getattr(row, k))

@@ -4,12 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
-- A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
-  gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C.
-- Labels: with more than 300 ticked spools you get one file for each 300. Before, the rest was left out without a word.
-- Label printers: Brother's 38 x 90 mm labels print. Before, that size always failed. Settings no longer says that the phone app adds label
-  printers: it prints on the ones you add in the hub.
-- A UPC barcode learned on an Android phone is known on an iPhone too, and the other way round.
+- Stores: weight and box size reach WooCommerce in the store's own units. Press Update store listings on products sent before to correct them.
+- Stores: a product that goes live on Shopify is put in the online shop. The test of the connection names the permissions the app still lacks.
+- Stores: when a store refuses a product, the reason stands on the product's page. One refused product no longer keeps the others on old stock
+  numbers, and a product that was deleted in WooCommerce can be sent again.
+- Stores: the hub asks before Etsy charges a listing fee, leaves Etsy's automatic renewal off, and takes a listing out of the shop while it can't be made.
+- Prices are shown in your shop's currency. A product whose colors you remove sells in one color again.
 - Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
   beside a loaded one.
 - The P3C's seven slots can be chosen for a spool, and the H3C's and P3C's slots have their names everywhere: AMS 3H slot 5, AMS-B slot 2,

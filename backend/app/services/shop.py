@@ -88,6 +88,36 @@ def woo_images(product: Product) -> list[dict]:
     return out, imgs
 
 
+GRAMS = {"g": 1.0, "kg": 1000.0, "oz": 28.349523125, "lbs": 453.59237}
+CM = {"cm": 1.0, "mm": 0.1, "m": 100.0, "in": 2.54, "yd": 91.44}
+
+
+def in_unit(value: float, unit: str | None, table: dict, default: str) -> str:
+    """A number for WooCommerce, which reads it in the store's own unit and is told none."""
+    return f"{value / table.get(unit or default, table[default]):.4f}".rstrip("0").rstrip(".") or "0"
+
+
+def is_gone(e: ApiError) -> bool:
+    """The product is not in the store any more. WooCommerce answers 404 to a question about it, and 400 with "Invalid ID" to
+    a change."""
+    return e.status == 404 or (e.status == 400 and "invalid_id" in e.message.lower())
+
+
+def variation_errors(answers: list[tuple[str, dict]]) -> str:
+    """WooCommerce answers a batch with 200 and puts what it refused beside each color."""
+    return "; ".join(f"{color}: {x['error'].get('message') or 'refused'}" for color, x in answers if x.get("error"))[:400]
+
+
+def forget_product(p: Product) -> None:
+    """Deleted in WooCommerce, and with it (by the hub's add-on) its photos: the next push makes both again."""
+    p.woo_product_id = p.woo_status = None
+    p.woo_stock_pushed = {}
+    for v in p.variants:
+        v.woo_variation_id = None
+    for i in p.model.images:
+        i.woo_media_id = None
+
+
 def validate_for_push(product: Product, going_live: bool, switching_live: bool = False):
     from . import licensing
     m = product.model
@@ -151,12 +181,17 @@ def push_product(db: Session, product_id: int, actor: str | None = None) -> dict
         "meta_data": meta,
         "tags": [{"name": t} for t in (m.tags or [])[:10]],
     }
+    units = woo().setting_values("products") if p.weight_g or p.dims_cm else {}
     if p.weight_g:
-        data["weight"] = f"{p.weight_g / 1000:.3f}"
+        data["weight"] = in_unit(p.weight_g, units.get("woocommerce_weight_unit"), GRAMS, "kg")
     if p.dims_cm:
-        parts = [x.strip() for x in re.split(r"[x×*]", p.dims_cm) if x.strip()]
-        if len(parts) == 3:
-            data["dimensions"] = {"length": parts[0], "width": parts[1], "height": parts[2]}
+        parts = [x.strip().replace(",", ".") for x in re.split(r"[x×*]", p.dims_cm) if x.strip()]
+        try:
+            size = [in_unit(float(x), units.get("woocommerce_dimension_unit"), CM, "cm") for x in parts]
+        except ValueError:
+            size = []
+        if len(size) == 3:
+            data["dimensions"] = dict(zip(("length", "width", "height"), size))
     if variable:
         aid = color_attribute_id(db)
         opts = [v.color_name for v in p.variants if v.active]
@@ -170,20 +205,30 @@ def push_product(db: Session, product_id: int, actor: str | None = None) -> dict
         data["stock_quantity"] = stock.get("p", 0)
         data["backorders"] = "no"
 
+    def send(what):
+        """Changes or makes the product. A photo that was deleted in WordPress is sent again."""
+        try:
+            return what()
+        except ApiError as e:
+            if e.status != 400 or "image_id" not in e.message.lower() or not any(i.woo_media_id for i in imgs):
+                raise
+            for i in m.images:
+                i.woo_media_id = None
+            data["images"] = woo_images(p)[0]
+            return what()
+
+    res = None
     if p.woo_product_id:
         try:
-            res = woo().update_product(p.woo_product_id, data)
+            res = send(lambda: woo().update_product(p.woo_product_id, data))
         except ApiError as e:
-            if e.status == 404:
-                p.woo_product_id = None
-                res = None
-            else:
+            if not is_gone(e):
                 raise
-    else:
-        res = None
+            forget_product(p)
+            data["images"] = woo_images(p)[0]
     if res is None:
         found = woo().find_product_by_sku(p.sku)
-        res = woo().update_product(found["id"], data) if found else woo().create_product(data)
+        res = send(lambda: woo().update_product(found["id"], data) if found else woo().create_product(data))
     p.woo_product_id = res["id"]
     # remember media ids so we never re-download the same image
     for img, wimg in zip(imgs, res.get("images") or []):
@@ -218,9 +263,9 @@ def push_product(db: Session, product_id: int, actor: str | None = None) -> dict
         for v in p.variants:
             if v.sku in by_sku:
                 v.woo_variation_id = by_sku[v.sku]
-        errs = [x.get("error") for x in (r.get("create") or []) + (r.get("update") or []) if x.get("error")]
-        if errs:
-            raise RuntimeError(f"variation errors: {errs[:3]}")
+        said = variation_errors([(d["attributes"][0]["option"], x) for d, x in zip(create + update, (r.get("create") or []) + (r.get("update") or []))])
+        if said:
+            raise PermanentError(f"The product is there, but not every color of it: {said}")
     p.woo_status = res.get("status")
     p.woo_stock_pushed = stock
     p.woo_synced_at = datetime.now(timezone.utc)
@@ -241,9 +286,16 @@ def set_live(db: Session, product_id: int, live: bool, actor: str | None = None,
         p.live = live
     if not p.woo_product_id:
         return {"skipped": "not on the store"} if this_store_only else push_product(db, product_id, actor)
-    res = woo().update_product(p.woo_product_id, {"status": "publish" if live else "draft",
-                                                  "catalog_visibility": "visible" if live else "hidden"})
+    try:
+        res = woo().update_product(p.woo_product_id, {"status": "publish" if live else "draft",
+                                                      "catalog_visibility": "visible" if live else "hidden"})
+    except ApiError as e:
+        if not is_gone(e):
+            raise
+        forget_product(p)
+        return {"skipped": "not on the store"} if this_store_only or not live else push_product(db, product_id, actor)
     p.woo_status = res.get("status")
+    p.woo_error = None
     p.woo_synced_at = datetime.now(timezone.utc)
     event(db, f"model:{p.model_id}", f"{'Went live' if live else 'Hidden'} on WooCommerce", actor=actor)
     sync_stock(db, product_id)
@@ -256,7 +308,8 @@ def sync_stock(db: Session, product_id: int | None = None) -> dict:
     q = select(Product).where(Product.woo_product_id.is_not(None))
     if product_id:
         q = q.where(Product.id == product_id)
-    changed = 0
+    changed, errors = 0, []
+    from ..clients.base import said
     from .stores import sells_on
     for p in db.execute(q).scalars():
         if not sells_on(db, p, "woo"):
@@ -265,22 +318,57 @@ def sync_stock(db: Session, product_id: int | None = None) -> dict:
         stock = availability.stock_for_woo(p, avail)
         if stock == (p.woo_stock_pushed or {}):
             continue
-        if "p" in stock:
-            woo().update_product(p.woo_product_id, {"manage_stock": True, "stock_quantity": stock["p"]})
-        else:
-            upd = []
-            for v in p.variants:
-                if v.woo_variation_id and str(v.id) in stock:
-                    upd.append({"id": v.woo_variation_id, "manage_stock": True, "stock_quantity": stock[str(v.id)]})
-            if upd:
-                woo().batch_variations(p.woo_product_id, {"update": upd})
+        try:
+            if "p" in stock:
+                woo().update_product(p.woo_product_id, {"manage_stock": True, "stock_quantity": stock["p"]})
+            else:
+                upd = []
+                for v in p.variants:
+                    if v.woo_variation_id and str(v.id) in stock:
+                        upd.append({"id": v.woo_variation_id, "manage_stock": True, "stock_quantity": stock[str(v.id)]})
+                if upd:
+                    r = woo().batch_variations(p.woo_product_id, {"update": upd}) or {}
+                    names = {v.woo_variation_id: v.color_name for v in p.variants}
+                    if any("invalid_id" in (x.get("error") or {}).get("code", "") for x in r.get("update") or []):
+                        raise ApiError("woocommerce", 404, "a color is gone")
+                    bad = variation_errors([(names.get(d["id"], ""), x) for d, x in zip(upd, r.get("update") or [])])
+                    if bad:
+                        raise ApiError("woocommerce", 400, bad)
+        except ApiError as e:
+            if e.status is None or e.status >= 500 or e.status in (401, 403, 429):
+                raise                       # the store itself, not this product: the next run tries them all again
+            # One product the store won't take must not keep the ones after it on old numbers.
+            before = p.woo_error
+            if is_gone(e):          # the number stays: the next push finds out what is there still
+                p.woo_error = "It is no longer in WooCommerce. Press Update store listings to make it there again."
+            else:
+                p.woo_error = f"The stock was not updated: {said(e)}"
+            errors.append(f"{p.sku}: {p.woo_error}")
+            if p.woo_error != before:           # once in the history, not every five minutes
+                event(db, f"model:{p.model_id}", f"WooCommerce: {p.woo_error}", level="error")
+            continue
+        if (p.woo_error or "").startswith(("The stock was not updated", "It is no longer in WooCommerce")):
+            p.woo_error = None
         old = p.woo_stock_pushed or {}
         p.woo_stock_pushed = stock
         changed += 1
         if p.live and any((old.get(k, 1) > 0) and v == 0 for k, v in stock.items()):
             event(db, f"model:{p.model_id}", "Out of supplies: Woo stock set to 0", level="warn")
             enqueue(db, "alert.out_of_supplies", ref=f"product:{p.id}", payload={"product_id": p.id})
-    return {"changed": changed}
+    return {"changed": changed, **({"errors": errors} if errors else {})}
+
+
+# ---------- money ----------
+def currency(db: Session) -> str:
+    """The currency the shop's prices are in: the store's own."""
+    return setting(db, "shop_currency") or (setting(db, "quote_settings") or {}).get("currency") or "USD"
+
+
+def learn_currency(db: Session, code: str | None, sure: bool = False) -> None:
+    """From the store itself when it is tested (sure), and from its first order in a hub that was connected before."""
+    code = (code or "").strip().upper()
+    if re.fullmatch(r"[A-Z]{3}", code) and (sure or not setting(db, "shop_currency")):
+        set_setting(db, "shop_currency", code)
 
 
 # ---------- orders ----------
@@ -300,6 +388,7 @@ def upsert_order(db: Session, o: dict) -> Order:
     except ValueError:
         row.total = None
     row.currency = o.get("currency")
+    learn_currency(db, row.currency)
     row.is_test = any(m.get("key") == "_artisan_test_order" for m in o.get("meta_data") or []) or \
         "test" in (o.get("payment_method") or "").lower()
     if o.get("date_created_gmt"):

@@ -7,9 +7,13 @@ The hub sells through any mix of WooCommerce, Shopify and Etsy, and does the sam
   to keep the product off that store.
 - **Stock:** one shared pool. Every store gets the same number: units buildable from the supplies on hand, minus
   every open order from any store, capped by the product's stock cap. It is pushed when it changes and every five
-  minutes.
+  minutes. Filament counts as none on hand while Spoolman is not connected. A product without any materials shows its stock
+  cap, whether it can be made or not.
 - **Orders:** each store's webhooks bring orders in, and a check every ten minutes catches anything missed. Paid
   orders go to the farm the same way for every store (order routing on the Farm page).
+- **Weight and size:** given in grams and centimeters in the hub, and sent in the units each store uses.
+- **Refusals:** when a store does not take a product, its reason stands on the product's page until it does.
+- **Money:** prices are shown in the currency of the shop.
 - **Shipping:** "Mark shipped" on the Orders page completes the order in WooCommerce, fulfils it in Shopify or marks
   it shipped on Etsy, with tracking if you give it.
 
@@ -55,9 +59,11 @@ the last 14 days). Orders that were finished before that take no parts from your
    - `read_products`, `write_products`
    - `read_inventory`, `write_inventory`
    - `read_locations`
+   - `read_publications`, `write_publications`: without them a product reaches Shopify but not the online shop
    - `read_orders`, `write_orders`
    - `read_merchant_managed_fulfillment_orders`, `write_merchant_managed_fulfillment_orders`
    - `read_customers`: optional. Without it, orders come in without the customer's name.
+   The test in the hub names the ones that are missing.
 2. Install the app on the store. The app and the store must be in the same organization.
 3. In the hub, open Connections, Shopify store, and fill in:
    - the store name (`my-store.myshopify.com`);
@@ -70,7 +76,8 @@ the last 14 days). Orders that were finished before that take no parts from your
 A store that still has a custom app from before 2026 can enter that app's Admin API access token (`shpat_...`),
 with the app's API secret as the webhook secret, instead of a client ID and secret.
 
-Stock goes to the store's main location, or to the location id you enter.
+Stock goes to the store's main location, or to the location id you enter. Shopify fetches the photos from the hub, so the hub
+needs an address that the internet can reach.
 
 ## Etsy
 
@@ -100,6 +107,11 @@ How products appear on Etsy:
 - **Description:** plain text, followed by the designer credit when the license asks for one.
 - **Title and tags:** cut to Etsy's limits.
 - **Pictures:** the first ten web pictures.
+- **Fees:** Etsy charges its listing fee when a listing goes into the shop, and again each time it is renewed. The hub asks
+  before it does the first, and leaves automatic renewal off: turn it on at Etsy if you want it. It never renews an expired
+  listing.
+- **Out of supplies:** Etsy takes no listing without stock, so the hub takes it out of the shop (inactive) until it can be
+  made again. That costs nothing.
 - **Sale price:** Etsy runs sales through its own promotions, so the hub sends the regular price only.
 
 Etsy limits apps to 10 requests a second and 10,000 a day. The hub sends stock only when it changes.
@@ -116,6 +128,9 @@ A line without a color in its SKU takes it from what the buyer picked, when an o
 
 Whatever the buyer picked or typed is kept on the order line and shown under it: WooCommerce item meta (hidden keys, which
 begin with `_`, are left out), Shopify custom attributes and Etsy variations with the personalization.
+
+The field where the buyer types is added in the store itself: Etsy has personalization on each listing, Shopify a custom
+text field in the theme's product page, and WooCommerce needs an add-on for product fields.
 
 Tick **Made for each buyer** on a product's Listing tab when every order needs a print file of its own. Its lines then wait
 on the Orders page, and the usual file is never printed by itself.

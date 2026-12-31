@@ -83,7 +83,10 @@ def get_model(model_id: int, db: Session = Depends(get_db), _: Principal = Depen
     d["events"] = [{"at": e.created_at.isoformat(), "level": e.level, "message": e.message, "actor": e.actor}
                    for e in db.execute(select(Event).where(Event.ref == f"model:{m.id}")
                                        .order_by(Event.id.desc()).limit(50)).scalars()]
-    refs = [f"model:{m.id}", f"model:{m.id}:dam"] + ([f"product:{m.product.id}"] if m.product else [])
+    refs = [f"model:{m.id}", f"model:{m.id}:dam"]
+    if m.product:           # and what was sent to each store, and going live there
+        ref = f"product:{m.product.id}"
+        refs += [ref, f"{ref}:live"] + [x for c in ("shopify", "etsy") for x in (f"{ref}:{c}", f"{ref}:{c}:live")]
     d["jobs"] = [{"id": j.id, "kind": j.kind, "state": j.state, "error": (j.error or "")[:400], "attempts": j.attempts,
                   "at": (j.finished_at or j.created_at).isoformat()}
                  for j in db.execute(select(Job).where(Job.ref.in_(refs)).order_by(Job.id.desc()).limit(15)).scalars()]
@@ -675,6 +678,10 @@ def put_variants(product_id: int, items: list[VariantIn], db: Session = Depends(
         prod.color_mode = "options"
         if prod.filaments and not any(f.follows_variant for f in prod.filaments):
             prod.filaments[0].follows_variant = True
+    elif not items and prod.color_mode == "options":        # sold in one fixed color again
+        prod.color_mode = "single"
+        for f in prod.filaments:
+            f.follows_variant = False
     db.commit()
     return ser_product(prod)
 

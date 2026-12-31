@@ -20,7 +20,7 @@
         category: f.category || null, notes: f.notes || null, model_dims: f.model_dims || null }));
       if (p.id) await attempt(() => api.patch(`/api/products/${p.id}`, { sku: f.sku, title: f.title, price: num(f.price), sale_price: num(f.sale_price),
         short_description: f.short_description || null, description: f.pdesc || null, weight_g: num(f.weight_g), dims_cm: f.dims_cm || null,
-        target_buffer: Number(f.target_buffer), stock_cap: Number(f.stock_cap), personalized: f.personalized }), p.woo_product_id ? 'Saved. Click "Update store listing" to send it to Woo.' : 'Saved');
+        target_buffer: Number(f.target_buffer), stock_cap: Number(f.stock_cap), personalized: f.personalized }), (p.stores || []).some((s) => s.enabled && s.ext_id) ? 'Saved. Press "Update store listings" to send it to your stores.' : 'Saved');
       onsaved?.();
     } finally { saving = false; }
   }
@@ -33,7 +33,7 @@
     <div class="grid grid-cols-3 gap-3">
       <div><div class="flex items-baseline justify-between gap-2"><label class="lbl" for="sku">SKU</label><CopyButton text={f.sku} /></div><input id="sku" class="input" bind:value={f.sku} /></div>
       <div><label class="lbl" for="pr">Price</label><input id="pr" class="input" type="number" step="0.01" bind:value={f.price} /></div>
-      <div><label class="lbl" for="sp">Sale price</label><input id="sp" class="input" type="number" step="0.01" bind:value={f.sale_price} /></div>
+      <div><label class="lbl" for="sp" title="Etsy gets the regular price only: it runs sales itself">Sale price</label><input id="sp" class="input" type="number" step="0.01" bind:value={f.sale_price} /></div>
     </div>
     <div><div class="flex items-baseline justify-between gap-2"><label class="lbl" for="sd">Short description</label><CopyButton text={f.short_description} /></div><textarea id="sd" class="input" rows="3" bind:value={f.short_description}></textarea></div>
     <div><div class="flex items-baseline justify-between gap-2"><label class="lbl" for="pd">Full description (blank = use model description)</label><CopyButton text={f.pdesc} /></div><textarea id="pd" class="input" rows="7" bind:value={f.pdesc}></textarea></div>
