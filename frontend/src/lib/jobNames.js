@@ -24,7 +24,7 @@ export const JOB_NAMES = {
   'spools.migrate_to_farm': 'Move spools to the farm',
   'shelf.check': 'Check finished stock',
   'manyfold.link': 'Link models with Manyfold',
-  'manyfold.rescan': 'Ask Manyfold to scan again',
+  'manyfold.rescan': 'Scan the model library again',
   'import.folder': 'Import a folder',
   'library.scan_deltaprints': 'Scan the designer library folder',
   'library.scan_inbox': 'Scan the inbox folder',
