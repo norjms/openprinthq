@@ -67,7 +67,7 @@ It works in Firefox, Chrome and Edge. It isn't in the browsers' stores yet, so f
 
 Press a model to open its page.
 
-![A model's page, with its photos, its price and the tabs below them](guide/models-page.jpg)
+![The top of a model's page, with its photos, its price and the stores it is in. The tabs are below](guide/models-page.jpg)
 
 | Tab | What you do there |
 |---|---|

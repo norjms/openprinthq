@@ -6,14 +6,13 @@ import { serve } from '../serve.mjs';
 import { launch } from './chrome.mjs';
 
 // name: the file in docs/guide/. at: the page. press: a button to press first. tick: a box to
-// tick then. high: a taller window. show: an element, or left, top, width, height.
+// tick then.  show: an element, or left, top, width, height.
 const PICTURES = [
   { name: 'queue-settings', at: '/apps/farm/app/queue', press: 'Settings', tick: 'Wait for a cleared plate', show: '[role=dialog]' },
   { name: 'queue-statistics', at: '/apps/farm/app/statistics', show: [290, 64, 1130, 584] },
-  { name: 'shop-product', at: '/models/1', show: '.panel:has-text("Live on stores")' },
   { name: 'shop-orders', at: '/orders', show: [290, 64, 1136, 710] },
   { name: 'phone-connect', at: '/devices#phone', show: '#phone' },
-  { name: 'models-page', at: '/models/1', high: 1240, show: [290, 64, 1136, 1040] },
+  { name: 'models-page', at: '/models/1', show: [290, 64, 1136, 710] },
   { name: 'models-review', at: '/slicing?tab=review', show: [290, 64, 1136, 654] },
   { name: 'slicers-laser', at: '/crafts/laser', show: [290, 306, 1136, 304] }
 ];
@@ -22,8 +21,8 @@ const [dist, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const { server, url } = await serve({ dist }), browser = await launch();
 let failed = 0;
-for (const { name, at, press, tick, high = 900, show } of PICTURES) {
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: high } })).newPage(), path = `${out}/${name}.jpg`;
+for (const { name, at, press, tick, show } of PICTURES) {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), path = `${out}/${name}.jpg`;
   try {
     await page.goto(url + at, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(3500);

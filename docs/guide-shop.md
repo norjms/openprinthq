@@ -55,7 +55,7 @@ You should see **live** beside each store. Turn off the switch there to keep the
 
 After a change, press **Update store listings**. Etsy charges its listing fee when a product goes live there. The hub asks you first.
 
-![A product's page: its price, the Live on stores switch, and one row for each store](guide/shop-product.jpg)
+![A product's page: its price, the Live on stores switch, and one row for each store](guide/models-page.jpg)
 
 ### The stock your store shows
 
