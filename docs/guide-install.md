@@ -2,7 +2,7 @@
 
 At the end of this chapter OpenPrintHQ runs on a computer in your shop, and you open it in a browser. The part you open every day is called the hub. The OpenPrintHQ installer, a web page that asks you questions, sets it up. Read this chapter once before you start.
 
-The installer is free. There is nothing to pay, no license key, and no account with us.
+The installer is free for your own hub, or to help a friend with theirs. You need no license key and no account with us. Paid setup and hosting for others aren't included: for those, [install by hand](install-by-hand.md).
 
 ## What you need
 
@@ -83,7 +83,7 @@ You should see **License agreement**. If the page does not open, check that the 
 
 ## Answer the questions
 
-1. Read the agreement and tick **I have read the ... and accept it**.
+1. Read the agreement and tick **I have read the ... and accept it**. If you are helping a friend, this step is theirs: the owner of the computer accepts the agreement.
 2. Press **Accept and continue**. The computer must be online for this.
 
 ### Your hub

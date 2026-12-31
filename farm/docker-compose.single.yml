@@ -48,6 +48,8 @@ services:
       - SESSION_SECRET=${SESSION_SECRET}
       - OPHQ_GATEWAY_SECRET=${OPHQ_GATEWAY_SECRET:?set it in .env, and in the proxy}
       - OPHQ_PUBLIC_URL=${OPHQ_PUBLIC_URL:-}
+      # One farm for a team, where the hub's People page says who may do what (docs/single-tenant.md, Team mode).
+      - OPHQ_TEAM_MODE=${OPHQ_TEAM_MODE:-}
       # Single-tenant mode: these two replace the per-tenant containers.
       - OPHQ_ENGINE_URL=http://engine:8000
       - OPHQ_SPOOLMAN_URL=http://spoolman:8000

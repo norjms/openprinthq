@@ -74,7 +74,7 @@ Services the hub connects to. All but the sign-in are optional:
 | Etsy (preview) | Marketplace shop (an app from etsy.com/developers). Tried with pretend shops only so far. |
 | ResourceSpace | Digital asset management for product photos. |
 | An OpenID Connect provider, such as Authentik | Sign-in for people. Required; the installer brings its own. |
-| A slicer service | Runs OrcaSlicer for the hub. The installer sets it up (`farm/slicer`, folder `hub`). |
+| A slicer service | Runs OrcaSlicer for the hub (`farm/slicer`, folder `hub`). The installer and `compose.example.yml` set it up. |
 
 ## Install
 
@@ -92,8 +92,10 @@ cat > .env <<END
 HUB_PUBLIC_URL=http://localhost:8080
 HUB_DB_PASSWORD=$(openssl rand -hex 24)
 HUB_SESSION_SECRET=$(openssl rand -hex 32)
+HUB_SLICER_TOKEN=$(openssl rand -hex 32)
 END
-docker compose up -d --build
+sh farm/images.sh | sed -n 's/^OPHQ_SLICER_IMAGE/HUB_SLICER_IMAGE/p' >> .env
+docker compose up -d --build --wait
 docker compose logs web worker | grep "setup token"
 ```
 

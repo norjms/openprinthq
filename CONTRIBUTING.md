@@ -14,7 +14,7 @@ Thank you for helping. Bug reports, fixes and new integrations are all welcome.
 With Docker:
 
 ```sh
-cp compose.example.yml compose.yml      # set the two CHANGE ME values
+cp compose.example.yml compose.yml      # then make .env beside it, as docs/install-by-hand.md shows
 docker compose up -d --build
 docker compose logs web worker | grep -i "setup token"
 ```

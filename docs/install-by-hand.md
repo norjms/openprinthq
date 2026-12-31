@@ -3,8 +3,12 @@
 For people who know Docker and already run a reverse proxy or a sign-in service. Everyone else: use the OpenPrintHQ
 installer, which sets up all of this and more from a web page ([Install OpenPrintHQ](guide-install.md)).
 
-By hand you get the hub first, then a sign-in service for it, then the print farm. The hub alone works as a library of
-models; printers need the farm.
+By hand you get the hub with its slicer first, then a sign-in service for it, then the print farm with its engine. The hub
+alone works as a library of models that it can slice; printers need the farm.
+
+**Hosting OpenPrintHQ for others, or paid to set it up?** This is the way to do it: the installer's agreement doesn't allow
+it to be used for that. The hub, the farm, the engine and the slicer are free software under the GNU AGPL-3.0. It lets you do
+both, and it says what you owe the people you do it for.
 
 This page uses 192.0.2.10 for your computer's address. Put your own in its place.
 
@@ -20,13 +24,18 @@ cat > .env <<END
 HUB_PUBLIC_URL=http://192.0.2.10:8080
 HUB_DB_PASSWORD=$(openssl rand -hex 24)
 HUB_SESSION_SECRET=$(openssl rand -hex 32)
+HUB_SLICER_TOKEN=$(openssl rand -hex 32)
 END
-docker compose up -d --build
+sh farm/images.sh | sed -n 's/^OPHQ_SLICER_IMAGE/HUB_SLICER_IMAGE/p' >> .env
+docker compose up -d --build --wait
 docker compose logs web worker | grep "setup token"
 ```
 
 `HUB_PUBLIC_URL` is the address people type, exactly: signing in comes back to it. Keep `.env`: the hub locks stored
 passwords with a key made from `HUB_SESSION_SECRET`.
+
+The last line before `docker compose` picks the slicer's image that belongs to the current version. It is a download of about
+600 MB. Nothing more is needed for it: a model's **Print** tab and the **Slicing** page use it once people can sign in.
 
 Open `http://192.0.2.10:8080/setup`, enter the setup token from the log and a name for your workspace, and press **Finish
 setup**. Keep the API key it shows if a script of yours will connect services; otherwise you do not need it.
@@ -43,7 +52,8 @@ The hub needs three things from the provider:
 - a `groups` claim in the `profile` scope, or a scope named `groups`
 - two groups: `hub-admins`, whose first member to sign in owns the hub, and `hub-users`, whose members may sign in
 
-With **Authentik**, tried with version 2026.11:
+With **Authentik**, tried with version 2026.11. It starts only once its own `.env` says where people reach it, such as
+`AUTHENTIK_WEB__BASE_URL=http://192.0.2.10:9000`:
 
 1. **Directory**, **Groups**: create `hub-admins` and `hub-users`. Open `hub-admins` and add yourself under **Users**. Your own
    user needs an email address and a name.
@@ -77,6 +87,14 @@ sh images.sh >> .env             # the images of the current version, which fit 
 docker compose -f docker-compose.single.yml up -d
 ```
 
+The line `OPHQ_TEAM_MODE=1` in `.env` makes the hub's **People** page decide who may use which printer. The owner of the farm is
+whoever is in the sign-in service's group `openprinthq-owners`. To use the hub's groups instead, add these two lines:
+
+```text
+OPHQ_OWNER_GROUP=hub-admins
+OPHQ_USER_GROUP=hub-users
+```
+
 It has no sign-in of its own either: it believes what your reverse proxy says about who is asking, and only with a secret the
 proxy adds. [farm/docs/single-tenant.md](../farm/docs/single-tenant.md) says what the proxy must send. Until it does, every
 page of the farm refuses.
@@ -94,5 +112,5 @@ The farm's printers then show in the hub, and the farm reports to the hub by its
 
 The installer does these for you; by hand they are yours: certificates and names, backups of both databases and the
 volumes, updates (`git pull` and `docker compose up -d --build` for the hub; for the farm take the old image lines out of
-`.env`, run `sh images.sh >> .env` and start it again), and the optional parts such as the model library, the desktop apps and
-Laser Crafting.
+`.env`, run `sh images.sh >> .env` and start it again; the same for the slicer's line in the hub's `.env`), and the optional
+parts such as adjustable models (`openscad/`), the model library, the desktop apps and Laser Crafting.
