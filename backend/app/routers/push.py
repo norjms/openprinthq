@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..auth import Principal, need
+from ..config import settings
 from ..db import get_db
 from ..jobs import enqueue, event
 from ..kv import set_setting
@@ -59,6 +60,7 @@ def _state(db: Session, p: Principal) -> dict:
         "choice": push.choice(u),
         # Opted out: alerts by email, and filament mapping stays on the hub's web pages (the app sends you there).
         "mapping_in_app": push.choice(u) != "off",
+        "mail": bool(settings().smtp_host),         # without a mail server nothing can come by email
         "devices": [push.view(d) for d in mine],
         "this_device": next((d.id for d in mine if p.get("key_id") and d.api_key_id == p.get("key_id")), None),
         "disclaimer": push.disclaimer(db),

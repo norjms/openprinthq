@@ -16,6 +16,15 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   External H8. On an H2C with two AMS units the second one is called what its screen calls it, AMS C.
 - A printer's page, Filament: the pencil is on the external spools too, so you can say what is on them and then load it. Drying starts on what
   suits the filament, stops at what the unit can do (65 °C, an AMS HT 85 °C), and says where automatic drying is turned on.
+- Alerts: a print sent from a slicer or started at the printer tells you how it ended, with a picture, and gets its plate check. Before, only
+  jobs of the print queue did. The sound in the browser follows them too, and so does the alert for a printer that drops out in a print.
+- Alerts: turning plate checks off no longer silences finished and failed prints.
+- Alerts, What I get: what you turn off reaches you by email no more, also when you are on the hub's alert list.
+- Alerts by email need a mail server: without one the page says so, and no mail counts as sent.
+- Alerts, Send a test: email and your own phones are tried too, and each way says how it went.
+- Alerts: quiet hours go by the hub's own time zone, which a new hub takes from your browser. They were in Chicago time.
+- Farm settings, Other ways to get alerts: a channel gets exactly the kinds you ticked and can be changed later, Test says when it failed, and
+  the link to the hub itself is named and can't be deleted by accident.
 - Print queue: the next job waits until the plate is marked as cleared. The switch for it, "Wait for a cleared plate", is the first in Queue
   settings. It is on for a new installation; yours keeps what it had.
 - Print queue: a job goes only to a printer its file was sliced for. Queueing or moving it to another one says why not, and a job already there waits.

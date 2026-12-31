@@ -19,14 +19,20 @@
     ['on_print_complete', 'Print complete'], ['on_print_failed', 'Print failed'],
     ['on_print_stopped', 'Print stopped'], ['on_print_start', 'Print start'],
     ['on_print_progress', 'Progress (25/50/75%)'], ['on_printer_offline', 'Printer offline'],
-    ['on_printer_error', 'Printer error / HMS'], ['on_ai_failure_detection', 'AI failure detected'],
+    ['on_printer_error', 'Printer error'], ['on_ai_failure_detection', 'AI failure detected'],
     ['on_filament_low', 'Filament low'], ['on_maintenance_due', 'Maintenance due'],
-    ['on_ams_humidity_high', 'AMS humidity high']
+    ['on_plate_not_empty', 'Something on the plate before a print'], ['on_plate_clear_required', 'Plate waits to be cleared'],
+    ['on_ams_humidity_high', 'AMS humidity high'], ['on_ams_drying_suspended', 'AMS drying gave up']
   ];
+  // Kinds that no box here names and that the engine turns on by itself.
+  const UNSEEN = ['on_billing_charge_failed', 'on_print_confirm_request'];
+  // The hub's own channel: it brings printer trouble and ended prints to the hub's alerts.
+  const isHub = (p) => p.provider_type === 'webhook' && /\/hooks\/openprinthq(\/|$)/.test(p.config?.webhook_url || '');
 
   let providers = $state([]);
   let loading = $state(true);
   let adding = $state(false);
+  let editing = $state(null);   // the id of the channel being changed
   let busy = $state(null);
   let msg = $state(null);
   let f = $state(newForm());
@@ -42,17 +48,24 @@
   }
   onMount(load);
 
-  async function create() {
+  function edit(p) {
+    editing = p.id; adding = true; msg = null;
+    f = { name: p.name, provider_type: p.provider_type, config: { ...(p.config || {}) }, ...Object.fromEntries(EVENTS.map(([k]) => [k, !!p[k]])) };
+  }
+  function close() { adding = false; editing = null; f = newForm(); }
+  async function save() {
     if (!f.name.trim()) { msg = { kind: 'err', text: 'Name required.' }; return; }
-    busy = 'create'; msg = null;
+    busy = 'save'; msg = null;
     try {
-      const body = { name: f.name.trim(), provider_type: f.provider_type, enabled: true, config: f.config };
-      for (const [k] of EVENTS) if (f[k]) body[k] = true;
-      await api.notifCreate(body);
-      adding = false; f = newForm();
+      // Every kind is said, also the ones without a tick: what is left out the engine turns on by itself.
+      const body = { name: f.name.trim(), provider_type: f.provider_type, config: f.config };
+      for (const [k] of EVENTS) body[k] = !!f[k];
+      if (editing) await api.notifUpdate(editing, body);
+      else await api.notifCreate({ ...body, enabled: true, ...Object.fromEntries(UNSEEN.map((k) => [k, false])) });
+      msg = { kind: 'ok', text: editing ? 'Channel saved.' : 'Channel added.' };
+      close();
       await load();
-      msg = { kind: 'ok', text: 'Channel added.' };
-    } catch (e) { msg = { kind: 'err', text: e.message || 'could not add channel' }; }
+    } catch (e) { msg = { kind: 'err', text: e.message || 'could not save the channel' }; }
     finally { busy = null; }
   }
   async function toggle(p) {
@@ -63,11 +76,15 @@
   }
   async function test(p) {
     busy = p.id; msg = null;
-    try { await api.notifTest(p.id); msg = { kind: 'ok', text: `Test sent to ${p.name}.` }; }
+    try {
+      const a = await api.notifTest(p.id);     // a normal answer can still say that nothing arrived
+      msg = a?.success === false ? { kind: 'err', text: `${p.name} did not take the test: ${a.message || 'no reason given'}` } : { kind: 'ok', text: `Test sent to ${p.name}.` };
+    }
     catch (e) { msg = { kind: 'err', text: e.message || 'test failed' }; }
     finally { busy = null; }
   }
   async function del(p) {
+    if (!confirm(`Delete ${p.name}? It gets no more messages.`)) return;
     busy = p.id;
     try { await api.notifDelete(p.id); await load(); }
     catch (e) { msg = { kind: 'err', text: e.message || 'delete failed' }; }
@@ -79,7 +96,7 @@
 <div class="card card-pad notif">
   <div class="nh">
     <span class="eyebrow">Other ways to get alerts</span>
-    <button class="btn btn-ghost btn-sm" onclick={() => { adding = !adding; f = newForm(); }}>{adding ? 'Close' : 'Add another way'}</button>
+    <button class="btn btn-ghost btn-sm" onclick={() => (adding ? close() : (adding = true))}>{adding ? 'Close' : 'Add another way'}</button>
   </div>
   <p class="muted">The OpenPrintHQ phone app is the normal way to get alerts and needs nothing here. The farm can also send print events to Discord, Telegram, email, Pushover, ntfy or a webhook.</p>
 
@@ -88,13 +105,14 @@
       <div class="frow">
         <div class="fld grow"><label for="nn">Name</label><input id="nn" class="input" bind:value={f.name} placeholder="My Discord" /></div>
         <div class="fld"><label for="nt">Type</label>
-          <select id="nt" class="input" bind:value={f.provider_type} onchange={() => (f.config = {})}>
+          <select id="nt" class="input" disabled={!!editing} bind:value={f.provider_type} onchange={() => (f.config = {})}>
             {#each Object.entries(TYPES) as [k, v]}<option value={k}>{v.label}</option>{/each}
+            {#if !TYPES[f.provider_type]}<option value={f.provider_type}>{f.provider_type}</option>{/if}
           </select>
         </div>
       </div>
       <div class="cfg">
-        {#each TYPES[f.provider_type].fields as [key, label, type]}
+        {#each TYPES[f.provider_type]?.fields || [] as [key, label, type]}
           <div class="fld"><label for={'c-' + key}>{label}</label>
             <input id={'c-' + key} class="input" {type} value={f.config[key] ?? ''} oninput={(e) => (f.config = { ...f.config, [key]: e.target.value })} />
           </div>
@@ -106,7 +124,7 @@
           <label class="ev"><input type="checkbox" checked={!!f[key]} onchange={(e) => (f[key] = e.target.checked)} /><span>{label}</span></label>
         {/each}
       </div>
-      <div class="flex gap"><button class="btn btn-primary btn-sm" onclick={create} disabled={busy === 'create'}>{busy === 'create' ? 'Adding' : 'Add channel'}</button></div>
+      <div class="flex gap"><button class="btn btn-primary btn-sm" onclick={save} disabled={busy === 'save'}>{busy === 'save' ? 'Saving' : editing ? 'Save' : 'Add channel'}</button></div>
     </div>
   {/if}
 
@@ -119,13 +137,17 @@
       {#each providers as p (p.id)}
         <div class="prov" class:off={!p.enabled}>
           <div class="pmain">
-            <span class="pn">{p.name} <span class="chip mono">{TYPES[p.provider_type]?.label || p.provider_type}</span></span>
-            <span class="muted tiny ev-sum">{enabledEvents(p).join(' · ') || 'no events'}</span>
+            <span class="pn">{p.name} <span class="chip mono">{isHub(p) ? 'This hub' : TYPES[p.provider_type]?.label || p.provider_type}</span></span>
+            <span class="muted tiny ev-sum">{isHub(p) ? "Brings printer trouble and prints that ended to the hub's alerts. Without it the hub stays silent about them." : enabledEvents(p).join(' · ') || 'no events'}</span>
+            {#if p.last_error && !isHub(p) && (!p.last_success || p.last_error_at > p.last_success)}<span class="err tiny ev-sum">Last message failed: {p.last_error}</span>{/if}
           </div>
           <div class="pacts">
-            <label class="sw"><input type="checkbox" checked={p.enabled} onchange={() => toggle(p)} disabled={busy === p.id} /><span>on</span></label>
+            {#if !isHub(p) || !p.enabled}<label class="sw"><input type="checkbox" checked={p.enabled} onchange={() => toggle(p)} disabled={busy === p.id} /><span>on</span></label>{/if}
             <button class="btn btn-ghost btn-xs" onclick={() => test(p)} disabled={busy === p.id}>Test</button>
+            {#if !isHub(p)}
+            <button class="btn btn-ghost btn-xs" onclick={() => edit(p)} disabled={busy === p.id}>Edit</button>
             <button class="btn btn-ghost btn-xs danger-text" onclick={() => del(p)} disabled={busy === p.id}>Delete</button>
+            {/if}
           </div>
         </div>
       {/each}

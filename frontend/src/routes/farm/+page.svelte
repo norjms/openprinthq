@@ -357,7 +357,7 @@
                   {#each Object.entries(d.reasons) as [k, l]}<option value={k}>{l}</option>{/each}
                 </select>
                 <input class="input" placeholder="Note (optional)" bind:value={form.note} />
-                <label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={form.reprint} /> Reprint it</label>
+                {#if c.can_reprint !== false}<label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={form.reprint} /> Reprint it</label>{/if}
                 <label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={form.set_ready} /> Plate is cleared: set {c.printer} Ready</label>
                 <div class="flex gap-2"><button class="btn primary" disabled={busy} onclick={() => fail(c)}>Record failure</button><button class="btn" onclick={() => (failing = null)}>Cancel</button></div>
               </div>
@@ -460,7 +460,7 @@
         <div class="flex flex-wrap items-center gap-3 mb-3">
           <h2 class="font-semibold mr-auto">Which alerts go where</h2>
           {#if can('connections')}<a class="btn sm" href="/connections">{others.length ? 'Other ways' : 'Add another way'}</a>{/if}
-          {#if can('farm_control') && others.some((c) => c !== 'email')}<button class="btn sm" onclick={testAlerts}>Test the other ways</button>{/if}
+          {#if can('farm_control') && others.length}<button class="btn sm" onclick={testAlerts}>Send a test</button>{/if}
         </div>
         <p class="text-sm mb-3">Alerts come to the phone app.
           {#if others.length}This installation also sends them in other ways.{/if}
