@@ -110,8 +110,20 @@
     data = await api.get('/api/platform/teams');
     users = await api.get('/api/platform/users');
     invites = await api.get('/api/platform/invites');
+    await loadTwoFactor();
     await loadOrca();
     await loadApps();
+  }
+  // Who turned two-factor sign-in on for their login. An owner turns it off for someone who lost their phone and their
+  // recovery codes; for their own login, the page in the menu does it.
+  let twoFactor = $state({ available: false, on: {} });
+  async function loadTwoFactor() {
+    try { twoFactor = await api.get('/api/platform/two-factor'); } catch { twoFactor = { available: false, on: {} }; }
+  }
+  async function turnOffTwoFactor(u) {
+    if (!confirm(`Turn off two-factor sign-in for ${u.name}? Their password alone signs them in until they turn it on again.`)) return;
+    await attempt(() => api.del(`/api/platform/users/${u.id}/two-factor`), `Two-factor sign-in is off for ${u.name}`);
+    await loadTwoFactor();
   }
   // Every other desktop app the installation runs (docs/apps.md): who may open each, as for OrcaSlicer.
   let deskApps = $state([]);
@@ -475,7 +487,7 @@
           <span>It lets them choose a new password for the login {pwLink.user}. It works once, for {pwLink.expires_in_minutes} minutes, and replaces any older link.</span>
         </div>
       {/if}
-      <table class="grid"><thead><tr><th>Person</th><th>Teams</th>{#if orca.available}<th>OrcaSlicer in the browser</th>{/if}{#each deskApps as a (a.id)}<th>{a.title}</th>{/each}{#if liveShares.length}<th>Shared folders</th>{/if}<th>Last sign-in</th><th></th></tr></thead><tbody>
+      <table class="grid"><thead><tr><th>Person</th><th>Teams</th>{#if orca.available}<th>OrcaSlicer in the browser</th>{/if}{#each deskApps as a (a.id)}<th>{a.title}</th>{/each}{#if liveShares.length}<th>Shared folders</th>{/if}{#if twoFactor.available}<th>Two-factor sign-in</th>{/if}<th>Last sign-in</th><th></th></tr></thead><tbody>
         {#each users as u}
           <tr><td>{u.name}{#if u.platform_admin} <span class="chip live">Hub owner</span>{/if}<div class="ah-muted">{u.email || ''}</div></td>
             <td>{u.teams.map((m) => `${teamName(m.team_id)} (${ROLE_LABEL[m.role]})`).join(', ') || 'None'}</td>
@@ -500,6 +512,11 @@
             {#if liveShares.length}
               <td>{#if u.platform_admin}<span class="ah-muted">All, read and write</span>
                 {:else}<div class="flex items-center gap-2"><span>{mineText(u)}</span><button class="btn sm ghost" onclick={() => (picking = u)} aria-label="Choose shared folders for {u.name}">Choose</button></div>{/if}</td>
+            {/if}
+            {#if twoFactor.available}
+              <td>{#if twoFactor.error}<span class="ah-muted">Not known now</span>
+                {:else if twoFactor.on[u.id]}<div class="flex items-center gap-2"><span class="chip live" title="Since {new Date(twoFactor.on[u.id]).toLocaleDateString()}">On</span>{#if u.id !== meId}<button class="btn sm ghost" onclick={() => turnOffTwoFactor(u)} aria-label="Turn off two-factor sign-in for {u.name}">Turn off</button>{/if}</div>
+                {:else}<span class="ah-muted">Off</span>{/if}</td>
             {/if}
             <td class="ah-muted">{u.last_login_at ? ago(u.last_login_at) : 'Never'}</td>
             <td style="text-align:right;white-space:nowrap">{#if u.email}<button class="btn sm ghost" onclick={() => passwordLink(u)}>Make password link</button>{/if}

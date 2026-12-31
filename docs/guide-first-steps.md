@@ -39,7 +39,7 @@ Under **Admin** you find:
 - **Devices**: phones, TVs, the browser add-on and the desktop app.
 - **Settings**: how the hub looks and works.
 
-At the top right are three round buttons. The question mark opens **Help**. The bell shows what needs you. The one with your initials has **Change password** and **Sign out**.
+At the top right are three round buttons. The question mark opens **Help**. The bell shows what needs you. The one with your initials has **Change password**, **Two-factor sign-in** and **Sign out**.
 
 ## Alerts from your printers
 
@@ -92,6 +92,21 @@ When someone leaves, press **Remove** on their row. Their open pages close withi
 
 ![People: the invite form, and everyone who can sign in](guide/people.jpg)
 
+## Ask for a code from your phone too
+
+With two-factor sign-in, someone who learns your password still can't get in. It is off until you turn it on, and each person does so for their own login.
+
+1. Get an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 1Password.
+2. Press the round button with your initials, then **Two-factor sign-in**. Type your password if you are asked.
+3. Scan the picture with the app. Type the 6 digits it shows, and press **Turn on**.
+4. Press **Copy** or **Download** and keep the ten recovery codes somewhere safe, but not on that phone. They are shown only once. Press **I kept them**.
+
+From now on you type your password, then the 6 digits. Phones and computers you connected are not asked.
+
+For a new phone, turn it off on the same page and turn it on again. If you lost the phone, press **Lost your phone?** where the code is asked for, and use one of the recovery codes.
+
+An owner sees who has it on under **Admin**, **People**, **Whole hub**, and can press **Turn off** for someone who lost both.
+
 ## Find help
 
 Press the question mark at the top of the hub's pages. The guides open there without the internet, for the version you run. Type a word in **Search the guides** to find the right one.
@@ -104,6 +119,7 @@ Press the question mark at the top of the hub's pages. The guides open there wit
 |---|---|
 | The browser says the connection is not private or not secure | On a home-only hub, this device still needs the hub's certificate. See "Open the hub" in [Install OpenPrintHQ](guide-install.md). |
 | You forgot your password | Press **Forgot your password?** on the sign-in page. The link comes by email, so this works only if you set up email. |
+| You lost your phone and your recovery codes | Ask an owner to turn off two-factor sign-in for you on **People**. If you are the only owner, open a terminal on the machine that runs OpenPrintHQ and type `docker exec $(docker ps -qf name=auth-authelia$) authelia storage user totp delete` followed by your username. |
 | "The hub is not answering" | It may be starting. Wait a moment and press **Try again**. |
 | "No printers yet" | Nothing is wrong. Press **Add a printer**, or see [Add your first printer](guide-add-printer.md). |
 | You are sent to the sign-in page while working | Your sign-in ended. Sign in and you come back to the same page. |

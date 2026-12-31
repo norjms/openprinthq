@@ -63,7 +63,7 @@ MIN_LENGTH = 10
 _PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Choose your password - OpenPrintHQ</title>
+<title>{title} - OpenPrintHQ</title>
 <style>
 @font-face {{ font-family: Manrope; font-weight: 400; src: url(/theme/fonts/manrope-latin-400-normal.woff2) format("woff2"); }}
 @font-face {{ font-family: Manrope; font-weight: 600; src: url(/theme/fonts/manrope-latin-600-normal.woff2) format("woff2"); }}
@@ -84,24 +84,37 @@ main {{ display: flex; flex-direction: column; gap: 16px; padding: 28px; backgro
   border: 1px solid var(--glass-line); border-radius: 22px; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }}
 h1 {{ font: 500 30px/1.1 Sora, Manrope, sans-serif; letter-spacing: -0.03em; margin: 0; }}
 p {{ color: var(--text-2); margin: 0; }}
+.wrap.wide {{ width: min(780px, 100%); }}
 form {{ display: flex; flex-direction: column; gap: 16px; }}
 label {{ display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-2); }}
 input {{ height: 38px; padding: 0 12px; font: 14px Manrope, system-ui, sans-serif; color: var(--text); background: var(--field);
   border: 1px solid var(--field-line); border-radius: 10px; }}
 input:focus {{ outline: none; box-shadow: 0 0 0 2px #172028, 0 0 0 4px var(--accent); }}
-button {{ height: 38px; font: 600 14px Manrope, system-ui, sans-serif; color: var(--on-accent); background: var(--accent);
+button, .button {{ height: 38px; font: 600 14px Manrope, system-ui, sans-serif; color: var(--on-accent); background: var(--accent);
   border: 0; border-radius: 12px; cursor: pointer; }}
+.button {{ display: grid; place-items: center; text-decoration: none; }}
+.ghost {{ background: transparent; color: var(--text); border: 1px solid var(--field-line); }}
+button:focus-visible, .button:focus-visible {{ outline: 2px solid var(--text); outline-offset: 2px; }}
+.row {{ display: flex; flex-wrap: wrap; gap: 12px; }} .row > * {{ flex: 1 1 auto; padding: 0 14px; }}
+.two {{ display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }}
+.qr {{ border-radius: 14px; overflow: hidden; line-height: 0; background: #fff; }}
+.key {{ font: 600 14px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; color: var(--text); }}
+.code {{ width: 100%; height: 52px; font: 600 24px Manrope, sans-serif; letter-spacing: 0.35em; text-align: center; }}
+.codes {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; padding: 18px 24px; border: 1px solid var(--field-line);
+  border-radius: 14px; background: var(--field); font: 600 16px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; }}
+@media (max-width: 640px) {{ .two {{ grid-template-columns: minmax(0, 1fr); }} .qr {{ max-width: 236px; }} }}
 .error {{ color: var(--bad); }}
 a {{ color: #bfe6ff; text-underline-offset: 2px; }}
 .back {{ text-align: center; font-size: 13px; }}
 </style></head>
-<body><div class="wrap"><div class="brand"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+<body><div class="wrap{wide}"><div class="brand"><span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
  stroke="#1d2a34" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5z"/><path
  d="M3 7l9 5 9-5M12 12v10"/></svg></span>OpenPrintHQ</div><main>{body}</main></div></body></html>"""
 
 
-def _page(body: str, status: int = 200) -> HTMLResponse:
-    return HTMLResponse(_PAGE.format(body=body), status_code=status,
+def _page(body: str, status: int = 200, wide: bool = False) -> HTMLResponse:
+    title = body.partition("<h1>")[2].partition("</h1>")[0] or "OpenPrintHQ"
+    return HTMLResponse(_PAGE.format(body=body, title=title, wide=" wide" if wide else ""), status_code=status,
                         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
@@ -277,8 +290,8 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
-def _client_allowed(ip: str) -> bool:
-    n, window = CLIENT_LIMIT
+def _client_allowed(ip: str, limit: tuple[int, int] = CLIENT_LIMIT) -> bool:
+    n, window = limit
     now = time.monotonic()
     with _hits_lock:
         hits = [t for t in _client_hits.get(ip, []) if now - t < window]

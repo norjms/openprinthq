@@ -31,7 +31,7 @@ from ..jobs import enqueue, event
 from ..models import (Model, Image, Product, PartCache, SpoolCache, FilamentCatalog, Order, Job, ApiKey, Setting,
                       Category, perms_out)
 from ..serialize import model_detail
-from ..services import availability, importer, images as imgsvc, safe_fetch, themes
+from ..services import availability, importer, images as imgsvc, safe_fetch, themes, two_factor
 from ..services.shop import image_token, set_setting, setting
 
 router = APIRouter()
@@ -76,6 +76,7 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
             "folders": {k: bool(team_dir(db, k)) for k in ("inbox", "deltaprints")},
             "no_printers": bool(p.get("no_printers")),   # an owner has not picked any for them yet
             "time_zone_set": bool(setting(db, "timezone")),
+            "two_factor": p.get("kind") == "user" and two_factor.available(),   # the menu's "Two-factor sign-in"
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
                       "models": settings().models_url or None,
                       "manyfold": public_url("manyfold"), "farm": public_url("openprinthq"),

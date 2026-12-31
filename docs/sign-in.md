@@ -37,6 +37,31 @@ printers and permissions (`docs/farm.md`), so someone invited who has not accept
 A canceled or expired invite's links stop working. Inviting the same email again replaces the invite; if they never
 chose a password, it comes with a new link to do so.
 
+## Two-factor sign-in
+
+Off until a person turns it on for their own login: the round button with your initials, **Two-factor sign-in**. After the
+password they then also type the 6 digits an authenticator app shows. The page shows a QR code for the app and takes its
+first code, then shows ten recovery codes, once.
+
+From then on a password alone opens nothing of theirs, anywhere: a browser that was signed in before is asked for the code
+within seconds, and the one that turned it on is not. Nobody else notices anything. Steps that ask for the password again
+ask for the password only. Phones, TVs, connected computers and keys are not asked for a code; Devices disconnects them.
+
+| Without the phone | |
+|---|---|
+| With a recovery code | "Lost your phone?" on the page that asks for the code: username, password and one of the ten codes turn it off. The other nine stop working too. |
+| Without one | An owner turns it off on People, Whole hub, in the column "Two-factor sign-in". |
+| The only owner, without one | On the machine that runs OpenPrintHQ, with the username at the end: `docker exec $(docker ps -qf name=auth-authelia$) authelia storage user totp delete USERNAME`. Whoever can do that can read everything on the hub anyway. |
+
+Setting it up, new recovery codes and turning it off need the password typed in the last 10 minutes. The event log says who
+turned it on or off.
+
+The keys and the check of a code are Authelia's; OpenPrintHQ's build of it decides per person (`openprinthq-auth-portal`,
+"Two-factor sign-in"), and the hub tells it what to do over the installation's own network. Ten wrong codes in 15 minutes
+and that person's codes are not looked at until the time is over. The hub keeps only a salted hash of each recovery code
+(`backend/app/services/two_factor.py`), and takes 5 tries in 15 minutes from one address and 20 for one login. With a
+sign-in service that doesn't have it, the menu, the page and the column stay away.
+
 ## Steps that ask for the password again
 
 These hand out access that outlives a sign-in, so the password must have been typed in the last 10 minutes. Otherwise
@@ -46,6 +71,7 @@ the page asks for it and comes back:
 - letting an app in through OAuth (the MCP endpoint)
 - inviting someone, adding someone to the hub, changing someone's role, permissions or printers, and making a
   password link for someone
+- turning two-factor sign-in on or off, for yourself or for someone else, and making new recovery codes
 - on the farm: making any key (API, browser extension, desktop slicer, OrcaSlicer add-on, the read-only token), and
   changing the engine's own keys and accounts
 
