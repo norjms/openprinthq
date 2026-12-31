@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
+  import { ownPlaces, placeToStart, KEEP } from '#lib/places.js';
   import { can } from '#lib/session.svelte.js';
 
   // Filament on the farm: what each printer slot holds and which library spool it is, so every print's grams are
@@ -57,10 +58,36 @@
       picking = null; await load();
     } finally { busy = false; }
   }
+  // Unlink asks where the spool goes. The location is saved first, then the slot is freed.
+  let leaving = $state(null);      // { spool, from, also, places, to, at, wrong }
   async function unlink(printer, slot, spool) {
-    busy = true;
-    try { await attempt(() => api.post(`${M}/spools/${spool.id}/unassign`), `${spool.code} taken out of ${printer} ${slot.label}`); await load(); }
-    finally { busy = false; }
+    const from = `${printer} ${slot.label}`;
+    // The spool leaves every slot it is listed in: it can be in one place only.
+    const also = Object.entries(loaded).flatMap(([name, l]) => (l.slots || []).filter((x) => spoolOf(name, x)?.id === spool.id).map((x) => `${name} ${x.label}`)).filter((x) => x !== from);
+    leaving = { spool, from, also, places: null, to: null, at: '', wrong: '' };
+    const mine = leaving;
+    try {
+      const tree = (await api.get(`${M}/locations`)).locations;
+      if (leaving !== mine) return;
+      const start = placeToStart(tree, spool);
+      Object.assign(leaving, { places: ownPlaces(tree), to: start, at: start || '' });
+    } catch (e) { if (leaving === mine) leaving.wrong = `Your storage locations could not be read. Close this and try again. ${e.message || ''}`; }
+  }
+  async function takeOut() {
+    const { spool, from, also, places, to, at } = leaving;
+    const name = to === KEEP ? spool.location : places.find((p) => p.code === to)?.name || '';
+    busy = true; leaving.wrong = '';
+    try {
+      if (to !== at) {
+        try { await (to ? api.post(`${M}/spools/${spool.id}/move`, { location_code: to }) : api.patch(`${M}/spools/${spool.id}`, { location: '' })); }
+        catch (e) { throw new Error(`The location could not be saved, so the spool was not taken out. ${e.message || ''}`); }
+        leaving.at = to;
+      }
+      try { await api.post(`${M}/spools/${spool.id}/unassign`); }
+      catch (e) { throw new Error(`${name ? `The location is ${name} now, but the` : 'The'} spool is still listed in ${[from, ...also].join(' and ')}. Try again. ${e.message || ''}`); }
+      toast(`${spool.code} is out of ${from}${name ? ` and in ${name}` : ''}`); leaving = null;
+    } catch (e) { leaving.wrong = e.message; } finally { busy = false; }
+    await load();
   }
   const untracked = $derived(Object.entries(loaded).flatMap(([name, l]) => (l.slots || []).filter((x) => x.live?.tray_type && !spoolOf(name, x))).length);
   const shown = $derived(spools.filter((s) => !s.archived && (!q || `${s.code} ${s.vendor} ${s.name} ${s.material} ${s.color_name || ''}`.toLowerCase().includes(q.toLowerCase()))));
@@ -111,6 +138,34 @@
     </div>
   </div>
 {/if}
+
+{#if leaving}
+  <div class="fixed inset-0 bg-black/40 z-40 grid place-items-center p-4" role="presentation" onclick={(e) => { if (e.target === e.currentTarget && !busy) leaving = null; }}>
+    <div class="panel p-5 w-full max-w-md text-sm flex flex-col gap-3" role="dialog" aria-modal="true" aria-label="Unlink from {leaving.from}">
+      <div><h3 class="font-semibold">Unlink from {leaving.from}</h3><span class="muted text-xs">{leaving.spool.code} {leaving.spool.vendor || ''} {leaving.spool.name || leaving.spool.material}</span></div>
+      {#if leaving.places && !leaving.places.length && leaving.to !== KEEP}
+        <p>You have no storage locations yet. Add one on the Filament page, tab Locations.</p>
+      {:else}
+        <label class="flex flex-col gap-1">Where does it go?
+          <select class="input" bind:value={leaving.to} disabled={!leaving.places || busy}>
+            <option value={null} disabled>{leaving.places ? 'Choose one' : leaving.wrong ? 'Not available' : 'Loading'}</option>
+            {#if leaving.at === KEEP}<option value={KEEP}>{leaving.spool.location}</option>{/if}
+            {#each leaving.places || [] as p (p.id)}<option value={p.code}>{'\u2003'.repeat(p.depth)}{p.name}</option>{/each}
+            <option value="">No storage location</option>
+          </select>
+        </label>
+      {/if}
+      {#if leaving.also.length}<p>It is also listed in {leaving.also.join(' and ')}, and comes out of there too.</p>{/if}
+      <p class="muted">Prints from that slot no longer count against this spool. This doesn't move any filament.</p>
+      {#if leaving.wrong}<p class="text-red-600" role="alert">{leaving.wrong}</p>{/if}
+      <div class="flex justify-end gap-2">
+        <button class="btn" disabled={busy} onclick={() => (leaving = null)}>Cancel</button>
+        <button class="btn primary" disabled={busy || !leaving.places || leaving.to == null} onclick={takeOut}>Unlink</button>
+      </div>
+    </div>
+  </div>
+{/if}
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !busy) leaving = null; }} />
 
 <div class="flex flex-wrap items-center gap-2 mb-2">
   <h2 class="font-semibold mr-auto">Filament library{source === 'farm' ? '' : ' (Spoolman)'}</h2>

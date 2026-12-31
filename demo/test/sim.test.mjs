@@ -166,6 +166,9 @@ test('a spool in a real printer stays there, whatever its place is set to', () =
   assert.ok(JSON.parse(get(`${I}/locations`).body).length);
   assert.equal(kind(send('POST', `${I}/spools/bulk-update`, { ids: [on.spool_id], update: { storage_location: 'Shelf A' } })), 'printer');
   assert.equal(kind(send('DELETE', `${I}/assignments/1/0/1`)), 'printer');
+  // The hub's own page and the phone app ask the hub.
+  assert.deepEqual(JSON.parse(get('/api/mobile/v1/locations').body).locations.map((l) => l.name), JSON.parse(get(`${I}/locations`).body).filter((l) => l.parent_id == null).map((l) => l.name));
+  for (const what of ['move', 'unassign']) assert.equal(kind(send('POST', `/api/mobile/v1/spools/${on.spool_id}/${what}`, {})), 'printer');
 });
 test('files take a note and tags, and the list shows them', () => {
   const { get, send } = fresh(), F = `${E}/library/files`, list = () => JSON.parse(get(F + '?include_root=false').body), [a, b] = list();
