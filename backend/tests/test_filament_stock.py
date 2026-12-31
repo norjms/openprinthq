@@ -153,6 +153,47 @@ def test_a_code_of_your_own(farm, key, clean):  # noqa: F811
     assert scan("NFC:04A1B2C3")["kind"] == "unknown"
 
 
+def test_a_deleted_spool_leaves_nothing_to_the_next_one_with_its_number(farm, key, clean):  # noqa: F811
+    from datetime import datetime, timedelta, timezone
+    c, (_, fake) = _client(), farm
+    fake.spools[22] = fake._spool(22, 10, 1000)
+    assert c.post(f"{M}/spools/22/open", headers=H(key), json={}).json()["sealed"] is False
+    assert c.post(f"{M}/codes", headers=H(key), json={"code": "NFC:04A1B2C3", "spool_id": 22}).status_code == 200
+    scan = lambda: c.get(f"{M}/scan/NFC:04A1B2C3", headers=H(key)).json()  # noqa: E731
+    assert scan()["kind"] == "spool"
+    del fake.spools[22]
+    d = scan()
+    assert (d["kind"], d["actions"], d["subtitle"]) == ("unknown", ["link"], "It stood for a spool that was deleted")
+    # Spoolman gives the number to the next roll: a sealed one, and not the one the tag was put on.
+    fake.spools[22] = {**fake._spool(22, 10, 1000), "created_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
+    s = c.get(f"{M}/spools/22", headers=H(key)).json()
+    assert s["sealed"] is True and s["opened_at"] is None and scan()["kind"] == "unknown"
+    # Linked again, it stands for the new one.
+    fake.spools[22]["created_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert c.post(f"{M}/codes", headers=H(key), json={"code": "NFC:04A1B2C3", "spool_id": 22}).status_code == 200
+    assert scan()["kind"] == "spool"
+
+
+def test_a_list_that_could_not_be_read_is_not_an_empty_one(farm, key, clean, monkeypatch):  # noqa: F811
+    from app.services import filaments
+    c = _client()
+    ask = lambda more="": c.get(f"{M}/filaments?q=acme{more}", headers=H(key)).json()  # noqa: E731
+    monkeypatch.setattr(filaments, "spoolmandb", lambda refresh=False: [])
+    assert ask()["catalog_ok"] is False and ask("&catalog=false")["catalog_ok"] is True
+    monkeypatch.setattr(filaments, "spoolmandb", lambda refresh=False: [{"id": "x", "manufacturer": "Other", "material": "PLA", "name": "Red"}])
+    assert ask()["catalog_ok"] is True
+
+
+def test_the_link_to_spoolman_only_where_a_browser_can_open_it(monkeypatch):
+    from app.routers import ops
+    from app.services import connections
+    for cfg, page in (({"url": "http://ahi-hub-1-spoolman:8000"}, None), ({}, None), (None, None),
+                      ({"url": "http://192.168.1.9:7912"}, "http://192.168.1.9:7912"),
+                      ({"url": "http://spoolman:8000", "public_url": "https://spools.example.com"}, "https://spools.example.com")):
+        monkeypatch.setattr(connections, "get", lambda kind, team_id=None, required=True, cfg=cfg: cfg)
+        assert ops.spoolman_page() == page
+
+
 def test_a_tag_on_a_place_and_a_tag_on_a_spool(farm, key, clean):  # noqa: F811
     c, fake = _client(), farm[1]
     scan = lambda code: c.get(f"{M}/scan/{code}", headers=H(key)).json()  # noqa: E731

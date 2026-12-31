@@ -6,7 +6,7 @@
   import { api } from '#lib/api.js';
   import ModalShell from '#lib/components/ModalShell.svelte';
   import PresetPick from '#lib/components/PresetPick.svelte';
-  import { changes, emptyForm, formOf, usualPrice } from '#lib/spools.js';
+  import { added, changes, emptyForm, formOf, usualPrice, whyNot } from '#lib/spools.js';
 
   /** mode: 'add' | 'edit' | 'several'; spools: the ones to change; all: every spool, for the lists and the usual price;
    *  ondone(text) after saving. gfBase: GenFilament's address, '' for none. */
@@ -18,7 +18,7 @@
   const was = mode === 'edit' ? formOf(spools[0]) : emptyForm();
   let f = $state(add ? { ...was, material: 'PLA', color: '#1f9d55', label_weight: 1000 } : { ...was });
   let qty = $state(1), preset = $state(null), busy = $state(false), err = $state(''), places = $state([]);
-  let q = $state(''), found = $state(null), looking = $state(false), timer;
+  let q = $state(''), found = $state(null), looking = $state(false), noList = $state(false), timer;
   const uniq = (k) => [...new Set(all.map((s) => s[k]).filter(Boolean))].sort();
   const usual = $derived(add ? usualPrice(all, f.brand, f.material) : null);
 
@@ -30,8 +30,8 @@
     if (q.trim().length < 3) return;
     timer = setTimeout(async () => {
       looking = true;
-      try { const r = await fetch('/api/mobile/v1/filaments?q=' + encodeURIComponent(q.trim()), { credentials: 'include', headers: { accept: 'application/json' } }); found = r.ok ? ((await r.json()).filaments || []).filter((x) => x.source === 'catalog') : []; }
-      catch { found = []; } finally { looking = false; }
+      try { const r = await fetch('/api/mobile/v1/filaments?q=' + encodeURIComponent(q.trim()), { credentials: 'include', headers: { accept: 'application/json' } }); const d = r.ok ? await r.json() : { catalog_ok: false }; noList = d.catalog_ok === false; found = (d.filaments || []).filter((x) => x.source === 'catalog'); }
+      catch { found = []; noList = true; } finally { looking = false; }
     }, 300);
   }
   function take(x) {
@@ -63,13 +63,13 @@
         if (preset) { c.slicer_filament = preset.id; c.slicer_filament_name = preset.name; }
         const n = Math.max(1, Math.min(50, Math.round(Number(qty) || 1)));
         const made = n > 1 ? await api.addSpoolsBulk(c, n) : await api.addSpool(c);
-        const ids = (Array.isArray(made) ? made : made?.spools || [made]).map((s) => s?.id).filter(Boolean);
+        const { spools: news, text, bad } = added(made, n), ids = news.map((s) => s?.id).filter(Boolean);
         if (dried && ids.length) await api.spoolsBulk('update', ids, { last_dried_at: dried });
-        await ondone(n > 1 ? `Added ${n} spools.` : 'Added the spool.');
+        await ondone(text, bad);
       } else if (!Object.keys(c).length) { onclose(); }
       else if (several) {
         const { errors } = await api.spoolsBulk('update', spools.map((s) => s.id), c);
-        await ondone(errors.length ? `Changed ${spools.length - errors.length} of ${spools.length} spools. ${errors[0].detail || ''}` : `Changed ${spools.length} spools.`, errors.length > 0);
+        await ondone(errors.length ? `Changed ${spools.length - errors.length} of ${spools.length} spools. ${whyNot(errors[0].detail)}` : `Changed ${spools.length} spools.`, errors.length > 0);
       } else { await api.updateSpool(spools[0].id, c); await ondone('Saved.'); }
     } catch (x) { err = x.message || 'It could not be saved. Try again.'; } finally { busy = false; }
   }
@@ -85,7 +85,7 @@
           <div class="field"><label for="sf-find">Find it in SpoolmanDB</label>
             <input id="sf-find" bind:value={q} oninput={look} placeholder="Maker, material or color" autocomplete="off" />
             {#if looking}<span class="hint">Looking</span>{:else if found}
-              <ul class="found">{#each found.slice(0, 12) as x}<li><button type="button" onclick={() => take(x)}><i style="background:#{String(x.color_hex || 'cccccc').replace('#', '')}"></i><span>{x.vendor} {x.material} {x.name}</span><span class="hint">{x.weight_g ? `${Math.round(x.weight_g)} g` : ''}</span></button></li>{:else}<li class="hint">Nothing found. Fill it in below.</li>{/each}</ul>
+              <ul class="found">{#each found.slice(0, 12) as x}<li><button type="button" onclick={() => take(x)}><i style="background:#{String(x.color_hex || 'cccccc').replace('#', '')}"></i><span>{x.vendor} {x.material} {x.name}</span><span class="hint">{x.weight_g ? `${Math.round(x.weight_g)} g` : ''}</span></button></li>{:else}<li class="hint">{noList ? 'The list could not be read just now. Fill it in below.' : 'Nothing found. Fill it in below.'}</li>{/each}</ul>
             {/if}
           </div>
         {/if}
