@@ -88,7 +88,7 @@
     const a = e.target.closest?.('a[href]'); if (!a) return;
     const u = new URL(a.href, location.href);
     if (/\.example$/.test(u.hostname) || /(^|\.)(admin\.shopify\.com|etsy\.com)$/.test(u.hostname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.store); }
-    else if (u.origin === location.origin && /^\/apps\/(?!(farm|laser)(\/|$))|^\/auth\//.test(u.pathname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.account); }
+    else if (u.origin === location.origin && /^\/apps\/(?!(farm|laser)(\/|$))|^\/auth\/|^\/manage(\/|$)/.test(u.pathname)) { e.preventDefault(); e.stopPropagation(); popup(...NO.account); }
   }, true);
   // No files from visitors: a file is refused before the page reads it. Laser Crafting is the one exception: it opens
   // the file in this tab and sends it nowhere (tools/walk.mjs checks that).

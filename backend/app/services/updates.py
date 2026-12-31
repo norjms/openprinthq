@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 from ..models import Installation
 
 TRAINS = {
-    "stable": ("Stable", "Betas you choose to call stable. Changes least often."),
-    "beta": ("Beta", "Each new version, released when you ask for one."),
-    "nightly": ("Nightly", "The newest work, built overnight. Published only if every build and test passes."),
+    "stable": ("Stable", "Versions that ran on Beta for a while first. Changes least often."),
+    "beta": ("Beta", "Each new version as soon as it is out."),
+    "nightly": ("Nightly", "The newest work, made every night. It passed the automatic tests, and nobody has used it yet."),
 }
 DEFAULT_TRAIN = "stable"
 KINDS = ("check", "install")
@@ -34,7 +34,12 @@ def _aware(at: datetime | None) -> datetime | None:
 
 
 def train(row: Installation | None) -> str:
-    return row.release_train if row and row.release_train in TRAINS else DEFAULT_TRAIN
+    """The train the owner chose. Until they choose, Stable; while the installer finds nothing on Stable at all,
+    Beta, so that a new hub is never left without updates and security fixes."""
+    if row and row.release_train in TRAINS:
+        return row.release_train
+    has = ((row.update_status if row else None) or {}).get("trains") or {}
+    return "beta" if has.get("beta") and not has.get("stable") else DEFAULT_TRAIN
 
 
 def request(row: Installation | None) -> dict | None:

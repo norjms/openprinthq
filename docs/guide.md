@@ -6,7 +6,7 @@ OpenPrintHQ is new, and so is this guide. The chapters below with a link are wri
 
 ## Start here
 
-Read these five in order. At the end your printer has made something.
+Read these first five in order. At the end your printer has made something.
 
 1. [Install OpenPrintHQ](guide-install.md): what you need, the setup page, and how to tell that it worked.
 2. [Sign in and look around](guide-first-steps.md): the menu, alerts, your team, and the first settings.
@@ -20,7 +20,8 @@ Read these five in order. At the end your printer has made something.
 | --- | --- |
 | Install it | [Install OpenPrintHQ](guide-install.md) |
 | Set it up the first time | [Sign in and look around](guide-first-steps.md) |
-| Update it, back it up, restore it | [Updates](updates.md). A chapter on backups is still to come |
+| Back it up, get it back, move it to another computer | [Back up your hub and get it back](guide-backups.md) |
+| Update it | [Updates](updates.md) |
 | Let other people in | [Sign in and look around](guide-first-steps.md), and [Signing in](sign-in.md) for how it works |
 | Connect other services | [Configuration](configuration.md) has every setting. A chapter is still to come |
 | Use it away from home | Still to come |

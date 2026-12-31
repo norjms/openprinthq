@@ -254,6 +254,30 @@ def update_notice(body: UpdateNotice, db: Session = Depends(get_db), p=Depends(n
     return {"ok": True, "channels": channels}
 
 
+class BackupNotice(BaseModel):
+    ok: bool
+    title: str = Field(min_length=1, max_length=200)
+    message: str = Field(default="", max_length=1000)
+
+
+@router.post("/backups")
+def backup_notice(body: BackupNotice, db: Session = Depends(get_db), p=Depends(need("admin"))) -> dict:
+    """How the installation's last backup went, from the installer: one that failed is an alert to the first team,
+    whose owner runs the hub, until a good one (ok true) closes it. Only the key made at setup may say so."""
+    from ..services import alert_inbox, alerts
+    row = db.get(Installation, 1)
+    if not row or not row.installer_key_id or p.get("key_id") != row.installer_key_id:
+        raise HTTPException(403, "only the key made at setup says how backups went")
+    ref = "alert:backup"
+    if body.ok:
+        alert_inbox.resolve(db, ref, "a later backup worked")
+        channels = []
+    else:
+        channels = alerts.notify(db, "backup_failed", body.title, body.message, ref=ref)
+    db.commit()
+    return {"ok": True, "channels": channels}
+
+
 class ReleaseOut(BaseModel):
     train: str
     automatic: bool

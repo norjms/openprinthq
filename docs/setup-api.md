@@ -76,6 +76,12 @@ updates it), sent to the phone app only, whose guided fix opens the installer at
 the part `openprinthq`, the hub itself) or puts it away;
 `ready: false`, sent once the update is installed, closes it.
 
+## `POST /api/setup/v1/backups`
+
+How the installation's last backup went, from the installer. Only the key made at setup may call it. Body: `ok`,
+`title`, `message`. `ok: false` opens one alert of kind `backup_failed`, by push and email; a failure during quiet hours
+is sent when they end. `ok: true` closes it.
+
 ## `GET` and `PUT /api/setup/v1/release`
 
 The release train and automatic updates the owner chose, and how updates stand (`docs/updates.md`). Only the key made

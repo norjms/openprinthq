@@ -121,4 +121,4 @@ Your first hour, in this order:
 1. [Add your first printer](guide-add-printer.md): connect one printer and see its live state.
 2. [Add your filament](guide-filament.md): put the spool that is loaded into the hub.
 3. [Make your first print](guide-first-print.md): print something small and watch it finish.
-4. Open your hub's address followed by `/manage`, then **Backups**, and check that the last backup says **Done**. Backups leave out model files, so keep your own copy of those.
+4. In **Settings**, open the installer's settings, then **Backups**, and check that the last backup says **Done** ([Back up your hub](guide-backups.md)).

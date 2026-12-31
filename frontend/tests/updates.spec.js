@@ -13,8 +13,8 @@ const LAST = { result: 'installed', from: '2026.12.22-150', to: '2026.12.22-151'
 function answer(over = {}, status = {}) {
   return {
     train: 'beta', automatic: false, can_change: true, installer: true, requested: null, status_at: at(0),
-    trains: [{ id: 'stable', label: 'Stable', summary: 'Betas you choose to call stable. Changes least often.' },
-      { id: 'beta', label: 'Beta', summary: 'Each new version, released when you ask for one.' },
+    trains: [{ id: 'stable', label: 'Stable', summary: 'Versions that ran on Beta for a while first. Changes least often.' },
+      { id: 'beta', label: 'Beta', summary: 'Each new version as soon as it is out.' },
       { id: 'nightly', label: 'Nightly', summary: 'The newest work, built overnight. Published only if every build and test passes.' }],
     status: {
       running: { number: 151, version: '2026.12.22-151' }, train: 'beta', automatic: false,

@@ -18,7 +18,8 @@ from ..models import Alert, FarmJob, MaintTask, Order, PlateCheck, Quote
 from . import alert_inbox as inbox
 
 KINDS = ("print_done", "print_failed", "failure_detected", "alarm", "printer_offline", "maintenance_due",
-         "order_problem", "order_late", "quote_ordered", "update_ready")
+         "order_problem", "order_late", "quote_ordered", "update_ready",
+         "backup_failed")
 
 
 class FixError(Exception):
@@ -646,12 +647,27 @@ def _update_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[s
     return f"Put away; {where} still has it", "not now"
 
 
+def _backup(db: Session, a: Alert) -> dict:
+    return {"summary": [], "photos": [], "camera": None,
+            "paths": [
+                _path("open", "See what went wrong", "The installer's Backups page: the reason, what to check, and Back up "
+                      "now to try again. Hub admins only; on a computer.", "refresh", "Open Backups", closes=False,
+                      open={"web": "/manage/#backups", "app": None}),
+                _path("later", "Not now", "Put this away. The next good backup closes it by itself, and another that "
+                      "fails tells you again.", "clear", "Not now"),
+            ]}
+
+
+def _backup_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[str, str | None]:
+    return "Put away; the next backup that fails tells you again", "not now"
+
+
 PLAYBOOKS = {
     "print_done": (_plate, _plate_run), "print_failed": (_plate, _plate_run),
     "failure_detected": (_vision, _vision_run), "alarm": (_alarm, _alarm_run),
     "printer_offline": (_offline, _offline_run), "maintenance_due": (_maint, _maint_run),
     "order_problem": (_route, _route_run), "order_late": (_late, _late_run), "quote_ordered": (_review, _review_run),
-    "update_ready": (_update, _update_run),
+    "update_ready": (_update, _update_run), "backup_failed": (_backup, _backup_run),
 }
 
 

@@ -68,9 +68,10 @@ def get_updates(p=Depends(current), db: Session = Depends(get_db)) -> UpdatesOut
 @router.put("/v1", response_model=UpdatesOut)
 def put_updates(body: UpdatesIn, p=Depends(current), db: Session = Depends(get_db)) -> UpdatesOut:
     row = _row(db, p)
-    if body.train is not None and body.train != updates.train(row):
+    if body.train is not None:
+        if body.train != updates.train(row):
+            updates.ask(row, "check")   # so the page shows what the new train has at once
         row.release_train = body.train
-        updates.ask(row, "check")   # so the page shows what the new train has at once
     if body.automatic is not None:
         row.auto_update = body.automatic
     db.commit()

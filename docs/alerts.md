@@ -23,6 +23,7 @@ anything left open after two weeks.
 | Order may ship late (`order_late`) | Print it sooner (high or urgent priority); move the due date (1, 2, 3 or 7 days); open the farm timeline |
 | Custom print to review (`quote_ordered`) | Approve it; refuse it (with a reason for the customer); look at it first |
 | An update is ready (`update_ready`, from the installer) | OpenPrintHQ itself: open Settings, Updates (`docs/updates.md`). Another part, such as OrcaSlicer: open the installer's update page (`/manage`, on a computer). Or not now |
+| A nightly backup failed (`backup_failed`, from the installer) | Open the installer's Backups page (`/manage/#backups`, on a computer), which says why and can try again. Or not now. Closes by itself with the next good backup. When it fails during quiet hours, it is sent when they end, if it is still open then |
 
 Filament and ready have their own screens in the web dashboard and the app. The others are described by the hub
 (`services/alert_fixes.py`): `GET /alerts/{id}` answers `context.kind = "guided"` with a summary, photos, the

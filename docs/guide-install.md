@@ -116,7 +116,7 @@ A card says **Passed** when its answer is good.
 24. Type a **Backup passphrase** twice, at least 12 characters. Write it down somewhere else: nobody can open a backup without it.
 25. Press **Verify**.
 
-**Backups do not include your model files.** Keep your own copy of every model file you add. Restoring a backup on the same computer also deletes the model files that are there.
+Everything is in the backups, your model files too. [Back up your hub and get it back](guide-backups.md) says how to use one.
 
 ## Before you press Install
 
@@ -185,7 +185,7 @@ It should now say "Nothing. Everything is checked."
 | The browser cannot find the server | That device does not know the name yet. Check the router's DNS entry or the hosts file. |
 | The hub opens on mobile data but not on your own Wi-Fi | Add the hub's name to the router's local DNS, pointing at 192.0.2.10. |
 
-**You typed the wrong name and the install failed.** The page has no way back, even where a message says so. If the wrong name is still under your own domain, add a DNS record for the name as you typed it and press **Try again**. Once the install succeeds, change it in `/manage` under **Names and certificates**, **The hub's name**. If the name is under a domain you do not own, start over on a freshly installed Linux. Nothing is lost: the hub was still empty.
+**You typed the wrong name and the install failed.** Press **Back** until you see **Your hub**, correct the name and go on again. If there is no **Back**, the hub was already set up: type the right name under **The hub's name** on the same page and press **Change the name**.
 
 ## Next
 

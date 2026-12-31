@@ -3,11 +3,11 @@ and Slack are other ways. Event rules and quiet hours.
 
 Channel credentials live in the team's "Other ways to get alerts" connection (encrypted). Which events go to which channel,
 and the quiet hours, are the team setting `alert_rules`. During quiet hours only urgent events go out (or none,
-or everything, per `quiet_mode`). Sending happens in the `alerts.send` job so a slow channel never holds up a
+or everything, per `quiet_mode`); one of `MORNING` waits for their end instead of being dropped. Sending happens in the `alerts.send` job so a slow channel never holds up a
 webhook or a plate check.
 """
 import logging
-from datetime import datetime, time as dtime, timezone
+from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -44,12 +44,16 @@ EVENTS = {
     "order_shipped": ("Order shipped", False),
     "order_cancelled": ("Order canceled or refunded", False),
     "update_ready": ("An update is ready to install", False),
+    "backup_failed": ("The nightly backup failed", False),
 }
 # Updates rather than problems: only to the phone app by default.
 APP_ONLY = ("print_started", "print_paused", "order_new", "order_shipped", "order_cancelled", "update_ready")
+# Said once, in the night, and worth reading in the morning: sent when quiet hours end if it is still open then.
+MORNING = ("backup_failed",)
+MAILED = ("order_problem", "backup_failed")     # by email too, like the urgent ones
 PHONE = ["ntfy", "telegram", "slack"]
 DEFAULT_RULES = {
-    "events": {k: ["push"] + ([] if k in APP_ONLY else PHONE + (["email"] if urgent or k == "order_problem" else []))
+    "events": {k: ["push"] + ([] if k in APP_ONLY else PHONE + (["email"] if urgent or k in MAILED else []))
                for k, (_, urgent) in EVENTS.items()},
     "quiet_start": "22:00", "quiet_end": "07:00", "timezone": "America/Chicago",
     "quiet_mode": "urgent",       # urgent: only urgent events; none: nothing; off: no quiet hours
@@ -106,6 +110,15 @@ def quiet_now(r: dict, at: datetime | None = None) -> bool:
     return (a <= t < b) if a < b else (t >= a or t < b)
 
 
+def quiet_left(r: dict, at: datetime | None = None) -> int:
+    """Seconds until quiet hours end."""
+    now = (at or datetime.now(timezone.utc)).astimezone(ZoneInfo(r.get("timezone") or "UTC"))
+    end = datetime.combine(now.date(), dtime.fromisoformat(r["quiet_end"]), now.tzinfo)
+    if end <= now:
+        end = datetime.combine(now.date() + timedelta(days=1), end.time(), now.tzinfo)
+    return int((end.astimezone(timezone.utc) - now.astimezone(timezone.utc)).total_seconds())
+
+
 def _conn():
     from .connections import get
     return get("alerts", required=False) or {}
@@ -136,7 +149,11 @@ def notify(db, kind: str, title: str, message: str, link: str | None = None, pho
     r = rules(db)
     chans = [c for c in r["events"].get(kind, []) if c in configured()]
     urgent = EVENTS[kind][1]
-    if chans and quiet_now(r) and (r["quiet_mode"] == "none" or (r["quiet_mode"] == "urgent" and not urgent)):
+    wait = 0
+    if chans and kind in MORNING and quiet_now(r):
+        wait = quiet_left(r)
+        event(db, "farm", f"Quiet hours, sent when they end: {title}")
+    elif chans and quiet_now(r) and (r["quiet_mode"] == "none" or (r["quiet_mode"] == "urgent" and not urgent)):
         event(db, "farm", f"Quiet hours, not sent: {title}")
         return []
     if not chans:
@@ -145,7 +162,7 @@ def notify(db, kind: str, title: str, message: str, link: str | None = None, pho
                                                  "photo": photo, "channels": chans, "urgent": urgent, "ref": ref,
                                                  "alert_id": rec.id, "printer": (subject or {}).get("printer"),
                                                  "job_name": (subject or {}).get("job_name")},
-            max_attempts=2)
+            delay=wait, max_attempts=2)
     return chans
 
 
@@ -156,7 +173,18 @@ def photo_path(name: str | None) -> Path | None:
     return p if p.exists() else None
 
 
+def over(db, p: dict) -> bool:
+    """Whether an alert that waited for the end of quiet hours was closed meanwhile, so nobody needs it now."""
+    if p.get("kind") not in MORNING:
+        return False
+    from ..models import Alert
+    a = db.get(Alert, p["alert_id"]) if p.get("alert_id") else None
+    return a is not None and a.state != "open"
+
+
 def deliver(db, p: dict) -> dict:
+    if over(db, p):
+        return {}
     c = _conn()
     title, msg, link = p.get("title") or "", p.get("message") or "", p.get("link")
     pic = photo_path(p.get("photo"))
