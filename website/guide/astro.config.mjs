@@ -29,6 +29,9 @@ export default defineConfig({
       sidebar: [
         { label: 'All chapters', slug: 'index' },
         { label: 'Start here', items: ['install', 'first-steps', 'add-printer', 'filament', 'first-print'] },
+        { label: 'Models and printing', items: ['models', 'slicers', 'queue'] },
+        { label: 'Shop', items: ['shop'] },
+        { label: 'Phones and other services', items: ['phone', 'connections'] },
         { label: 'Keep it running', items: ['cameras', 'printer-care', 'backups'] }
       ]
     })
