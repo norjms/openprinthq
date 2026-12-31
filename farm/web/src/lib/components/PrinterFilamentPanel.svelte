@@ -32,6 +32,8 @@
   // A rack printer (the H3C) is drawn as OrcaSlicer draws it: one position per
   // hotend, its spool above and the hotend below, joined by the feed line.
   const rackView = $derived(filamentRack(st));
+  // Units the rack doesn't draw: the P3C's AMS-B has seven slots, whatever number of hotends is fitted.
+  const beside = $derived(rackView ? units.filter((u) => u.id !== rackView.unit?.id) : []);
 
   // What the filament in a slot is called ("Push Plastic PETG"), from the id the printer keeps for it. A plain material needs no name.
   let known = $state([]);
@@ -53,12 +55,14 @@
   let dryOpen = $state(null);       // ams id
   let dryForm = $state({});
 
+  // On a rack printer only an AMS 3H feeds itself.
+  const byHand = $derived(picked != null && [...units.flatMap((u) => u.slots), ...externals, ...(rackView?.positions || []).map((p) => p.spool).filter(Boolean)].some((s) => s.trayId === picked && s.byHand));
   const pickedLabel = $derived.by(() => {
     if (rackView) {
       const p = rackView.positions.find((x) => x.spool && x.spool.trayId === picked);
       if (p) return `spool ${p.pos}`;
     }
-    for (const u of units) for (const s of u.slots) if (s.trayId === picked) return s.code;
+    for (const u of units) for (const s of u.slots) if (s.trayId === picked) return s.name;
     for (const e of externals) if (e.trayId === picked) return e.code;
     return null;
   });
@@ -173,6 +177,62 @@
           disabled={!connected} data-tip="Set what's in this slot" aria-label={`Edit ${label}`}><Icon name="edit" {size} /></button>
 {/snippet}
 
+{#snippet unitGroup(u)}
+  <section class="grp">
+    <header class="ghead">
+      <span class="gname">
+        {u.label}
+        {#if u.side}<span class="side {u.side === 'L' ? 'l' : 'r'}">{u.side}</span>{/if}
+      </span>
+      <span class="gmeta">
+        {#if u.humidity != null}
+          <span class="hum" title="Humidity"><Icon name="droplet" size={12} /> {u.humidity}%</span>
+        {/if}
+        {#if u.temp != null}<span class="hum mono">{u.temp.toFixed(1)}°</span>{/if}
+        {#if u.canDry}
+          {#if u.drying}
+            <button data-needs="control" class="dryb on" onclick={() => stopDry(u)} disabled={busy === 'dry' + u.id}
+                    data-tip="Drying now, stop it" aria-label="Stop drying">Drying</button>
+          {:else}
+            <button data-needs="control" class="dryb" onclick={() => (dryOpen = dryOpen === u.id ? null : u.id)}
+                    disabled={!connected} data-tip="Dry this unit" aria-label="Dry this unit">Dry</button>
+          {/if}
+        {/if}
+      </span>
+    </header>
+
+    {#if dryOpen === u.id && !u.drying}{@render dryRow(u)}{/if}
+
+    <div class="slots" style="--n:{u.slots.length}">
+      {#each u.slots as s (s.code)}
+        {@const name = nameOf(s.raw)}
+        <div class="slotwrap">
+          <div class="sbar">
+            <span class="scode">{s.code}</span>
+            <span class="sicons">
+              <button data-needs="control" class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
+                      data-tip="Re-read the RFID tag" aria-label={`Re-read the tag in ${s.name}`}><Icon name="refresh" size={13} /></button>
+              {@render pencil(s, s.name)}
+            </span>
+          </div>
+          <button class="slot" class:dark={isDarkColor(s.color)} class:empty={s.empty} class:active={s.active} class:picked={picked === s.trayId}
+                  style={s.color ? `--sc:${s.color}` : ''}
+                  onclick={() => (picked = picked === s.trayId ? null : s.trayId)}
+                  disabled={s.empty}
+                  aria-pressed={picked === s.trayId}
+                  aria-label={`${s.name}: ${s.empty ? 'empty' : name || s.type}${s.remain != null ? `, ${s.remain}% left` : ''}`}
+                  title={name || undefined}>
+            <span class="stype">{s.empty ? 'Empty' : s.type}</span>
+            {#if name}<span class="srem sname">{name}</span>{/if}
+            {#if s.remain != null && !s.empty}<span class="srem mono">{s.remain}%</span>{/if}
+            {#if s.active}<span class="sactive" aria-hidden="true"></span>{/if}
+          </button>
+        </div>
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
 {#if isBambu && (hasAnything || hasHotendInfo)}
 <div class="card fp">
   <div class="tabs" role="tablist" aria-label="Filament and hotends">
@@ -264,63 +324,10 @@
             {/each}
           </div></div>
         </div>
+        {#if beside.length}<div class="groups">{#each beside as u (u.id)}{@render unitGroup(u)}{/each}</div>{/if}
       {:else}
         <div class="groups">
-          {#each units as u (u.id)}
-            <section class="grp">
-              <header class="ghead">
-                <span class="gname">
-                  {u.label}
-                  {#if u.side}<span class="side {u.side === 'L' ? 'l' : 'r'}">{u.side}</span>{/if}
-                </span>
-                <span class="gmeta">
-                  {#if u.humidity != null}
-                    <span class="hum" title="Humidity"><Icon name="droplet" size={12} /> {u.humidity}%</span>
-                  {/if}
-                  {#if u.temp != null}<span class="hum mono">{u.temp.toFixed(1)}°</span>{/if}
-                  {#if u.canDry}
-                    {#if u.drying}
-                      <button data-needs="control" class="dryb on" onclick={() => stopDry(u)} disabled={busy === 'dry' + u.id}
-                              data-tip="Drying now, stop it" aria-label="Stop drying">Drying</button>
-                    {:else}
-                      <button data-needs="control" class="dryb" onclick={() => (dryOpen = dryOpen === u.id ? null : u.id)}
-                              disabled={!connected} data-tip="Dry this unit" aria-label="Dry this unit">Dry</button>
-                    {/if}
-                  {/if}
-                </span>
-              </header>
-
-              {#if dryOpen === u.id && !u.drying}{@render dryRow(u)}{/if}
-
-              <div class="slots" style="--n:{u.slots.length}">
-                {#each u.slots as s (s.code)}
-                  {@const name = nameOf(s.raw)}
-                  <div class="slotwrap">
-                    <div class="sbar">
-                      <span class="scode">{s.code}</span>
-                      <span class="sicons">
-                        <button data-needs="control" class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
-                                data-tip="Re-read the RFID tag" aria-label={`Re-read the tag in ${s.code}`}><Icon name="refresh" size={13} /></button>
-                        {@render pencil(s, s.code)}
-                      </span>
-                    </div>
-                    <button class="slot" class:dark={isDarkColor(s.color)} class:empty={s.empty} class:active={s.active} class:picked={picked === s.trayId}
-                            style={s.color ? `--sc:${s.color}` : ''}
-                            onclick={() => (picked = picked === s.trayId ? null : s.trayId)}
-                            disabled={s.empty}
-                            aria-pressed={picked === s.trayId}
-                            aria-label={`${s.code}: ${s.empty ? 'empty' : name || s.type}${s.remain != null ? `, ${s.remain}% left` : ''}`}
-                            title={name || undefined}>
-                      <span class="stype">{s.empty ? 'Empty' : s.type}</span>
-                      {#if name}<span class="srem sname">{name}</span>{/if}
-                      {#if s.remain != null && !s.empty}<span class="srem mono">{s.remain}%</span>{/if}
-                      {#if s.active}<span class="sactive" aria-hidden="true"></span>{/if}
-                    </button>
-                  </div>
-                {/each}
-              </div>
-            </section>
-          {/each}
+          {#each units as u (u.id)}{@render unitGroup(u)}{/each}
 
           {#if externals.length}
             <section class="grp">
@@ -373,8 +380,8 @@
             Unload
           </button>
           <button class="btn btn-primary btn-sm" onclick={() => (confirm = 'load')}
-                  disabled={!connected || picked == null || !!busy}
-                  data-tip={picked == null ? 'Pick a slot first' : `Load ${pickedLabel}`}>
+                  disabled={!connected || picked == null || byHand || !!busy}
+                  data-tip={picked == null ? 'Pick a slot first' : byHand ? 'The printer can\'t pull this one in. Push the filament in by hand.' : `Load ${pickedLabel}`}>
             Load{pickedLabel ? ` ${pickedLabel}` : ''}
           </button>
         {/if}

@@ -113,3 +113,17 @@ test('isDarkColor picks light text only for dark spools', async () => {
   assert.equal(isDarkColor(''), false);
   assert.equal(isDarkColor(null), false);
 });
+
+test('the P3C draws its fitted hotends, and its AMS-B has all seven slots beside them', async () => {
+  const { filamentExternals } = await import('../src/lib/filamentSlots.js');
+  const { loadSlots } = await import('../src/lib/severalPrinters.js').catch(() => ({}));
+  const p3c = JSON.parse(readFileSync(new URL('./fixtures/p3c-rack-status.json', import.meta.url), 'utf8'));
+  const r = filamentRack(p3c), [u] = filamentUnits(p3c);
+  assert.equal(r.positions.length, 5);
+  assert.equal(r.unit, null);                      // so the page shows the unit by itself
+  assert.deepEqual([u.label, u.humidity, u.slots.length], ['AMS-B', 21, 7]);
+  assert.deepEqual([u.slots[0].code, u.slots[0].name, u.slots[6].name, u.slots[0].byHand], ['1', 'AMS-B slot 1', 'AMS-B slot 7', true]);
+  assert.ok(filamentExternals(p3c).every((e) => e.byHand));
+  if (loadSlots) assert.deepEqual(loadSlots(p3c), []);        // nothing the printer can pull in by itself
+  assert.deepEqual(filamentUnits(live)[0].slots.map((s) => s.byHand).includes(true), false);
+});

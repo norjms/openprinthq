@@ -431,14 +431,14 @@ order `details, status`; barcode `new_spool, learn`. A code that is not found an
 | `POST /labels` | `{"targets": [{"kind": "spool" \| "location", "id"}], "format", "printer_id", "copies"}` -> PDF, PNG, ZIP (several PNGs) or `{"printed": n}`. Location ids may be the numeric id or the L code. `format` may also be `pdf_WxH` or `png_WxH` in mm (12 to 210, for example `pdf_50x30`): one label on each page, or pictures at 300 DPI. |
 | `GET /labels/file?targets=spool:12,location:L7K2QX&format=&copies=` | The same file as a link (what `POST /spools` answers in `pdf_url`). |
 
-Formats: `pdf_avery5160` (Letter sheet of 30, Avery 5160 / L7160 layout), `pdf_62x29`, `pdf_62x100` (one label per
+Formats: `pdf_avery5160` (US Letter sheet of 30, Avery 5160 layout), `pdf_62x29`, `pdf_62x100` (one label per
 page), `png_62x29`, `png_40x30` (300 dpi, for a Bluetooth label maker), `printer`. Every label has a big QR code
 with `https://<hub public URL>/l/<code>` (the hub's `HUB_PUBLIC_URL`, the same base the pairing links use), the
 name, what it is (and the printer for slots), and for spools vendor, material, weight, a colour swatch and the code.
 
 Label printers are the team's `labelprinter` connection (web: Connected services, Label printers, a JSON list).
 Brother QL: raster built by the `brother_ql` package, sent raw to TCP 9100 (tapes 62x29, 62, 62x100, 29x90, 29,
-38x90). ZPL: the label as one `^GFA` graphic, sent raw to TCP 9100 (`tape` is WxH in mm, `dpi` 203, 300 or 600).
+39x90; 38x90 is read as 39x90). ZPL: the label as one `^GFA` graphic, sent raw to TCP 9100 (`tape` is WxH in mm, `dpi` 203, 300 or 600).
 
 The public page `GET /l/<code>` (no key) shows what kind of thing a code is and its code, with Open in OpenPrintHQ
 (`openprinthq://l/<code>?hub=...`, Android intent with a fallback to `/get-app`) and Get the app. Only someone signed in
