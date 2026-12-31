@@ -1,6 +1,7 @@
 # Other people's images, brought up to date
 
-The database, the store's database, Spoolman and the directory of people come as finished images from their makers. Those are
+The database, the store's database, Spoolman, the directory of people and the program that copies the model files come as finished
+images from their makers. Those are
 built once for each release, so flaws found later in the system's packages, or in the Go that a helper program was compiled
 with, stay in them until the next one. The images here are those same images at the same versions, with these things changed:
 
@@ -9,7 +10,7 @@ with, stay in them until the next one. The images here are those same images at 
   (`gosu/go.mod` names the commit) with the current Go.
 - **Python**, in Spoolman's: the newest 3.14, from Python's own image.
 
-The program itself (PostgreSQL, MariaDB, Spoolman, LLDAP) is the file its makers published. Data, settings and start
+The program itself (PostgreSQL, MariaDB, Spoolman, LLDAP, restic) is the file its makers published. Data, settings and start
 scripts are the same, so either image can take the other's place on the same volume.
 
 | Folder | Built on | Their license |
@@ -18,6 +19,7 @@ scripts are the same, so either image can take the other's place on the same vol
 | `mariadb/` | [mariadb](https://hub.docker.com/_/mariadb) | GPL-2.0 |
 | `spoolman/` | [Spoolman](https://github.com/Donkie/Spoolman) | MIT |
 | `lldap/` | [LLDAP](https://github.com/lldap/lldap), Alpine, rootless | GPL-3.0 |
+| `restic/` | [restic](https://github.com/restic/restic), Alpine | BSD-2-Clause |
 
 None is made or endorsed by those projects. gosu is under the Apache License 2.0.
 
@@ -39,4 +41,4 @@ docker build -t ophq-postgres -f outside/postgres/Dockerfile outside && outside/
 ```
 
 The test of the two databases and of Spoolman starts the makers' own image first and writes something, then starts this one on the same
-volume and reads it back.
+volume and reads it back. restic's also reads with the makers' image what this one wrote, so going back is possible.
