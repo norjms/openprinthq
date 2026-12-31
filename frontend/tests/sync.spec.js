@@ -20,3 +20,10 @@ test('a job says why it failed in words', async ({ page }) => {
   await page.getByRole('cell', { name: '901', exact: true }).click();
   await expect(page.getByText('"spools": 4')).toBeVisible();
 });
+
+test('nothing is wider than a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/sync');
+  await expect(page.getByRole('button', { name: /Set up connected apps/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+});

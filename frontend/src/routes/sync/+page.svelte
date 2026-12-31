@@ -33,7 +33,7 @@
   <section class="ah-glass ah-card">
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="sync" /></div><div style="flex:1"><h3 class="ah-widget-title">Run now</h3><div class="ah-muted">Each one queues a job</div></div></div>
     <div class="flex flex-col gap-2">
-      {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start" onclick={() => run(k)}>{l}</button>{/each}
+      {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start;white-space:normal;text-align:left;height:auto" onclick={() => run(k)}>{l}</button>{/each}
       {#if has.deltaprints}<button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Import every folder again, changed or not">Import the designer library again</button>{/if}
     </div>
   </section>
