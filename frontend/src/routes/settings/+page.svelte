@@ -87,6 +87,12 @@
   async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking the license of every model from a site the hub may read; you get an email if any changed'); }
   onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); loadInstaller(); });
   async function matchAll() { await attempt(() => api.post('/api/filaments/match-all'), 'Matching every model in the background'); }
+  // A switch stands where the hub says it stands: back where it was when the change was refused.
+  async function flip(key) {
+    const was = s[key];
+    s[key] = !was;
+    try { await save(); } catch { s[key] = was; }
+  }
   async function save() { s = await attempt(() => api.put('/api/settings', s), 'Saved'); }
   async function mk() { const r = await attempt(() => api.post('/api/keys', { name: newKey || 'client' })); created = r.key; createdNote = ''; newKey = ''; load(); }
   async function copyKey() { try { await navigator.clipboard.writeText(created); toast('Key copied'); } catch { toast('Select the key and copy it'); } }
@@ -95,7 +101,7 @@
 </script>
 {#snippet sw(key, title, help, label)}
   <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">{title}</div><div class="ah-muted">{help}</div></div>
-    <button class="toggle {s[key] ? 'on' : ''}" role="switch" aria-checked={!!s[key]} aria-label={label || title} onclick={() => { s[key] = !s[key]; save(); }}></button></div>
+    <button class="toggle {s[key] ? 'on' : ''}" role="switch" aria-checked={!!s[key]} aria-label={label || title} onclick={() => flip(key)}></button></div>
 {/snippet}
 
 <Page title="Settings" description="Settings for this hub. Each one says whether it is yours or everyone's.">
@@ -167,13 +173,12 @@
     <section class="ah-glass ah-card" id="appearance">
       <h2 class="ah-card-title">Appearance</h2>
       <p class="ah-muted" style="margin-top:-6px">Just for you, on every device you sign in on.</p>
-      <div class="ah-kv" style="gap:16px">
-        <div class="ah-field" style="width:280px;flex:none"><label for="theme">Theme</label>
+      {#if Object.keys(THEMES).length > 1}
+        <div class="ah-field" style="width:280px"><label for="theme">Theme</label>
           <select id="theme" class="input" value={look.theme} onchange={(e) => setLook(e.currentTarget.value, null)}>
             {#each Object.entries(THEMES) as [k, l]}<option value={k}>{l}</option>{/each}
           </select></div>
-        <p class="ah-muted">More themes, such as light and high contrast, will be offered here.</p>
-      </div>
+      {/if}
       <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">Reduce transparency</div><div class="ah-muted">Solid cards instead of glass. Follows your device unless set here.</div></div>
         <div class="ah-seg" role="group" aria-label="Reduce transparency">
           {#each Object.entries(REDUCE) as [k, l]}<button type="button" aria-pressed={look.reduce === k} onclick={() => setLook(null, k)}>{l}</button>{/each}

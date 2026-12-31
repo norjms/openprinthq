@@ -90,6 +90,11 @@
     busy = edit.kind;
     try {
       await attempt(() => api.put(`/api/connections/${edit.kind}`, { config: edit.config, secrets, enabled: edit.enabled }));
+      if (!edit.enabled) {      // a test asks only services that are on
+        toast(`Saved. ${edit.label} is paused: the hub leaves it alone until you turn it on again.`, 'ok', 7000);
+        edit = null; await load(); loadMe(); loadEtsy();
+        return;
+      }
       const r = await api.post(`/api/connections/${edit.kind}/test`);
       const signIn = edit.kind === 'etsy' && !etsy?.connected;
       toast(signIn ? 'Saved. Now press Connect Etsy to sign in to the shop.' : r.last_test_ok ? `${edit.label} connected` : `Saved, but the test failed: ${r.last_test_msg}`, signIn || r.last_test_ok ? 'ok' : 'bad', 7000);
@@ -159,7 +164,7 @@
   </div>
 {/snippet}
 
-<Page title="Connections" description={`The outside systems ${session.me?.team?.name || 'this team'} syncs with. Each team keeps its own settings; two teams can point at the same instance or at their own. Passwords and keys are stored encrypted and never shown again.`}>
+<Page title="Connections" description={`The outside systems ${session.me?.team?.name || 'this hub'} works with. Passwords and keys are stored encrypted and never shown again.`}>
 
   <div class="grid gap-3 md:grid-cols-2">
     {#each services as c}{@render card(c)}{/each}

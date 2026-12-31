@@ -3,18 +3,24 @@
   import { onMount } from 'svelte';
   import { api, ago } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
+  import { jobName } from '#lib/jobNames.js';
   import { Icon } from 'openprinthq-ui';
   let jobs = $state([]);
   let state = $state('');
   let open = $state(null);
   async function load() { jobs = await api.get('/api/jobs' + (state ? `?state=${state}` : '')); }
-  onMount(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); });
+  onMount(() => { load(); loadHas(); const t = setInterval(load, 5000); return () => clearInterval(t); });
   async function run(name, force = false) { await attempt(() => api.post(`/api/actions/${name}${force ? '?force=true' : ''}`), 'Queued'); load(); }
   async function retry(j) { await attempt(() => api.post(`/api/jobs/${j.id}/retry`), 'Retrying'); load(); }
-  const RUN = [['scan-library', 'Scan the DeltaPrints library'], ['scan-inbox', 'Scan the inbox'], ['refresh-parts', 'Refresh InvenTree'],
-    ['refresh-spools', 'Refresh Spoolman'], ['sync-stock', 'Push stock to WooCommerce'], ['poll-orders', 'Pull WooCommerce orders'],
-    ['manyfold-rescan', 'Rescan Manyfold'], ['manyfold-link', 'Link Manyfold models'],
+  // What each button needs to do anything: a folder of the team's, or a service that is connected and on.
+  const ALL = [['scan-library', 'Scan the designer library folder', 'folder:deltaprints'], ['scan-inbox', 'Scan the inbox folder', 'folder:inbox'],
+    ['refresh-parts', 'Refresh InvenTree', 'inventree'], ['refresh-spools', 'Refresh Spoolman', 'spoolman'],
+    ['sync-stock', 'Push stock to WooCommerce', 'woo'], ['poll-orders', 'Pull WooCommerce orders', 'woo'],
+    ['manyfold-rescan', 'Rescan Manyfold', 'manyfold'], ['manyfold-link', 'Link Manyfold models', 'manyfold'],
     ['setup', 'Set up connected apps (order notices from your stores, farm webhook, starter categories)']];
+  let has = $state(null);       // null: not known, so every button shows
+  const RUN = $derived(ALL.filter(([, , needs]) => !needs || !has || has.includes(needs)));
+  async function loadHas() { try { has = (await api.get('/api/jobs/sources')).has; } catch { has = null; } }
 </script>
 
 <Page title="Sync health" description="Every push, import and sync is a job. Failures retry automatically with backoff; you can retry them here.">
@@ -28,7 +34,7 @@
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="sync" /></div><div style="flex:1"><h3 class="ah-widget-title">Run now</h3><div class="ah-muted">Each one queues a job</div></div></div>
     <div class="flex flex-col gap-2">
       {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start" onclick={() => run(k)}>{l}</button>{/each}
-      <button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Re-import every folder even if unchanged">Full re-import</button>
+      {#if !has || has.includes('folder:deltaprints')}<button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Import every folder again, changed or not">Import the designer library again</button>{/if}
     </div>
   </section>
 {/snippet}
@@ -38,7 +44,7 @@
     <tbody>
       {#each jobs as j (j.id)}
         <tr class="cursor-pointer" onclick={() => (open = open === j.id ? null : j.id)}>
-          <td class="muted text-xs">{j.id}</td><td class="font-medium">{j.kind}</td><td class="text-xs muted">{j.ref}</td>
+          <td class="muted text-xs">{j.id}</td><td class="font-medium" title={j.kind}>{jobName(j.kind)}</td><td class="text-xs muted">{j.ref}</td>
           <td><span class="chip {j.state === 'failed' ? 'bad' : j.state === 'done' ? 'ok' : j.state === 'running' ? 'warn' : ''}">{j.state}</span></td>
           <td>{j.attempts}</td><td class="text-xs muted">{ago(j.finished_at || j.created_at)}</td><td class="text-xs muted">{j.created_by || ''}</td>
           <td>{#if j.state === 'failed'}<button class="btn sm" onclick={(e) => { e.stopPropagation(); retry(j); }}>Retry</button>{/if}</td>

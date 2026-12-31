@@ -490,6 +490,15 @@ def jobs(state: str | None = None, limit: int = 200, db: Session = Depends(get_d
              "run_after": j.run_after.isoformat()} for j in db.execute(q).scalars()]
 
 
+@router.get("/api/jobs/sources")
+def job_sources(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
+    """What the sync buttons of Sync health can reach here: services that are connected and on, and server folders."""
+    from ..services import connections as conn
+    from ..services.teams import team_dir
+    return {"has": [k for k in ("inventree", "spoolman", "woo", "manyfold") if conn.get(k, required=False)]
+            + [f"folder:{k}" for k in ("deltaprints", "inbox") if team_dir(db, k)]}
+
+
 @router.get("/api/jobs/{job_id}")
 def job_one(job_id: int, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
     j = db.get(Job, job_id)

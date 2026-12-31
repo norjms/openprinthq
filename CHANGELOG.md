@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Other services and settings say what is so.** The addresses for Home Assistant, Homepage and Prometheus in Farm settings
+  were missing the farm's path, so none of them answered. A switch in Settings goes back when its change was refused.
+  Saving a paused connection no longer tests it and calls it broken. Sync health names its background jobs in plain words
+  and shows only the buttons this hub can use. Texts about teams, themes and features that do not exist are gone.
 - Signing in works behind your own reverse proxy with a certificate of its own, too. Before, the hub answered with an error page there.
 - Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
   beside a loaded one.

@@ -389,7 +389,7 @@
         {#each data.teams as x}
           <tr><td>{x.name}<div class="ah-muted">{x.slug}</div></td>
             <td>{x.members}</td><td>{x.models}</td>
-            <td>{#if x.source_dirs.deltaprints}<div>DeltaPrints: {x.source_dirs.deltaprints}</div>{/if}{#if x.source_dirs.inbox}<div>Inbox: {x.source_dirs.inbox}</div>{/if}{#if !x.source_dirs.deltaprints && !x.source_dirs.inbox}<span class="ah-muted">None</span>{/if}</td>
+            <td>{#if x.source_dirs.deltaprints}<div>Designer library: {x.source_dirs.deltaprints}</div>{/if}{#if x.source_dirs.inbox}<div>Inbox: {x.source_dirs.inbox}</div>{/if}{#if !x.source_dirs.deltaprints && !x.source_dirs.inbox}<span class="ah-muted">None</span>{/if}</td>
             <td class="ah-muted">{ago(x.created_at)}</td>
             <td style="text-align:right"><button class="btn sm ghost" onclick={() => openDirs(x)}>Set folders</button></td></tr>
         {/each}
@@ -508,7 +508,7 @@
   <div class="ah-dialog-back" role="presentation" onclick={(e) => e.target === e.currentTarget && (edit = null)}>
     <form class="ah-dialog" role="dialog" aria-modal="true" aria-label="Server folders" onsubmit={(e) => { e.preventDefault(); saveDirs(); }}>
       <h3 class="ah-card-title">Server folders for {edit.name}</h3>
-      <div class="ah-field"><label for="dp">DeltaPrints library (scanned every 15 min)</label><input id="dp" class="input" bind:value={edit.deltaprints} placeholder="{data.source_root}/..." /></div>
+      <div class="ah-field"><label for="dp">Designer library folder (scanned every 15 min)</label><input id="dp" class="input" bind:value={edit.deltaprints} placeholder="{data.source_root}/..." /></div>
       <div class="ah-field"><label for="ib">Drop box (imported every 2 min)</label><input id="ib" class="input" bind:value={edit.inbox} placeholder="{data.source_root}/..." /></div>
       <div class="flex gap-2 justify-end"><button type="button" class="btn" onclick={() => (edit = null)}>Cancel</button><button class="btn primary">Save</button></div>
     </form>

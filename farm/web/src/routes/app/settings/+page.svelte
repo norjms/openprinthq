@@ -84,7 +84,7 @@
   let intBusy = $state(false);
   let intTab = $state('homepage');
   let copied = $state(null);
-  const origin = $derived(typeof window !== 'undefined' ? window.location.origin : 'https://internal.example.com');
+  const origin = $derived(typeof window !== 'undefined' ? window.location.origin + basePath : 'https://hub.example.com/apps/farm');
   const summaryUrl = $derived(intToken ? `${origin}/api/pub/summary?token=${intToken}` : '');
   const metricsUrl = $derived(intToken ? `${origin}/api/pub/metrics?token=${intToken}` : '');
 
@@ -127,12 +127,12 @@ sensor:
 scrape_configs:
   - job_name: openprinthq
     scrape_interval: 30s
-    metrics_path: /api/pub/metrics
+    metrics_path: ${basePath}/api/pub/metrics
     params:
       token: ["${intToken || 'YOUR_TOKEN'}"]
     scheme: https
     static_configs:
-      - targets: ["${origin.replace(/^https?:\/\//, '')}"]`);
+      - targets: ["${origin.replace(/^https?:\/\//, '').split('/')[0]}"]`);
 
   async function loadCircuits() {
     try {
@@ -338,11 +338,6 @@ scrape_configs:
 {#if $can.owner}<ApiKeys />{/if}
 
 
-
-<div class="card card-pad more">
-  <span class="eyebrow">Coming soon</span>
-  <p class="muted">Instance controls (restart, backup/restore) and SSO session management.</p>
-</div>
 
 {#if err}<p class="err">{err}</p>{/if}
 {/if}
