@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
   import { statusText } from '#lib/statusText.js';
+  import { colorsOf, reasonText, successRate } from '#lib/history.js';
   import EngineError from '#lib/components/EngineError.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import Icon from '#lib/components/AppIcon.svelte';
@@ -29,13 +30,14 @@
       if (eng?.currency) cur = eng.currency;
       const pl = await api.printers().catch(() => []);
       const arr = Array.isArray(pl) ? pl : (pl?.printers || pl?.items || []);
-      printerNames = Object.fromEntries(arr.map((p) => [String(p.id), p.name || p.model || ('Printer ' + p.id)]));
+      // A printer that is gone keeps the name its prints were made under.
+      printerNames = { ...(s.printer_names || {}), ...Object.fromEntries(arr.map((p) => [String(p.id), p.name || p.model || ('Printer ' + p.id)])) };
       fa = await api.failureAnalysis(30).catch(() => null);
       const log = await api.printLog(200).catch(() => null);
       const entries = (log && log.items) || (Array.isArray(log) ? log : []);
       // Cost of failed prints = their actual filament + energy usage, valued at
       // the fleet's average cost/gram and energy rate (per-print cost isn't stored).
-      const failed = entries.filter((e) => /fail/i.test(String(e.status || '')));
+      const failed = (await Promise.all(['failed', 'aborted'].map((status) => api.printLogAll({ status }).catch(() => [])))).flat();
       const costPerG = s.total_filament_grams > 0 ? (s.total_cost || 0) / s.total_filament_grams : 0;
       const kwhPerHr = s.total_print_time_hours > 0 ? (s.total_energy_kwh || 0) / s.total_print_time_hours : 0;
       const rate = s.total_energy_kwh > 0 ? (s.total_energy_cost || 0) / s.total_energy_kwh : 0;
@@ -49,7 +51,7 @@
         status: (e.status || '').toString(),
         dur: e.duration_seconds,
         ftype: e.filament_type || '',
-        fcolor: e.filament_color || '',
+        colors: colorsOf(e.filament_color),
         grams: e.filament_used_grams,
         when: e.completed_at || e.started_at || e.created_at
       }));
@@ -76,16 +78,17 @@
     return '';
   }
 
-  const successRate = $derived(s && s.total_prints > 0 ? Math.round((s.successful_prints / s.total_prints) * 100) : null);
+  const rate = $derived(s ? successRate(s.successful_prints || 0, s.failed_prints || 0) : null);
   const tiles = $derived(s ? [
     { label: 'Total prints', value: s.total_prints ?? 0 },
-    { label: 'Success rate', value: successRate == null ? '' : successRate + '%', ok: true },
+    { label: 'Success rate', value: rate == null ? '' : rate + '%', ok: true, note: s.cancelled_prints ? `${s.cancelled_prints} canceled, not counted` : null },
     { label: 'Failed', value: s.failed_prints ?? 0, danger: (s.failed_prints ?? 0) > 0,
       sub: (s.failed_prints ?? 0) > 0 && failedCost != null ? money(failedCost) + ' lost' : null },
     { label: 'Print time', value: (s.total_print_time_hours ?? 0).toFixed(1) + ' h' },
     { label: 'Filament used', value: ((s.total_filament_grams ?? 0) / 1000).toFixed(2) + ' kg' },
     { label: 'Cost', value: money(s.total_cost ?? 0) },
-    { label: 'Energy', value: (s.total_energy_kwh ?? 0).toFixed(1) + ' kWh' },
+    { label: 'Energy', value: (s.total_energy_kwh ?? 0).toFixed(1) + ' kWh',
+      note: s.energy_estimated_prints ? `${s.energy_estimated_prints} prints at a guess of 100 watts` : null },
     { label: 'Energy cost', value: money(s.total_energy_cost ?? 0) }
   ] : []);
   const faReasons = $derived(fa?.failures_by_reason ? Object.entries(fa.failures_by_reason).sort((a, b) => b[1] - a[1]) : []);
@@ -118,6 +121,7 @@
         <span class="muted">{t.label}</span>
         <b class:ok={t.ok} class:danger={t.danger}>{t.value}</b>
         {#if t.sub}<span class="sub mono">{t.sub}</span>{/if}
+        {#if t.note}<span class="muted note1">{t.note}</span>{/if}
       </div>
     {/each}
   </div>
@@ -145,7 +149,7 @@
             <span class="rname">{r.name}</span>
             <span class="muted">{r.printer}</span>
             <span class="rfil">
-              {#if r.fcolor}<span class="dot" style="background:{r.fcolor}"></span>{/if}{r.ftype || ''}{#if r.grams} · {Math.round(r.grams)} g{/if}
+              {#each r.colors as c (c)}<span class="dot" style="background:{c}"></span>{/each}{r.ftype || ''}{#if r.grams} · {Math.round(r.grams)} g{/if}
             </span>
             <span class="mono">{fmtDur(r.dur)}</span>
             <span><span class="chip {rtone(r.status)}">{statusText(r.status)}</span></span>
@@ -168,7 +172,7 @@
         <div class="grid three">
           <div>
             <span class="fahd">By reason</span>
-            {#if faReasons.length}{#each faReasons as [k, v]}<div class="row"><span>{k}</span><span class="mono">{v}</span></div>{/each}{:else}<p class="muted"></p>{/if}
+            {#if faReasons.length}{#each faReasons as [k, v]}<div class="row"><span>{reasonText(k)}</span><span class="mono">{v}</span></div>{/each}{:else}<p class="muted"></p>{/if}
           </div>
           <div>
             <span class="fahd">By printer</span>
@@ -182,7 +186,7 @@
         {#if fa.recent_failures?.length}
           <span class="fahd">Recent failures</span>
           {#each fa.recent_failures.slice(0, 6) as rf}
-            <div class="row"><span>{rf.print_name || 'Print'} <span class="muted">· {rf.failure_reason || 'unknown'}</span></span><span class="muted mono">{rf.filament_type || ''}</span></div>
+            <div class="row"><span>{rf.print_name || 'Print'} <span class="muted">· {reasonText(rf.failure_reason)}</span></span><span class="muted mono">{rf.filament_type || ''}</span></div>
           {/each}
         {/if}
       </div>
@@ -197,6 +201,7 @@
   .tile b.ok { color: var(--ophq-success); }
   .tile b.danger { color: var(--ophq-danger); }
   .tile .sub { font-size: 0.8rem; color: var(--ophq-danger); margin-top: 0.1rem; }
+  .note1 { font-size: 0.8rem; }
   .note { margin-top: 1.2rem; }
   .two { grid-template-columns: 1fr 1fr; margin-top: 1.2rem; }
   .three { grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin: 0.8rem 0; }

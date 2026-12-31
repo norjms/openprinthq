@@ -337,13 +337,6 @@ scrape_configs:
 
 {#if $can.owner}<ApiKeys />{/if}
 
-
-
-<div class="card card-pad more">
-  <span class="eyebrow">Coming soon</span>
-  <p class="muted">Instance controls (restart, backup/restore) and SSO session management.</p>
-</div>
-
 {#if err}<p class="err">{err}</p>{/if}
 {/if}
 

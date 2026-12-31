@@ -13,6 +13,14 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Alerts: quiet hours go by the hub's own time zone, which a new hub takes from your browser. They were in Chicago time.
 - Farm settings, Other ways to get alerts: a channel gets exactly the kinds you ticked and can be changed later, Test says when it failed, and
   the link to the hub itself is named and can't be deleted by accident.
+- Reports and Statistics: the success rate counts the prints that ended by themselves, and a canceled print is shown apart. The farm's pages, the
+  hub's Reports and the phone app now say the same number.
+- Reports in the farm: a custom period runs from the start of the first day to the end of the last by your own clock. It says how many prints have
+  no filament weight, and which energy figures are a guess because the printer has no plug.
+- Reports and Farm overview, History, say that they count the jobs of the print queue, not prints sent straight from a slicer.
+- Statistics: reasons for failures are written out, and a print with several colors shows them all. What failed prints cost counts all of them.
+- Timelapses: every print with a video is listed, not only those among the last 80.
+- Projects: a part that could not be added, counted or taken off says why.
 - Print queue: the next job waits until the plate is marked as cleared. The switch for it, "Wait for a cleared plate", is the first in Queue
   settings. It is on for a new installation; yours keeps what it had.
 - Print queue: a job goes only to a printer its file was sliced for. Queueing or moving it to another one says why not, and a job already there waits.
