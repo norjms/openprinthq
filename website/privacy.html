@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy: OpenPrintHQ</title>
+<meta name="description" content="How OpenPrintHQ handles personal data: the self-hosted hub, the iPhone, iPad, Apple TV and Android apps, notifications, the installer and this website.">
+<meta name="theme-color" content="#172028">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://openprinthq.com/privacy">
+<style>
+  :root {
+    --bg: #172028; --bg-mid: #1d2a34; --bg-top: #273642;
+    --glass: rgba(255,255,255,.06); --line: rgba(255,255,255,.12);
+    --text: #eef4f8; --text-2: #b9c7d2; --text-3: #8fa2b1;
+    --accent: #8fd3ff; --on-accent: #1d2a34; --attention: #ffb38a;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0; color: var(--text); background: var(--bg);
+    background-image: radial-gradient(ellipse at 70% -10%, #3f566a 0%, var(--bg-top) 30%, var(--bg-mid) 55%, var(--bg) 85%);
+    background-attachment: fixed;
+    font: 16px/1.6 Manrope, "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--text); font: 700 20px/1 Sora, Manrope, system-ui, sans-serif; }
+  .brand:hover { text-decoration: none; }
+  .tile { width: 40px; height: 40px; border-radius: 11px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+  nav.links { display: flex; gap: 22px; flex-wrap: wrap; }
+  nav.links a { color: var(--text-2); font-weight: 600; }
+  .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; padding: 56px 0 64px; }
+  h1 { font: 700 clamp(34px, 4.6vw, 54px)/1.08 Sora, Manrope, system-ui, sans-serif; margin: 0 0 18px; letter-spacing: -.01em; }
+  h2 { font: 700 28px/1.2 Sora, Manrope, system-ui, sans-serif; margin: 0 0 8px; }
+  h3 { font: 700 18px/1.3 Sora, Manrope, system-ui, sans-serif; margin: 0 0 6px; }
+  .lead { color: var(--text-2); font-size: 19px; margin: 0 0 28px; max-width: 34em; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font-weight: 700; border: 1px solid var(--line); color: var(--text); background: var(--glass); }
+  .btn:hover { text-decoration: none; border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .card { background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .mark-big { display: grid; place-items: center; aspect-ratio: 1; max-width: 360px; width: 100%; margin-left: auto; }
+  section { padding: 40px 0; }
+  .sub { color: var(--text-2); margin: 0 0 24px; max-width: 46em; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(3, 1fr); }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  .card p { margin: 0; color: var(--text-2); }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin-bottom: 10px; }
+  .chip.open { color: var(--accent); }
+  .chip.paid { color: var(--attention); }
+  ul.plain { margin: 0; padding-left: 18px; color: var(--text-2); }
+  ul.plain li { margin: 4px 0; }
+  footer { border-top: 1px solid var(--line); margin-top: 32px; padding: 28px 0 40px; color: var(--text-3); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; padding-top: 24px; }
+    .mark-big { max-width: 220px; margin: 0; }
+    .grid, .grid.two { grid-template-columns: 1fr; }
+  }
+</style>
+<style>
+  .policy { max-width: 46em; padding: 24px 0 8px; }
+  .policy h1 { font-size: clamp(30px, 4vw, 42px); }
+  .policy h2 { margin-top: 36px; }
+  .policy p, .policy li { color: var(--text-2); }
+  .policy strong { color: var(--text); }
+  .policy ul, .policy ol { padding-left: 22px; }
+  .policy li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/" aria-label="OpenPrintHQ home">
+      <span class="tile" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M8 16h8M9.5 12.8h5M11 9.6h2"/></svg></span>
+      OpenPrintHQ
+    </a>
+    <nav class="links" aria-label="Site">
+      <a href="/#what">What it does</a>
+      <a href="/#parts">The parts</a>
+      <a href="/#source">Source</a>
+    </nav>
+  </header>
+  <main class="policy">
+<h1 id="openprinthq-privacy-policy">OpenPrintHQ Privacy Policy</h1>
+<p>Posted <time datetime="2026-12-27">27 December 2026</time>. Takes effect <time datetime="2027-01-26">26 January 2027</time>. Until then the <a href="/privacy-2026-11-25">version of 25 November 2026</a> applies.</p>
+<h2 id="what-changed">What changed</h2>
+<p>This version corrects and adds to the last one. What it describes is how the apps and the hub work today.</p>
+<ul><li><strong>Every part now says which app or system it is about.</strong></li><li><strong>Google&#x27;s scanner in the Android app sends Google usage data.</strong> The last version said that we use no analytics and left this out.</li><li>The apps do not read your photo library. The last version said that they do when you pick a photo.</li><li>It says what happens when you search for models, open a model site or add a model file.</li><li>It covers the print status on the lock screen and the home screen widget on Android.</li><li>It says that your hub&#x27;s owner can connect a cloud AI service, which then receives photos and text of filament labels.</li><li>It says what the installer asks GitHub for, and what else the push relay sees.</li><li>It now also covers the desktop slicer for Windows, macOS and Linux, OpenPrintHQ Link and the two browser add-ons.</li></ul>
+<h2 id="who-we-are">Who we are</h2>
+<p>OpenPrintHQ is made by James Norman, Altoona, Iowa, United States (&quot;we&quot;, &quot;us&quot;). This policy covers:</p>
+<ul><li>the OpenPrintHQ apps for iPhone, iPad, Apple TV and Android</li><li>the OpenPrintHQ desktop slicer for Windows, macOS and Linux</li><li>OpenPrintHQ Link for Windows, macOS, Linux and Docker</li><li>the browser add-ons OpenPrintHQ Clipper and OpenPrintHQ Download Capture</li><li>the OpenPrintHQ installer</li><li>the push notification relay we run</li><li>the website openprinthq.com</li></ul>
+<p>Where a part is only about one app or one system, it says so by name.</p>
+<p>Contact: <a href="mailto:norjms@gmail.com">norjms@gmail.com</a></p>
+<h2 id="the-short-version">The short version</h2>
+<ul><li>OpenPrintHQ is self-hosted. Your printers, jobs, files, filament, orders and accounts live on the hub you run, not on our servers.</li><li>The apps, the desktop slicer, Link and the browser add-ons talk to your hub. They do not send your data to us.</li><li><strong>Android only:</strong> Google&#39;s scanner inside the app sends Google data about the phone and about how the scanner is used. It does not send your pictures or what was read from them.</li><li>We do not show ads, we do not collect analytics or track you, and we do not sell personal data. Other companies receive only what this policy describes.</li><li>The few things that do reach us are listed below: sealed notifications passing through our push relay, and an installer license acceptance record that contains no name, email or address.</li></ul>
+<h2 id="your-hub">Your hub</h2>
+<p>The OpenPrintHQ hub is software you install and run on your own machine. Whatever the hub stores (sign-ins, people on your team, printers, print jobs, model files, camera views, filament, orders and customer details from your shop) is stored by you, on your machine, and we have no access to it. If you run a hub for other people, you are responsible for their data and for telling them how you handle it.</p>
+<h2 id="the-apps">The phone, tablet and TV apps</h2>
+<p>These apps connect to the hub address you give them. They connect to anyone else only as this policy describes.</p>
+<h3 id="iphone-ipad-android">iPhone, iPad and Android</h3>
+<ul>
+<li><strong>Your hub&#x27;s address:</strong> you type it or scan your hub&#x27;s QR code.</li>
+<li><strong>Sign-in:</strong> the key your hub issues to the app is sent only to your hub. On iPhone and iPad it is kept in Apple&#x27;s Keychain. On Android it is kept encrypted, with a key held in the Android Keystore.</li>
+<li><strong>Camera:</strong> used to scan your hub&#x27;s QR codes, spool and shelf labels and barcodes, and to photograph filament packaging. The phone or tablet reads the codes itself: with Apple&#x27;s Vision on iPhone and iPad, with Google ML Kit on Android. Photos are not uploaded to us.</li>
+<li><strong>Filament identification:</strong> a barcode is looked up first in your hub&#x27;s own library, then by your hub in an online product database (UPCitemdb), which receives only the barcode number. A packaging photo is read on the phone or tablet first. On iPhone and iPad, Apple&#x27;s Vision reads the text and, where Apple Intelligence is on, Apple&#x27;s on-device model works out the filament from that text. On Android, Google ML Kit reads the text. If that does not identify it, the text on the label, and then the photo, go to your hub. Your hub can pass them to the AI service its owner connected: one that runs on their own machine, or a cloud service such as OpenAI, Anthropic or Google. With Google connected, your hub can also ask it which product a barcode or a label belongs to. None of it goes to us.</li>
+<li><strong>Model files:</strong> an STL, 3MF or zip file you add is opened on the phone or tablet and the models in it are sent to your hub, which keeps them in its library. The app deletes its own copy afterwards; the file you picked stays where it was. If you came from a model&#x27;s page, the address of that page goes to your hub with the file, unless you leave it off.</li>
+<li><strong>Model sites:</strong> when you search a model site inside the app, your hub sends your search words to that site, and the pictures in the results load from the site, which sees your internet address. Printables opens in your own browser, or in its own app if you have it, with the words you typed. What you do there, signing in included, is between you and that site, under its own privacy policy. The app does not see it.</li>
+<li><strong>Sharing:</strong> a timelapse or a label that you share goes to the app you pick.</li>
+</ul>
+<h3 id="iphone-ipad-only">iPhone and iPad only</h3>
+<ul>
+<li><strong>Photo library:</strong> the app does not read your photos. It adds a timelapse or a label to them only when you choose Save in the share sheet.</li>
+<li><strong>Local network:</strong> iOS and iPadOS ask whether the app may reach devices on your network. The app uses this to reach a hub on your home or shop network.</li>
+</ul>
+<h3 id="android-only">Android only</h3>
+<ul>
+<li><strong>Google ML Kit:</strong> the Android app reads QR codes, barcodes and the text on labels with Google&#39;s ML Kit. The pictures are processed on your phone, and ML Kit does not send them or the results to Google. ML Kit does send Google data about the phone (such as its maker, model and Android version), the app&#39;s name and version, identifiers for this installation of the app and data about how ML Kit is used: how fast it runs, its settings, the size of what it reads and gives back, and errors. Google uses it for diagnostics and usage analytics, and it is encrypted on its way. We do not receive it, and it cannot be turned off in the app. Google describes it in its <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a> and its <a href="https://policies.google.com/privacy">privacy policy</a>. The iPhone, iPad and Apple TV apps do not contain ML Kit.</li>
+<li><strong>Lock screen and widget:</strong> if you turn on the print status for the lock screen or place the widget, the app asks your hub in the background how your prints are going and shows it there. Print names and pictures stay hidden while the phone is locked unless you allow them. The iPhone and iPad apps have neither.</li>
+<li><strong>Photos:</strong> the app has no access to your photo library.</li>
+</ul>
+<h3 id="apple-tv-only">Apple TV only</h3>
+<p>The Apple TV app only shows your farm. You type your hub&#x27;s address and approve the TV on your hub, which gives it a key that can view and not change anything. The key is kept in Apple&#x27;s Keychain on the TV and sent only to your hub. The app connects to nothing else, and it has no camera, photos, model files, filament identification or notifications.</p>
+<h3 id="purchases">Buying the apps</h3>
+<p>You buy the iPhone, iPad and Apple TV apps through Apple&#x27;s App Store and the Android app through Google Play. Apple or Google handle the payment; we receive sales reports without your card details.</p>
+<h2 id="notifications">Notifications (iPhone, iPad and Android)</h2>
+<p>The Apple TV app, the desktop slicer, Link and the browser add-ons do not use this. Notifications are off until you turn them on. When you do:</p>
+<ol><li>Your phone or tablet makes a key pair. The private key never leaves it.</li><li>It gives your hub its public key and a push token, from Apple on iPhone and iPad, from Google on Android.</li><li>For each alert, your hub seals the title, text and link so only your phone or tablet can open them, and hands the sealed message to our push relay. The relay passes it to Apple&#39;s push service for iPhone and iPad, and to Google&#39;s for Android.</li></ol>
+<p><strong>Android only:</strong> with the print status on the lock screen turned on, your hub also sends a sealed message this way when a print starts, pauses, goes on or ends.</p>
+<p>The relay sees the push token, sealed bytes it cannot read, whether the message is urgent and, while it passes it on, your hub&#39;s internet address. It keeps nothing. Your hub can be set to use a relay you run yourself instead. Turning notifications off, or removing the phone or tablet, makes your hub forget its key and token.</p>
+<p>The relay has no database, files or request log. It can keep a delivery log for testing, which is off unless turned on; when on, it records one line per delivery (the time, the platform, a short one-way hash of the push token, the size and the result), never the message and never an IP address.</p>
+<p><strong>Android only:</strong> the app uses Firebase Cloud Messaging (Google) to receive notifications. Google&#39;s handling of push tokens is covered by Google&#39;s privacy policy.</p>
+<h2 id="desktop-slicer">The desktop slicer (Windows, macOS and Linux)</h2>
+<ul>
+<li><strong>What it sends:</strong> the plates and projects you send go to your hub. When you sign in, your hub also receives the computer&#x27;s name, its system and the slicer&#x27;s version. The slicer sends us nothing and collects no usage data.</li>
+<li><strong>Sign-in on Windows:</strong> the key from your hub is kept in the Windows Credential Manager.</li>
+<li><strong>Sign-in on macOS:</strong> the key is kept in a file in the slicer&#x27;s settings folder that only your account can read.</li>
+<li><strong>Sign-in on Linux:</strong> the key is kept in your desktop&#x27;s password store. Without one, it is kept in a file that only your account can read.</li>
+<li><strong>Updates:</strong> each time it starts, the slicer asks GitHub for the newest version, and GitHub sees your internet address. On Windows and macOS it downloads and installs a new version when you say so. On Linux it opens the download in your browser.</li>
+</ul>
+<h2 id="link">OpenPrintHQ Link (Windows, macOS, Linux and Docker)</h2>
+<p>Link connects printers on another network to your hub. It looks for printers on the network it runs on and sends your hub their address, make, name, model and serial number, and the printer traffic your hub asks for. It sends this to nobody else.</p>
+<p><strong>Windows only:</strong> Link&#x27;s installer sets it up as a service. Its settings, key and log are in a folder that only the service and administrators can open.</p>
+<h2 id="browser-add-ons">The browser add-ons</h2>
+<ul>
+<li><strong>OpenPrintHQ Clipper (Chrome, Edge and Firefox):</strong> your hub&#x27;s address and the add-on&#x27;s key are kept in the browser. On the model sites it supports, the add-on shows a button. When you press it, it sends your hub the page&#x27;s address and what the page says about the model (such as title, description, designer, license, photo addresses and file names), and the files you choose to send.</li>
+<li><strong>OpenPrintHQ Download Capture (Chrome, Edge and other Chromium browsers, Firefox and Zen):</strong> on the sites you choose, it sends the model files you download to your hub or its file storage, with the address of the page they came from and what that page says about the model.</li>
+<li><strong>Download Capture on Chrome, Edge and other Chromium browsers:</strong> it saves those downloads in a folder of its own, reads them there with your permission, and removes them once your hub has them, unless you choose to keep them.</li>
+<li><strong>Download Capture on Firefox and Zen:</strong> it takes the file while the browser downloads it. Your own copy stays where the browser put it.</li>
+</ul>
+<p>Neither add-on sends us anything.</p>
+<h2 id="the-installer">The installer</h2>
+<p>Before installing anything, the installer asks you to accept its license agreement and sends us a record of that acceptance, which we keep so we can show who accepted which terms. The record contains only: the agreement&#39;s version and fingerprint, the time, the installer&#39;s version, and a fingerprint of the installation (a one-way hash of a random identifier and the identifier Docker gives the machine). It contains no name, email, address or anything you typed. It is received by our service on Cloudflare and stored in a private GitHub repository.</p>
+<p>The installer runs in Docker, so this is the same on every system. It reads the current agreement from GitHub, looks there once a day for a new release, and downloads the parts it installs from the services that publish them, such as GitHub and Docker Hub. They see your internet address, as with any download.</p>
+<p>The installer and the hub send no telemetry or usage data. If optional telemetry is ever added, it will be off unless you turn it on, and this policy will describe it first.</p>
+<h2 id="the-website">The website</h2>
+<p>openprinthq.com is a static website hosted on GitHub Pages. GitHub may keep standard server logs (such as IP address, browser and pages requested) for security and operation, under GitHub&#39;s own privacy statement. The site sets no cookies and uses no analytics.</p>
+<h2 id="children">Children</h2>
+<p>OpenPrintHQ is not directed at children under 13 and we do not knowingly collect their personal information.</p>
+<h2 id="your-rights">Your rights</h2>
+<p>Because your data is on the hub you run, you can see, export, correct and delete it there. For anything we hold (an acceptance record, or a question you emailed us), contact us at the address above. Wherever you live, including under the GDPR and California law, you can ask what we hold about you and ask us to correct or delete it. We will answer within 30 days.</p>
+<h2 id="changes">Changes</h2>
+<p>We will give at least 30 days&#39; notice before any change to this policy takes effect, by posting the new policy on this page with its new date and a note of what changed, and, where we can, in the apps and the installer.</p>
+<p>A new version of this policy applies to you only once you accept it or reinstall OpenPrintHQ. Until then, the version you last accepted continues to apply to you.</p>
+<p><em>Last updated: 29 December 2026</em></p>
+
+  </main>
+  <footer>
+    <span>OpenPrintHQ. The hub is free software under the GNU AGPL-3.0.</span>
+    <span><a href="/">Home</a> &middot; <a href="https://github.com/norjms/openprinthq">github.com/norjms/openprinthq</a></span>
+  </footer>
+</div>
+</body>
+</html>

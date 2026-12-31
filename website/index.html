@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenPrintHQ: run a 3D print farm as a product business</title>
+<meta name="description" content="OpenPrintHQ is self-hosted software that runs a 3D print farm as a product business: every model as a product, the print farm, filament and parts, and your stores in one place. The hub is open source under AGPL-3.0.">
+<link rel="canonical" href="https://openprinthq.com/">
+<meta property="og:title" content="OpenPrintHQ: run a 3D print farm as a product business">
+<meta property="og:description" content="Models, printers, filament, parts and orders in one place, on your own hardware.">
+<meta property="og:image" content="https://openprinthq.com/pictures/models.webp">
+<meta property="og:url" content="https://openprinthq.com/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#172028">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #172028; --bg-mid: #1d2a34; --bg-top: #273642;
+    --glass: rgba(255,255,255,.06); --line: rgba(255,255,255,.12);
+    --text: #eef4f8; --text-2: #b9c7d2; --text-3: #8fa2b1;
+    --accent: #8fd3ff; --on-accent: #1d2a34; --attention: #ffb38a;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0; color: var(--text); background: var(--bg);
+    background-image: radial-gradient(ellipse at 70% -10%, #3f566a 0%, var(--bg-top) 30%, var(--bg-mid) 55%, var(--bg) 85%);
+    background-attachment: fixed;
+    font: 16px/1.6 Manrope, "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--text); font: 700 20px/1 Sora, Manrope, system-ui, sans-serif; }
+  .brand:hover { text-decoration: none; }
+  .tile { width: 40px; height: 40px; border-radius: 11px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+  nav.links { display: flex; gap: 22px; flex-wrap: wrap; }
+  nav.links a { color: var(--text-2); font-weight: 600; }
+  .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; padding: 56px 0 64px; }
+  h1 { font: 700 clamp(34px, 4.6vw, 54px)/1.08 Sora, Manrope, system-ui, sans-serif; margin: 0 0 18px; letter-spacing: -.01em; }
+  h2 { font: 700 28px/1.2 Sora, Manrope, system-ui, sans-serif; margin: 0 0 8px; }
+  h3 { font: 700 18px/1.3 Sora, Manrope, system-ui, sans-serif; margin: 0 0 6px; }
+  .lead { color: var(--text-2); font-size: 19px; margin: 0 0 28px; max-width: 34em; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .note { color: var(--text-3); font-size: 14px; margin: 14px 0 0; max-width: 36em; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font-weight: 700; border: 1px solid var(--line); color: var(--text); background: var(--glass); }
+  .btn:hover { text-decoration: none; border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .card { background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .mark-big { display: grid; place-items: center; aspect-ratio: 1; max-width: 360px; width: 100%; margin-left: auto; }
+  section { padding: 40px 0; }
+  .sub { color: var(--text-2); margin: 0 0 24px; max-width: 46em; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(3, 1fr); }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  .card p { margin: 0; color: var(--text-2); }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin-bottom: 10px; }
+  .chip.open { color: var(--accent); }
+  .chip.paid { color: var(--attention); }
+  ul.plain { margin: 0; padding-left: 18px; color: var(--text-2); }
+  ul.plain li { margin: 4px 0; }
+  .hero { grid-template-columns: .95fr 1.05fr; padding: 40px 0 48px; }
+  .shot { margin: 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  .shot figcaption { color: var(--text-3); font-size: 14px; margin-top: 10px; }
+  .tour { display: grid; gap: 40px; }
+  .row { display: grid; grid-template-columns: .8fr 1.2fr; gap: 36px; align-items: center; }
+  .row:nth-child(even) .shot { order: -1; }
+  .row:nth-child(even) { grid-template-columns: 1.2fr .8fr; }
+  .row p { color: var(--text-2); margin: 0 0 10px; }
+  .apps { display: grid; grid-template-columns: 1fr 210px 210px; gap: 28px; align-items: center; }
+  footer { border-top: 1px solid var(--line); margin-top: 32px; padding: 28px 0 40px; color: var(--text-3); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; padding-top: 24px; }
+    .mark-big { max-width: 220px; margin: 0; }
+    .grid, .grid.two, .row, .row:nth-child(even) { grid-template-columns: 1fr; }
+    .row:nth-child(even) .shot { order: 0; }
+    .row { gap: 18px; }
+    .apps { grid-template-columns: 1fr 1fr; }
+    .apps > div { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/" aria-label="OpenPrintHQ home">
+      <span class="tile" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M8 16h8M9.5 12.8h5M11 9.6h2"/></svg></span>
+      OpenPrintHQ
+    </a>
+    <nav class="links" aria-label="Site">
+      <a href="#what">What it does</a>
+      <a href="#look">A look inside</a>
+      <a href="#apps">Apps</a>
+      <a href="/guide/">Guide</a>
+      <a href="#parts">The parts</a>
+      <a href="#source">Source</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Run a 3D print farm as a product business.</h1>
+        <p class="lead">OpenPrintHQ manages every model as a product: photos, print settings, files, color options, bill of materials, store listings and supply levels. Printers, filament, parts and orders from your stores are run from the same place, on your own hardware.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://demo.openprinthq.com">Try the demo</a>
+          <a class="btn" href="https://github.com/norjms/openprinthq">Get the hub on GitHub</a>
+          <a class="btn" href="#parts">See the parts</a>
+        </div>
+        <p class="note">The demo is an example shop in your browser. The products and orders are made up, and nothing you press reaches a real printer. OpenPrintHQ is in beta.</p>
+      </div>
+      <figure class="shot"><img src="pictures/models.webp" width="1600" height="1000" alt="The Models page: product photos on the left, what each printer is doing and the open orders on the right"><figcaption>Every model, and what the printers are doing. All pictures show the example shop of the demo.</figcaption></figure>
+    </div>
+
+    <section id="what">
+      <h2>What it does</h2>
+      <p class="sub">One hub in front of everything a print business runs on.</p>
+      <div class="grid">
+        <div class="card"><h3>Models as products</h3><p>Each model carries its photos, print settings, files, color options, bill of materials and license, ready to list in your stores.</p></div>
+        <div class="card"><h3>The print farm</h3><p>One queue for all your printers, with cameras, maintenance, alerts and a plate check after a print. Tested with Bambu Lab, the Prusa MK4S and the Snapmaker U1. Other Klipper printers, OctoPrint, Duet and FlashForge are there too, but not tested yet.</p></div>
+        <div class="card"><h3>Filament and parts</h3><p>Spools and parts are counted as you print. The shopping list says what to buy for open orders and the queue.</p></div>
+        <div class="card"><h3>Your stores</h3><p>Sell on WooCommerce, or on Shopify and Etsy as a preview. All stores share one pool of stock, and their orders reach the farm the same way. On WooCommerce, customers can upload a model and get an instant quote.</p></div>
+        <div class="card"><h3>Slicing</h3><p>Slice models for every printer and approve the results. Send plates from the desktop app, or from OrcaSlicer with the Print Queue add-on.</p></div>
+        <div class="card"><h3>Printers anywhere</h3><p>OpenPrintHQ Link reaches printers on other networks by connecting out, so nothing at home is opened to the internet.</p></div>
+        <div class="card"><h3>Orders, start to finish</h3><p>Orders match your products, wait for the right filament and color, and show the steps you do by hand before they ship.</p></div>
+        <div class="card"><h3>Reports</h3><p>What sells, what failed and why, filament by color, and what each product earns.</p></div>
+        <div class="card"><h3>Laser projects</h3><p>Convert laser projects between Bambu Suite, xTool Studio, Falcon Design Space and SVG. The files stay on your computer.</p></div>
+      </div>
+    </section>
+
+    <section id="look">
+      <h2>A look inside</h2>
+      <p class="sub">These are the pages of the demo. <a href="https://demo.openprinthq.com">Open it</a> and click around.</p>
+      <div class="tour">
+        <div class="row"><div><h3>The printers</h3><p>Printers of different makers on one page. Choose what your tiles show, act on several printers at once, or open one for its camera, temperatures and controls.</p></div><figure class="shot"><img loading="lazy" src="pictures/printers.webp" width="1600" height="1000" alt="The Printers page with six printers of three makers, their cameras and progress"></figure></div>
+        <div class="row"><div><h3>The queue</h3><p>One queue across the whole farm. Each job shows what it waits for, and held jobs start only when you release them.</p></div><figure class="shot"><img loading="lazy" src="pictures/queue.webp" width="1600" height="1000" alt="The Print queue page with held jobs on top and running jobs below"></figure></div>
+        <div class="row"><div><h3>A model is a product</h3><p>Photos, price, color options and the supplies it needs, with a switch for each store it sells on.</p></div><figure class="shot"><img loading="lazy" src="pictures/product.webp" width="1600" height="1000" alt="A product page with photos, a price and switches for WooCommerce, Shopify and Etsy"></figure></div>
+        <div class="row"><div><h3>What sells</h3><p>Units ordered per tag, category or color, by day, week or month. Other reports show failures and why they happened, filament by color, and what each product earns.</p></div><figure class="shot"><img loading="lazy" src="pictures/sells.webp" width="1600" height="1000" alt="The What sells report: a heat map of units ordered per tag and day"></figure></div>
+        <div class="row"><div><h3>Filament</h3><p>Every spool with its color, what is left on it and where it is. Weigh, refill, label, import and export.</p></div><figure class="shot"><img loading="lazy" src="pictures/filament.webp" width="1600" height="1000" alt="The Filament page: a table of spools with color, weight left and place"></figure></div>
+      </div>
+    </section>
+
+    <section id="apps">
+      <h2>On your phone, tablet and computer</h2>
+      <div class="apps">
+        <div>
+          <p class="sub">The phone app shows what is printing, what needs you and what is waiting. Check a plate, slice and print a model, scan spools and follow orders. It works with your own hub, and has an example shop to try without one.</p>
+          <ul class="plain">
+            <li><b>iPhone, iPad and Android:</b> coming to the App Store and Google Play.</li>
+            <li><b>Mac, Windows and Linux:</b> a slicer made from OrcaSlicer that shows your hub's printers and filament and sends plates to its queue. <a href="https://github.com/norjms/openprinthq-slicer/releases">Download it from GitHub</a>. Microsoft hasn't approved the Windows download yet, so its first start takes one more step, described there.</li>
+          </ul>
+        </div>
+        <figure class="shot"><img loading="lazy" src="pictures/iphone-home.webp" width="620" height="1348" alt="The app's Home on an iPhone: prints under way, two alerts and a plate waiting for a check"></figure>
+        <figure class="shot"><img loading="lazy" src="pictures/iphone-printer.webp" width="620" height="1348" alt="A printer in the app: the model as it prints, progress and temperatures"></figure>
+      </div>
+    </section>
+
+    <section id="parts">
+      <h2>The parts</h2>
+      <p class="sub">The hub, the farm, the desktop app and the browser add-ons are open source. The installer and the phone app are how the project is funded.</p>
+      <div class="grid two">
+        <div class="card"><span class="chip open">Open source, AGPL-3.0</span><h3>The hub and what works with it</h3><ul class="plain"><li>The hub: web app, API and worker</li><li>The farm, served under the hub's own address</li><li>OpenPrintHQ Link for printers on other networks</li><li>OpenPrintHQ for the desktop, made from OrcaSlicer</li><li>The Print Queue add-on for OrcaSlicer</li><li>Two browser add-ons: Clipper adds models from the web with their license and credit, Download Capture sends your downloads to the hub</li></ul></div>
+        <div class="card"><span class="chip paid">Paid</span><h3>Around the hub</h3><ul class="plain"><li>OpenPrintHQ Installer: sets up, updates and backs up a full installation</li><li>OpenPrintHQ for iPhone, iPad and Android, coming to the stores</li></ul></div>
+      </div>
+    </section>
+
+    <section id="source">
+      <h2>Source</h2>
+      <p class="sub">Self-hosted on Linux with Docker. The code is on GitHub.</p>
+      <div class="grid">
+        <a class="card" href="https://github.com/norjms/openprinthq"><h3>openprinthq</h3><p>The hub, the print farm and Laser Crafting.</p></a>
+        <a class="card" href="https://github.com/norjms/openprinthq-engine"><h3>openprinthq-engine</h3><p>The print engine, made from Bambuddy.</p></a>
+        <a class="card" href="https://github.com/norjms/openprinthq-slicer"><h3>openprinthq-slicer</h3><p>The desktop app, made from OrcaSlicer.</p></a>
+        <a class="card" href="https://github.com/norjms/openprinthq-link"><h3>openprinthq-link</h3><p>Printers on other networks.</p></a>
+        <a class="card" href="https://github.com/norjms/openprinthq-clipper"><h3>openprinthq-clipper</h3><p>Browser add-on: models from the web.</p></a>
+        <a class="card" href="https://github.com/norjms/openprinthq-browser-extension"><h3>openprinthq-browser-extension</h3><p>Browser add-on: your downloads.</p></a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>OpenPrintHQ. The hub is free software under the GNU AGPL-3.0.</span>
+    <span><a href="support">Support</a> &middot; <a href="privacy">Privacy</a> &middot; <a href="https://github.com/norjms/openprinthq">github.com/norjms/openprinthq</a></span>
+  </footer>
+</div>
+</body>
+</html>

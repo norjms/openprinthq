@@ -1,0 +1,70 @@
+name: website
+
+# openprinthq.com: the pages in website/, with the user guide built into /guide from the chapters in docs/.
+# A pull request only builds it, so a link to a missing chapter, heading or picture is found before the merge. What reaches
+# main is published at once, with GitHub Pages. When a build fails, the site stays as it was.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - docs/guide.md
+      - 'docs/guide-*.md'
+      - 'docs/guide/**'
+      - .github/workflows/website.yml
+  pull_request:
+    paths:
+      - 'website/**'
+      - 'docs/**'
+      - .github/workflows/website.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0 # the last-changed day of a chapter comes from its history
+          filter: blob:none
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Build the guide
+        working-directory: website/guide
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Put the site together
+        run: |
+          mkdir _site
+          cp -r website/*.html website/favicon.svg website/pictures website/README.md LICENSE _site/
+          cp -r website/guide/dist _site/guide
+          printf '%s\n' "$GITHUB_SHA" > _site/commit.txt
+          for page in index.html support.html privacy.html guide/index.html guide/install/index.html; do test -s "_site/$page"; done
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  publish:
+    needs: website
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

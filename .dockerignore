@@ -1,6 +1,6 @@
 # Keep the build context to what the Dockerfile copies (frontend/, ui/, docs/, backend/requirements.txt, backend/app, and
 # from the farm only its settings cards' source, farm/web/src/lib, which the hub's Settings page has built in).
-# The farm, laser, caddy and outside have their own Dockerfiles and ignore files.
+# The farm, laser, caddy, outside and website have their own Dockerfiles and ignore files.
 farm/*
 !farm/web
 farm/web/*
@@ -11,6 +11,7 @@ farm/web/src/*
 laser
 caddy
 outside
+website
 ui/gallery
 ui/test
 ui/node_modules

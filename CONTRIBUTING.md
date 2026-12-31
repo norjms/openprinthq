@@ -101,17 +101,25 @@ pip install pre-commit && pre-commit install
   stay `colour` or `cancelled`), so renaming them would break stored data and clients. A stored status shown as
   text goes through `statusText()` in `frontend/src/lib/statusText.js` or `farm/web/src/lib/statusText.js`.
 
-## The user guide
+## The user guide and the website
 
 The chapters are `docs/guide.md` and `docs/guide-*.md`, with their pictures in `docs/guide/`. They are the only copy:
-the hub shows them under Help, and [openprinthq.com/guide](https://openprinthq.com/guide/) is built from them. A change
-is on the website within about half an hour after it is merged, and in a hub with its next version. "Edit this page" on
-the website opens the file on GitHub. The website's own part is in
-[openprinthq-site](https://github.com/norjms/openprinthq-site), in `guide/`; a new chapter gets its place in the menu there.
+the hub shows them under Help, and [openprinthq.com/guide](https://openprinthq.com/guide/) is built from them. A change is
+on the website a few minutes after it is merged, and in a hub with its next version. "Edit this page" on the website opens
+the file on GitHub. The website itself is in `website/`; a new chapter gets its place in the menu in
+`website/guide/astro.config.mjs`.
+
+**Every change works out what the guide needs, in the same work.** If people can see it (a page, a button, a word on
+screen, a setting, a step in installing or updating), the pull request also updates the chapter that tells about it, and
+its picture when the screen looks different. When the guide needs nothing, the pull request says why. A new feature that
+no chapter covers gets a chapter or a part of one, and its line in `docs/guide.md`. The same goes for what people see of
+the installer, the engine, the phone app, the desktop apps and Link: their chapters are here too, so that change is a pull
+request here, linked from the other one.
 
 ## Commits and pull requests
 
 - One topic per pull request, with a clear description of what changes and why.
+- Say what the change means for the user guide: the chapter it updates, or why it needs none (see above).
 - Commit messages, pull request text, issues and comments are public. Never include internal host names or
   addresses, file share paths, credentials, tokens, keys, customer data or anything from a real deployment.
   Use `example.com`, `192.0.2.x` or similar placeholders.
