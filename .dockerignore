@@ -16,7 +16,6 @@ frontend/.svelte-kit
 backend/tests
 **/test.db
 tools
-woocommerce/artisan-hub-quotes.php
 .github
 compose*.yml
 *.md

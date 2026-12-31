@@ -12,7 +12,7 @@ from tests.test_orcaslicer_access import GROUP, _events, orca  # noqa: F401  (fi
 from tests.test_printer_access import farm  # noqa: F401  (fixture)
 from tests.test_teams import as_user, client, people, real_auth  # noqa: F401  (fixtures)
 
-QUEUE = {"/api/farm/jobs/tags", 
+QUEUE = {"/api/orders/{order_id}/send", "/api/farm/jobs/tags",
     "/api/mobile/v1/library/files/{fid}/print", "/api/mobile/v1/prints/{aid}/print",
     "/api/farm/sync", "/api/farm/jobs/{job_id}/priority", "/api/farm/jobs/{job_id}/cancel", "/api/orders/{order_id}/due",
     "/api/orders/{order_id}/prioritise", "/api/orders/{order_id}/problem", "/api/orders/{order_id}/steps/{step_id}", "/api/models/{model_id}/print", "/api/quotes/{qid}/approve", "/api/quotes/{qid}/refuse",

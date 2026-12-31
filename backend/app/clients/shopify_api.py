@@ -80,6 +80,15 @@ class ShopifyClient(BaseClient):
     def shop_info(self) -> dict:
         return self.gql("{ shop { name myshopifyDomain currencyCode primaryDomain { url } } }")["shop"]
 
+    # What the hub does in a store. write_x covers read_x.
+    NEEDS = ("write_products", "write_inventory", "read_locations", "write_orders",
+             "write_merchant_managed_fulfillment_orders", "write_publications")
+
+    def missing_scopes(self) -> list[str]:
+        d = self.gql("{ currentAppInstallation { accessScopes { handle } } }")
+        have = {s["handle"] for s in (d.get("currentAppInstallation") or {}).get("accessScopes") or []}
+        return [n for n in self.NEEDS if n not in have and n.replace("read_", "write_") not in have]
+
     def primary_location(self) -> str:
         d = self.gql("{ locations(first: 10) { nodes { id name isActive fulfillsOnlineOrders } } }")
         nodes = [n for n in d["locations"]["nodes"] if n.get("isActive")]
@@ -112,6 +121,18 @@ class ShopifyClient(BaseClient):
         q = """mutation($p: ProductUpdateInput!) { productUpdate(product: $p) { product { id status }
                userErrors { field message } } }"""
         return self.gql(q, {"p": {"id": gid, "status": status}})["productUpdate"]["product"]
+
+    def online_store(self) -> str:
+        """The sales channel people shop in. A product that an app makes is in none until it is published there."""
+        d = self.gql("{ publications(first: 50) { nodes { id name } } }")
+        found = next((n["id"] for n in d["publications"]["nodes"] if (n.get("name") or "").lower() == "online store"), None)
+        if not found:
+            raise ApiError(self.service, 404, "this store has no Online Store sales channel: add it in Shopify, Settings, Apps and sales channels")
+        return found
+
+    def publish(self, gid: str, publication_gid: str):
+        self.gql("""mutation($id: ID!, $input: [PublicationInput!]!) { publishablePublish(id: $id, input: $input) {
+                    userErrors { field message } } }""", {"id": gid, "input": [{"publicationId": publication_gid}]})
 
     def track_inventory(self, item_gids: list[str]):
         q = """mutation($id: ID!, $input: InventoryItemInput!) { inventoryItemUpdate(id: $id, input: $input) {
@@ -150,8 +171,9 @@ class ShopifyClient(BaseClient):
     ORDER_FIELDS = """id legacyResourceId name createdAt updatedAt cancelledAt test note
         displayFinancialStatus displayFulfillmentStatus currencyCode
         totalPriceSet { shopMoney { amount currencyCode } }
+        totalRefundedSet { shopMoney { amount } }
         %s
-        lineItems(first: 100) { nodes { id sku name quantity variantTitle customAttributes { key value } variant { id } product { id } } }"""
+        lineItems(first: 100) { nodes { id sku name quantity currentQuantity variantTitle customAttributes { key value } variant { id } product { id } } }"""
 
     def _order_fields(self, customer: bool) -> str:
         return self.ORDER_FIELDS % ("customer { displayName }" if customer else "")

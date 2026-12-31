@@ -14,7 +14,16 @@ from sqlalchemy import create_engine, inspect, text
 class FakeShopify:
     def __init__(self):
         self.sets, self.quantities, self.statuses, self.fulfilled, self.notes, self.hooks = [], [], [], [], [], []
-        self.orders = {}
+        self.orders, self.published, self.may_publish = {}, [], True
+
+    def online_store(self):
+        from app.clients.base import ApiError
+        if not self.may_publish:
+            raise ApiError("shopify", 200, "Access denied for publications field. Required access: `read_publications` access scope.")
+        return "gid://shopify/Publication/5"
+
+    def publish(self, gid, publication):
+        self.published.append((gid, publication))
 
     def product_set(self, data, gid=None):
         self.sets.append((data, gid))
@@ -94,6 +103,9 @@ class FakeEtsy:
         pass
 
     def update_inventory(self, lid, data):
+        if not any(o["quantity"] for p in data["products"] for o in p["offerings"]):
+            from app.clients.base import ApiError
+            raise ApiError("etsy", 400, '{"error": "One offering must have quantity greater than 0"}')
         self.inventory[str(lid)] = data
         return {"products": [{"sku": p["sku"], "product_id": 7000 + i} for i, p in enumerate(data["products"])]}
 

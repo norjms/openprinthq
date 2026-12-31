@@ -421,6 +421,15 @@ def test_connection(kind: str, db: Session = Depends(get_db), p: Principal = Dep
         raise HTTPException(400, "save the connection first")
     conns.forget(p.team_id, kind)
     ok, msg = conns.test(kind)
+    if ok and kind in ("woo", "shopify", "etsy"):
+        from ..clients.base import ApiError
+        from ..services import shop, stores
+        first = next((c for c in stores.ALL if c in stores.connected_channels()), kind)
+        if kind == first:           # the prices the hub shows are in the currency of the shop
+            try:
+                shop.learn_currency(db, stores.store_currency(kind), sure=True)
+            except (ApiError, conns.NotConnected):
+                pass
     row.last_test_ok, row.last_test_msg, row.last_test_at = ok, msg[:500], datetime.now(timezone.utc)
     db.commit()
     return conns.view(row)

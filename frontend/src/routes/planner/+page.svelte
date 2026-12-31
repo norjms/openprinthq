@@ -11,9 +11,16 @@
   let showAll = $state(false);
   async function load() { plan = await api.get(`/api/planner?include=${include}`); }
   onMount(load);
+  let making = $state(false);
   async function pos() {
-    const r = await attempt(() => api.post('/api/planner/purchase-orders'));
-    toast(r.purchase_orders.length ? `Created purchase orders: ${r.purchase_orders.join(', ')}` : 'Nothing to order from suppliers with InvenTree links');
+    making = true;
+    try {
+      const r = await attempt(() => api.post(`/api/planner/purchase-orders?include=${include}`));
+      if (!r) return;
+      const alone = r.no_supplier?.length ? ` No supplier in InvenTree yet: ${r.no_supplier.join(', ')}.` : '';
+      toast(r.purchase_orders.length ? `Made in InvenTree: ${r.purchase_orders.join(', ')}. Check and place them there.${alone}` : `Nothing to order.${alone}`, 'ok', 9000);
+      await load();
+    } catch {} finally { making = false; }
   }
   async function unwant(w) { await attempt(() => api.del(`/api/alerts/filament-wanted/${w.index}`)); await load(); }
   // Brand and name, and what it is made of where the name doesn't say.
@@ -30,7 +37,7 @@
   </div>
   <label class="flex items-center gap-2"><input type="checkbox" bind:checked={showAll} /> Show covered items</label>
   <a class="btn" href={`/api/planner.csv?include=${include}`}><Icon name="download" size={16} />Download CSV</a>
-  <button class="btn primary" onclick={pos}>Create purchase orders</button>
+  {#if mayChange && session.me?.links?.inventree}<button class="btn primary" disabled={making || !plan?.parts.some((p) => p.buy_packs)} onclick={pos}>{making ? 'Making the orders…' : 'Create purchase orders'}</button>{/if}
 {/snippet}
 {#if plan}
   <div class="grid gap-[14px] xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" style="flex:1;min-height:0">

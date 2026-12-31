@@ -51,8 +51,9 @@ def _money(v) -> str:
 
 def _due(row: Order, text) -> None:
     if text:
+        from .schedule import due_from
         try:
-            row.due_at = datetime.fromisoformat(str(text)).replace(tzinfo=timezone.utc)
+            row.due_at = due_from(str(text))
         except ValueError:
             pass
 
@@ -166,12 +167,20 @@ def create(db: Session, model: Model, body: dict, actor: str) -> dict:
     if total < 0:
         raise ValueError("the price can't be negative")
     prod = model.product
-    sku = prod.sku if prod else None
-    if prod and prod.woo_product_id:
-        line = {"product_id": prod.woo_product_id, "quantity": qty, "subtotal": _money(total), "total": _money(total)}
-    else:
-        line = {"name": model.name, "quantity": qty, "subtotal": _money(total), "total": _money(total),
-                "meta_data": [{"key": "_artisan_sku", "value": sku}] if sku else []}
+    v = next((x for x in prod.variants if x.id == body.get("variant_id")), None) if prod and body.get("variant_id") else None
+    if body.get("variant_id") and not v:
+        raise ValueError("that color isn't there anymore")
+    sku = (v or prod).sku if prod else None
+    line = {"quantity": qty, "subtotal": _money(total), "total": _money(total),
+            "meta_data": [{"key": x["name"], "value": x["value"]} for x in body.get("options") or [] if (x.get("value") or "").strip()]}
+    if prod and prod.woo_product_id and (not v or v.woo_variation_id):
+        line["product_id"] = prod.woo_product_id
+        if v:
+            line["variation_id"] = v.woo_variation_id
+    else:           # the store does not have it (in this color): the line says what it is
+        line["name"] = model.name + (f" - {v.color_name}" if v else "")
+        if sku:
+            line["meta_data"].append({"key": "_artisan_sku", "value": sku})
     billing = {"first_name": first, "last_name": last, "email": email or None, "phone": (cust.get("phone") or "").strip() or None}
     addr = body.get("address") or {}
     for k in ("address_1", "address_2", "city", "state", "postcode", "country"):

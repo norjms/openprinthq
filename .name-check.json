@@ -6,7 +6,7 @@
     "artisanhub-push-v1",
     "artisan_hub_[a-z_]+",
     "artisanhub-connector(\\.php)?",
-    "ARTISAN_HUB_HOST",
+    "ARTISAN_HUB_(HOST|API)",
     "artisan-hub-(connector|quotes)(\\.php)?",
     "artisan-hub-invite",
     "svc-artisan-hub",

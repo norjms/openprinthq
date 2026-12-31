@@ -20,7 +20,7 @@ import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..clients.base import ApiError
@@ -860,17 +860,51 @@ def order_alert(db: Session, order: Order, prev_status: str | None):
                ref=f"alert:order:{order.id}")
 
 
-def on_order(db: Session, order: Order, prev_status: str | None):
-    """Called whenever an order is stored: route it, or pull its jobs when it is cancelled."""
-    order_alert(db, order, prev_status)
+def on_order(db: Session, order: Order, prev_status: str | None, news: bool = True):
+    """Called whenever an order is stored: route it, or pull its jobs when it is cancelled. news: False for one that is older
+    than the hub's own first look at the store."""
+    if news:
+        order_alert(db, order, prev_status)
+    # Whatever went out is pulled back, also when only part of the order did, and also when orders are queued by hand now.
+    if order.status in ("cancelled", "refunded", "failed"):
+        if prev_status != order.status and any(ln.farm_job_ids for ln in order.lines):
+            enqueue(db, "farm.cancel_order", ref=f"route:{order.id}", payload={"order_id": order.id}, delay=2)
+        return
     if routing(db) != "hub":
         return
     if order.is_test and not setting(db, "route_test_orders", False):
         return
     if order.status == "processing" and any(not ln.farm_job_ids for ln in order.lines):
         enqueue(db, "farm.route_order", ref=f"route:{order.id}", payload={"order_id": order.id}, delay=2)
-    elif order.status in ("cancelled", "refunded", "failed") and prev_status != order.status and order.routed_at:
-        enqueue(db, "farm.cancel_order", ref=f"route:{order.id}", payload={"order_id": order.id}, delay=2)
+
+
+def order_changed(db: Session, o: Order, was: dict, refunded: str | None = None) -> None:
+    """The store changed an order the hub has already: an item is gone or fewer are wanted, by an edit or a refund. was: what
+    each line was, {line: (name, pieces, print jobs)}. What is not printed yet is pulled where the hub can tell which it is; else
+    somebody is told."""
+    left = {ln.id: ln for ln in o.lines}
+    said, pull = [], []
+    for lid, (name, n, ids) in was.items():
+        ln = left.get(lid)
+        if ln and ln.qty >= n:
+            continue
+        said.append(f"{name}: {ln.qty} instead of {n}" if ln else f"{name} is off the order")
+        if ids and not ln:
+            pull += ids
+        elif ids:
+            said[-1] += ", but all of them went to the farm: take the rest out of the print queue"
+    if refunded:
+        said.append(f"{refunded} was refunded" + ("" if said else ": the store does not say for which item"))
+    if not said or o.status in GONE:
+        return
+    if pull:
+        enqueue(db, "farm.cancel_order", ref=f"pull:{o.id}:{pull[0]}", payload={"order_id": o.id, "jobs": pull}, delay=2)
+    text = "; ".join(said)[:900]
+    event(db, f"order:{o.id}", f"Order #{o.number} was changed in its store: {text}", level="warn")
+    if any(ids for _, _, ids in was.values()):
+        from .alerts import notify
+        notify(db, "order_problem", f"Order #{o.number} was changed after it went to the farm", text, link=_link("/orders"),
+               ref=f"alert:changed:{o.id}", subject={"order": o.id})
 
 
 def _job_ids(out) -> list:
@@ -878,8 +912,9 @@ def _job_ids(out) -> list:
     return [i if not isinstance(i, dict) else i.get("id") for i in ids if i is not None]
 
 
-def product_files(db: Session, w, p: Product, v, n: int, ref: str, who: str) -> list[tuple]:
-    """The print files of n of a product, in a color of it: [(file, quantity, label, model id, filaments or None)]."""
+def product_files(db: Session, w, p: Product, v, n: int, ref: str, who: str, notes: list | None = None) -> list[tuple]:
+    """The print files of n of a product, in a color of it: [(file, quantity, label, model id, filaments or None)]. notes gets
+    what a person should look at."""
     from .shop import ensure_farm_file, print_files
     from .skus import color_overrides
     files = print_files(p)
@@ -898,11 +933,14 @@ def product_files(db: Session, w, p: Product, v, n: int, ref: str, who: str) -> 
             if filaments is None:
                 event(db, ref, f"{who}: {p.title} in {v.color_name} was sent with the "
                       "file's own colors; check the filament the farm picks", level="warn")
+                if notes is not None:
+                    notes.append(f"Sent with the print file's own colors: the hub can't tell which filament is {v.color_name}. "
+                                 "Check the job before it prints.")
         out.append((file_ref, n, f.filename, p.model_id, filaments or None))
     return out
 
 
-def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list) -> list[tuple]:
+def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list, notes: list | None = None) -> list[tuple]:
     """What an order line sends to the farm: [(file, quantity, label, model id, filaments or None)]."""
     if ln.file_ref:           # made for this buyer
         return [(ln.file_ref, ln.qty, "made for this order", items[0][0].model_id, None)]
@@ -911,7 +949,7 @@ def _line_work(db: Session, w, o: Order, ln: OrderLine, items: list) -> list[tup
         if p.personalized:
             said = "; ".join(f"{x['name']}: {x['value']}" for x in ln.options or [])
             raise ValueError(f"{p.title} is made for each buyer: give this line its own print file" + (f" ({said})" if said else ""))
-        out += product_files(db, w, p, v, n, f"order:{o.id}", f"Order #{o.number}")
+        out += product_files(db, w, p, v, n, f"order:{o.id}", f"Order #{o.number}", notes)
     return out
 
 
@@ -936,9 +974,9 @@ def route_order(db: Session, order_id: int, force: bool = False) -> dict:
             continue
         name = f"#{o.number} {ln.sku or items[0][0].sku}"
         retry = {"max_retries": max_retries(db)} if getattr(w, "has", lambda c: False)("retries") and max_retries(db) else {}
-        ids, failed = [], None
+        ids, failed, notes = [], None, []
         try:
-            work = _line_work(db, w, o, ln, items)     # everything is ready before the first job goes out
+            work = _line_work(db, w, o, ln, items, notes)     # everything is ready before the first job goes out
             for ref, qty, label, model_id, filaments in work:
                 for jid in _job_ids(w.submit_job(file_ref=ref, quantity=qty, job_name=f"{name} {label}", **retry,
                                                  **({"filaments": filaments} if filaments else {}))):
@@ -949,7 +987,8 @@ def route_order(db: Session, order_id: int, force: bool = False) -> dict:
             problems.append(f"{ln.name}: {failed}")
         # What went out stays on the line, so that trying again never prints it twice.
         ln.farm_job_ids = ids
-        ln.farm_error = f"{len(ids)} went to the farm, then: {failed}. Queue the rest by hand." if failed and ids else failed
+        ln.farm_error = f"{len(ids)} went to the farm, then: {failed}. Queue the rest by hand." if failed and ids else \
+            failed or "; ".join(notes) or None
         if failed and not ids:
             continue
         sent += len(ids)
@@ -970,19 +1009,21 @@ def route_order(db: Session, order_id: int, force: bool = False) -> dict:
     return {"jobs": sent, "problems": problems}
 
 
-def cancel_order(db: Session, order_id: int) -> dict:
+def cancel_order(db: Session, order_id: int, jobs: list | None = None) -> dict:
+    """Pulls the print jobs that have not started: all of the order's, or these ones, of an item that is off it."""
     o = db.get(Order, order_id)
     if not o:
         return {"skipped": "gone"}
     w = _client()
     cancelled, printing = [], []
-    for ln in o.lines:
-        for i in ln.farm_job_ids or []:
+    what = "changed" if jobs else o.status
+    for ids in [jobs] if jobs else [ln.farm_job_ids or [] for ln in o.lines]:
+        for i in ids:
             fj = db.execute(select(FarmJob).where(FarmJob.external_id == str(i))).scalar()
             st = fj.status if fj else "queued"
             if st in NOT_STARTED:
                 try:
-                    w.cancel_queued(i, f"Order #{o.number} {o.status}")
+                    w.cancel_queued(i, f"Order #{o.number} {what}")
                     if fj:
                         fj.status = "cancelled"
                     cancelled.append(i)
@@ -991,9 +1032,9 @@ def cancel_order(db: Session, order_id: int) -> dict:
             elif st in ("printing", "paused", "resuming"):
                 printing.append(i)
     if printing:
-        event(db, f"order:{o.id}", f"Order #{o.number} is {o.status} but job(s) {printing} are printing; left running",
+        event(db, f"order:{o.id}", f"Order #{o.number} is {what} but job(s) {printing} are printing; left running",
               level="warn")
-    event(db, f"order:{o.id}", f"Order #{o.number} {o.status}: canceled {len(cancelled)} waiting print job(s)")
+    event(db, f"order:{o.id}", f"Order #{o.number} {what}: canceled {len(cancelled)} waiting print job(s)")
     return {"cancelled": cancelled, "still_printing": printing}
 
 
@@ -1009,7 +1050,9 @@ def relink_reprint(db: Session, fj: FarmJob, new_id):
 
 def _lines_with(db: Session, ext_id: str) -> list[OrderLine]:
     out = []
-    for o in db.execute(select(Order).where(Order.routed_at.is_not(None), Order.printed_at.is_(None))).scalars():
+    # routed_at is set once every item is out; one that waits for its own file must not hide the jobs of the others
+    for o in db.execute(select(Order).where(or_(Order.routed_at.is_not(None), Order.status.in_(("processing", "on-hold", "pending"))),
+                                            Order.printed_at.is_(None))).scalars():
         for ln in o.lines:
             if any(str(x) == str(ext_id) for x in ln.farm_job_ids or []):
                 out.append(ln)
@@ -1022,7 +1065,7 @@ def order_progress(db: Session, fj: FarmJob):
         o = ln.order
         ids = [str(x) for line in o.lines for x in (line.farm_job_ids or [])]
         rows = {r.external_id: r.status for r in db.execute(select(FarmJob).where(FarmJob.external_id.in_(ids))).scalars()}
-        if ids and all(rows.get(i) == "completed" for i in ids) and not o.printed_at:
+        if ids and o.routed_at and all(rows.get(i) == "completed" for i in ids) and not o.printed_at:
             o.printed_at = now()
             event(db, f"order:{o.id}", f"Order #{o.number}: every item printed")
             enqueue(db, "farm.order_printed", ref=f"printed:{o.id}", payload={"order_id": o.id})
