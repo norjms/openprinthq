@@ -328,7 +328,7 @@
     {#if box.from}
       {@const also = bindings(box.list[0]).map(slotName).filter((n) => n !== slotName(box.from))}
       {#if also.length}<p>It is also listed in {also.join(' and ')}, and comes out of there too.</p>{/if}
-      <p class="muted">Prints from there no longer count against this spool. This doesn't move any filament.</p>
+      <p class="muted">Prints from that slot no longer count against this spool. This doesn't move any filament.</p>
     {:else if box.list.some((s) => bindings(s).length)}<label class="check"><input type="checkbox" bind:checked={box.out} /> Take {box.list.length === 1 ? 'it' : 'them'} out of {[...new Set(box.list.flatMap(bindings).map(slotName))].join('; ')}</label>{/if}
     {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
     {#snippet footer()}{@render foot(box.from ? 'Remove' : 'Save', store, !places || box.to == null)}{/snippet}
