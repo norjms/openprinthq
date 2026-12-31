@@ -92,6 +92,9 @@ def run_one() -> bool:
             return False
         tenant.bind_session(db, job.team_id)  # the handler only sees the job's team
         tok = tenant._team.set(job.team_id)
+        # A connection saved a moment ago was saved by another process: ask again, instead of working with the store
+        # before it, or with none, for as long as the last answer is kept.
+        forget(job.team_id)
         fn = HANDLERS.get(job.kind)
         try:
             if not fn:
@@ -136,7 +139,7 @@ def run_one() -> bool:
         db.close()
 
 
-from .services.connections import NotConnected  # noqa: E402
+from .services.connections import NotConnected, forget  # noqa: E402
 
 
 class PermanentError(Exception):

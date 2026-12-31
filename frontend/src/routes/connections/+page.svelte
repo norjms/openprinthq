@@ -28,6 +28,13 @@
   const WHEN = ['made_to_order', '2020_2026', '2010_2019', '2007_2009', 'before_2007'];
   const ETSY_PICK = { shipping_profile_id: 'shipping_profiles', return_policy_id: 'return_policies', readiness_state_id: 'readiness_states' };
   let etsy = $state(null);      // GET /api/stores/etsy: configured, connected, shop, redirect_uri, webhook_url, options
+  let notices = $state({});     // which stores tell the hub of an order at once
+  async function connector() {
+    const r = await attempt(() => api.post('/api/stores/woo/connector'), 'Put the file in wp-content/mu-plugins on your WordPress');
+    if (!r?.content) return;
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([r.content], { type: 'text/plain' })), download: r.filename });
+    a.click(); URL.revokeObjectURL(a.href);
+  }
   async function loadEtsy() { try { etsy = await api.get('/api/stores/etsy'); } catch { etsy = null; } }
   async function connectEtsy() {
     const r = await attempt(() => api.post('/api/stores/etsy/connect'));
@@ -44,6 +51,7 @@
     list = await api.get('/api/connections');
     aiOrder = (await api.get('/api/ai/order')).order;
     try { lang = await api.get('/api/import-language'); } catch { /* older hub */ }
+    try { notices = (await api.get('/api/stores')).notices || {}; } catch { /* the cards say nothing about it then */ }
   }
   onMount(() => {
     load(); loadEtsy();
@@ -83,7 +91,8 @@
     try {
       await attempt(() => api.put(`/api/connections/${edit.kind}`, { config: edit.config, secrets, enabled: edit.enabled }));
       const r = await api.post(`/api/connections/${edit.kind}/test`);
-      toast(r.last_test_ok ? `${edit.label} connected` : `Saved, but the test failed: ${r.last_test_msg}`, r.last_test_ok ? 'ok' : 'bad', 7000);
+      const signIn = edit.kind === 'etsy' && !etsy?.connected;
+      toast(signIn ? 'Saved. Now press Connect Etsy to sign in to the shop.' : r.last_test_ok ? `${edit.label} connected` : `Saved, but the test failed: ${r.last_test_msg}`, signIn || r.last_test_ok ? 'ok' : 'bad', 7000);
       edit = null; await load(); loadMe(); loadEtsy();
     } finally { busy = ''; }
   }
@@ -97,7 +106,8 @@
     finally { busy = ''; }
   }
   async function remove(c) {
-    if (!confirm(`Disconnect ${c.label} from ${session.me?.team?.name}? ${isAi(c.kind) ? 'The hub stops using it to read labels.' : 'Syncing with it stops.'}`)) return;
+    const store = ['woo', 'shopify', 'etsy'].includes(c.kind);
+    if (!confirm(`Disconnect ${c.label} from ${session.me?.team?.name}? ${isAi(c.kind) ? 'The hub stops using it to read labels.' : store ? 'The store stays as it is. Its open orders stay in the hub, where you can still finish or cancel them.' : 'Syncing with it stops.'}`)) return;
     await attempt(() => api.del(`/api/connections/${c.kind}`), 'Disconnected'); load(); loadMe();
   }
   async function move(i, by) {
@@ -131,7 +141,10 @@
       {#if etsy.connected}<div class="text-sm muted">Signed in to <b>{etsy.shop?.shop_name}</b></div>
       {:else}<div class="text-sm" style="color:var(--warn)">Saved. Now sign in to the shop with Connect Etsy.</div>{/if}
     {/if}
-    <div class="flex gap-2 mt-auto pt-1">
+    {#if ['woo', 'shopify'].includes(c.kind) && !c.missing && c.enabled && notices[c.kind] === false}
+      <div class="text-sm" style="color:var(--warn)">Orders come in with a check every ten minutes. To get them at once, press <b>Set up connected apps</b> on <a class="underline" href="/sync">Sync health</a>.</div>
+    {/if}
+    <div class="flex flex-wrap gap-2 mt-auto pt-1">
       <button class="btn sm primary" onclick={() => open(c)}>{c.missing ? 'Connect' : 'Edit'}</button>
       {#if c.kind === 'etsy' && !c.missing && etsy}
         {#if etsy.connected}<button class="btn sm" onclick={signOutEtsy}>Sign out of Etsy</button>
@@ -139,6 +152,7 @@
       {/if}
       {#if !c.missing}
         <button class="btn sm" disabled={busy === c.kind} onclick={() => test(c)}>{busy === c.kind ? 'Testing…' : 'Test'}</button>
+        {#if c.kind === 'woo'}<button class="btn sm" title="For a WordPress you run yourself: checks at checkout that the hub can still make what is in the cart. It holds a key, so keep the file private." onclick={connector}>WordPress add-on</button>{/if}
         <button class="btn sm danger" onclick={() => remove(c)}>Disconnect</button>
       {/if}
     </div>
@@ -215,6 +229,11 @@
                 <option value="">{f === 'return_policy_id' ? 'None' : 'Pick one'}</option>
                 {#each etsy.options[ETSY_PICK[f]] as o}<option value={String(o.id)}>{o.name}</option>{/each}
               </select></label>
+          {:else if edit.kind === 'etsy' && f === 'taxonomy_id' && etsy?.options?.categories?.length}
+            <label class="block text-sm"><span class="font-medium">Etsy category</span>
+              <input class="input w-full mt-1" list="etsy-categories" bind:value={edit.config[f]} placeholder="Type a word, such as vase" autocomplete="off" />
+              <datalist id="etsy-categories">{#each etsy.options.categories as o}<option value={String(o.id)}>{o.name}</option>{/each}</datalist>
+              <span class="text-xs muted">{etsy.options.categories.find((o) => String(o.id) === String(edit.config[f]))?.name || 'Pick one from the list: the field then holds its number.'}</span></label>
           {:else if edit.kind === 'etsy' && f === 'who_made'}
             <label class="block text-sm"><span class="font-medium">{LABELS[f]}</span>
               <select class="input w-full mt-1" bind:value={edit.config[f]}>{#each WHO as [v, l]}<option value={v}>{l}</option>{/each}</select></label>

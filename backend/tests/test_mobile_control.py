@@ -679,6 +679,8 @@ def test_store_from_the_phone(farm, key, monkeypatch):
         def update_order(self, *a):
             raise ApiError("woo", 500, "boom")
     monkeypatch.setattr(clients, "woo", lambda: Down())
+    from app.services import stores
+    monkeypatch.setattr(stores, "store_state", lambda db, order: "on")
     assert c.post(f"/api/mobile/v1/orders/{oid}/status", headers=H(key), json={"status": "on-hold"}).status_code == 502
 
 

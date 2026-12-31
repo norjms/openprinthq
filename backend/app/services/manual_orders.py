@@ -122,10 +122,10 @@ def create_here(db: Session, body: dict, actor: str) -> dict:
 
 
 def set_status(db: Session, o: Order, status: str, actor: str) -> dict:
-    """Paid, waiting, canceled or done, for an order that is in no store."""
+    """Paid, waiting, canceled or done, for an order that is in no store, or whose store is gone."""
     from ..jobs import enqueue, event
     from . import farm, stores
-    if o.channel != stores.HUB:
+    if stores.store_state(db, o) not in ("hub", "gone"):
         raise ValueError("this order's status comes from its store")
     if status not in ("on-hold", "processing", "completed", "cancelled"):
         raise ValueError("a status is on-hold, processing, completed or cancelled")

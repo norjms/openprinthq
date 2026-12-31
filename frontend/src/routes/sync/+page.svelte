@@ -18,7 +18,7 @@
     ['refresh-parts', 'Refresh InvenTree', has.inventree], ['refresh-spools', 'Refresh spools', true],
     ['sync-stock', 'Push stock to WooCommerce', has.woo], ['poll-orders', 'Pull WooCommerce orders', has.woo],
     ['manyfold-rescan', 'Rescan the model library', true], ['manyfold-link', 'Link Manyfold models', has.manyfold],
-    ['setup', 'Set up connected apps (farm webhook, starter categories)', true]].filter((r) => r[2]));
+    ['setup', 'Set up connected apps (order notices from your stores, farm webhook, starter categories)', true]].filter((r) => r[2]));
 </script>
 
 <Page title="Sync health" description="Every push, import and sync is a job. Failures retry automatically with backoff; you can retry them here.">

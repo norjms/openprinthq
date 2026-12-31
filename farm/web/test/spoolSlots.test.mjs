@@ -6,6 +6,7 @@ import { spoolSlotLabel, spoolSlotOptions, toolheadCount, externalInputId, exter
 // The printers on hub02 as the engine lists them.
 const h2d = { id: 1, model: 'H2D', connection_type: 'bambu', nozzle_count: 2 };
 const h3c = { id: 8, model: 'N10', connection_type: 'bambu', nozzle_count: 1 };
+const p3c = { id: 7, model: 'N11', connection_type: 'bambu', nozzle_count: 1 };
 const x1 = { id: 4, model: 'X1C', connection_type: 'bambu', nozzle_count: 1 };
 const mk4s = { id: 3, model: null, connection_type: 'prusalink', nozzle_count: 1 };
 const u1 = { id: 9, model: 'Snapmaker U1', connection_type: 'klipper', nozzle_count: 1 };
@@ -18,6 +19,15 @@ test('AMS slots keep their letters', () => {
 
 test('the H3C AMS 3H is not "AMS a5"', () => {
   assert.equal(spoolSlotLabel(h3c, 32, 4), 'AMS 3H slot 5');
+});
+
+test("the P3C's seven slots and holders have their names", () => {
+  assert.equal(spoolSlotLabel(p3c, 33, 1), 'AMS-B slot 2');
+  assert.equal(spoolSlotLabel(p3c, 255, 1), 'Ext H1');
+  const o = spoolSlotOptions(p3c);
+  assert.deepEqual(o.filter((x) => x.v.startsWith('33:')).map((x) => x.l), [1, 2, 3, 4, 5, 6, 7].map((n) => `AMS-B slot ${n}`));
+  assert.deepEqual(o.filter((x) => x.v.startsWith('255:')).map((x) => x.l), [1, 2, 3, 4, 5, 6, 7].map((n) => `Ext H${n}`));
+  assert.equal(o.length, 14);
 });
 
 test('the H3C external inputs are named for their hotend, as on the printer page', () => {
@@ -47,7 +57,7 @@ test('external slot index and input id are inverses', () => {
 });
 
 test('assign options cover each printer kind with unique values', () => {
-  for (const p of [h2d, h3c, x1, mk4s, u1]) {
+  for (const p of [h2d, h3c, p3c, x1, mk4s, u1]) {
     const vs = spoolSlotOptions(p).map((o) => o.v);
     assert.equal(new Set(vs).size, vs.length);
   }

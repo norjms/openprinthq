@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: OpenPrintHQ connector
- * Description: Glue between WooCommerce and OpenPrintHQ: lets Woo fetch product images from and deliver webhooks to the hub on a private network, shows hub links on products, and re-checks supply availability at checkout. Install as a must-use plugin and set ARTISAN_HUB_HOST in wp-config.php, for example define('ARTISAN_HUB_HOST', 'hub.example.com');
+ * Description: Glue between WooCommerce and OpenPrintHQ: lets Woo fetch product images from and deliver webhooks to the hub on a private network, shows hub links on products, and re-checks supply availability at checkout. Download it from the hub (Connections, WooCommerce store), which fills in its address and a key, and put it in wp-content/mu-plugins.
  */
 
 if (!defined('ABSPATH')) {
@@ -9,7 +9,14 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('ARTISAN_HUB_HOST')) {
-    define('ARTISAN_HUB_HOST', ''); // set in wp-config.php: the hub's host name
+    define('ARTISAN_HUB_HOST', ''); // the hub's host name: filled in by the hub's download, or set in wp-config.php
+}
+if (!defined('OPENPRINTHQ_KEY')) {
+    define('OPENPRINTHQ_KEY', ''); // a hub key that may only read, for the check at checkout: filled in by the download
+}
+
+function artisan_hub_key() {
+    return OPENPRINTHQ_KEY ? OPENPRINTHQ_KEY : get_option('artisan_hub_api_key');
 }
 
 /* --------------------------------------------------------------------------
@@ -43,7 +50,7 @@ add_action('add_meta_boxes', function () {
  * own stock levels still apply.
  * ---------------------------------------------------------------------- */
 function artisan_hub_check_cart() {
-    $key = get_option('artisan_hub_api_key');
+    $key = artisan_hub_key();
     if (!$key || !function_exists('WC') || !WC()->cart) {
         return;
     }

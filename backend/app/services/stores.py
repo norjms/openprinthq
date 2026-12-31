@@ -37,6 +37,8 @@ ALL = ("woo",) + CHANNELS
 LABEL = {"woo": "WooCommerce", "shopify": "Shopify", "etsy": "Etsy"}
 HUB = "hub"                                 # an order made in the hub, in no store
 OPEN = ("pending", "processing", "on-hold")
+STORE_OF = "{}_store"                         # setting: the address or shop the hub's numbers for this channel come from
+SINCE = "{}_orders_since"                    # setting: when the hub first checked this store's orders
 ETSY_COLOR = 513                            # Etsy's first custom variation property: values are free text
 ETSY_TOKENS, ETSY_SHOP, ETSY_PENDING = "etsy_tokens", "etsy_shop", "etsy_oauth_pending"
 
@@ -163,12 +165,22 @@ def etsy_finish(db: Session, state: str, code: str) -> dict:
     tid = current_team_id()
     shop = EtsyClient(cfg["keystring"], cfg["shared_secret"], tok, save_tokens=lambda t: _save_etsy_tokens(tid, t)).shop()
     info = {"shop_id": shop["shop_id"], "shop_name": shop.get("shop_name"), "url": shop.get("url")}
+    was = (setting(db, ETSY_SHOP) or {}).get("shop_id")
     set_setting(db, ETSY_SHOP, info)
+    if not same_store(db, "etsy", str(was) if was else None, str(info["shop_id"])):
+        from ..models import Connection
+        row = db.execute(select(Connection).where(Connection.kind == "etsy")).scalar()
+        if row:             # these are picked from the shop's own lists
+            row.config = {k: v for k, v in (row.config or {}).items()
+                          if k not in ("shipping_profile_id", "return_policy_id", "readiness_state_id")}
     event(db, "etsy", f"Etsy shop {info['shop_name']} connected")
     return info
 
 
 def etsy_disconnect(db: Session):
+    was = (setting(db, ETSY_SHOP) or {}).get("shop_id")
+    if was:
+        set_setting(db, STORE_OF.format("etsy"), str(was))
     set_setting(db, ETSY_TOKENS, None)
     set_setting(db, ETSY_SHOP, None)
 
@@ -182,16 +194,131 @@ def _policy_name(x: dict) -> str:
     return name
 
 
+def _category_names(nodes: list, above: str = "") -> list[dict]:
+    out = []
+    for x in nodes or []:
+        name = f"{above} > {x.get('name')}" if above else str(x.get("name"))
+        out += [{"id": x.get("id"), "name": name}, *_category_names(x.get("children"), name)]
+    return out
+
+
 def etsy_options() -> dict:
-    """The shop's shipping profiles, return policies and processing times, for the Etsy defaults."""
+    """Etsy's categories and the shop's shipping profiles, return policies and processing times, for the Etsy defaults."""
     c = client("etsy")
-    return {"shipping_profiles": [{"id": x["shipping_profile_id"], "name": x.get("title")} for x in c.shipping_profiles()],
+    return {"categories": _category_names(c.taxonomy()),
+            "shipping_profiles": [{"id": x["shipping_profile_id"], "name": x.get("title")} for x in c.shipping_profiles()],
             "return_policies": [{"id": x["return_policy_id"], "name": _policy_name(x)}
                                 for x in c.return_policies()],
             "readiness_states": [{"id": x["readiness_state_id"],
                                   "name": f"{x.get('readiness_state')}: {x.get('min_processing_time')}-"
                                           f"{x.get('max_processing_time')} {x.get('processing_time_unit') or 'days'}"}
                                  for x in c.readiness_states()]}
+
+
+# ---------- the store behind a connection ----------
+
+def address(channel: str, cfg: dict | None) -> str | None:
+    """What tells one store from another: Woo's address, Shopify's store name. Etsy's shop is known from its sign-in."""
+    cfg = cfg or {}
+    if channel == "woo":
+        return re.sub(r"^https?://(www\.)?", "", (cfg.get("url") or "").strip().lower()).rstrip("/") or None
+    if channel == "shopify":
+        name = re.sub(r"^https?://", "", (cfg.get("shop") or "").strip().lower()).rstrip("/")
+        return name.replace(".myshopify.com", "").split("/")[-1] or None
+    return None
+
+
+def same_store(db: Session, channel: str, was: str | None, is_now: str | None) -> bool:
+    """Called when a store is connected. When it is another store than the one before (was, or the one noted when it was
+    disconnected), the old store's numbers are forgotten: they would point at the wrong products there."""
+    if not is_now:
+        return True
+    key = STORE_OF.format(channel)
+    known = was or setting(db, key)
+    set_setting(db, key, is_now)
+    if known == is_now or (known is None and not _has_numbers(db, channel)):
+        return True
+    forget_store(db, channel, known)
+    return False
+
+
+def _has_numbers(db: Session, channel: str) -> bool:
+    q = select(Product.id).where(Product.woo_product_id.is_not(None)) if channel == "woo" else \
+        select(StoreListing.id).where(StoreListing.channel == channel, StoreListing.ext_id.is_not(None))
+    return db.execute(q.limit(1)).first() is not None or \
+        db.execute(select(Order.id).where(Order.channel == channel).limit(1)).first() is not None
+
+
+def forget_store(db: Session, channel: str, was: str | None) -> None:
+    """Every number the hub kept of a store it no longer sells on. What is on sale stays as it was chosen, so the next
+    push makes the products afresh. Its orders stay in the hub, marked as an earlier store's."""
+    if channel == "woo":
+        from ..models import Category
+        for p in db.execute(select(Product)).scalars():
+            p.woo_product_id = p.woo_status = p.woo_error = p.woo_synced_at = None
+            p.woo_stock_pushed = {}
+        for v in db.execute(select(Variant).where(Variant.woo_variation_id.is_not(None))).scalars():
+            v.woo_variation_id = None
+        for i in db.execute(select(Image).where(Image.woo_media_id.is_not(None))).scalars():
+            i.woo_media_id = None
+        for c in db.execute(select(Category).where(Category.woo_category_id.is_not(None))).scalars():
+            c.woo_category_id = None
+        set_setting(db, "woo_color_attribute_id", None)
+        quotes_ = setting(db, "quote_settings")
+        if quotes_ and quotes_.get("woo_product_id"):
+            set_setting(db, "quote_settings", {**quotes_, "woo_product_id": None})
+    else:
+        for row in db.execute(select(StoreListing).where(StoreListing.channel == channel)).scalars():
+            row.ext_id = row.status = row.error = row.synced_at = None
+            row.refs, row.stock_pushed = {}, {}
+    set_setting(db, f"{channel}_orders_last_poll", None)
+    set_setting(db, f"{channel}_notices", None)
+    set_setting(db, SINCE.format(channel), None)
+    n = 0
+    for o in db.execute(select(Order).where(Order.channel == channel)).scalars():
+        if (o.raw or {}).get("old_store") is not None:
+            continue
+        o.raw = {**(o.raw or {}), "old_store": was or "", "old_id": o.ext_id}
+        if channel == "woo":        # Woo counts from 1 in every store: the next store has an order with this number too
+            o.ext_id, o.woo_order_id = f"old-{o.id}", None
+        n += 1
+    db.flush()
+    event(db, "team", f"{LABEL[channel]} is another store now: products are listed there afresh"
+                      + (f", and {n} order{'s' if n != 1 else ''} of the store before {'are' if n != 1 else 'is'} kept in the hub only" if n else ""))
+
+
+def store_state(db: Session, order: Order) -> str:
+    """on: its store is connected. paused: connected, with syncing turned off. gone: the store was disconnected or
+    replaced, so the order is finished here alone. hub: it never was in a store."""
+    if order.channel == HUB:
+        return "hub"
+    if (order.raw or {}).get("old_store") is not None:
+        return "gone"
+    from ..models import Connection
+    row = db.execute(select(Connection).where(Connection.kind == order.channel)).scalar()
+    if not row or (order.channel == "etsy" and not _etsy_tokens().get("refresh_token")):
+        return "gone"
+    return "on" if row.enabled else "paused"
+
+
+class StorePaused(ValueError):
+    def __init__(self, channel: str):
+        super().__init__(f"{LABEL[channel]} is paused. Turn on \"Sync with this service\" for it in Connections first, so the "
+                         "store and the customer hear of it too.")
+
+
+def first_check(db: Session, channel: str, at: datetime) -> None:
+    set_setting(db, SINCE.format(channel), at.timestamp())
+
+
+def done_before_hub(db: Session, order: Order) -> bool:
+    """An order the hub hears of for the first time when it is completed, placed before the hub first checked this store: it
+    went out without the hub, and so did its parts. Every order open at that check is known."""
+    since = setting(db, SINCE.format(order.channel))
+    if not since or not order.placed_at or order.status != "completed":
+        return False
+    placed = order.placed_at if order.placed_at.tzinfo else order.placed_at.replace(tzinfo=timezone.utc)
+    return placed.timestamp() < since
 
 
 # ---------- which stores a product sells on ----------
@@ -707,7 +834,8 @@ def _match_line(db: Session, ln: OrderLine, li: dict, channel: str):
 def upsert_order(db: Session, n: dict) -> Order:
     """Store a Shopify or Etsy order in its normalized form; then the same follow-up as a Woo order."""
     row = db.execute(select(Order).where(Order.channel == n["channel"], Order.ext_id == str(n["ext_id"]))).scalar()
-    if not row:
+    new = row is None
+    if new:
         row = Order(channel=n["channel"], ext_id=str(n["ext_id"]), number=n["number"], status=n["status"])
         db.add(row)
     prev = row.status if row.id else None
@@ -732,6 +860,8 @@ def upsert_order(db: Session, n: dict) -> Order:
         event(db, f"order:{row.id}", f"{LABEL[n['channel']]} order #{row.number} is {row.status}")
     from .farm import on_order
     on_order(db, row, prev)
+    if new and done_before_hub(db, row):
+        row.consumed = True
     if row.status == "completed" and not row.consumed:
         enqueue(db, "order.consume", ref=f"order:{row.id}", payload={"order_id": row.id})
     queue_stock_sync(db, delay=1, priority=1)
@@ -757,6 +887,8 @@ def poll_orders(db: Session, channel: str) -> dict:
     last = setting(db, key)
     started = time.time()
     since = float(last) if last else started - 14 * 86400
+    if not last:
+        first_check(db, channel, now())
     n = 0
     if channel == "shopify":
         c = client("shopify")
@@ -786,6 +918,8 @@ def poll_orders(db: Session, channel: str) -> dict:
 
 def order_note(db: Session, order: Order, text: str) -> bool:
     """A note on the order in its store, where the store has notes (Etsy has none for sellers through the API)."""
+    if store_state(db, order) != "on":
+        return False
     if order.channel == "woo":
         from ..clients import woo
         woo().add_order_note(order.woo_order_id, text)
@@ -797,9 +931,15 @@ def order_note(db: Session, order: Order, text: str) -> bool:
 
 
 def mark_shipped(db: Session, order: Order, tracking: dict | None = None, actor: str | None = None) -> dict:
-    """The order went out: completed in Woo, fulfilled in Shopify, marked shipped on Etsy."""
+    """The order went out: completed in Woo, fulfilled in Shopify, marked shipped on Etsy. In the hub alone when its store
+    is gone."""
     tracking = {k: (v or "").strip() for k, v in (tracking or {}).items() if v}
-    if order.channel == "woo":
+    state = store_state(db, order)
+    if state == "paused":
+        raise StorePaused(order.channel)
+    if state != "on":
+        pass
+    elif order.channel == "woo":
         from ..clients import woo
         if tracking:
             woo().add_order_note(order.woo_order_id, "Shipped" + (f" with {tracking.get('company')}" if tracking.get("company") else "")
@@ -811,7 +951,9 @@ def mark_shipped(db: Session, order: Order, tracking: dict | None = None, actor:
         client("etsy").ship_receipt(order.ext_id, tracking.get("number"), tracking.get("company"))
     prev = order.status
     order.status = "completed"
-    event(db, f"order:{order.id}", f"Order #{order.number} marked shipped{f' on {LABEL[order.channel]}' if order.channel in LABEL else ''}", actor=actor)
+    event(db, f"order:{order.id}", f"Order #{order.number} marked shipped"
+          + (f" on {LABEL[order.channel]}" if state == "on" else " here only: its store is no longer connected" if state == "gone" else ""),
+          actor=actor)
     if not order.consumed:
         enqueue(db, "order.consume", ref=f"order:{order.id}", payload={"order_id": order.id})
     from .farm import on_order
@@ -822,7 +964,7 @@ def mark_shipped(db: Session, order: Order, tracking: dict | None = None, actor:
 def order_links(order: Order) -> dict:
     """Where to open the order in its store."""
     from .connections import get
-    if order.channel == HUB:
+    if order.channel == HUB or (order.raw or {}).get("old_store") is not None:
         return {"store_url": None}
     if order.channel == "woo":
         url = ((get("woo", required=False) or {}).get("url") or "").rstrip("/")
@@ -914,4 +1056,14 @@ def shopify_webhooks(db: Session) -> dict:
         if (t, url) not in have:
             c.add_webhook(t, url)
             added.append(t)
+    set_setting(db, "shopify_notices", True)
     return {"url": url, "added": added}
+
+
+def notices(db: Session) -> dict:
+    """Whether each store tells the hub of an order at once. Without it, orders come with the check every ten minutes."""
+    from .connections import get
+    out = {c: bool(setting(db, f"{c}_notices")) for c in ("woo", "shopify")}
+    out["woo"] = out["woo"] or bool((get("woo", required=False) or {}).get("webhook_secret"))
+    out["etsy"] = bool((get("etsy", required=False) or {}).get("webhook_secret"))
+    return out

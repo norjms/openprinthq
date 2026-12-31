@@ -4,7 +4,7 @@ import hmac
 import html
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -287,7 +287,8 @@ def sync_stock(db: Session, product_id: int | None = None) -> dict:
 def upsert_order(db: Session, o: dict) -> Order:
     from . import skus
     row = db.execute(select(Order).where(Order.woo_order_id == o["id"])).scalar()
-    if not row:
+    new = row is None
+    if new:
         row = Order(woo_order_id=o["id"], number=str(o.get("number") or o["id"]), status=o.get("status", "pending"))
         db.add(row)
     prev_status = row.status
@@ -341,7 +342,10 @@ def upsert_order(db: Session, o: dict) -> Order:
         for ln, tok in quote_lines:
             attach_order(db, row, ln, tok)
     from .farm import on_order
+    from .stores import done_before_hub
     on_order(db, row, prev_status)
+    if new and done_before_hub(db, row):
+        row.consumed = True
     if row.status == "completed" and not row.consumed:
         enqueue(db, "order.consume", ref=f"order:{row.id}", payload={"order_id": row.id})
     # every product's stock right away (not behind background work): products sharing a part or filament with
@@ -386,21 +390,34 @@ def consume_order(db: Session, order_id: int) -> dict:
     return {"removed": removed}
 
 
+GMT = "%Y-%m-%dT%H:%M:%S"
+
+
 def poll_orders(db: Session) -> dict:
+    """Orders changed since the last check. The first check of a store takes the open orders, whatever their age, and
+    what changed in the last 14 days, as with the other stores; not every order the store ever had."""
+    from .stores import first_check
     last = setting(db, "woo_orders_last_poll")
-    n = 0
-    page = 1
-    started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
-    while True:
-        batch = woo().list_orders(after=last, page=page)
-        for o in batch:
-            upsert_order(db, o)
-            n += 1
-        if len(batch) < 100:
-            break
-        page += 1
-    set_setting(db, "woo_orders_last_poll", started)
-    return {"orders": n}
+    started = datetime.now(timezone.utc)
+    if last:        # a little overlap, for clocks that differ
+        looks = [{"after": (datetime.strptime(last, GMT) - timedelta(minutes=2)).strftime(GMT)}]
+    else:
+        first_check(db, "woo", started)
+        looks = [{"status": "pending,processing,on-hold"}, {"after": (started - timedelta(days=14)).strftime(GMT)}]
+    seen = set()
+    for look in looks:
+        page = 1
+        while True:
+            batch = woo().list_orders(page=page, **look)
+            for o in batch:
+                if o["id"] not in seen:
+                    upsert_order(db, o)
+                    seen.add(o["id"])
+            if len(batch) < 100:
+                break
+            page += 1
+    set_setting(db, "woo_orders_last_poll", started.strftime(GMT))
+    return {"orders": len(seen)}
 
 
 # ---------- print files in the farm ----------

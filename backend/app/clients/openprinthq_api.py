@@ -913,10 +913,10 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
 
     def lib_assign(self, spool_id: int, printer_id: int, ams_id: int, tray_id: int,
                    extruder_index: int | None = None) -> dict:
-        """Put a spool in a slot. A 409 (extruder not on the slot's path) raises ApiError; its message is the
+        """Put a spool in a slot, and take it out of the one it was in. A 409 (extruder not on the slot's path) raises ApiError; its message is the
         engine's JSON {"detail", "allowed"}."""
         body = {"spoolman_spool_id": int(spool_id), "printer_id": int(printer_id), "ams_id": int(ams_id),
-                "tray_id": int(tray_id)}
+                "tray_id": int(tray_id), "move": True}
         if extruder_index is not None:
             body["extruder_index"] = int(extruder_index)
         return self.e("POST", f"{self.SI}/slot-assignments", json=body, retries=1) or {}

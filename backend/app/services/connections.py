@@ -222,6 +222,7 @@ def save(db: Session, kind: str, config: dict | None, secrets: dict | None, enab
         row = Connection(kind=kind, config={}, enabled=True)
         db.add(row)
     cfg = dict(row.config or {})
+    before = dict(cfg)
     for f in cfields:
         if config and f in config:
             v = config[f]
@@ -237,8 +238,15 @@ def save(db: Session, kind: str, config: dict | None, secrets: dict | None, enab
             elif isinstance(v, str):
                 v = v.strip().rstrip("/") if f.endswith("url") else v.strip()
             cfg[f] = v
-    row.config = cfg
     sec = decrypt(row.secrets_enc)
+    if kind in ("woo", "shopify") and config:
+        from . import stores
+        if not stores.same_store(db, kind, stores.address(kind, before), stores.address(kind, cfg)):
+            # The store before signs its notices with this secret, and its stock was kept in that place.
+            sec.pop("webhook_secret", None)
+            if cfg.get("location_id") and cfg.get("location_id") == before.get("location_id"):
+                cfg["location_id"] = None
+    row.config = cfg
     for f in sfields:
         if secrets and f in secrets:
             if secrets[f]:
@@ -281,12 +289,20 @@ def env_seed() -> dict:
 def test(kind: str) -> tuple[bool, str]:
     """Try the current team's connection. Returns (ok, message)."""
     from .. import clients
+    from ..clients.base import ApiError
     if kind.startswith("ai_"):
         from .vision import test as ai_test
         return ai_test(kind)
     try:
         if kind == "woo":
             clients.woo().system_status()
+            try:
+                clients.woo().check_write()
+            except ApiError as e:
+                if e.status not in (401, 403):
+                    raise
+                return False, ("the key may read the store but not change it: in WooCommerce, Settings, Advanced, REST API, "
+                               "set its permissions to Read/Write")
         elif kind in ("shopify", "etsy"):
             from .stores import test as store_test
             return store_test(kind)

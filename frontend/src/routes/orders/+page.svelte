@@ -33,7 +33,7 @@
   }
   async function ship() {
     const { order, ...tracking } = shipping;
-    const r = await attempt(() => api.post(`/api/orders/${order.id}/ship`, tracking), order.channel === 'hub' ? 'Marked shipped' : `Marked shipped on ${order.store}`);
+    const r = await attempt(() => api.post(`/api/orders/${order.id}/ship`, tracking), order.channel === 'hub' || order.store_gone ? 'Marked shipped' : `Marked shipped on ${order.store}`);
     if (r) { shipping = null; load(); }
   }
   const hasSteps = $derived(orders.some((o) => o.steps?.length || o.problem));
@@ -51,7 +51,7 @@
       {#each orders as o}
         <tr data-testid="order-{o.number}">
           <td class="whitespace-nowrap">{#if o.store_url}<a class="font-medium underline" target="_blank" href={o.store_url}>{isNaN(o.number) ? '' : '#'}{o.number}</a>{:else}<span class="font-medium">{isNaN(o.number) ? '' : '#'}{o.number}</span>{/if}{#if o.is_test} <span class="chip warn">test</span>{/if}</td>
-          <td class="text-sm">{o.store}</td>
+          <td class="text-sm">{o.store}{#if o.store_gone}<div class="text-xs muted">no longer connected</div>{/if}</td>
           <td class="text-xs muted">{ago(o.placed_at)}</td>
           <td>{o.customer || ''}</td>
           <td><span class="chip {o.status === 'completed' ? 'ok' : o.status === 'processing' ? 'warn' : ''}">{statusText(o.status)}</span></td>
@@ -70,7 +70,7 @@
           <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad" title={o.print.errors.join('; ')}>not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length && o.print.jobs}<div class="text-xs text-red-600">{o.print.errors.join('; ')}</div>{/if}{/if}</td>
           {#if hasSteps}<td>{#if o.steps?.length || o.problem}<OrderSteps order={o} onchange={load} />{/if}</td>{/if}
           <td>{#if o.consumed}<span class="chip ok">deducted</span>{:else if o.status === 'completed'}<span class="chip warn">pending</span>{:else}<span class="chip">reserved</span>{/if}</td>
-          <td><div class="flex flex-wrap gap-1">{#if can('store') && o.channel === 'hub' && o.status === 'on-hold'}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button><button class="btn sm" onclick={() => setStatus(o, 'cancelled', `${o.number} is canceled`)}>Cancel</button>{/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</div></td>
+          <td><div class="flex flex-wrap gap-1">{#if can('store') && (o.channel === 'hub' || o.store_gone) && ['pending', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button>{/if}{#if can('store') && ((o.channel === 'hub' && o.status === 'on-hold') || (o.store_gone && ['pending', 'on-hold', 'processing'].includes(o.status)))}<button class="btn sm" onclick={() => setStatus(o, 'cancelled', `${o.number} is canceled`)}>Cancel</button>{/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</div></td>
         </tr>
       {:else}<tr><td colspan={hasSteps ? 11 : 10} class="muted text-center py-6">No orders yet.</td></tr>{/each}
     </tbody>
@@ -82,7 +82,7 @@
   <div class="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" role="presentation" onclick={(e) => e.target === e.currentTarget && (shipping = null)}>
     <div class="panel p-5 w-full max-w-md" role="dialog" aria-modal="true" aria-label="Mark order shipped">
       <h3 class="font-semibold text-lg mb-1">Ship order #{shipping.order.number}</h3>
-      <p class="text-sm muted mb-4">{#if shipping.order.channel === 'hub'}This order is in no store, so nobody is told: only its status changes here.{:else}Marks it shipped on {shipping.order.store}{shipping.order.channel === 'woo' ? ' (completed)' : ''} and tells the customer. Tracking is optional, but Etsy asks for it on US orders over $10.{/if}</p>
+      <p class="text-sm muted mb-4">{#if shipping.order.channel === 'hub'}This order is in no store, so nobody is told: only its status changes here.{:else if shipping.order.store_gone}{shipping.order.store} is no longer connected, so the store and the customer are not told: only its status changes here.{:else}Marks it shipped on {shipping.order.store}{shipping.order.channel === 'woo' ? ' (completed)' : ''} and tells the customer. Tracking is optional, but Etsy asks for it on US orders over $10.{/if}</p>
       {#if shipping.order.problem || left.length}<p class="text-sm mb-4" data-testid="not-ready"><span class="chip warn">Not ready</span> {[shipping.order.problem, left.length ? `Still to do: ${left.join(', ')}.` : null].filter(Boolean).join(' ')}</p>{/if}
       <form class="space-y-3" onsubmit={(e) => { e.preventDefault(); ship(); }}>
         <label class="block text-sm"><span class="font-medium">Carrier</span><input class="input w-full mt-1" bind:value={shipping.company} placeholder="USPS, UPS, FedEx…" /></label>

@@ -17,10 +17,12 @@
 // A rack printer (the H3C) has one external input per hotend: input v feeds
 // hotend 255 - v, so it reports nine vt_tray entries, ids 247-255.
 
+import { externalSlotIndex } from './spoolSlots.js';
+
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const RACK_TRAY_BASE = { 6: 28, 7: 37 };
 const AMS_LITE_MIXED_BASE = 24;
-const AMS3H_UNIT_ID = 32;
+const RACK_UNIT_TYPE = { 32: 6, 33: 7 };      // the H3C's unit and the P3C's
 const RACK_EXTERNAL_FIRST = 247;
 
 const hex = (c) => {
@@ -33,14 +35,13 @@ const num = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** A unit's AMS type: its ams_type when set, else from the id (128+ AMS-HT, 32 AMS 3H, else AMS). */
+/** A unit's AMS type: its ams_type when set, else from the id (128+ AMS-HT, 32 AMS 3H, 33 AMS-B, else AMS). */
 export function unitAmsType(amsId, explicit) {
   if (amsId >= 128 && amsId <= 135) return 4;
   const e = num(explicit);
   if (e !== null && e > 0 && e <= 7) return e;
   if (amsId >= 128) return 4;
-  if (amsId === AMS3H_UNIT_ID) return 6;
-  return 1;
+  return RACK_UNIT_TYPE[amsId] || 1;
 }
 
 export const isRackType = (t) => t === 6 || t === 7;
@@ -65,10 +66,13 @@ export function isRackPrinter(st) {
   return vtList(st).some((t) => { const id = num(t?.id); return id !== null && id >= RACK_EXTERNAL_FIRST && id < 254; });
 }
 
-function unitLabel(u, kind, i) {
+// The letter goes by the unit's own number, as on the printer's screen: an H2C with units 0 and 2 has an AMS A and an AMS C.
+const unitLetter = (id) => LETTERS[id >= 128 ? id - 128 : id] || String((id >= 128 ? id - 128 : id) + 1);
+
+function unitLabel(ht, kind, letter) {
   if (kind === 6) return 'AMS 3H';
   if (kind === 7) return 'AMS-B';
-  return (u.is_ams_ht || kind === 4 ? 'HT' : 'AMS') + '-' + (LETTERS[i] || i + 1);
+  return (ht ? 'HT' : 'AMS') + '-' + letter;
 }
 
 /** AMS units and their slots, each slot with a unique code and its global tray id. */
@@ -78,14 +82,16 @@ export function filamentUnits(st) {
   return (st?.ams || []).map((u, i) => {
     const id = num(u?.id) ?? i;
     const kind = unitAmsType(id, u?.ams_type);
-    const letter = LETTERS[i] || String(i + 1);
+    const ht = !!u?.is_ams_ht || kind === 4;
+    const letter = isRackType(kind) ? 'A' : unitLetter(id);
     const e = m[String(id)] ?? m[id];
     const mt = String(u?.module_type || '').toLowerCase();
     return {
       id,
       kind,
+      ht,
       letter,
-      label: unitLabel(u || {}, kind, i),
+      label: unitLabel(ht, kind, letter),
       side: e === 0 ? 'R' : e === 1 ? 'L' : '',
       humidity: num(u?.humidity),
       temp: num(u?.temp),
@@ -102,7 +108,7 @@ export function filamentUnits(st) {
         const trayId = globalTrayId(id, slot, kind);
         return {
           n: slot + 1,
-          code: `${letter}${slot + 1}`,
+          code: ht ? `HT-${letter}` : `${letter}${slot + 1}`,
           amsId: id,
           trayIdx: slot,
           trayId,
@@ -137,6 +143,9 @@ export function filamentExternals(st) {
       out.push({
         n: out.length + 1,
         code: `Ext H${255 - id + 1}`,
+        amsId: 255,
+        trayIdx: externalSlotIndex(id),
+        raw: t,
         trayId: id,
         type: t.tray_type,
         color: hex(t.tray_color),
@@ -152,6 +161,9 @@ export function filamentExternals(st) {
   return arr.slice(0, 2).map((t, i) => ({
     n: i + 1,
     code: dual ? (i === 0 ? 'Ext-L' : 'Ext-R') : 'Ext',
+    amsId: 255,
+    trayIdx: i,
+    raw: t || {},
     trayId: i === 0 ? 254 : 255,
     type: t?.tray_type || '',
     color: hex(t?.tray_color),
@@ -247,6 +259,8 @@ export function filamentRack(st) {
     if (id === null || id < RACK_EXTERNAL_FIRST || id > 255 || byTray.has(id)) continue;
     byTray.set(id, {
       code: 'Ext',
+      amsId: 255,
+      trayIdx: externalSlotIndex(id),
       trayId: id,
       unitId: id,
       type: t?.tray_type || '',

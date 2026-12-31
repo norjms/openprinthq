@@ -42,6 +42,8 @@ Filament > Spools is the farm's own table of the filament library, whichever one
   are shown before anything is added, and a row that can't be read says why.
 - **What a print used** is taken off the spool in the printer's slot. A print started on a Prusa itself or sent from PrusaSlicer isn't:
   PrusaLink doesn't say what it uses. While Spoolman is away, what prints used is kept and taken off once it is back.
+- **Say where it is loaded** links a spool to a printer's slot, and takes it out of the slot it was in: a spool is in one place only. Its
+  storage location stays, so it says where the spool goes back to.
 - **Archive** takes a spool out of the lists; it can be put back from the Archive view. **Delete** can't be undone.
 - **Prices** sets one price for each maker and material. Prints that are already counted keep the cost they had.
 - **Same material** holds the material names that count as another when a job looks for its filament. It is the engine's

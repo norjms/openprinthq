@@ -4,36 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
-- Weekly license check: a change is told once, not every week. A Thangs model whose page names no license is no longer called removed.
-- Weekly license check: a site that could not be read is told once, and Settings, Model sites says which and why.
-- A model's License tab promises the weekly check only for the sites that have one.
-- Importing a model that lists hardware on a hub without InvenTree keeps the list in the model's private notes, instead of a red message for
-  each part. The preview says so beforehand, and also when no AI is connected to put a model into English.
-- Importing a model again no longer adds its photos a second time when the site sends them in another format, as Thingiverse does. Thangs'
-  photo comes along.
-- A file that gets a new name because the model has one like it is named after the import or upload.
-- Devices: the browser add-on's button is called Save and test.
-- Add a model and the Files tab: a new version of a file with the same name and size is the one that is kept and printed; before, the old
-  contents stayed. Two different files with one name are both kept, the second as "part (2).stl".
-- Add a model and the Files tab: a ZIP is unpacked, its photos included, and every file that is left out is named, with the reason.
-- Files added by hand, by a script or through the inbox get the filament estimate, slicing by itself and the copy to the farm, as an import does.
-- Photos you add show at once, and so does the new main photo.
-- A script that sends a price that is not a number, or broken JSON, gets a clear answer (400).
-- Model library: models added after the start show in the library app by themselves, also without Manyfold.
-- A model's License tab shows the new warning and credit line after a save. Designer, category, size, links and notes can be emptied again.
-- Models, Out of supplies: the list and its count hold every live product that is out, not only those on the first page.
-- Pressing the star no longer hides a model's Supplies and History until the page is loaded again.
-- Pages name Manyfold, ResourceSpace, InvenTree and DeltaPrints only where the hub has them. The Licenses page says what happens to live
-  products when a license ends.
-- People: someone you invite opens the farm's pages (Printers, Print queue, Filament, Projects and the rest) with the same sign-in, and sees
-  the printers you pick for them. Before, only the first owner could. Needs the installer's update of the same time.
-- People: inviting someone again who never chose a password works, and gives them a new link to do it. The new invite takes the place of the
-  old one. An invite you cancel takes back the way in of someone who already had a login.
-- People: whoever you remove also loses the model library, Laser Crafting and any desktop app you gave them.
-- People and Settings: when the hub asks for your password first, the invite, the role, the printers or the key's name you had filled in is
-  still there afterwards.
-- Farm settings, Global Admin: no more invite codes that nobody could use. People are invited on the hub's People page.
-- Signing in with a login that is not in the hub shows a page that says so.
+- Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
+  beside a loaded one.
+- The P3C's seven slots can be chosen for a spool, and the H3C's and P3C's slots have their names everywhere: AMS 3H slot 5, AMS-B slot 2,
+  External H8. On an H2C with two AMS units the second one is called what its screen calls it, AMS C.
+- A printer's page, Filament: the pencil is on the external spools too, so you can say what is on them and then load it. Drying starts on what
+  suits the filament, stops at what the unit can do (65 °C, an AMS HT 85 °C), and says where automatic drying is turned on.
 - Filament: emptying a spool's maker or price takes it off, and a CSV file brings the day a spool was dried along. When only some of several
   new spools could be added it says how many, and an error says what was wrong instead of "[object Object]".
 - Filament: a print that ends while Spoolman is away is taken off its spool once it is back. The page says which prints aren't counted: those
@@ -41,6 +17,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - A tag or code of your own on a spool you deleted can be linked again. The next spool with that number starts as a new one.
 - Reports, Filament no longer says that weighing a spool changes the prints made from it: it never did.
 - Inventory, Filament: "Open Spoolman" is there only when Spoolman has an address your browser can open.
+- Stores: missed WooCommerce orders are found on a store in any time zone. The first check of a store takes in its open orders and the last 14
+  days, not every order it ever had, and orders that were finished before the hub came take no parts from your stock.
+- Stores: connect another store in place of the first, such as the real one after a test store, and products are made there afresh with their
+  photos. Before, the hub used the old store's numbers there. Open orders of a store that is gone can be marked shipped or canceled in the hub.
+- Connections: the WooCommerce test says when its key may only read. The card says how to get orders at once, and has the WordPress add-on
+  ready to download with your hub's address in it. Etsy categories are picked by name.
 - Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
   night is sent when quiet hours end, and the next good backup closes it.
 - Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is
@@ -447,3 +429,33 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   listing (web, phone API, alarms, timeline, plates) and answers 404 for them, and hands the list to the farm
   (`PUT /api/team/printer-access`), so the farm and OrcaSlicer's print host offer each person only their own.
 - The farm is called "the farm" in the hub's pages, messages and connection settings.
+- Weekly license check: a change is told once, not every week. A Thangs model whose page names no license is no longer called removed.
+- Weekly license check: a site that could not be read is told once, and Settings, Model sites says which and why.
+- A model's License tab promises the weekly check only for the sites that have one.
+- Importing a model that lists hardware on a hub without InvenTree keeps the list in the model's private notes, instead of a red message for
+  each part. The preview says so beforehand, and also when no AI is connected to put a model into English.
+- Importing a model again no longer adds its photos a second time when the site sends them in another format, as Thingiverse does. Thangs'
+  photo comes along.
+- A file that gets a new name because the model has one like it is named after the import or upload.
+- Devices: the browser add-on's button is called Save and test.
+- Add a model and the Files tab: a new version of a file with the same name and size is the one that is kept and printed; before, the old
+  contents stayed. Two different files with one name are both kept, the second as "part (2).stl".
+- Add a model and the Files tab: a ZIP is unpacked, its photos included, and every file that is left out is named, with the reason.
+- Files added by hand, by a script or through the inbox get the filament estimate, slicing by itself and the copy to the farm, as an import does.
+- Photos you add show at once, and so does the new main photo.
+- A script that sends a price that is not a number, or broken JSON, gets a clear answer (400).
+- Model library: models added after the start show in the library app by themselves, also without Manyfold.
+- A model's License tab shows the new warning and credit line after a save. Designer, category, size, links and notes can be emptied again.
+- Models, Out of supplies: the list and its count hold every live product that is out, not only those on the first page.
+- Pressing the star no longer hides a model's Supplies and History until the page is loaded again.
+- Pages name Manyfold, ResourceSpace, InvenTree and DeltaPrints only where the hub has them. The Licenses page says what happens to live
+  products when a license ends.
+- People: someone you invite opens the farm's pages (Printers, Print queue, Filament, Projects and the rest) with the same sign-in, and sees
+  the printers you pick for them. Before, only the first owner could. Needs the installer's update of the same time.
+- People: inviting someone again who never chose a password works, and gives them a new link to do it. The new invite takes the place of the
+  old one. An invite you cancel takes back the way in of someone who already had a login.
+- People: whoever you remove also loses the model library, Laser Crafting and any desktop app you gave them.
+- People and Settings: when the hub asks for your password first, the invite, the role, the printers or the key's name you had filled in is
+  still there afterwards.
+- Farm settings, Global Admin: no more invite codes that nobody could use. People are invited on the hub's People page.
+- Signing in with a login that is not in the hub shows a page that says so.
