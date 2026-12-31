@@ -37,6 +37,15 @@ def ship_days(db) -> float:
         return 3.0
 
 
+def due_from(text: str) -> datetime:
+    """When something is due, from a time with its zone (what the pages send), or from a bare date: then 5 PM in UTC, which is
+    still that day everywhere in America and Europe."""
+    d = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    if len(text.strip()) <= 10:
+        d = d.replace(hour=17)
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
 def default_due(db, o: Order) -> datetime | None:
     base = farm._aware(o.placed_at) if o.placed_at else None
     return base + timedelta(days=ship_days(db)) if base else None

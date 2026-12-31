@@ -328,8 +328,13 @@ def first_check(db: Session, channel: str, at: datetime) -> None:
 def done_before_hub(db: Session, order: Order) -> bool:
     """An order the hub hears of for the first time when it is completed, placed before the hub first checked this store: it
     went out without the hub, and so did its parts. Every order open at that check is known."""
+    return order.status == "completed" and older_than_hub(db, order)
+
+
+def older_than_hub(db: Session, order: Order) -> bool:
+    """Placed before the hub first checked this store: no news to anybody."""
     since = setting(db, SINCE.format(order.channel))
-    if not since or not order.placed_at or order.status != "completed":
+    if not since or not order.placed_at:
         return False
     placed = order.placed_at if order.placed_at.tzinfo else order.placed_at.replace(tzinfo=timezone.utc)
     return placed.timestamp() < since
@@ -845,8 +850,11 @@ def normalize_shopify(o: dict) -> dict:
             "total": _money(money.get("amount")), "currency": money.get("currencyCode") or o.get("currencyCode"),
             "is_test": bool(o.get("test")), "placed_at": _ts(o.get("createdAt")),
             "raw": {"name": o.get("name"), "legacy_id": o.get("legacyResourceId"), "note": o.get("note"),
-                    "financial": o.get("displayFinancialStatus"), "fulfillment": o.get("displayFulfillmentStatus")},
-            "lines": [{"ext_line_id": li["id"], "sku": li.get("sku"), "name": li.get("name"), "qty": int(li.get("quantity") or 1),
+                    "financial": o.get("displayFinancialStatus"), "fulfillment": o.get("displayFulfillmentStatus"),
+                    "refunded": _money((((o.get("totalRefundedSet") or {}).get("shopMoney")) or {}).get("amount")) or None},
+            # currentQuantity: without what an edit or a refund took off the order
+            "lines": [{"ext_line_id": li["id"], "sku": li.get("sku"), "name": li.get("name"),
+                       "qty": int(li["currentQuantity"] if li.get("currentQuantity") is not None else li.get("quantity") or 1),
                        "variant_ext_id": (li.get("variant") or {}).get("id"), "product_ext_id": (li.get("product") or {}).get("id"),
                        "options": options([("Option", li.get("variantTitle"))] if li.get("variantTitle") not in (None, "Default Title") else [])
                        + options((a.get("key"), a.get("value")) for a in li.get("customAttributes") or [])}
@@ -860,7 +868,9 @@ def normalize_etsy(r: dict) -> dict:
             "customer": r.get("name"), "total": _money(total), "currency": g.get("currency_code"), "is_test": False,
             "placed_at": _ts(r.get("create_timestamp") or r.get("created_timestamp")),
             "raw": {"status": r.get("status"), "message_from_buyer": r.get("message_from_buyer"),
-                    "is_gift": r.get("is_gift")},
+                    "is_gift": r.get("is_gift"),
+                    "refunded": _money(sum((x.get("amount") or {}).get("amount", 0) / ((x.get("amount") or {}).get("divisor") or 100)
+                                           for x in r.get("refunds") or [])) or None},
             "lines": [{"ext_line_id": str(t["transaction_id"]), "sku": t.get("sku"), "name": t.get("title"),
                        "qty": int(t.get("quantity") or 1), "product_ext_id": str(t.get("listing_id") or ""),
                        "variant_ext_id": t.get("product_id"),
@@ -892,6 +902,8 @@ def upsert_order(db: Session, n: dict) -> Order:
         row = Order(channel=n["channel"], ext_id=str(n["ext_id"]), number=n["number"], status=n["status"])
         db.add(row)
     prev = row.status if row.id else None
+    before = (row.raw or {}).get("refunded")
+    was = {ln.id: (ln.name, ln.qty, list(ln.farm_job_ids or [])) for ln in row.lines} if row.id else {}
     from .shop import learn_currency
     learn_currency(db, n.get("currency"))
     for k in ("number", "status", "customer", "total", "currency", "is_test", "placed_at", "raw"):
@@ -901,6 +913,8 @@ def upsert_order(db: Session, n: dict) -> Order:
     by_line = {ln.ext_line_id: ln for ln in row.lines}
     seen = set()
     for li in n["lines"]:
+        if li["qty"] <= 0:
+            continue
         ln = by_line.get(str(li["ext_line_id"])) or OrderLine(order_id=row.id, ext_line_id=str(li["ext_line_id"]))
         ln.sku, ln.name, ln.qty = li.get("sku"), (li.get("name") or "")[:300], li["qty"]
         _match_line(db, ln, li, n["channel"])
@@ -913,8 +927,11 @@ def upsert_order(db: Session, n: dict) -> Order:
     db.flush()
     if prev != row.status:
         event(db, f"order:{row.id}", f"{LABEL[n['channel']]} order #{row.number} is {row.status}")
-    from .farm import on_order
-    on_order(db, row, prev)
+    from .farm import on_order, order_changed
+    if not new:
+        back = (row.raw or {}).get("refunded")
+        order_changed(db, row, was, f"{back:.2f} {row.currency or ''}".strip() if back and back != before else None)
+    on_order(db, row, prev, news=not (new and older_than_hub(db, row)))
     if new and done_before_hub(db, row):
         row.consumed = True
     if row.status == "completed" and not row.consumed:
@@ -1001,7 +1018,12 @@ def mark_shipped(db: Session, order: Order, tracking: dict | None = None, actor:
                                  + (f", tracking {tracking.get('number')}" if tracking.get("number") else ""), True)
         woo().update_order(order.woo_order_id, {"status": "completed"})
     elif order.channel == "shopify":
-        client("shopify").fulfill_order(order.ext_id, tracking)
+        c = client("shopify")
+        if not c.fulfill_order(order.ext_id, tracking):
+            there = c.get_order(order.ext_id)
+            if not there or shopify_status(there) != "completed":
+                raise ApiError("shopify", 409, "it has nothing open to ship on this order. Look at it there: it may be on hold, or "
+                                               "wait for its payment")
     elif order.channel == "etsy":
         client("etsy").ship_receipt(order.ext_id, tracking.get("number"), tracking.get("company"))
     prev = order.status

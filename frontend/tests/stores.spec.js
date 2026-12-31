@@ -55,6 +55,7 @@ test('an open order of a store that is gone is finished here', async ({ page }, 
   await expect(page.getByRole('dialog', { name: 'Mark order shipped' })).toContainText('the store and the customer are not told');
   await shot(page, 'orders-store-gone', info);
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  page.once('dialog', (d) => d.accept());
   await gone.getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => sent).toContainEqual(['/api/orders/1/status', { status: 'cancelled' }]);
 });

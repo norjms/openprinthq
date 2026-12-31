@@ -77,6 +77,9 @@ class WooClient(BaseClient):
             p.update({"modified_after": after, "dates_are_gmt": "true"})
         return self.get("/orders", params=p)
 
+    def refunds(self, oid) -> list[dict]:
+        return self.get(f"/orders/{oid}/refunds", params={"per_page": 100})
+
     def create_order(self, data):
         return self.post("/orders", json=data)
 

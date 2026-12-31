@@ -372,6 +372,22 @@ def learn_currency(db: Session, code: str | None, sure: bool = False) -> None:
 
 
 # ---------- orders ----------
+def refunded_items(row: Order, refunds: list) -> dict:
+    """How many of each line were paid back: {line: pieces}. The order itself only says how much money. Asked again only when
+    there is a new refund."""
+    raw = row.raw or {}
+    if not refunds or len(refunds) == raw.get("refunds"):
+        return raw.get("refunded_items") or {} if refunds else {}
+    out: dict = {}
+    for r in woo().refunds(row.woo_order_id):
+        for li in r.get("line_items") or []:
+            of = next((m.get("value") for m in li.get("meta_data") or [] if m.get("key") == "_refunded_item_id"), None)
+            n = abs(int(li.get("quantity") or 0))
+            if of and n:
+                out[str(of)] = out.get(str(of), 0) + n
+    return out
+
+
 def upsert_order(db: Session, o: dict) -> Order:
     from . import skus
     row = db.execute(select(Order).where(Order.woo_order_id == o["id"])).scalar()
@@ -379,7 +395,7 @@ def upsert_order(db: Session, o: dict) -> Order:
     if new:
         row = Order(woo_order_id=o["id"], number=str(o.get("number") or o["id"]), status=o.get("status", "pending"))
         db.add(row)
-    prev_status = row.status
+    prev_status = None if new else row.status
     row.status = o.get("status", row.status)
     b = o.get("billing") or {}
     row.customer = " ".join(x for x in [b.get("first_name"), b.get("last_name")] if x) or b.get("email")
@@ -393,15 +409,24 @@ def upsert_order(db: Session, o: dict) -> Order:
         "test" in (o.get("payment_method") or "").lower()
     if o.get("date_created_gmt"):
         row.placed_at = datetime.fromisoformat(o["date_created_gmt"]).replace(tzinfo=timezone.utc)
-    row.raw = {k: o.get(k) for k in ("status", "number", "payment_method", "payment_method_title", "date_created",
-                                     "shipping_lines", "customer_note")}
+    refunds = o.get("refunds") or []
+    before = (row.raw or {}).get("refunds") or 0
+    back = refunded_items(row, refunds)
+    row.raw = {**{k: o.get(k) for k in ("status", "number", "payment_method", "payment_method_title", "date_created",
+                                        "shipping_lines", "customer_note")},
+               "refunds": len(refunds), "refunded": round(sum(abs(float(r.get("total") or 0)) for r in refunds), 2) or None,
+               "refunded_items": back}
     db.flush()
+    was = {ln.id: (ln.name, ln.qty, list(ln.farm_job_ids or [])) for ln in row.lines}
     by_line = {ln.woo_line_id: ln for ln in row.lines}
     seen = set()
     quote_lines = []
     for li in o.get("line_items") or []:
+        n = int(li.get("quantity") or 1) - back.get(str(li["id"]), 0)
+        if n <= 0:              # paid back: nothing of it is made
+            continue
         ln = by_line.get(li["id"]) or OrderLine(order_id=row.id, woo_line_id=li["id"])
-        ln.sku, ln.name, ln.qty = li.get("sku"), li.get("name"), int(li.get("quantity") or 1)
+        ln.sku, ln.name, ln.qty = li.get("sku"), li.get("name"), n
         if not ln.sku:   # a line the hub created for a model that isn't on the store carries its SKU as meta
             ln.sku = next((str(m.get("value")) for m in li.get("meta_data") or [] if m.get("key") == "_artisan_sku"), None)
         ln.options = skus.woo_options(li)
@@ -430,9 +455,11 @@ def upsert_order(db: Session, o: dict) -> Order:
         from .quotes import attach_order
         for ln, tok in quote_lines:
             attach_order(db, row, ln, tok)
-    from .farm import on_order
-    from .stores import done_before_hub
-    on_order(db, row, prev_status)
+    from .farm import on_order, order_changed
+    from .stores import done_before_hub, older_than_hub
+    if not new:
+        order_changed(db, row, was, f"{row.raw['refunded']:.2f} {row.currency or ''}".strip() if len(refunds) > before else None)
+    on_order(db, row, prev_status, news=not (new and older_than_hub(db, row)))
     if new and done_before_hub(db, row):
         row.consumed = True
     if row.status == "completed" and not row.consumed:
@@ -457,6 +484,11 @@ def consume_order(db: Session, order_id: int) -> dict:
         for kind, ref, qty, _ in availability.unit_requirements(p, v):
             if kind == "part":
                 need[ref] = need.get(ref, 0) + qty * n
+    if need:
+        from .connections import is_connected
+        if not is_connected("inventree"):       # nobody counts the parts, so there is nothing to take off, now or later
+            o.consumed = True
+            return {"skipped": "InvenTree is not connected"}
     removed = []
     for pid, qty in need.items():
         items = sorted(inventree().stock(part=pid, in_stock="true"), key=lambda s: s.get("updated") or "")
@@ -473,6 +505,8 @@ def consume_order(db: Session, order_id: int) -> dict:
             inventree().remove_stock(batch, notes=f"OpenPrintHQ: Woo order #{o.number}")
         removed.append({"part": pid, "qty": qty, "short": max(0, left)})
     o.consumed = True
+    if not removed:
+        return {"removed": []}
     o.consumed_at = datetime.now(timezone.utc)
     event(db, f"order:{o.id}", f"Deducted parts for order #{o.number}: {removed}")
     enqueue(db, "inventory.refresh_parts", ref="refresh:parts", delay=1)

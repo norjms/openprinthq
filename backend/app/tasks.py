@@ -736,7 +736,7 @@ def _shelf_check(db, job):
 @handler("farm.cancel_order")
 def _farm_cancel(db, job):
     from .services import farm
-    return farm.cancel_order(db, job.payload["order_id"])
+    return farm.cancel_order(db, job.payload["order_id"], job.payload.get("jobs"))
 
 
 @handler("farm.order_printed")

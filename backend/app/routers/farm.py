@@ -336,7 +336,6 @@ class DueIn(BaseModel):
 
 @router.put("/api/orders/{order_id}/due")
 def order_due(order_id: int, body: DueIn, db: Session = Depends(get_db), _: Principal = Depends(need("farm_queue"))):
-    from datetime import datetime, timezone
     from ..models import Order
     from ..services import schedule
     o = db.get(Order, order_id)
@@ -344,12 +343,9 @@ def order_due(order_id: int, body: DueIn, db: Session = Depends(get_db), _: Prin
         raise HTTPException(404)
     if body.due_at:
         try:
-            d = datetime.fromisoformat(body.due_at.replace("Z", "+00:00"))
+            o.due_at = schedule.due_from(body.due_at)
         except ValueError:
             raise HTTPException(400, "due date must be YYYY-MM-DD or a full date and time")
-        if len(body.due_at) <= 10:
-            d = d.replace(hour=17)
-        o.due_at = d if d.tzinfo else d.replace(tzinfo=timezone.utc)
     else:
         o.due_at = schedule.default_due(db, o)
     o.late_alerted_at = None

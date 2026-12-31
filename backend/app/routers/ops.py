@@ -402,10 +402,11 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
     def gone(o):
         """Its store was disconnected or replaced: it is finished here alone."""
         return o.channel in away or (o.raw or {}).get("old_store") is not None
-    return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
+    return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at or any(ln.farm_job_ids or ln.farm_error for ln in o.lines) else None, "woo_order_id": o.woo_order_id,
              "channel": o.channel or "woo", "store": stores.LABEL.get(o.channel or "woo", "Made here"), "ext_id": o.ext_id,
              "number": o.number, "status": o.status, "customer": o.customer,
              "total": o.total, "currency": o.currency, "is_test": o.is_test, "consumed": o.consumed,
+             "deducted": o.consumed_at is not None, "due_at": o.due_at.isoformat() if o.due_at else None, "refunded": (o.raw or {}).get("refunded"),
              "placed_at": o.placed_at.isoformat() if o.placed_at else None,
              **stores.order_links(o), "store_gone": gone(o),
              "woo_url": f"{_pub('woo', 'url')}/wp-admin/post.php?post={o.woo_order_id}&action=edit"
@@ -435,6 +436,25 @@ class StepDone(BaseModel):
 
 class ProblemIn(BaseModel):
     text: str | None = None
+
+
+@router.post("/api/orders/{order_id}/send")
+def order_send(order_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Sends a paid order's items to the print queue: the ones that are not there yet."""
+    from ..clients.base import ApiError
+    from ..services import farm
+    o = db.get(Order, order_id)
+    if not o:
+        raise HTTPException(404, "order not found")
+    if o.status != "processing":
+        raise HTTPException(409, f"Order #{o.number} isn't paid and waiting, so it can't go to the printers")
+    try:
+        out = farm.route_order(db, o.id)
+    except ApiError as e:
+        raise HTTPException(502, f"The farm said: {e.message[:300]}")
+    event(db, f"order:{o.id}", f"Order #{o.number} was sent to the print queue by hand", actor=p.actor)
+    db.commit()
+    return out
 
 
 @router.get("/api/order-steps")

@@ -78,3 +78,7 @@ export const ago = (iso) => {
   if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
   return new Date(iso).toLocaleDateString();
 };
+
+// A day picked in a date box is 5 PM of that day where the person is, and is shown as the same day again.
+export const dueAt = (day) => (day ? new Date(`${day}T17:00`).toISOString() : null);
+export const dayOf = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

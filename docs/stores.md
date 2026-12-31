@@ -28,6 +28,16 @@ Order statuses are shown in the hub's terms:
 | cancelled | cancelled | canceled |
 | refunded | refunded or voided | fully refunded |
 
+- **To the printers:** with Farm overview, Settings, Store orders on "Hub sends them", every paid order goes to the print queue
+  by itself. With "Queue by hand" (a new hub starts so), press **Send to printers** on the order. The same button sends what
+  could not go the first time; nothing is sent twice.
+- **Canceled or refunded in full:** every print of the order that has not started leaves the queue. A running print goes on.
+- **Refunded in part, or edited:** what was paid back or taken off is not made. If a whole item was in the queue already, its
+  prints are pulled. If it was one of several pieces of an item, or the store does not say which item (Etsy never does), an
+  alert asks you to take it out of the queue.
+- **Test orders:** Shopify says which orders are tests. For WooCommerce the hub knows only a payment method with "test" in its
+  name; a card service in test mode looks like a real sale.
+
 ## Pausing, disconnecting and changing a store
 
 - **Pause:** Connections, Edit, untick "Sync with this service". Nothing goes to the store, and its orders can't be marked

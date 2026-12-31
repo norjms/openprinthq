@@ -1,6 +1,6 @@
 <script>
   // An order that comes from no store: a market, a phone call, a friend.
-  import { api } from '#lib/api.js';
+  import { api, dueAt } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import Dialog from './Dialog.svelte';
   import SkuInput from './SkuInput.svelte';
@@ -11,7 +11,7 @@
   async function save() {
     busy = true;
     const r = await attempt(() => api.post('/api/orders', { customer: { first_name: f.first_name, last_name: f.last_name, email: f.email }, total: f.total === '' ? null : Number(f.total),
-      paid: f.paid, due_date: f.due_date || null, note: f.note || null,
+      paid: f.paid, due_date: dueAt(f.due_date), note: f.note || null,
       lines: f.lines.filter((l) => l.sku).map((l) => ({ sku: l.sku, quantity: Number(l.quantity) || 1, options: l.text.trim() ? [{ name: 'Text', value: l.text.trim() }] : [] })) }));
     busy = false;
     if (r) { toast(`Order #${r.number} is made`); onsaved(); }

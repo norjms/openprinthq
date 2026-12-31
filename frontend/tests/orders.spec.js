@@ -109,3 +109,28 @@ test('an item from an instant quote leads to its quote', async ({ page }, info) 
   await expect(page.locator('.asked')).toContainText('#2090');
   await shot(page, 'quote-of-an-order', info);
 });
+
+test('an order goes to the printers from here, a refund shows, and a paid order made here can be canceled', async ({ page }, info) => {
+  const sent = [];
+  const mine = [
+    order({ id: 1, number: '4001', customer: 'Example Buyer', total: 40, refunded: 10, due_at: '2027-01-05T23:00:00Z', lines: [line({ id: 11, name: 'Vase', sku: 'VASE' })] }),
+    order({ id: 2, number: '4002', customer: 'Second Buyer', total: 20, print: { jobs: 1, by_status: { queued: 1 }, errors: ['no product in the hub has SKU X'] }, lines: [line({ id: 21, name: 'Hook', sku: 'HOOK', farm_job_ids: [5] }), line({ id: 22, name: 'Other', sku: 'X' })] }),
+    order({ id: 3, number: 'H-1002', customer: 'Market Buyer', total: 12, channel: 'hub', store: 'Made here', lines: [line({ id: 31, name: 'Planter', sku: 'PLANTER', farm_job_ids: [6] })] }),
+    order({ id: 4, number: '4004', customer: 'Fourth Buyer', total: 12, status: 'refunded', lines: [line({ id: 41, name: 'Planter', sku: 'PLANTER' })] })];
+  await page.route('**/api/orders', (r) => r.fulfill({ json: mine }));
+  await page.route('**/api/farm/settings', (r) => r.fulfill({ json: { order_routing: 'off' } }));
+  await page.route('**/api/orders/*/*', (r) => { sent.push([new URL(r.request().url()).pathname, r.request().postDataJSON()]); return r.fulfill({ json: { jobs: 1, problems: [] } }); });
+  await page.goto('/orders');
+  await expect(page.getByTestId('by-hand')).toContainText('not sent to the printers by themselves');
+  await expect(page.getByTestId('order-4001')).toContainText('$10.00 refunded');
+  await expect(page.getByTestId('order-4001')).toContainText('due Jan 5');
+  await expect(page.getByTestId('order-4002').getByRole('button', { name: 'Send the rest' })).toBeVisible();
+  await expect(page.getByTestId('order-4002')).toContainText('no product in the hub has SKU X');
+  await expect(page.getByTestId('order-4004')).not.toContainText('reserved');
+  await shot(page, 'orders-send', info);
+  await page.getByTestId('order-4001').getByRole('button', { name: 'Send to printers' }).click();
+  await expect.poll(() => sent.map((x) => x[0])).toContain('/api/orders/1/send');
+  page.once('dialog', (d) => d.accept());
+  await page.getByTestId('order-H-1002').getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => sent).toContainEqual(['/api/orders/3/status', { status: 'cancelled' }]);
+});

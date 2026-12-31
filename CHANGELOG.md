@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Orders: canceling pulls every print that has not started, also when only part of the order had gone to the farm.
+- Orders: a paid WooCommerce order sends its New order alert. Connecting a store with old orders does not send one for each.
+- Orders: a partial refund shows on the order. What was paid back is not made; if it is in the print queue already, it is pulled or you are told.
+- Orders: send a paid order to the printers, or the rest of it, from the Orders page. A paid order that was made in the hub can be canceled.
+- Create order has the colors and the text for WooCommerce orders too, and a due date is the same day on every page.
+- Shopify: an order that was edited prints what is left of it, and one with nothing open to ship is not called shipped.
 - Stores: weight and box size reach WooCommerce in the store's own units. Press Update store listings on products sent before to correct them.
 - Stores: a product that goes live on Shopify is put in the online shop. The test of the connection names the permissions the app still lacks.
 - Stores: when a store refuses a product, the reason stands on the product's page. One refused product no longer keeps the others on old stock
