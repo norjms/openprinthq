@@ -57,6 +57,10 @@ RUN set -eu; \
     printf '\000\000\000' | dd of=orca.AppImage bs=1 seek=8 count=3 conv=notrunc status=none; \
     ./orca.AppImage --appimage-extract >/dev/null; \
     rm orca.AppImage
+# OrcaSlicer's package carries an FFmpeg of its own, for the camera view of its window, and it falls behind on security
+# fixes. The same library versions come from Debian below, patched with the system's updates.
+RUN rm squashfs-root/lib/orca-runtime/libavcodec.so.61* squashfs-root/lib/orca-runtime/libavformat.so.61* \
+       squashfs-root/lib/orca-runtime/libavutil.so.59* squashfs-root/lib/orca-runtime/libswscale.so.8*
 
 FROM debian:trixie-slim
 ARG ORCASLICER_VERSION
@@ -64,12 +68,13 @@ ARG ORCASLICER_REPO=OrcaSlicer/OrcaSlicer
 ARG ORCASLICER_TAG
 ARG ORCA_SLICER_API_COMMIT
 # The system's own updates. A new date here is what brings newer ones in: the scan for known vulnerabilities says when.
-ARG OS_UPDATES=2026-12-23
+ARG OS_UPDATES=2026-12-31
 RUN apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl python3 python3-venv xvfb xauth \
       libgl1 libgl1-mesa-dri libegl1 libopengl0 libgtk-3-0t64 libsm6 libice6 \
       libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libwebkit2gtk-4.1-0 \
+      libavcodec61 libavformat61 libavutil59 libswscale8 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=api /usr/local/bin/node /usr/local/bin/node
 COPY --from=api /src/dist/src /app/dist
