@@ -159,7 +159,7 @@
         <tbody>
           {#each m.recent as t}
             <tr><td class="text-xs muted">{ago(t.done_at)}</td><td>{t.printer}</td><td>{t.title}</td>
-              <td><span class="chip {t.state === 'done' ? 'ok' : ''}">{t.state}</span></td>
+              <td><span class="chip {t.state === 'done' ? 'ok' : ''}">{t.state === 'dismissed' && t.plan_id ? 'skipped' : t.state}</span></td>
               <td class="text-xs">{t.parts_used.map((p) => `${p.qty} x ${p.name || p.part_id}`).join(', ')}{#if t.parts_error}<div class="text-red-600">{t.parts_error}</div>{/if}</td>
               <td class="text-xs muted">{t.done_by}{#if t.farm_note}<div>{t.farm_note}</div>{/if}</td></tr>
           {/each}
