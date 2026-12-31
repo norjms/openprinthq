@@ -46,7 +46,7 @@
     const send = body({ ...f, printer: onPrinter });
     if (!isNew) await api.saveSensor(old, send);
     else {
-      if (where === 'new') place = (await api.addPlace(newPlace.trim())).id;
+      if (where === 'new') place = (await api.addPlace({ name: newPlace.trim() })).id;
       await api.addSensor(onPrinter ? { ...send, printer_id: Number(where.slice(1)) } : { ...send, location_id: place }, onPrinter);
     }
     ondone();

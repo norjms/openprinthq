@@ -22,7 +22,7 @@
   const uniq = (k) => [...new Set(all.map((s) => s[k]).filter(Boolean))].sort();
   const usual = $derived(add ? usualPrice(all, f.brand, f.material) : null);
 
-  onMount(async () => { places = ((await api.spoolLocations().catch(() => [])) || []).map((l) => l.name || l.location_name || l); });
+  onMount(async () => { places = ((await api.spoolLocations().catch(() => [])) || []).filter((l) => l.printer_id == null).map((l) => l.name || l.location_name || l); });
 
   // SpoolmanDB (MIT), read by the hub once a day.
   function look() {

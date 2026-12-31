@@ -78,12 +78,24 @@ def subtype_of(name: str | None, material: str | None) -> str:
     return n.lower()
 
 
-def slot_label(ams_id, tray_id, nozzle_count: int = 1) -> str | None:
-    """The engine's slot names: AMS A slot 2, HT 1, External left/right (or External on one nozzle)."""
+def toolheads(printer: dict | None) -> int:
+    """How many toolheads a printer feeds separately: a Snapmaker U1 has four. 0 for a Bambu Lab printer."""
+    p = printer or {}
+    if str(p.get("connection_type") or "bambu").lower() == "bambu":
+        return 0
+    if (str(p.get("model") or "").upper().split() or [""])[-1] == "U1":
+        return 4
+    return max(1, int(p.get("nozzle_count") or 1))
+
+
+def slot_label(ams_id, tray_id, nozzle_count: int = 1, heads: int = 0) -> str | None:
+    """The engine's slot names: AMS A slot 2, HT 1, External left/right (or External on one nozzle), Toolhead 2."""
     if ams_id is None:
         return None
     a, t = int(ams_id), int(tray_id or 0)
     if a == 255:
+        if heads > 1:
+            return f"Toolhead {t + 1}"
         if int(nozzle_count or 1) > 1:
             return "External left" if t == 0 else "External right"
         return "External"
@@ -155,12 +167,13 @@ def _context(db: Session, c, want=("filaments", "assigned", "locs", "barcodes"))
             log.warning("farm filaments: %s", e)
     if "assigned" in want:
         try:
-            ncount = {p.get("id"): int(p.get("nozzle_count") or 1) for p in c._printers_raw()}
+            raw = {p.get("id"): p for p in c._printers_raw()}
             for x in c.lib_assignments():
+                pr = raw.get(x.get("printer_id")) or {}
                 ctx["assigned"][int(x["spoolman_spool_id"])] = {
                     "printer": x.get("printer_name"), "printer_id": x.get("printer_id"), "ams_id": x.get("ams_id"),
                     "tray_id": x.get("tray_id"), "extruder_index": x.get("extruder_index"),
-                    "slot_label": slot_label(x.get("ams_id"), x.get("tray_id"), ncount.get(x.get("printer_id"), 1))}
+                    "slot_label": slot_label(x.get("ams_id"), x.get("tray_id"), int(pr.get("nozzle_count") or 1), toolheads(pr))}
         except ApiError as e:
             log.warning("farm slot assignments: %s", e)
     if "locs" in want:

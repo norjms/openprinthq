@@ -103,7 +103,10 @@ function route(method, p, q) {
   if (e.startsWith('/archives/')) return F.archives;
   if (e.startsWith('/print-log/')) return { items: F.archives, total: F.archives.length };
   if (e === '/inventory/spools' || e === '/spoolman/inventory/spools') return F.spools;
-  if (e === '/inventory/locations') return [...new Set(F.spools.map((s) => s.location))].map((name, i) => ({ id: i + 1, name }));
+  if (e === '/inventory/locations') return [...new Set(F.spools.map((s) => s.location))].map((name, i) => ({ id: i + 1, name })).concat([
+    { id: 50, name: 'Dry cabinet', kind: 'storage', parent_id: null, printer_id: null, code: 'LDRYCAB', note: 'Beside the door', spool_count: 2 }, { id: 51, name: 'Dry box 1', kind: 'drybox', parent_id: 50, printer_id: null, code: 'LDRYBX1', note: null, spool_count: 0 },
+    { id: 60, name: 'H2D-01', kind: 'printer', printer_id: 1, code: 'LPR0001' }, { id: 61, name: 'H2D-01 - External left', kind: 'external', printer_id: 1, ams_id: 255, tray_id: 0, code: 'LEXTLFT' }, { id: 62, name: 'H2D-01 - External right', kind: 'external', printer_id: 1, ams_id: 255, tray_id: 1, code: 'LEXTRGT' },
+    { id: 70, name: 'Old one - External', kind: 'external', printer_id: 999, ams_id: 255, tray_id: 0, code: 'LGONE01' }]);
   if (e === '/settings') return { spoolman_enabled: false, currency: 'USD', energy_cost_per_kwh: 0.15 };
   if (e.startsWith('/slicer/presets')) return { printer: ['Bambu Lab H2D 0.4 nozzle'], process: ['0.20mm Standard'], filament: ['Generic PLA'] };
   if (e.startsWith('/slicer/printer-models')) return { 'Bambu Lab H2D': {}, 'Prusa MK4S': {}, 'Prusa MK3S': {}, 'Voron 2.4 350': {} };

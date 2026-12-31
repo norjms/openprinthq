@@ -10,4 +10,4 @@ export function labelFormat(size, w, h, as) {
   const a = side(w), b = side(h);
   return a && b ? `${as}_${a}x${b}` : null;
 }
-export const labelUrl = (ids, format, copies = 1) => '/api/mobile/v1/labels/file?targets=' + ids.slice(0, 300).map((id) => 'spool:' + id).join(',') + '&format=' + format + '&copies=' + Math.min(20, Math.max(1, Math.round(Number(copies)) || 1));
+export const labelUrl = (ids, format, copies = 1, kind = 'spool') => '/api/mobile/v1/labels/file?targets=' + ids.slice(0, 300).map((id) => kind + ':' + id).join(',') + '&format=' + format + '&copies=' + Math.min(20, Math.max(1, Math.round(Number(copies)) || 1));

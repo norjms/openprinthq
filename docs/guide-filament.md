@@ -85,6 +85,23 @@ Every line becomes a new spool, so don't import the same file twice. Drying date
 If you keep your spools on the 3D Filament Profiles website, its export works here too. The window says how to get it.
 Compare the list with your account before you press **Add**.
 
+## Add your storage locations
+
+A **location** is a place you keep filament in: a shelf, a cabinet or a dry box.
+
+1. On the Filament page, open the tab **Locations**.
+2. Press **Add location**.
+3. Type a **Name**, such as Shelf A, and pick the **Kind**.
+4. If it stands in another location, such as a dry box in a cabinet, pick that one under **Inside**.
+5. Press **Add**.
+
+Press **Label** in its row to print a label with a code. To put a spool away, scan the spool and then the location with the
+phone app. A tag works too: scan an empty one with the app and link it to the location.
+
+The same page has the labels for your printers' slots. Scan a spool and then a slot to install the spool there.
+
+A location that holds spools can't be deleted. Move them first.
+
 ## Say which printer a spool is in
 
 This tells the hub which spool to take a print's filament from. It doesn't move any filament.

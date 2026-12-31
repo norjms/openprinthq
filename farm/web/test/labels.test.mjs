@@ -12,4 +12,5 @@ test('a label size becomes the name the hub knows', () => {
 });
 test('the file asks for the picked spools', () => {
   assert.equal(labelUrl([1, 2], 'pdf_62x29', 0), '/api/mobile/v1/labels/file?targets=spool:1,spool:2&format=pdf_62x29&copies=1');
+  assert.equal(labelUrl([7], 'pdf_62x29', 1, 'location'), '/api/mobile/v1/labels/file?targets=location:7&format=pdf_62x29&copies=1');
 });
