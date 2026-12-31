@@ -138,5 +138,6 @@ test("someone who does not own the hub gets the team's page at the address of th
   await expect(page).toHaveURL(/\/people$/);
   await expect(page.getByRole('heading', { name: 'Invite someone' })).toBeVisible();
   expect(errors).toEqual([]);
-  expect(asked).toEqual([]);
+  // Any owner may see who has two-factor sign-in on, to turn it off for someone. Nothing else of the whole hub is asked for.
+  expect(asked.filter((u) => !u.endsWith('/api/platform/two-factor'))).toEqual([]);
 });
