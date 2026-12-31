@@ -151,6 +151,12 @@ def _apply(db, p: PrinterProfile, body: ProfileIn):
     data = body.model_dump(exclude_unset=True)
     if "engine" in data and data["engine"] not in slicing.ENGINES:
         raise HTTPException(400, f"engine must be one of {', '.join(slicing.ENGINES)}")
+    if data.get("name"):
+        data["name"] = data["name"].strip()[:80]
+        with db.no_autoflush:
+            taken = db.execute(select(PrinterProfile.id).where(PrinterProfile.name == data["name"], PrinterProfile.id != p.id)).first()
+        if taken:
+            raise HTTPException(409, f"there is already a printer profile named {data['name']}")
     if data.get("hourly_rate") is not None and data["hourly_rate"] < 0:
         raise HTTPException(400, "the hourly rate can't be negative")
     if data.get("filament_slots") is not None and not 1 <= data["filament_slots"] <= 64:
