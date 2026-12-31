@@ -32,6 +32,16 @@ The app says **Connected**, and your printers are in its list.
 **A setup code** saves typing for somebody else. An owner or admin presses **Make a setup code** on the same page. It works for one computer
 and only for the time chosen there. It signs nobody in.
 
+**Use what a printer has loaded:** on **Prepare**, press the sync button in the **Filament** bar. With a model on the plate, the window **Sync
+filament** opens. It comes with the first version after 0.1.5; up to 0.1.5 the button always overwrites the list.
+
+- **Match colors** gives each filament of your project the closest color that is loaded, in the same material. Compare **Now** and **After the
+  sync**. To pick another spool, or to keep a filament as it is, press it.
+- **Overwrite the list** puts what is loaded in your list, slot by slot. Parts keep their filament's number, so they can change color.
+
+Nothing changes until you press **Sync**. If fewer colors are loaded than your project uses, some share a spool, and the window says which. With
+an empty plate no window opens, and your list becomes what is loaded.
+
 **Send a plate:** slice it and press **Send to hub**.
 
 - **Add to queue** prints it when its turn comes. Tick **Hold it until someone releases it** to wait for your word.
