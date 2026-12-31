@@ -23,8 +23,8 @@ Read these first five in order. At the end your printer has made something.
 | Back it up, get it back, move it to another computer | [Back up your hub and get it back](guide-backups.md) |
 | Update it | [Updates](updates.md) |
 | Let other people in | [Sign in and look around](guide-first-steps.md), and [Signing in](sign-in.md) for how it works |
-| Connect other services | [Configuration](configuration.md) has every setting. A chapter is still to come |
-| Use it away from home | Still to come |
+| Connect other services | [Connect other services](guide-connections.md) |
+| Use it away from home | [Use the phone and TV apps](guide-phone.md#use-it-away-from-home) |
 
 ## Printers
 
@@ -70,8 +70,8 @@ Read these first five in order. At the end your printer has made something.
 
 | To do this | Read |
 | --- | --- |
-| Get told on your phone | [Alerts](alerts.md) and [Phone app notifications](push.md) |
-| Set up and use the phone app | Still to come |
+| Get told on your phone | [Use the phone and TV apps](guide-phone.md#get-told-on-your-phone), and [Alerts](alerts.md) for what each one means |
+| Set up and use the phone app | [Use the phone and TV apps](guide-phone.md) |
 | Print from a slicer on your computer | [The desktop app](desktop-app.md) |
 | Use a slicer in the browser | [Desktop apps](apps.md) |
 | Laser, sublimation and graphic art | [Crafts](crafts.md), and [Lasers and UV printers](machines.md) |
