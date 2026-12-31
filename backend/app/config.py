@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     oidc_issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
+    oidc_internal_url: str = ""                 # where the hub itself reaches the OIDC provider, when not at its public address
     oidc_ca_pem: str = ""                       # PEM of a private authority to trust for the OIDC provider, besides the system's
     admin_group: str = "hub-admins"           # platform admins (manage all teams, server folders)
     user_groups: str = "hub-users"               # comma list of OIDC groups allowed to sign in (plus admin_group)

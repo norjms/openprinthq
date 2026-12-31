@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Signing in works behind your own reverse proxy with a certificate of its own, too. Before, the hub answered with an error page there.
 - Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
   beside a loaded one.
 - The P3C's seven slots can be chosen for a spool, and the H3C's and P3C's slots have their names everywhere: AMS 3H slot 5, AMS-B slot 2,

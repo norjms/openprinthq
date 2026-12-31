@@ -12,6 +12,7 @@ import ssl
 from datetime import datetime, timezone
 from urllib.parse import quote, unquote, urlsplit
 
+import httpx
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -41,6 +42,34 @@ def oidc_verify():
     return ctx
 
 
+class Inside(httpx.AsyncBaseTransport):
+    """The hub's own calls to the OIDC provider (its addresses, the code for a token, its keys), sent to
+    HUB_OIDC_INTERNAL_URL instead of its public address. Behind a proxy the person already runs, that address can have a
+    certificate the hub does not know, or lead nowhere from inside. The browser keeps going to the public one, which the
+    provider is told, so its answers are the same."""
+
+    def __init__(self, issuer: str, inside: str, inner: httpx.AsyncBaseTransport):
+        self.issuer, self.inside, self.inner = issuer.rstrip("/"), inside.rstrip("/"), inner
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        url, public = str(request.url), urlsplit(self.issuer)
+        if url == self.issuer or url.startswith(self.issuer + "/"):
+            request.url = httpx.URL(self.inside + url[len(self.issuer):])
+            request.headers["Host"] = public.netloc
+            request.headers["X-Forwarded-Host"], request.headers["X-Forwarded-Proto"] = public.netloc, public.scheme
+        return await self.inner.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
+
+
+def _way() -> dict:
+    s = settings()
+    if not s.oidc_internal_url.strip():
+        return {"verify": oidc_verify()}
+    return {"transport": Inside(s.oidc_issuer, s.oidc_internal_url.strip(), httpx.AsyncHTTPTransport(verify=oidc_verify()))}
+
+
 def _client():
     global _registered
     s = settings()
@@ -48,7 +77,7 @@ def _client():
         oauth.register("authentik", client_id=s.oidc_client_id, client_secret=s.oidc_client_secret,
                        server_metadata_url=s.oidc_issuer.rstrip("/") + "/.well-known/openid-configuration",
                        client_kwargs={"scope": "openid email profile groups",
-                                      "code_challenge_method": "S256", "verify": oidc_verify()})
+                                      "code_challenge_method": "S256", **_way()})
         _registered = True
     return oauth.authentik
 

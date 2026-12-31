@@ -47,6 +47,7 @@ People sign in through an OpenID Connect provider such as Authentik. Without it,
 | `HUB_OIDC_ISSUER` | empty | Issuer URL of the provider. |
 | `HUB_OIDC_CLIENT_ID` | empty | Client id of the hub's application at the provider. |
 | `HUB_OIDC_CLIENT_SECRET` | empty | *Secret.* Client secret. |
+| `HUB_OIDC_INTERNAL_URL` | empty | Where the hub itself reaches the sign-in service, such as `http://authelia:9091/authelia`, when it can't use its public address: a certificate it doesn't know, or a router that doesn't lead back in. People's browsers still go to `HUB_OIDC_ISSUER` |
 | `HUB_OIDC_CA_PEM` | empty | A certificate authority in PEM to trust for the provider, besides the system's own. For a provider whose certificate comes from a private authority. |
 | `HUB_ADMIN_GROUP` | `hub-admins` | Group whose members are platform admins. |
 | `HUB_USER_GROUPS` | `hub-users` | Comma list of groups allowed to sign in, besides the admin group. |
