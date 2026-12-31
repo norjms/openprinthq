@@ -71,5 +71,34 @@ test('no other way set up: only the phone app stands in the table', async ({ pag
   await page.goto('/farm?view=settings');
   const ways = page.getByTestId('alert-ways');
   await expect(ways.getByRole('columnheader')).toHaveText(['Alert', 'Phone app']);
-  await expect(ways.getByRole('button', { name: 'Test the other ways' })).toHaveCount(0);
+  await expect(ways.getByRole('button', { name: 'Send a test' })).toHaveCount(0);
+});
+
+test('without a mail server the page says that no alert can come by email', async ({ page }) => {
+  await page.route('**/api/push/state', (r) => r.fulfill({ json: { ...STATE, mail: false } }));
+  await page.route('**/api/farm', (r) => r.fulfill({ json: { printers: [], checks: [], queue: [], timeline: [], plates: [], history: [], maintenance: [] } }));
+  await page.route('**/api/farm/hidden-errors', (r) => r.fulfill({ json: { hidden: [] } }));
+  await page.route('**/api/farm/settings', (r) => r.fulfill({ json: { plate_checks: true, order_routing: 'hub', channels: ['push', 'email'], channels_configured: ['push'], urgent_events: [], alert_events: {},
+    alert_rules: { events: {}, quiet_start: '22:00', quiet_end: '07:00', timezone: 'Europe/Berlin', quiet_mode: 'urgent' } } }));
+  await page.goto('/farm?view=settings');
+  const panel = page.getByTestId('phone-push');
+  await expect(panel.getByTestId('no-mail')).toContainText('no mail server');
+  await expect(panel.getByLabel('Email instead, and map filament on the web')).toBeDisabled();
+});
+
+test('a new hub learns its time zone from the first person who may change settings', async ({ page }) => {
+  const put = [];
+  let known = false, perms = ['view', 'settings'];
+  await page.route('**/api/me', async (r) => { const a = await r.fetch(); return r.fulfill({ json: { ...(await a.json()), perms, time_zone_set: known } }); });
+  await page.route('**/api/settings', (r) => { if (r.request().method() === 'PUT') put.push(r.request().postDataJSON()); return r.fulfill({ json: {} }); });
+  await page.goto('/alerts');
+  await expect.poll(() => put.length).toBe(1);
+  expect(put[0].timezone).toBeTruthy();
+  known = true;
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Alerts' }).first()).toBeVisible();
+  known = false; perms = ['view'];
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Alerts' }).first()).toBeVisible();
+  expect(put.length).toBe(1);
 });

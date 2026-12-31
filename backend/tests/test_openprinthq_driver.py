@@ -42,6 +42,7 @@ class FakeOPHQ:
         # None = an OpenPrintHQ from before named cameras (GET /api/cameras answers 404).
         self.cameras = None
         self.frames = set()
+        self.plates = {}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         p, m = request.url.path, request.method
@@ -93,6 +94,9 @@ class FakeOPHQ:
             return httpx.Response(200, json=hit[0]) if hit else httpx.Response(404, json={"detail": "not found"})
         if p.startswith(API + "/queue/") and m == "POST":
             return httpx.Response(200, json={"ok": True})
+        if p.startswith(API + "/library/files/") and p.endswith("/plates"):
+            plates = self.plates.get(int(p.split("/")[-2]), [])
+            return httpx.Response(200, json={"plates": [{"index": i} for i in plates], "is_multi_plate": len(plates) > 1})
         if p == API + "/library/files/5":
             return httpx.Response(200, json={"id": 5, "metadata": {"sliced_for_model": "X1C"}})
         if p == API + "/library/files" and m == "POST":
@@ -182,13 +186,50 @@ def test_queue_maps_statuses_for_the_farm_mirror(ophq):
 def test_submit_picks_the_model_or_group_and_honours_quantity_and_priority(ophq):
     c, fake = ophq
     out = c.submit_job(file_ref="5", quantity=2, job_name="#1001 BENCHY", priority=100)
-    assert out["job_ids"] == [101, 102]
+    assert sorted(out["job_ids"]) == [101, 102]
     posts = [b for (m, p, b, _q) in fake.calls if m == "POST" and p == API + "/queue/"]
-    assert posts == [{"library_file_id": 5, "insert_at_top": True, "target_model": "X1C"}] * 2
+    assert posts == [{"library_file_id": 5, "insert_at_top": True, "target_model": "X1C"}] * 2      # an older engine
     c.target_group = "Shop"
     c.submit_job(file_ref="5")
     assert [b for (m, p, b, _q) in fake.calls if m == "POST" and p == API + "/queue/"][-1] == \
         {"library_file_id": 5, "insert_at_top": False, "target_group_id": 4}
+
+
+def _queued(fake):
+    return [b for (m, p, b, _q) in fake.calls if m == "POST" and p == API + "/queue/"]
+
+
+def test_a_file_with_several_plates_is_a_job_for_each(ophq):
+    c, fake = ophq
+    fake.plates[5] = [1, 2, 3]
+    out = c.submit_job(file_ref="5", quantity=2)
+    assert [b["plate_id"] for b in _queued(fake)] == [1, 2, 3, 1, 2, 3]
+    assert out["job_ids"] == [101, 102, 103, 104, 105, 106]
+    # Printed again: only the plate that job was.
+    fake.calls.clear()
+    fake.queue.append({"id": 90, "status": "failed", "library_file_id": 5, "plate_id": 3})
+    c.submit_job(file_ref="5", again="90")
+    assert [b["plate_id"] for b in _queued(fake)] == [3]
+    from app.clients.base import ApiError
+    with pytest.raises(ApiError, match="which plate"):
+        c.submit_job(file_ref="5", again="4444")
+    fake.plates[5] = [1]
+    fake.calls.clear()
+    c.submit_job(file_ref="5")
+    assert "plate_id" not in _queued(fake)[0]
+
+
+def test_jobs_that_go_first_keep_their_order(ophq):
+    c, fake = ophq
+    fake.parity, fake.plates[5] = True, [1, 2]
+    fake.queue.append({"id": 91, "status": "pending", "priority": 75, "position": 1})
+    out = c.submit_job(file_ref="5", printer="X1C", start=True)
+    sent = _queued(fake)
+    assert [b["plate_id"] for b in sent] == [2, 1]             # each goes in at the top
+    assert all(b["insert_at_top"] and b["priority"] == 75 for b in sent)
+    assert out["job_ids"] == [102, 101]
+    fake.queue += [{"id": 92, "status": "pending", "priority": 50, "position": 1}, {"id": 93, "status": "pending", "priority": 75, "position": 0}]
+    assert [x for x in c.waiting_order() if x in ("91", "92", "93")] == ["93", "91", "92"]
 
 
 def test_commands_files_folders_and_cancel(ophq):

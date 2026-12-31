@@ -13,7 +13,7 @@
   onMount(async () => {
     try {
       const e = await api.engineSettings();
-      s = { ha_enabled: yes(e.ha_enabled), ha_url: e.ha_url || '', has_token: !!e.ha_token, mqtt_enabled: yes(e.mqtt_enabled), mqtt_broker: e.mqtt_broker || '', mqtt_port: e.mqtt_port || 1883, mqtt_username: e.mqtt_username || '', mqtt_use_tls: yes(e.mqtt_use_tls), has_password: !!e.mqtt_password };
+      s = { ha_enabled: yes(e.ha_enabled), ha_url: e.ha_url || '', has_token: !!e.ha_token, mqtt_enabled: yes(e.mqtt_enabled), mqtt_broker: e.mqtt_broker || '', mqtt_port: e.mqtt_port || 1883, mqtt_username: e.mqtt_username || '', mqtt_use_tls: yes(e.mqtt_use_tls), clears: yes(e.mqtt_plate_clear_commands), has_password: !!e.mqtt_password };
     } catch (e) { err = e.message || 'The settings could not be read. Try again.'; }
   });
   async function save(what, part) {
@@ -23,7 +23,7 @@
     finally { busy = false; }
   }
   const ha = () => save('Home Assistant', { ha_enabled: !!s.ha_url.trim(), ha_url: s.ha_url.trim(), ...(token ? { ha_token: token } : {}) }).then(() => { if (!err) { s.has_token ||= !!token; token = ''; } });
-  const mqtt = () => save('The broker', { mqtt_enabled: !!s.mqtt_broker.trim(), mqtt_broker: s.mqtt_broker.trim(), mqtt_port: Number(s.mqtt_port) || 1883, mqtt_username: s.mqtt_username.trim(), mqtt_use_tls: s.mqtt_use_tls, ...(password ? { mqtt_password: password } : {}) }).then(() => { if (!err) { s.has_password ||= !!password; password = ''; } });
+  const mqtt = () => save('The broker', { mqtt_enabled: !!s.mqtt_broker.trim(), mqtt_broker: s.mqtt_broker.trim(), mqtt_port: Number(s.mqtt_port) || 1883, mqtt_username: s.mqtt_username.trim(), mqtt_use_tls: s.mqtt_use_tls, mqtt_plate_clear_commands: s.clears, ...(password ? { mqtt_password: password } : {}) }).then(() => { if (!err) { s.has_password ||= !!password; password = ''; } });
 </script>
 
 <ModalShell title="Connections for sensors" width="560px" {busy} {onclose}>
@@ -41,6 +41,7 @@
       <div class="two"><label>Address<input class="input" bind:value={s.mqtt_broker} placeholder="mqtt.local" /></label><label>Port<input class="input" type="number" min="1" max="65535" bind:value={s.mqtt_port} /></label></div>
       <div class="two even"><label>User name<input class="input" autocomplete="off" bind:value={s.mqtt_username} /></label><label>Password<input class="input" type="password" autocomplete="off" bind:value={password} placeholder={s.has_password ? 'One is saved' : ''} /></label></div>
       <label class="check"><input type="checkbox" bind:checked={s.mqtt_use_tls} /> Encrypted (TLS)</label>
+      <label class="check"><input type="checkbox" bind:checked={s.clears} /> A message on this broker may mark a plate as cleared, for a button or a sensor of your own</label>
       <button class="btn btn-primary btn-sm" disabled={busy}>Save the broker</button>
     </form>
   {:else if !err}<p class="muted">One moment</p>{/if}

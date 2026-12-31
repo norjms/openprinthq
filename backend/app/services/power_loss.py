@@ -115,7 +115,7 @@ def print_again(db: Session, a: Alert, actor: str) -> str:
         if not c.reprint_job_id:
             raise ValueError(c.ready_error or "The farm didn't take it.")
         return fj.name or "the print"
-    out = farm._client().submit_job(file_ref=fj.file_ref, quantity=1, job_name=fj.name, priority=fj.priority)
+    out = farm._client().submit_job(file_ref=fj.file_ref, quantity=1, job_name=fj.name, priority=fj.priority, again=fj.external_id)
     ids = (out or {}).get("job_ids") or (out or {}).get("jobs") or []
     if ids:
         farm.relink_reprint(db, fj, ids[0].get("id") if isinstance(ids[0], dict) else ids[0])

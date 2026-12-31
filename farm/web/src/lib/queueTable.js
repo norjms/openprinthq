@@ -17,9 +17,51 @@ export const SORTS = Object.keys(BY);
 const empty = (v) => v == null || v === '';
 const compare = (a, b) => (typeof a === 'string' ? a.localeCompare(b, undefined, { numeric: true }) : a - b);
 
+export const isPending = (s) => /pending|queued|wait/i.test(s);
+export const isActive = (s) => /print|run|start/i.test(s) && !isPending(s);
+/** Printed, failed, stopped or skipped: a job the farm is done with. */
+export const isOver = (s) => !isPending(s) && !isActive(s);
+const stage = (q) => (q.status == null || isPending(q.status) ? 1 : isActive(q.status) ? 0 : 2);
+/** The queue's own order, as the farm starts the jobs: what prints now, then what waits, higher priorities first and by
+ *  position within one. The ones that ended come last, the newest first. */
+export const queueOrder = (a, b) => stage(a) - stage(b) || (stage(a) === 2 ? b.id - a.id : (stage(a) === 1 ? (b.priority ?? 50) - (a.priority ?? 50) : 0) || a.position - b.position || a.id - b.id);
+
+/** A waiting job put before or after another one: { items: [{ id, position }], priority }. rows are all the waiting jobs, held
+ *  ones too. The farm starts higher priorities first whatever the positions, so a job that lands among jobs of another
+ *  priority takes theirs; priority is that one, or null when its own still fits. */
+export function placeJob(rows, id, beside, after = false) {
+  const all = rows.slice().sort(queueOrder), me = all.find((q) => q.id === id), list = all.filter((q) => q.id !== id);
+  const near = list.findIndex((q) => q.id === beside);
+  if (!me || near < 0) return null;
+  const at = near + (after ? 1 : 0), p = (q) => q.priority ?? 50, up = list[at - 1], down = list[at];
+  const fits = (!up || p(up) >= p(me)) && (!down || p(down) <= p(me));
+  list.splice(at, 0, me);
+  return { items: list.map((q, i) => ({ id: q.id, position: i + 1 })), priority: fits ? null : p(list.find((q) => q.id === beside)) };
+}
+
+/** Which printer each job goes to, from the engine's own check of it on every printer: { sent: [{ job, printer }], left:
+ *  [{ job, why }] }. jobs [{ id, name, timeSec, checks }], checks the rows of GET /queue/ID/preflight. A printer that is only
+ *  busy or not cleared will do; the one with the least work in line gets the job. work: { printer id: seconds in line }. */
+export function shareOut(jobs, work = {}) {
+  const line = { ...work }, sent = [], left = [];
+  const waits = (x) => /^(busy|plate not cleared)$/i.test(x);
+  for (const job of jobs) {
+    const can = (job.checks || []).filter((c) => (c.reasons || []).every(waits));
+    if (!can.length) {
+      const why = [...new Set((job.checks || []).map((c) => `${c.name}: ${(c.reasons || []).filter((x) => !waits(x)).join(', ')}`))];
+      left.push({ job, why: why.length ? `${why.slice(0, 3).join('; ')}${why.length > 3 ? ` and ${why.length - 3} more` : ''}` : 'no printer is of the model it was sliced for' });
+      continue;
+    }
+    const best = can.sort((a, b) => (line[a.printer_id] || 0) - (line[b.printer_id] || 0) || (a.reasons || []).length - (b.reasons || []).length)[0];
+    line[best.printer_id] = (line[best.printer_id] || 0) + (job.timeSec || 1800);
+    sent.push({ job, printer: { id: best.printer_id, name: best.name } });
+  }
+  return { sent, left };
+}
+
 /** The rows in the order asked for: [{ by, down }], the first one first. Rows without a value go last either way, and rows
  *  that are the same stay in the queue's order. sorts and last: another table's columns, and its own order. */
-export function sortRows(rows, orders = [], sorts = BY, last = (a, b) => a.position - b.position) {
+export function sortRows(rows, orders = [], sorts = BY, last = queueOrder) {
   const known = orders.filter((o) => sorts[o.by]);
   return rows.slice().sort((a, b) => {
     for (const { by, down } of known) {
@@ -79,6 +121,14 @@ export function waitingText(q) {
     for (const [re, say] of CLAUSES) { const m = p.match(re); if (m) return say(m).replace(/(\d)mm\b/g, '$1 mm'); }
     return p.replace(/(\d)mm\b/g, '$1 mm').replace(/([^.])$/, '$1.');
   }).join(' ');
+}
+
+/** Why a job is held, when the farm did it itself: the filament on its printer is not enough, or is another one. */
+export function heldText(q) {
+  if (!q?.manual_start || !/pending/i.test(q.status || '')) return '';
+  const why = waitingText(q);
+  if (why) return `The farm held it. ${why}`;
+  return q.filament_short ? 'The farm held it: the filament on its printer is not enough for it.' : '';
 }
 
 const model = (s) => text(s).replace(/^bambu lab /, '').replace(/[^a-z0-9]/g, '');

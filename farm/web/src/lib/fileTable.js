@@ -1,6 +1,8 @@
 // The Files page: a row for each file, what its columns sort by, and what the search looks at.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 const SLICEABLE = new Set(['STL', '3MF', 'OBJ']);
+// Sliced already: printable, not sliceable. .bgcode is PrusaSlicer's own, .gco and .g older names of the same.
+const PRINTABLE = /\.(gcode(\.3mf)?|bgcode|gco|g)$/;
 
 /** The farm's folders as one list, parents first: [{ id, path, readonly }]. */
 export function flatFolders(tree, above = '') {
@@ -17,8 +19,7 @@ export function rowsOf(d, folders = []) {
     const name = f.name ?? f.filename ?? f.display_name ?? 'file';
     const lower = name.toLowerCase();
     const kind = (name.split('.').pop() || '').toUpperCase();
-    // Already-sliced output ends in .gcode or .gcode.3mf, printable, not sliceable.
-    const queueable = /\.gcode(\.3mf)?$/.test(lower);
+    const queueable = PRINTABLE.test(lower);
     return {
       id: f.id ?? f.file_id, name, size: f.size ?? f.file_size ?? null, kind, queueable, is3mf: lower.endsWith('.3mf'),
       sliceable: SLICEABLE.has(kind) && !lower.includes('.gcode.') && !queueable, at: f.fs_modified_at || f.created_at || null,
@@ -55,7 +56,7 @@ export function fmtTime(s) {
 
 /** A file name without what changes from one version to the next: its ending, v2, rev 3, (1), final, a date. */
 export function jobName(name) {
-  return text(name).replace(/(\.gcode)?\.(3mf|gcode|stl|obj)$/, '').replace(/\b\d{4}-\d\d-\d\d\b/g, ' ').replace(/\(\d+\)/g, ' ').replace(/[^\p{L}\p{N}.]+/gu, ' ')
+  return text(name).replace(/(\.gcode)?\.(3mf|gcode|bgcode|gco|g|stl|obj)$/, '').replace(/\b\d{4}-\d\d-\d\d\b/g, ' ').replace(/\(\d+\)/g, ' ').replace(/[^\p{L}\p{N}.]+/gu, ' ')
     .replace(/(^| )(v|ver|version|rev|r)[ .]?\d+(\.\d+)*(?= |$)/g, ' ').replace(/ (final|new|old|copy|fixed)(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 

@@ -102,7 +102,9 @@
   onMount(() => { api.me().then((m) => { me = m; }).catch(() => {}); });
   const chamberHeaterOn = $derived(!!meta?.chamber_heater);
   const showFilamentPanel = $derived(meta?.show_filament_panel !== false);
-  const showBedEjection = $derived(!!meta?.show_bed_ejection);
+  // PrusaLink takes files, not G-code lines, so nothing could push a part off there.
+  const canEject = $derived(!/^prusa/i.test(meta?.connection_type || ''));
+  const showBedEjection = $derived(!!meta?.show_bed_ejection && canEject);
 
   // ---- offline relocate ---------------------------------------------------
   const isOffline = $derived(!!st && !online);
@@ -549,7 +551,7 @@
               aria-label="Refresh live status"><Icon name="refresh" size={16} />{acting === 'refresh' ? 'Refreshing' : 'Refresh'}</button>
       <button data-needs="control" class="tb estop" type="button" onclick={emergencyStop}
               disabled={!online || acting === 'estop'}
-              data-tip={online ? 'Stops at once, with no confirmation' : 'The printer is offline'} data-tip-pos="below">
+              data-tip={!online ? 'The printer is offline' : isKlipper ? 'Halts the printer at once, without asking. It needs a firmware restart after' : 'Stops the print at once, without asking. In danger, use the power switch'} data-tip-pos="below">
         <Icon name="stop" size={16} />{acting === 'estop' ? 'Stopping' : 'Emergency stop'}
       </button>
     </div>
@@ -619,7 +621,7 @@
     isKlipper={isKlipper}
     chamberHeater={!!meta?.chamber_heater}
     showFilamentPanel={meta?.show_filament_panel !== false}
-    showBedEjection={!!meta?.show_bed_ejection}
+    showBedEjection={!!meta?.show_bed_ejection} {canEject}
     klipperControls={st?.klipper_controls || null}
     klipperOverrides={meta?.klipper_overrides || null}
     notes={meta?.notes || ''}

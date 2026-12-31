@@ -98,6 +98,8 @@ def relay(monkeypatch):
 def mails(monkeypatch):
     out = []
     import app.tasks as tasks
+    from app.config import settings
+    monkeypatch.setattr(settings(), "smtp_host", "mail.example")
     monkeypatch.setattr(tasks, "send_mail", lambda subject, body, db=None, to=None, **kw: out.append((subject, to)))
     return out
 

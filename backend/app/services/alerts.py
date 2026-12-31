@@ -64,6 +64,9 @@ def rules(db) -> dict:
     r = dict(DEFAULT_RULES)
     saved = setting(db, "alert_rules") or {}
     r.update({k: v for k, v in saved.items() if k in DEFAULT_RULES and k != "events"})
+    # Quiet hours are the hours of where the farm stands: the hub's own time zone, unless one was picked for them.
+    if not saved.get("timezone") and setting(db, "timezone"):
+        r["timezone"] = setting(db, "timezone")
     ev = {k: list(v) for k, v in DEFAULT_RULES["events"].items()}
     known = saved.get("channels_known") or []
     for k, v in (saved.get("events") or {}).items():
@@ -182,9 +185,19 @@ def over(db, p: dict) -> bool:
     return a is not None and a.state != "open"
 
 
+def mail_to(db, kind: str | None) -> list[str]:
+    """The hub's alert list, without the people who turned this kind of alert off for themselves (What I get)."""
+    from .alert_inbox import wants
+    from .push import members
+    from .teams import alert_recipients
+    off = {u.email.lower() for u in members(db) if u.email and kind and kind != "test" and not wants(u, kind)}
+    return [x for x in alert_recipients(db) if x.lower() not in off]
+
+
 def deliver(db, p: dict) -> dict:
     if over(db, p):
         return {}
+    to = mail_to(db, p.get("kind")) if "email" in (p.get("channels") or []) and settings().smtp_host else []
     c = _conn()
     title, msg, link = p.get("title") or "", p.get("message") or "", p.get("link")
     pic = photo_path(p.get("photo"))
@@ -194,14 +207,17 @@ def deliver(db, p: dict) -> dict:
         try:
             if ch == "push":
                 from .push import deliver as push_deliver
-                out[ch] = push_deliver(db, p)
+                out[ch] = push_deliver(db, p, mailed=to)
                 continue
             if ch == "email":
-                from ..config import settings
                 from ..tasks import send_mail
+                if not settings().smtp_host:
+                    raise RuntimeError("no mail server is set up")
+                if not to:         # everyone on the list turned this kind off
+                    continue
                 from . import emails
                 mail = emails.farm_alert(title, msg, link, settings().public_url)
-                send_mail(mail.subject, mail.text(), db=db, html=mail.html())
+                send_mail(mail.subject, mail.text(), db=db, to=to, html=mail.html())
             elif ch == "ntfy":
                 _ntfy(c, title, msg, link, data, p.get("urgent"))
             elif ch == "telegram":
@@ -255,17 +271,31 @@ def _slack(c, title, msg, link):
     r.raise_for_status()
 
 
-def send_test() -> tuple[bool, str]:
+NAMES = {"push": "Phone app", "email": "Email", "ntfy": "ntfy", "telegram": "Telegram", "slack": "Slack"}
+
+
+def send_test(only: list[str] | None = None, user_id: int | None = None) -> tuple[bool, str]:
+    """A test through every way that is set up (or those in `only`), and to the phones of who asked. Says how each went."""
     from ..db import SessionLocal
-    chans = [c for c in configured() if c not in ("email", "push")]
-    if not chans:
-        return False, "None of the other ways is set up yet: ntfy, Telegram or Slack, under Connections."
+    from ..models import User
+    chans = [c for c in configured() if c != "push" and (only is None or c in only)]
     db = SessionLocal()
     try:
-        out = deliver(db, {"title": "OpenPrintHQ test alert", "message": "Farm alerts reach this channel.",
-                           "channels": chans, "link": settings().public_url.rstrip("/") + "/farm"})
+        out = deliver(db, {"kind": "test", "title": "OpenPrintHQ test alert", "message": "Farm alerts reach this channel.",
+                           "channels": chans, "link": settings().public_url.rstrip("/") + "/farm"}) if chans else {}
+        if "email" in chans and "email" not in out:
+            out["email"] = "failed: nobody is on the alert list"
+        from . import push
+        me = db.get(User, user_id) if user_id and only is None else None
+        if me is not None and push.phones(db, me):
+            try:
+                out["push"] = push.test(db, me)
+            except Exception as e:  # noqa: BLE001
+                out["push"] = f"failed: {str(e)[:200]}"
         db.commit()
     finally:
         db.close()
-    ok = all(v == "sent" for v in out.values())
-    return ok, ", ".join(f"{k}: {v}" for k, v in out.items())
+    if not out:
+        return False, "No way is set up yet: turn notifications on in the phone app, or add email, ntfy, Telegram or Slack."
+    bad = {k for k, v in out.items() if v != "sent" and (k != "push" or "failed" in v)}
+    return not bad, ", ".join(f"{NAMES[k]}: {v}" for k, v in out.items())

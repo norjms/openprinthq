@@ -238,7 +238,7 @@ def relay_can(url: str, feature: str) -> bool:
 
 # ---------------------------------------------------------------- delivery
 
-def _members(db: Session) -> list[User]:
+def members(db: Session) -> list[User]:
     from ..tenant import require_team
     tid = require_team(db)
     return list(db.execute(select(User).join(Membership, Membership.user_id == User.id)
@@ -287,17 +287,17 @@ def _print_now(db: Session, kind: str, printer: str | None) -> dict | None:
         return None
 
 
-def deliver(db: Session, p: dict) -> str:
+def deliver(db: Session, p: dict, mailed: list[str] | tuple = ()) -> str:
     """One alert to every phone that turned notifications on; by email to people who chose email (and to everyone
     with notifications on when the installation has them off or no relay is set). Answers a summary; raises when
-    nothing reached anyone."""
+    nothing reached anyone. mailed: who gets this alert by email anyway, so nobody is mailed twice."""
     url, m = relay_url(db), mode(db)
     title, body, link = p.get("title") or "", p.get("message") or "", p.get("link")
     from ..tenant import require_team
     from . import printer_access
     from .alert_inbox import wants
     kind, printer, team = p.get("kind") or "", p.get("printer"), require_team(db)
-    users = [u for u in _members(db) if not kind or kind == "test" or wants(u, kind)]
+    users = [u for u in members(db) if not kind or kind == "test" or wants(u, kind)]
     if printer:       # a printer that isn't someone's own does not exist for them
         users = [u for u in users if printer_access.may_use(db, {"user_id": u.id, "team_id": team}, printer)]
     on = {u.id for u in users if choice(u) == "on"}
@@ -326,26 +326,34 @@ def deliver(db: Session, p: dict) -> str:
                 d.last_error = res[:200]
     else:
         email_to |= {u.email for u in users if u.email and u.id in on}
-    mailed = 0
-    if email_to:
+    had = {x.lower() for x in mailed}
+    email_to = {x for x in email_to if x.lower() not in had}
+    n = 0
+    if email_to and settings().smtp_host:
         from ..tasks import send_mail
         from . import emails
         mail = emails.farm_alert(title, body, link, settings().public_url)
         send_mail(mail.subject, mail.text(), db=db, to=sorted(email_to), html=mail.html())
-        mailed = len(email_to)
+        n = len(email_to)
     if gone:
         event(db, "push", f"Forgot {gone} phone(s) the push service no longer knows")
-    out = f"push {sent} sent" + (f", {failed} failed" if failed else "") + (f", {mailed} by email" if mailed else "")
-    if failed and not sent and not mailed:
+    out = f"push {sent} sent" + (f", {failed} failed" if failed else "") + (f", {n} by email" if n else "")
+    if email_to and not n:
+        out += f", {len(email_to)} who chose email got nothing: no mail server is set up"
+    if (failed or email_to) and not sent and not n:
         raise RuntimeError(out)
     return out
+
+
+def phones(db: Session, user: User) -> list[PushDevice]:
+    return [d for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars() if not d.tv]
 
 
 def test(db: Session, user: User) -> str:
     url = relay_url(db)
     if mode(db) != "on" or not url:
         raise RuntimeError("phone notifications are off for this installation, or no relay is set")
-    devs = [d for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars() if not d.tv]
+    devs = phones(db, user)
     if not devs:
         raise RuntimeError("no phone has turned notifications on for you yet")
     msg = message("test", "Test notification", "Your hub reaches this phone, end to end encrypted.",

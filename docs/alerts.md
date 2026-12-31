@@ -13,7 +13,7 @@ anything left open after two weeks.
 | Filament doesn't match (`waiting_filament`) | Use what is loaded (the mapping page, reslicing for another material); load the right filament and check again; the hub has it wrong (tell a Bambu printer what is in a slot); use a different file (the model); run it on another printer; order filament (onto the shopping list); cancel the job |
 | Jobs waiting on a printer that isn't ready (`waiting_ready`) | The plate is clear (pass the plate check, or set ready); something is wrong with the last print (fail the check, reprint); use another printer (move the waiting jobs) |
 
-| A print finished (`print_done`) | The print is good and the plate is clear (pass the plate check); something is wrong with the print (fail it with a reason, reprint if wanted) |
+| A print finished (`print_done`), however it was started | The print is good and the plate is clear (pass the plate check); something is wrong with the print (fail it with a reason, reprint if wanted) |
 | A print failed or stopped (`print_failed`) | Clear the plate and print it again; clear the plate without reprinting; look at the printer first |
 | The camera saw a failure (`failure_detected`) | It looks fine (a paused print resumes); pause it while I look (the alert stays open); stop the print |
 | Printer alarm (`alarm`) | try again and go on with the print (the step the printer has for that error); clear the alarm; stop alerts for this code on this printer; stop the print; open its maintenance task |
@@ -38,6 +38,16 @@ approved or refused, a print that ends after the camera saw a failure.
 
 Updates (print started, order shipped, ...) have no fix: **Fix it** opens the page where they are dealt with.
 
+## Prints that end
+
+Every print that ends is told, with the camera's picture: a job of the print queue, one sent from a slicer, and one started
+at the printer. Each gets a plate check too. A print that was no job of the queue has no file here, so its plate check offers
+no reprint. With **Open a plate check when a print ends** turned off the alert goes out all the same; it closes when the
+next print starts on that printer, a finished one after a day. The sound in the browser follows the same prints.
+
+This needs the farm's link to the hub (the signed webhook, `docs/farm.md`). It stands in the farm's settings under Other
+ways to get alerts as **This hub**, and can't be deleted there.
+
 ## An open door
 
 A printer with a sensor in its door (Bambu Lab's X1 series, for one) says when it stands open. The hub makes a yellow alert when that lasts
@@ -49,7 +59,9 @@ one that doesn't say what it is printing, never makes this alert.
 
 `/alerts?tab=choices` (and the app's Settings): each person turns kinds on or off for their own phone and email,
 in four groups (problems, needs you, print updates, orders). The inbox still lists everything. Which channels each
-kind can use at all is the team setting under Farm, Settings, Alerts.
+kind can use at all is the team setting under Farm, Settings, Alerts. The choice counts for the hub's alert list too:
+someone on it who turned a kind off gets no mail about it, and nobody gets the same alert by mail twice. Without a mail
+server (`HUB_SMTP_HOST`) no alert can come by email: the page says so, and the log names who got nothing.
 
 ## API
 

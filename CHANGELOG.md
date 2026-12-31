@@ -31,6 +31,36 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   ready to download with your hub's address in it. Etsy categories are picked by name.
 - Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
   night is sent when quiet hours end, and the next good backup closes it.
+- Alerts: a print sent from a slicer or started at the printer tells you how it ended, with a picture, and gets its plate check. Before, only
+  jobs of the print queue did. The sound in the browser follows them too, and so does the alert for a printer that drops out in a print.
+- Alerts: turning plate checks off no longer silences finished and failed prints.
+- Alerts, What I get: what you turn off reaches you by email no more, also when you are on the hub's alert list.
+- Alerts by email need a mail server: without one the page says so, and no mail counts as sent.
+- Alerts, Send a test: email and your own phones are tried too, and each way says how it went.
+- Alerts: quiet hours go by the hub's own time zone, which a new hub takes from your browser. They were in Chicago time.
+- Farm settings, Other ways to get alerts: a channel gets exactly the kinds you ticked and can be changed later, Test says when it failed, and
+  the link to the hub itself is named and can't be deleted by accident.
+- Reports and Statistics: the success rate counts the prints that ended by themselves, and a canceled print is shown apart. The farm's pages, the
+  hub's Reports and the phone app now say the same number.
+- Reports in the farm: a custom period runs from the start of the first day to the end of the last by your own clock. It says how many prints have
+  no filament weight, and which energy figures are a guess because the printer has no plug.
+- Reports and Farm overview, History, say that they count the jobs of the print queue, not prints sent straight from a slicer.
+- Statistics: reasons for failures are written out, and a print with several colors shows them all. What failed prints cost counts all of them.
+- Timelapses: every print with a video is listed, not only those among the last 80.
+- Projects: a part that could not be added, counted or taken off says why.
+- Print queue: the next job waits until the plate is marked as cleared. The switch for it, "Wait for a cleared plate", is the first in Queue
+  settings. It is on for a new installation; yours keeps what it had.
+- Print queue: a job goes only to a printer its file was sliced for. Queueing or moving it to another one says why not, and a job already there waits.
+- Print queue: the list is in the order the jobs start, and the ones that ended stand below with one button to clear them. Print puts a job first and
+  says when it starts. Stop asks first. A job the farm held says why. Auto-assign gives a job only to a printer that can take it and says why the
+  others stayed. The number in the sidebar counts the jobs that wait.
+- A start, pause or stop the printer refused says so, with the printer's reason, on Klipper, Prusa and OctoPrint printers.
+- A file with several plates is printed whole: Print on a model, orders, stock and quotes sent only one of its plates.
+- Print on a model, with "The bed is clear: start now" ticked, marks the plate as cleared and goes ahead of the jobs that wait.
+- Files: `.bgcode`, `.gco` and `.g` files can be queued. Print on several printers leaves out the ones the file doesn't fit, and says when one didn't take it.
+- Farm overview: the forecast follows the queue's own order. A plate check says when the printer is set Ready, if starts are spread out.
+- Farm settings, AI failure detection: Test and Save work, the address the Obico server needs has a field, and what goes wrong is shown.
+- Connections for sensors: messages on your MQTT broker can mark a plate as cleared, when you allow it. The ejection panel is not offered for Prusa printers.
 - Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is
   a first Stable one, so it is never left without updates.
 - Settings, General: a link to the installer's settings, where backups, apps and the machine's own updates are.

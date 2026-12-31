@@ -12,7 +12,7 @@
 
   let {
     printerId, name = 'Printer', isKlipper = false,
-    chamberHeater = false, showFilamentPanel = true, showBedEjection = false,
+    chamberHeater = false, showFilamentPanel = true, showBedEjection = false, canEject = true,
     // Klipper: what the printer's own config offers (live status) and the
     // user's saved picks. The light / chamber sensor are only chosen without
     // asking when the config has exactly one; otherwise they are picked here.
@@ -161,6 +161,7 @@
             </span>
           </span>
         </label>
+        {#if canEject}
         <label class="opt">
           <input type="checkbox" bind:checked={cfg.showBedEjection} />
           <span>
@@ -171,6 +172,7 @@
             </span>
           </span>
         </label>
+        {/if}
       </section>
 
       <AutoClear {printerId} onchange={onalerts} />

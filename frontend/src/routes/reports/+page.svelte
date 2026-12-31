@@ -1,5 +1,5 @@
 <script>
-  import { farmName, FarmName } from '#lib/nav.svelte.js';
+  import { farmName, farmPage, FarmName } from '#lib/nav.svelte.js';
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { api, fmtMoney } from '#lib/api.js';
@@ -35,7 +35,7 @@
   }
 </script>
 
-<Page title="Reports" description="What the farm printed, what failed and what it cost, and what each product earns.">
+<Page title="Reports" description="What the print queue printed, what failed and what it cost, and what each product earns.">
 {#snippet actions()}
 <label class="text-sm">Last
     <select class="input inline-block" style="width: auto" bind:value={days} onchange={load}>
@@ -49,11 +49,15 @@
   {/each}
 </div>
 
+{#if view !== 'orders' && view !== 'profit'}
+  <p class="text-sm muted mb-3" data-testid="queue-only">These figures, and the CSV files, count the jobs of the print queue. Prints sent straight from a slicer or started at a printer are not in them.
+    {#if farmPage('/app/statistics')}<a class="hover:underline" href={farmPage('/app/statistics')}>Statistics</a> counts every print.{/if}</p>
+{/if}
 {#if !f || !p || !pr}<p class="muted">Loading...</p>
 {:else if view === 'farm'}
   <div class="grid gap-3 mb-4" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))">
     {#each [['Prints', f.totals.jobs], ['Success rate', f.totals.success_rate != null ? `${f.totals.success_rate}%` : 'n/a'],
-            ['Print hours', num(f.totals.print_hours)], ['Filament', kg(f.totals.filament_g)], ['Failed', f.totals.failed],
+            ['Print hours', num(f.totals.print_hours)], ['Filament', kg(f.totals.filament_g)], ['Failed', f.totals.failed], ...(f.totals.cancelled ? [['Canceled', f.totals.cancelled]] : []),
             ['Filament wasted', kg(f.totals.waste_g)], ['Hours wasted', num(f.totals.waste_hours)], ['Cost of failures', fmtMoney(f.totals.waste_cost)]] as [l, v]}
       <div class="panel p-4"><div class="text-xs muted">{l}</div><div class="text-2xl font-bold">{v}</div></div>
     {/each}
@@ -77,7 +81,7 @@
         <tbody>
           {#each f.models as m}
             <tr><td class="text-sm"><a class="hover:underline" href={`/models/${m.model_id}`}>{m.code} {m.name}</a></td><td>{m.jobs}</td>
-              <td>{m.failed} <span class="text-xs muted">({m.failure_rate}%)</span></td><td class="text-sm">{kg(m.waste_g)}</td><td class="text-right">{fmtMoney(m.waste_cost)}</td></tr>
+              <td>{m.failed} {#if m.failure_rate != null}<span class="text-xs muted">({m.failure_rate}%)</span>{/if}</td><td class="text-sm">{kg(m.waste_g)}</td><td class="text-right">{fmtMoney(m.waste_cost)}</td></tr>
           {:else}<tr><td colspan="5" class="muted text-center py-4">None.</td></tr>{/each}
         </tbody>
       </table>
@@ -136,7 +140,7 @@
         {#each f.printers as r}
           <tr>
             <td class="font-medium">{r.printer}</td><td>{r.jobs}</td>
-            <td><span class="chip {r.success_rate >= 90 ? 'ok' : r.success_rate >= 75 ? 'warn' : 'bad'}">{r.success_rate ?? ''}%</span></td>
+            <td><span class="chip {r.success_rate == null ? '' : r.success_rate >= 90 ? 'ok' : r.success_rate >= 75 ? 'warn' : 'bad'}">{r.success_rate != null ? `${r.success_rate}%` : 'n/a'}</span></td>
             <td>{num(r.print_hours)}</td>
             <td><div class="flex items-center gap-2"><div class="h-2 flex-1 rounded" style="background: var(--ah-track)"><div class="h-2 rounded" style="width: {Math.min(100, r.utilisation)}%; background: var(--ah-accent)"></div></div><span class="text-xs">{r.utilisation}%</span></div></td>
             <td class="text-sm">{kg(r.waste_g)}, {num(r.waste_hours)} h</td><td class="text-right">{fmtMoney(r.waste_cost)}</td>

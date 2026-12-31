@@ -528,15 +528,20 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
         return gid
 
     def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, max_retries=None,
-                   printer=None, start=False, filaments=None, held=False):
+                   printer=None, start=False, filaments=None, held=False, again=None):
         """Queue a library file. With printer (a farm printer name) the job is pinned to it and waits for it if
         it is busy; otherwise the farm picks: the connection's printer group if set, else any printer of the model
-        the file was sliced for."""
+        the file was sliced for. A file with several plates is one job for each plate, since the engine prints one
+        plate a job; again (a job's id) prints that job's plate only. start puts the jobs ahead of the ones that wait."""
         fid = int(file_ref)
-        if priority is not None and self.engine_parity():
+        plates = self._plates(fid, again)
+        if start and self.engine_parity():
+            body = {"library_file_id": fid, "insert_at_top": True,
+                    "priority": max([_priority(priority or 50), *(i.get("priority") or 50 for i in self._waiting())])}
+        elif priority is not None and self.engine_parity():
             body = {"library_file_id": fid, "priority": _priority(priority)}
         else:
-            body = {"library_file_id": fid, "insert_at_top": bool(priority and int(priority) >= 75)}
+            body = {"library_file_id": fid, "insert_at_top": bool(start or (priority and int(priority) >= 75))}
         if max_retries:
             body["max_retries"] = max(0, min(10, int(max_retries)))
         if filaments:
@@ -553,12 +558,33 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             model = meta.get("sliced_for_model") or meta.get("printer_model")
             if model:
                 body["target_model"] = model
-        ids = []
-        for _ in range(max(1, int(quantity or 1))):
-            r = self.e("POST", "/queue/", json=body, retries=1) or {}
+        jobs = [{**body, **({"plate_id": plate} if plate else {})} for _ in range(max(1, int(quantity or 1))) for plate in plates]
+        top, ids = body.get("insert_at_top"), []
+        for job in reversed(jobs) if top else jobs:       # each goes in ahead of the one before
+            r = self.e("POST", "/queue/", json=job, retries=1) or {}
             if r.get("id") is not None:
                 ids.append(r["id"])
+        ids = ids[::-1] if top else ids
         return {"job_ids": ids, "jobs": ids}
+
+    def _plates(self, fid: int, again=None) -> list:
+        """The plates of a sliced file that are printed, [None] for a file with one."""
+        try:
+            d = self.e("GET", f"/library/files/{fid}/plates") or {}
+        except ApiError as e:
+            if e.status != 404:
+                raise
+            d = {}                # an engine from before this question, or the file is gone: the engine says so below
+        plates = [p["index"] for p in d.get("plates") or [] if p.get("index") is not None] if d.get("is_multi_plate") else []
+        if len(plates) < 2:
+            return [None]
+        if again is None:
+            return plates
+        try:
+            plate = (self.e("GET", f"/queue/{int(again)}") or {}).get("plate_id")
+        except (ApiError, ValueError):
+            raise ApiError(self.service, 404, "the farm no longer knows which plate of this file that job was. Print the plate from Files") from None
+        return [plate or plates[0]]
 
     def file_filaments(self, file_ref) -> list[dict]:
         """What a sliced file prints with: [{slot_id, type, color, used_grams}]. Empty when it doesn't say."""
@@ -624,6 +650,14 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             items = [i for i in items if i["status"] in want]
         items.sort(key=lambda i: i["id"] or 0, reverse=sort == "job_id_desc")
         return {"jobs": items[offset:offset + limit], "count": len(items[offset:offset + limit]), "total": len(items)}
+
+    def waiting_order(self) -> list[str]:
+        """The waiting jobs in the order the engine starts them: higher priorities first, then their place in the queue."""
+        return [str(i.get("id")) for i in sorted(self._waiting(), key=lambda i: (
+            -(i.get("priority") if i.get("priority") is not None else 50), i.get("position") or 0, i.get("id") or 0))]
+
+    def _waiting(self) -> list[dict]:
+        return [i for i in self.e("GET", "/queue/", params={"status": "pending"}) or [] if i.get("status") == "pending"]
 
     def job(self, job_id):
         i = self.e("GET", f"/queue/{int(job_id)}") or {}

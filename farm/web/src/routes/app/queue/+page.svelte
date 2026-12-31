@@ -18,7 +18,7 @@
   import { canRequeue, checkBody, copyToPrint, duplicateBody, failure, notClear, requeueBody, stopsNow, wasPrinted } from '#lib/requeue.js';
   import QueueEditDialog from '#lib/components/QueueEditDialog.svelte';
   import OtherFileDialog from '#lib/components/OtherFileDialog.svelte';
-  import { alternateFor, chosenText, filamentNames, fmtWeight, madeFor, nextOrder, priorityText, readOrder, sortRows, waitingText } from '#lib/queueTable.js';
+  import { alternateFor, chosenText, filamentNames, fmtWeight, heldText, isActive, isOver, isPending, madeFor, nextOrder, placeJob, priorityText, queueOrder, readOrder, shareOut, sortRows, waitingText } from '#lib/queueTable.js';
   import { savedOrder, saveOrder } from '#lib/tableOrder.js';
   import { queueCount } from '#lib/stores/queueCount.js';
 
@@ -28,6 +28,8 @@
   let printers = $state([]);
   let busyId = $state(null);      // queue item id with an action in flight
   let confirmDel = $state(null);  // id pending delete confirmation
+  let stopping = $state(null);    // id of the print that is about to be stopped, asked first
+  let clearing = $state(false);   // Clear finished, asked first
   let toast = $state(null);
   let toastTimer = null;
   let filterPrinter = $state('all');   // 'all' | 'unassigned' | printer id
@@ -94,17 +96,32 @@
   // What stops a job now, other than waiting its turn: offline, out of service, filament, nozzle, plate, model.
   const WAITING = /^(busy|plate not cleared)$/i;
   const releaseNow = (q) => release(q);
-  async function release(q) {
+  // Print on a job that waits already: it goes first, ahead of the others, and starts as soon as a printer can take it.
+  const printNow = (q) => release(q, true);
+  async function putFirst(q) {
+    const waiting = items.filter((x) => isPending(x.status)), first = waiting[0];
+    if (!first || first.id === q.id) return;
+    const { items: order, priority } = placeJob(waiting, q.id, first.id);
+    if (priority != null) await api.queueUpdate(q.id, { priority });
+    await api.queueReorder(order);
+  }
+  async function release(q, first = false) {
     busyId = q.id;
     try {
       const pre = await api.queuePreflight(q.id).catch(() => null);
       const list = pre?.printers || [];
       const ready = list.some((p) => (p.reasons || []).every((r) => WAITING.test(r)));
       if (list.length && !ready) {
-        releasing = { item: q, reasons: list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`) };
+        releasing = { item: q, first, reasons: list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`) };
         return;
       }
-      await doRelease(q, false);
+      // Without the wait for a cleared plate the farm starts it on what is still there, so that is asked first.
+      const full = list.filter((p) => (p.reasons || []).some((r) => /plate/i.test(r)));
+      if (full.length && !list.some((p) => !(p.reasons || []).length) && !(await plateRule())) {
+        releasing = { item: q, first, plate: true, reasons: full.map((p) => `The plate of ${p.name} isn't marked as cleared. The print would start on top of what is still there.`) };
+        return;
+      }
+      await doRelease(q, false, first, list);
     } finally { busyId = null; }
   }
   function filamentText(d) {
@@ -115,16 +132,26 @@
     }
     return null;
   }
-  async function doRelease(q, skipFilament) {
+  const intoView = (el) => el.scrollIntoView({ block: 'nearest' });
+  // When it starts, from the check of its printers: a free one takes it at the farm's next look, a few seconds later.
+  function startsWhen(list) {
+    const free = list.find((p) => !(p.reasons || []).length);
+    if (free) return `It starts on ${free.name} in a moment.`;
+    const waits = list.filter((p) => (p.reasons || []).every((r) => WAITING.test(r)));
+    if (waits.length !== 1) return 'It starts when a printer is ready for it.';
+    return waits[0].reasons.some((r) => /plate/i.test(r)) ? `It starts when the plate of ${waits[0].name} is marked as cleared.` : `It starts when ${waits[0].name} has finished its print.`;
+  }
+  async function doRelease(q, skipFilament, first = false, list = []) {
     busyId = q.id;
     try {
       await api.queueRelease(q.id, skipFilament);
+      if (first) await putFirst(q);
       releasing = null;
-      showToast('ok', 'Released. It starts when its printer is ready.');
-      await load();
+      showToast('ok', `${first ? 'It is first in the queue now.' : 'Released.'} ${startsWhen(list)}`);
+      await load(true);
     } catch (e) {
       const text = e.status === 409 ? filamentText(e.detail?.detail) : null;
-      if (text) releasing = { item: q, reasons: [text], filament: true };
+      if (text) releasing = { item: q, first, reasons: [text], filament: true };
       else { releasing = null; showToast('err', e.message || 'could not release it'); }
     } finally { busyId = null; }
   }
@@ -185,7 +212,9 @@
 
   // ---- sorting: a click on a column, Shift for a second one. Kept for the person. ----
   let order = $state([]);
-  const rows = $derived(sortRows(shownItems, order));
+  const rows = $derived(sortRows(shownItems.filter((q) => !isOver(q.status)), order));
+  const overRows = $derived(sortRows(shownItems.filter((q) => isOver(q.status)), order));
+  const waitingRows = $derived(rows.filter((q) => isPending(q.status)));
   const inOrder = $derived(!filtered && !order.length);     // the rows are the queue's own order, so they can be moved
   function sortBy(ev, by) {
     order = by ? nextOrder(order, by, ev.shiftKey) : [];
@@ -218,7 +247,7 @@
   // ---- another printer: by the list, or by dragging the job onto it. A printer of another model gets its own file. ----
   async function moveTo(q, printerId, quiet = false) {
     const p = printers.find((x) => x.id === printerId);
-    if (printerId != null && q.raw.sliced_for_model && p?.model && q.raw.library_file_id && !madeFor(q.raw, p.model)) {
+    if (printerId != null && p && q.raw.library_file_id && !(p.model && madeFor(q.raw, p.model))) {
       const rows = (await api.queueCheck({ ...checkBody(q.raw), printer_id: printerId }).catch(() => null))?.printers;
       if ((rows?.[0]?.reasons || []).some((x) => /^file sliced for/i.test(x))) {
         const other = alternateFor(await api.fileGroup(q.raw.library_file_id), p.model);
@@ -229,7 +258,7 @@
       }
     }
     await api.queueUpdate(q.id, { printer_id: printerId });
-    if (!quiet) showToast('ok', printerId ? `Moved to ${p?.name || 'the printer'}.` : 'Set to unassigned.');
+    if (!quiet) showToast('ok', printerId ? `Moved to ${p?.name || 'the printer'}.` : 'It goes to any printer it was sliced for now.');
     return true;
   }
   async function pickedFile(fileId) {
@@ -254,9 +283,7 @@
     if (target.printer !== undefined) {
       if (target.printer !== q.printerId) { busyId = q.id; try { await moveTo(q, target.printer); await load(true); } catch (e) { showToast('err', e.message || 'It could not be moved.'); } finally { busyId = null; } }
     } else if (inOrder && target.row.id !== q.id) {
-      const list = liveItems.filter((x) => x.id !== q.id), at = liveItems.findIndex((x) => x.id === target.row.id);
-      list.splice(at, 0, q);
-      await act(q.id, () => api.queueReorder(list.map((it, i) => ({ id: it.id, position: i + 1 }))));
+      await place(q, target.row);
     }
   }
 
@@ -305,8 +332,8 @@
       note: q.note || '',
       filaments: filamentNames(q),
       waiting: waitingText(q),
+      heldFor: heldText(q),
       chosen: chosenText(q),
-      fileId: q.library_file_id && q.library_file_name ? q.library_file_id : null,
       plateId: q.plate_id ?? null,
       reqMaterials: Array.isArray(q.required_filament_types) ? q.required_filament_types.map((m) => String(m).toUpperCase()) : [],
       unmatched: unmatchedOf(q),
@@ -328,9 +355,9 @@
   let ask = $state(null);
   let waitsForPlate = null;        // the farm itself holds a job until the plate is marked clear
   const lined = (id) => items.some((x) => x.printerId === id && !x.held && (isPending(x.status) || isActive(x.status)));
+  const plateRule = async () => (waitsForPlate ??= await api.engineSettings().then((s) => String(s?.require_plate_clear) === 'true').catch(() => null));
   async function platesOf(job, printerId = null) {
-    waitsForPlate ??= await api.engineSettings().then((s) => String(s?.require_plate_clear) === 'true').catch(() => null);
-    return waitsForPlate ? [] : notClear(job, printers, api.printerStatus, printerId, lined);
+    return (await plateRule()) ? [] : notClear(job, printers, api.printerStatus, printerId, lined);
   }
   async function copyOf(q) {
     const copy = await copyToPrint(q.raw, printers.find((p) => p.id === q.printerId)?.kind, api.libraryFile, api.archive);
@@ -391,9 +418,9 @@
     if (!quiet) { loading = true; error = null; }
     try {
       const [q, pr] = await Promise.all([api.queue(), api.printers().catch(() => [])]);
-      items = norm(q).sort((a, b) => a.position - b.position);
+      items = norm(q).sort(queueOrder);
       if (pr.length || !quiet) printers = normPrinters(pr);
-      queueCount.set(items.length);
+      queueCount.set(items.filter((q) => isPending(q.status)).length);
       error = null;
     } catch (e) {
       if (quiet) return;
@@ -410,9 +437,6 @@
     const listTimer = setInterval(() => { if (!document.hidden && busyId == null) load(true); }, 10 * 1000);
     return () => { clearInterval(batchTimer); clearInterval(listTimer); };
   });
-
-  const isActive = (s) => /print|run|start/i.test(s) && !/pending|queued|wait/i.test(s);
-  const isPending = (s) => /pending|queued|wait/i.test(s);
 
   function fmtTime(sec) {
     if (!sec) return '';
@@ -449,87 +473,54 @@
     finally { busyId = null; }
   }
 
-  // ---- smart routing (#18): auto-assign unassigned jobs to the best printer ----
+  // ---- auto-assign: the jobs without a printer, each to the printer that can take it with the least in line ----
   let routing = $state(false);
-  const unassignedCount = $derived(items.filter((q) => q.printerId == null && isPending(q.status)).length);
-
-  function modelMatch(a, b) {
-    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    a = norm(a); b = norm(b);
-    return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
-  }
-
+  const homeless = $derived(items.filter((q) => q.printerId == null && isPending(q.status) && !q.raw.variants?.length));
+  const unassignedCount = $derived(homeless.length);
+  let leftOver = $state([]);       // [{ name, why }]: the jobs Auto-assign could not give a printer
   async function smartRoute() {
     if (routing) return;
-    routing = true;
+    routing = true; leftOver = [];
     try {
-      // 1) Build each printer's capability profile from live status.
-      const caps = await Promise.all(printers.map(async (p) => {
-        let st = null; try { st = await api.printerStatus(p.id); } catch { /* offline */ }
-        const connected = !!st?.connected;
-        const state = String(st?.state || (connected ? 'idle' : 'offline')).toLowerCase();
-        const busy = /print|run|pause/.test(state);
-        const materials = new Set();
-        for (const unit of (st?.ams || [])) for (const tray of (unit.tray || unit.trays || [])) {
-          const m = String(tray.material || tray.tray_type || tray.type || '').toUpperCase(); if (m) materials.add(m);
-        }
-        // A printer can't print from its external holder while a Filament Track Switch is connected.
-        for (const tray of st?.fila_switch?.installed ? [] : [st?.vt_tray || []].flat()) {
-          const m = String(tray.material || tray.tray_type || '').toUpperCase(); if (m) materials.add(m);
-        }
-        return { id: p.id, name: p.name, model: p.model, connected, busy, materials };
-      }));
-
-      // 2) Current load per printer (assigned, not-yet-done work) for balancing.
-      const load = {};
-      for (const it of items) if (it.printerId != null && isPending(it.status)) load[it.printerId] = (load[it.printerId] || 0) + (it.timeSec || 1800) + 1;
-
-      // 3) Route each unassigned pending item.
-      const targets = items.filter((q) => q.printerId == null && isPending(q.status)).sort((a, b) => a.position - b.position);
-      const assignments = [];
-      const skipped = [];
-      for (const it of targets) {
-        let pool = caps.filter((c) => c.connected);
-        if (it.targetModel) { const m = pool.filter((c) => modelMatch(c.model, it.targetModel)); if (m.length) pool = m; }
-        if (it.reqMaterials.length) {
-          const m = pool.filter((c) => it.reqMaterials.every((rm) => [...c.materials].some((cm) => cm.includes(rm) || rm.includes(cm))));
-          if (m.length) pool = m;   // strong preference; fall back to model/connected pool if none loaded
-        }
-        if (pool.length === 0) { skipped.push(it); continue; }
-        // Pick least-loaded; tie-break idle over busy.
-        pool.sort((a, b) => (load[a.id] || 0) - (load[b.id] || 0) || (a.busy - b.busy));
-        const chosen = pool[0];
-        assignments.push({ it, printerId: chosen.id });
-        load[chosen.id] = (load[chosen.id] || 0) + (it.timeSec || 1800) + 1;
+      const jobs = [];
+      for (const q of homeless) jobs.push({ id: q.id, name: q.name, timeSec: q.timeSec, checks: (await api.queuePreflight(q.id).catch(() => null))?.printers || [] });
+      const work = {};
+      for (const it of items) if (it.printerId != null && !isOver(it.status)) work[it.printerId] = (work[it.printerId] || 0) + (it.timeSec || 1800);
+      const { sent, left } = shareOut(jobs, work);
+      const failed = [];
+      let ok = 0;
+      for (const { job, printer } of sent) {
+        try { await api.queueUpdate(job.id, { printer_id: printer.id }); ok += 1; }
+        catch (e) { failed.push({ name: job.name, why: `${printer.name}: ${e.message || 'the farm did not take it'}` }); }
       }
-
-      if (assignments.length === 0) {
-        showToast('err', skipped.length ? 'No connected printer matches the queued jobs.' : 'Nothing to route.');
-        return;
-      }
-      for (const a of assignments) {
-        try { await api.queueUpdate(a.it.id, { printer_id: a.printerId }); } catch { /* keep going */ }
-      }
-      await load2();
-      const msg = `Routed ${assignments.length} job${assignments.length > 1 ? 's' : ''}` + (skipped.length ? `, ${skipped.length} left unassigned (no match).` : '.');
-      showToast('ok', msg);
+      leftOver = [...left.map((x) => ({ name: x.job.name, why: x.why })), ...failed];
+      await load(true);
+      if (ok) showToast('ok', `${ok} job${ok === 1 ? '' : 's'} assigned.${leftOver.length ? ` ${leftOver.length} stayed without a printer.` : ''}`);
+      else showToast('err', 'No printer can take these jobs now.');
     } catch (e) {
-      showToast('err', e.message || 'routing failed');
+      showToast('err', e.message || 'The jobs could not be assigned. Try again.');
     } finally { routing = false; }
   }
-  // load() is defined above; alias for clarity in async flows.
-  const load2 = () => load();
 
-  // Move an item up/down by swapping with its neighbor, then send the full order.
-  async function move(idx, dir) {
-    const j = idx + dir;
-    const list = liveItems;
-    if (j < 0 || j >= list.length) return;
-    const reordered = list.slice();
-    [reordered[idx], reordered[j]] = [reordered[j], reordered[idx]];
-    const payload = reordered.map((it, i) => ({ id: it.id, position: i + 1 }));
-    await act(list[idx].id, () => api.queueReorder(payload));
+  // ---- the jobs that ended ----
+  async function clearOver() {
+    await act('over', async () => {
+      // Someone with a part of the printers may not clear the whole farm's: then it is the jobs on this list, one by one.
+      try { await api.queueClearHistory(); } catch (e) { if (e.status !== 403) throw e; for (const q of overRows) await api.queueDelete(q.id); }
+    }, 'The finished jobs are off the list. History still has their prints.');
   }
+
+  // Put a waiting job before or after another one. Among jobs of another priority it takes theirs, which is said.
+  async function place(q, beside, after = false) {
+    if (!isPending(beside.status)) return;
+    const to = placeJob(items.filter((x) => isPending(x.status)), q.id, beside.id, after);
+    if (!to) return;
+    await act(q.id, async () => {
+      if (to.priority != null) await api.queueUpdate(q.id, { priority: to.priority });
+      await api.queueReorder(to.items);
+    }, to.priority != null ? `Moved. Its priority is ${priorityText(to.priority).toLowerCase()} now, like the jobs beside it.` : null);
+  }
+  const move = (q, dir) => { const at = waitingRows.findIndex((x) => x.id === q.id), other = waitingRows[at + dir]; if (other) return place(q, other, dir > 0); };
 </script>
 
 <PageTitle page="Print queue" />
@@ -540,7 +531,7 @@
       <label class="sr-only" for="q-filter">Show jobs for</label>
       <select id="q-filter" class="input filt" bind:value={filterPrinter}>
         <option value="all">All printers</option>
-        <option value="unassigned">Unassigned</option>
+        <option value="unassigned">No printer picked</option>
         {#each printers as p}<option value={String(p.id)}>{p.name}</option>{/each}
       </select>
     {/if}
@@ -554,8 +545,8 @@
     <button data-needs="control" class="btn" onclick={() => (showRules = true)}><Icon name="wrench" size={16} />Settings</button>
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
     {#if !loading && !error && unassignedCount > 0}
-      <button data-needs="queue" class="btn btn-primary" onclick={smartRoute} disabled={routing} title="Assign unassigned jobs to the best-matched printer (material, model, load)">
-        <Icon name="bolt" size={16} />{routing ? 'Routing' : `Auto-assign (${unassignedCount})`}
+      <button data-needs="queue" class="btn btn-primary" onclick={smartRoute} disabled={routing} title="Give each job without a printer to the one that can take it with the least in line">
+        <Icon name="bolt" size={16} />{routing ? 'Assigning' : `Auto-assign (${unassignedCount})`}
       </button>
     {/if}
   {/snippet}
@@ -563,6 +554,13 @@
 
 {#if toast}
   <div class="ah-banner {toast.kind === 'ok' ? 'ah-banner--live' : 'ah-banner--bad'}" role="status">{toast.text}</div>
+{/if}
+
+{#if leftOver.length}
+  <div class="card card-pad left" data-testid="not-assigned">
+    <div class="flex gap center"><b>{leftOver.length === 1 ? 'One job has no printer still' : `${leftOver.length} jobs have no printer still`}</b><button class="btn btn-ghost btn-sm" onclick={() => (leftOver = [])}>Close</button></div>
+    <ul>{#each leftOver as x}<li>{x.name}. {x.why}</li>{/each}</ul>
+  </div>
 {/if}
 
 {#if batch}
@@ -605,7 +603,7 @@
   <div class="card held">
     <div class="hhead">
       <span class="eyebrow">Held</span>
-      <span class="muted tiny">{$can.queue ? 'Waiting for you to release them.' : 'Waiting for someone to release them.'} Each starts when its printer is ready.</span>
+      <span class="muted tiny">{$can.queue ? 'They wait until you release them.' : 'They wait until someone releases them.'} Then each starts when its printer is ready.</span>
     </div>
     {#each heldGroups as g (g.id)}
       <div class="hgroup">
@@ -616,8 +614,9 @@
         </div>
         {#each g.items as q (q.id)}
           <div class="hrow" class:busy={busyId === q.id}>
-            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'any printer'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : '', fmtWeight(q.grams), q.priority !== 50 ? `${priorityText(q.priority).toLowerCase()} priority` : ''].filter(Boolean).join(' · ')}</span>
-              {@render extras(q)}</span>
+            <span class="name">{q.name}<span class="sub">{[q.plateId ? 'plate ' + q.plateId : '', q.printer || (q.targetModel ? 'any ' + q.targetModel : 'no printer yet'), q.qty > 1 ? `${q.qty} copies` : '', fmtTime(q.timeSec) ? `about ${fmtTime(q.timeSec)}` : '', fmtWeight(q.grams), q.priority !== 50 ? `${priorityText(q.priority).toLowerCase()} priority` : ''].filter(Boolean).join(' · ')}</span>
+              {@render extras(q)}
+              {#if q.heldFor}<span class="sub" data-testid="held-for">{q.heldFor}</span>{/if}</span>
             <span class="acts">
               <button data-needs="queue" class="btn btn-sm" onclick={() => (editing = q)} disabled={busyId === q.id}>Edit</button>
               <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => (objectsOf = { q, again: false })} disabled={busyId === q.id}>Objects</button>
@@ -630,16 +629,7 @@
               {/if}
             </span>
           </div>
-          {#if releasing?.item?.id === q.id}
-            <div class="rel">
-              <p>{releasing.filament ? '' : 'No printer can take it right now:'}</p>
-              <ul>{#each releasing.reasons as r}<li>{r}</li>{/each}</ul>
-              <div class="flex gap">
-                <button class="btn btn-sm" onclick={() => doRelease(q, !!releasing.filament)} disabled={busyId === q.id}>Release anyway</button>
-                <button class="btn btn-ghost btn-sm" onclick={() => (releasing = null)}>Keep it held</button>
-              </div>
-            </div>
-          {/if}
+          {@render cannot(q)}
         {/each}
       </div>
     {/each}
@@ -654,7 +644,7 @@
   <JobObjectsDialog job={objectsOf.q.raw} again={objectsOf.again} onclose={() => (objectsOf = null)} onagain={printSome}
     ondone={async (out) => { objectsOf = null; showToast('ok', out.length ? `It leaves out ${out.length} object${out.length === 1 ? '' : 's'}.` : 'It prints everything.'); await load(true); }} />
 {/if}
-{#if showRules}<QueueRulesDialog onclose={() => (showRules = false)} />{/if}
+{#if showRules}<QueueRulesDialog onclose={() => { showRules = false; waitsForPlate = null; }} />{/if}
 
 {#if ask}
   {@const first = ask.why.length > 0 || ask.changed}
@@ -674,6 +664,19 @@
   </ModalShell>
 {/if}
 
+{#snippet cannot(q)}
+  {#if releasing?.item?.id === q.id}
+    <div class="rel" data-testid="cannot-start" use:intoView>
+      {#if !releasing.filament && !releasing.plate}<p>No printer can take it right now:</p>{/if}
+      <ul>{#each releasing.reasons as r}<li>{r}</li>{/each}</ul>
+      <div class="flex gap">
+        <button class="btn btn-sm" onclick={() => doRelease(q, !!releasing.filament, releasing.first)} disabled={busyId === q.id}>{releasing.filament || releasing.plate ? 'Print it anyway' : releasing.first ? 'Put it first anyway' : 'Release anyway'}</button>
+        <button class="btn btn-ghost btn-sm" onclick={() => (releasing = null)}>{q.held ? 'Keep it held' : 'Leave it as it is'}</button>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet extras(q)}
   {#if q.filaments.length || q.groupId}
     <span class="tags">
@@ -683,6 +686,83 @@
   {/if}
   {#if q.raw.skip_objects?.length}<span class="sub">Leaves out {q.raw.skip_objects.length} object{q.raw.skip_objects.length === 1 ? '' : 's'}</span>{/if}
   {#if q.note}<span class="note" data-testid="note">{q.note}</span>{/if}
+{/snippet}
+
+{#snippet jobRow(q, i)}
+  <div class="row" class:busy={busyId === q.id} class:over={over === q.id} class:lifted={dragging?.id === q.id} role="group" aria-label={q.name} draggable={isPending(q.status) && $can.queue}
+    ondragstart={(e) => dragStart(e, q)} ondragend={() => (dragging = over = null)}
+    ondragover={(e) => { if (dragging && inOrder && isPending(q.status)) { e.preventDefault(); over = q.id; } }} ondrop={(e) => drop(e, { row: q })}>
+    <span class="muted pos num">{i == null ? '' : i + 1}{#if isPending(q.status)}<input data-needs="queue" type="checkbox" checked={picked.includes(q.id)} onchange={() => pick(q.id)} aria-label="Select {q.name}" />{/if}</span>
+    <span class="name">
+      <span>{q.name}</span>
+      {#if q.plateId || q.qty > 1 || q.priority !== 50 || q.raw.max_retries}<span class="sub">{[q.plateId ? `plate ${q.plateId}` : '', q.qty > 1 ? `${q.qty} copies` : '', q.priority !== 50 ? `${priorityText(q.priority).toLowerCase()} priority` : '', q.raw.retry_count ? `try ${q.raw.retry_count + 1} of ${q.raw.max_retries + 1}` : q.raw.max_retries && isPending(q.status) ? `${q.raw.max_retries} ${q.raw.max_retries === 1 ? 'retry' : 'retries'} if it fails` : ''].filter(Boolean).join(' · ')}</span>{/if}
+      {@render extras(q)}
+      {#if /fail/i.test(q.status)}
+        {#each failure(q.raw.error_message).slice(0, 2) as f}
+          <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)}{' '}<span class="code">Code {f.code}</span>{/if}</span>
+        {/each}
+      {/if}
+      {#if canRequeue(q.raw) && again(q)}<span class="sub">It is in the queue again.</span>{/if}
+    </span>
+    <span>
+      {#if isActive(q.status) || ended(q.status) || q.raw.variants?.length}
+        <span>{q.printer || (q.raw.variants?.length ? 'Any ' + q.raw.variants.map((v) => v.target_model).join(' or ') : '')}</span>
+      {:else}
+        <select data-needs="queue" class="input sel" value={q.printerId ?? ''} onchange={(e) => assign(q, e)} disabled={busyId === q.id} aria-label="Printer for {q.name}">
+          <option value="">{q.raw.target_group_name ? 'Any in ' + q.raw.target_group_name : q.targetModel ? 'Any ' + q.targetModel : 'No printer yet'}</option>
+          {#each printers as p}<option value={p.id}>{p.name}</option>{/each}
+        </select>
+        <span data-lacks="queue">{q.printer || (q.targetModel ? 'Any ' + q.targetModel : 'No printer yet')}</span>
+      {/if}
+      {#if q.chosen}<span class="sub" data-testid="chosen">{q.chosen}</span>{/if}
+    </span>
+    <span class="st"><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span>
+      {#if q.unmatched}
+        <span class="fwarn">Filament doesn't match on {q.unmatched}.
+          {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
+        </span>
+      {:else if q.waiting}<span class="sub" data-testid="waiting">{q.waiting}</span>{/if}
+    </span>
+    <span class="num cell">{fmtTime(q.timeSec)}</span>
+    <span class="num cell">{fmtWeight(q.grams)}</span>
+    <span class="acts">
+      {#if stopping === q.id}
+        <button data-needs="control" class="btn btn-danger btn-sm" onclick={() => { stopping = null; act(q.id, () => api.queueStop(q.id), 'Stopped.'); }} disabled={busyId === q.id}>Stop it</button>
+        <button class="btn btn-ghost btn-sm" onclick={() => (stopping = null)}>Go on</button>
+      {:else if confirmDel === q.id}
+        <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Remove</button>
+        <button class="btn btn-ghost btn-sm" onclick={() => (confirmDel = null)}>Keep</button>
+      {:else}
+        {#if isPending(q.status)}
+          <button data-needs="queue" class="btn btn-sm" onclick={() => printNow(q)} disabled={busyId === q.id} title="Put it first in the queue, to start as soon as its printer is ready">Print</button>
+        {:else if isActive(q.status)}
+          <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => (stopping = q.id)} disabled={busyId === q.id} title="Stop this print">Stop</button>
+        {:else if canRequeue(q.raw) && !again(q)}
+          <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">{wasPrinted(q.raw) ? 'Reprint' : 'Requeue'}</button>
+        {/if}
+        <button data-needs="queue" class="ib" onclick={(e) => openMenu(e, q)} disabled={busyId === q.id} aria-label="More for {q.name}" aria-haspopup="menu" aria-expanded={menu?.id === q.id}><Icon name="dots" size={14} /></button>
+      {/if}
+    </span>
+  </div>
+  {@render cannot(q)}
+  {#if menu?.id === q.id}
+    <div class="menu" role="menu" style="right:{menu.right}px;{menu.top != null ? `top:${menu.top}px` : `bottom:${menu.bottom}px`}">
+      {#if isPending(q.status)}
+        <button data-needs="queue" role="menuitem" onclick={() => (editing = q)}>Edit</button>
+        <button data-needs="queue" role="menuitem" onclick={() => duplicate(q)}>Duplicate</button>
+        <button data-needs="queue" role="menuitem" onclick={() => (objectsOf = { q, again: false })}>Leave objects out</button>
+        <button data-needs="queue" role="menuitem" onclick={() => move(q, -1)} disabled={!inOrder || waitingRows[0]?.id === q.id}>Move up</button>
+        <button data-needs="queue" role="menuitem" onclick={() => move(q, 1)} disabled={!inOrder || waitingRows.at(-1)?.id === q.id}>Move down</button>
+      {/if}
+      {#if canRequeue(q.raw) && !again(q)}<button data-needs="queue" role="menuitem" onclick={() => elsewhereFor(q)}>Print on another printer</button>{/if}
+      {#if canRequeue(q.raw) && !again(q)}<button data-needs="queue" role="menuitem" onclick={() => (objectsOf = { q, again: true })}>Print some of it again</button>{/if}
+      {#if q.groupId}
+        <button data-needs="queue" role="menuitem" onclick={() => (naming = { id: q.groupId, name: q.group })}>Rename group</button>
+        {#if isPending(q.status)}<button data-needs="queue" role="menuitem" onclick={() => act(q.id, () => api.queueUngroup(q.groupId), 'The jobs are on their own again.')}>Ungroup</button>{/if}
+      {/if}
+      {#if !isActive(q.status)}<button data-needs="queue" role="menuitem" class="danger-text" onclick={() => (confirmDel = q.id)}>Remove</button>{/if}
+    </div>
+  {/if}
 {/snippet}
 
 <svelte:window onclick={(e) => { if (menu && !e.target.closest?.('[aria-haspopup="menu"]')) menu = null; }} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} />
@@ -755,81 +835,19 @@
       {/each}
       <span></span>
     </div>
-    {#each rows as q, i (q.id)}
-      <div class="row" class:busy={busyId === q.id} class:over={over === q.id} class:lifted={dragging?.id === q.id} role="group" aria-label={q.name} draggable={isPending(q.status) && $can.queue}
-        ondragstart={(e) => dragStart(e, q)} ondragend={() => (dragging = over = null)}
-        ondragover={(e) => { if (dragging && inOrder && isPending(q.status)) { e.preventDefault(); over = q.id; } }} ondrop={(e) => drop(e, { row: q })}>
-        <span class="muted pos num">{i + 1}{#if isPending(q.status)}<input data-needs="queue" type="checkbox" checked={picked.includes(q.id)} onchange={() => pick(q.id)} aria-label="Select {q.name}" />{/if}</span>
-        <span class="name">
-          <span>{#if q.fileId}<a href="{basePath}/app/files/{q.fileId}">{q.name}</a>{:else}{q.name}{/if}</span>
-          {#if q.plateId || q.qty > 1 || q.priority !== 50 || q.raw.max_retries}<span class="sub">{[q.plateId ? `plate ${q.plateId}` : '', q.qty > 1 ? `${q.qty} copies` : '', q.priority !== 50 ? `${priorityText(q.priority).toLowerCase()} priority` : '', q.raw.retry_count ? `try ${q.raw.retry_count + 1} of ${q.raw.max_retries + 1}` : q.raw.max_retries && isPending(q.status) ? `${q.raw.max_retries} ${q.raw.max_retries === 1 ? 'retry' : 'retries'} if it fails` : ''].filter(Boolean).join(' · ')}</span>{/if}
-          {@render extras(q)}
-          {#if /fail/i.test(q.status)}
-            {#each failure(q.raw.error_message).slice(0, 2) as f}
-              <span class="why" data-testid="why-failed">{f.text}{#if f.code && !f.text.includes(f.code)}{' '}<span class="code">Code {f.code}</span>{/if}</span>
-            {/each}
-          {/if}
-          {#if canRequeue(q.raw) && again(q)}<span class="sub">It is in the queue again.</span>{/if}
-        </span>
-        <span>
-          {#if isActive(q.status) || ended(q.status) || q.raw.variants?.length}
-            <span>{q.printer || (q.raw.variants?.length ? 'Any ' + q.raw.variants.map((v) => v.target_model).join(' or ') : '')}</span>
-          {:else}
-            <select data-needs="queue" class="input sel" value={q.printerId ?? ''} onchange={(e) => assign(q, e)} disabled={busyId === q.id} aria-label="Printer for {q.name}">
-              <option value="">{q.raw.target_group_name ? 'Any in ' + q.raw.target_group_name : q.targetModel ? 'Any ' + q.targetModel : 'Unassigned (auto)'}</option>
-              {#each printers as p}<option value={p.id}>{p.name}</option>{/each}
-            </select>
-            <span data-lacks="queue">{q.printer || 'Any compatible printer'}</span>
-          {/if}
-          {#if q.chosen}<span class="sub" data-testid="chosen">{q.chosen}</span>{/if}
-        </span>
-        <span class="st"><span class="chip {tone(q.status)}">{statusText(String(q.status || '').replace(/^./, (c) => c.toUpperCase()))}</span>
-          {#if q.unmatched}
-            <span class="fwarn">Filament doesn't match on {q.unmatched}.
-              {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
-            </span>
-          {:else if q.waiting}<span class="sub" data-testid="waiting">{q.waiting}</span>{/if}
-        </span>
-        <span class="num cell">{fmtTime(q.timeSec)}</span>
-        <span class="num cell">{fmtWeight(q.grams)}</span>
-        <span class="acts">
-          {#if confirmDel === q.id}
-            <button class="btn btn-danger btn-sm" onclick={() => act(q.id, () => api.queueDelete(q.id), 'Removed from queue.')} disabled={busyId === q.id}>Remove</button>
-            <button class="btn btn-ghost btn-sm" onclick={() => (confirmDel = null)}>Keep</button>
-          {:else}
-            {#if isPending(q.status)}
-              <button data-needs="queue" class="btn btn-sm" onclick={() => act(q.id, () => api.queueStart(q.id), 'Print started.')} disabled={busyId === q.id}>Print</button>
-            {:else if isActive(q.status)}
-              <button data-needs="control" class="btn btn-ghost btn-sm danger-text" onclick={() => act(q.id, () => api.queueStop(q.id), 'Stopped.')} disabled={busyId === q.id}>Stop</button>
-            {:else if canRequeue(q.raw) && !again(q)}
-              <button data-needs="queue" class="btn btn-ghost btn-sm" onclick={() => requeue(q)} disabled={busyId === q.id} title="Print it again on the same printer">{wasPrinted(q.raw) ? 'Reprint' : 'Requeue'}</button>
-            {/if}
-            <button data-needs="queue" class="ib" onclick={(e) => openMenu(e, q)} disabled={busyId === q.id} aria-label="More for {q.name}" aria-haspopup="menu" aria-expanded={menu?.id === q.id}><Icon name="dots" size={14} /></button>
-          {/if}
-        </span>
+    {#each rows as q, i (q.id)}{@render jobRow(q, i)}{/each}
+    {#if overRows.length}
+      <div class="over-head"><b>Finished</b><span class="muted tiny">{overRows.length} job{overRows.length === 1 ? '' : 's'} that ended</span>
+        {#if clearing}
+          <span class="muted tiny">Take them all off the list? Their prints stay in History.</span>
+          <button data-needs="control" class="btn btn-sm" onclick={() => { clearing = false; clearOver(); }} disabled={busyId != null}>Clear them</button><button class="btn btn-ghost btn-sm" onclick={() => (clearing = false)}>Keep them</button>
+        {:else if !filtered}<button data-needs="control" class="btn btn-ghost btn-sm" onclick={() => (clearing = true)}>Clear finished</button>{/if}
       </div>
-      {#if menu?.id === q.id}
-        <div class="menu" role="menu" style="right:{menu.right}px;{menu.top != null ? `top:${menu.top}px` : `bottom:${menu.bottom}px`}">
-          {#if isPending(q.status)}
-            <button data-needs="queue" role="menuitem" onclick={() => (editing = q)}>Edit</button>
-            <button data-needs="queue" role="menuitem" onclick={() => duplicate(q)}>Duplicate</button>
-            <button data-needs="queue" role="menuitem" onclick={() => (objectsOf = { q, again: false })}>Leave objects out</button>
-            <button data-needs="queue" role="menuitem" onclick={() => move(i, -1)} disabled={!inOrder || i === 0}>Move up</button>
-            <button data-needs="queue" role="menuitem" onclick={() => move(i, 1)} disabled={!inOrder || i === rows.length - 1}>Move down</button>
-          {/if}
-          {#if canRequeue(q.raw) && !again(q)}<button data-needs="queue" role="menuitem" onclick={() => elsewhereFor(q)}>Print on another printer</button>{/if}
-          {#if canRequeue(q.raw) && !again(q)}<button data-needs="queue" role="menuitem" onclick={() => (objectsOf = { q, again: true })}>Print some of it again</button>{/if}
-          {#if q.groupId}
-            <button data-needs="queue" role="menuitem" onclick={() => (naming = { id: q.groupId, name: q.group })}>Rename group</button>
-            {#if isPending(q.status)}<button data-needs="queue" role="menuitem" onclick={() => act(q.id, () => api.queueUngroup(q.groupId), 'The jobs are on their own again.')}>Ungroup</button>{/if}
-          {/if}
-          <button data-needs="queue" role="menuitem" class="danger-text" onclick={() => (confirmDel = q.id)}>Remove</button>
-        </div>
-      {/if}
-    {/each}
+      {#each overRows as q (q.id)}{@render jobRow(q, null)}{/each}
+    {/if}
   </div>
   {#if printers.length === 0 && $can.owner}
-    <p class="muted hint">No printers yet, items stay unassigned until you <a href="{basePath}/app/printers/add">add a printer</a>. The scheduler dispatches unassigned jobs to any compatible machine.</p>
+    <p class="muted hint">No printers yet: the jobs wait until you <a href="{basePath}/app/printers/add">add a printer</a>.</p>
   {/if}
 {/if}
 
@@ -843,6 +861,8 @@
   .hrow.busy { opacity: 0.55; }
   .rel { margin: 0.2rem 0 0.6rem; padding: 0.6rem 0.8rem; border: 1px solid rgba(255,179,138,0.35); background: rgba(255,179,138,0.07); border-radius: var(--radius-sm); font-size: 0.86rem; }
   .rel p { margin: 0 0 0.3rem; }
+  .left { flex: none; font-size: 0.9rem; }
+  .left ul { margin: 0.4rem 0 0 1.1rem; padding: 0; }
   .rel ul { margin: 0 0 0.5rem 1.1rem; padding: 0; }
   .tiny { font-size: 0.78rem; }
     .filt { width: auto; }
@@ -850,6 +870,7 @@
   .empty { text-align: center; padding: 40px; display: flex; flex-direction: column; align-items: center; }
   .empty .ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty p { max-width: 46ch; margin: 0.6rem auto 1.4rem; }
+  .over-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.7rem; padding: 14px 14px 8px; border-bottom: 1px solid var(--ah-row-line); }
   .list { overflow: auto; min-height: 0; flex: 0 1 auto; padding: 4px 6px; }
   .row { display: grid; grid-template-columns: 46px minmax(0, 1.6fr) minmax(130px, 170px) minmax(120px, 1fr) 62px 62px 128px; gap: 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--ah-row-line); }
   .row:last-child { border-bottom: none; }
@@ -868,8 +889,6 @@
   .st { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
   .st .sub { font-size: 12px; color: var(--ah-text-2); }
   .name { overflow-wrap: anywhere; }
-  .name a { color: inherit; }
-  .name a:not(:hover) { text-decoration: none; }
   .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; }
   .tag { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 11.5px; padding: 1px 7px; border: 1px solid var(--ah-field-line); border-radius: 999px; color: var(--ah-text-2); }
   .tag i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ah-field-line); }

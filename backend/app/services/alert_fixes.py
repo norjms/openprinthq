@@ -137,21 +137,23 @@ def _plate(db: Session, a: Alert) -> dict:
     reasons = list(farm.FAIL_REASONS.items())
     why = [_choice("reason", "What went wrong", reasons, "other" if a.kind == "print_failed" else "spaghetti"),
            _text("note", "Note", hint="Optional")]
+    again = bool(c.farm_job_id)      # a print from a slicer has no file here to print again
     if a.kind == "print_done":
         out["paths"] = [
             _path("pass", "The print is good and the plate is clear",
                   "Pass the plate check: the printer is set ready and the next job can start.", "check",
                   "Pass the plate check"),
             _path("fail", "Something is wrong with the print",
-                  "Fail the plate check with a reason, and print it again if you like. Clear the plate first.",
-                  "report", "Fail the plate check", fields=why + [_switch("reprint", "Print it again", True)]),
+                  "Fail the plate check with a reason, and print it again if you like. Clear the plate first." if again else
+                  "Fail the plate check with a reason. Clear the plate first.",
+                  "report", "Fail the plate check", fields=why + ([_switch("reprint", "Print it again", True)] if again else [])),
         ]
     else:
-        out["paths"] = [
+        out["paths"] = ([
             _path("reprint", "Clear the plate and print it again",
                   "Records what went wrong and puts the job back in the queue. The printer is set ready.",
-                  "refresh", "Print it again", fields=why),
-            _path("drop", "Clear the plate, don't print it again",
+                  "refresh", "Print it again", fields=why)] if again else []) + [
+            _path("drop", "Clear the plate, don't print it again" if again else "Clear the plate",
                   "Records what went wrong; the printer is set ready for the next job.", "clear", "Done", fields=why),
             _path("look", "Look at the printer first", "Open the printer to see its camera and state.", "open",
                   "Open the printer", closes=False, open=_printer_open(name)),
