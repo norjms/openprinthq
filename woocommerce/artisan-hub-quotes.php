@@ -1,14 +1,11 @@
 <?php
 /**
  * Plugin Name: OpenPrintHQ instant quotes
- * Description: The [artisan_quote] form: a customer uploads their own 3D model, OpenPrintHQ slices and prices it, and the quoted print goes in the cart as the hidden "Custom 3D print" product at the quoted price. The hub does all the work; WordPress only relays (the customer never talks to the hub directly). Needs the OpenPrintHQ connector.
+ * Description: The [artisan_quote] form: a customer uploads their own 3D model, OpenPrintHQ slices and prices it, and the quoted print goes in the cart as the hidden "Custom 3D print" product at the quoted price. The hub does all the work; WordPress only relays (the customer never talks to the hub directly). Needs the OpenPrintHQ connector beside it in wp-content/mu-plugins.
  */
 
 if (!defined('ABSPATH')) {
     exit;
-}
-if (!defined('ARTISAN_HUB_HOST')) {
-    define('ARTISAN_HUB_HOST', ''); // set in wp-config.php: the hub's host name
 }
 
 function artisan_quote_hub($method, $path, $args = array()) {
@@ -18,7 +15,10 @@ function artisan_quote_hub($method, $path, $args = array()) {
     }
     $args = array_merge(array('method' => $method, 'timeout' => 60), $args);
     $args['headers'] = array_merge($args['headers'] ?? array(), array('Authorization' => 'Bearer ' . $key));
-    $resp = wp_safe_remote_request('https://' . ARTISAN_HUB_HOST . $path, $args);
+    // on the installation's own network the connector knows a nearer address
+    // (read here, not at the top: this file can load before the connector, which sets both)
+    $hub = defined('ARTISAN_HUB_API') ? ARTISAN_HUB_API : 'https://' . (defined('ARTISAN_HUB_HOST') ? ARTISAN_HUB_HOST : '');
+    $resp = wp_safe_remote_request($hub . $path, $args);
     if (is_wp_error($resp)) {
         return new WP_Error('artisan_quote', 'The quote service is not answering. Please try again shortly.', array('status' => 502));
     }
@@ -152,6 +152,11 @@ add_action('rest_api_init', function () {
             $added = WC()->cart->add_to_cart($pid, 1, 0, array(), array(
                 'artisan_quote' => $t,
                 'artisan_quote_total' => (float) $q['choice']['total'],
+                // what is paid for: the quote itself can still be changed in another tab
+                'artisan_quote_choice' => array(
+                    'material' => $q['choice']['material'], 'colour' => $q['choice']['colour'] ?? null,
+                    'quantity' => (int) $q['choice']['quantity'], 'total' => (float) $q['choice']['total'],
+                ),
                 'artisan_quote_desc' => array(
                     'Model' => $q['filename'],
                     'Material' => trim($label . ' ' . ($q['choice']['colour'] ?? '')),
@@ -191,11 +196,37 @@ add_filter('woocommerce_add_cart_item_data', function ($data) {
 add_action('woocommerce_checkout_create_order_line_item', function ($line, $key, $values) {
     if (!empty($values['artisan_quote'])) {
         $line->add_meta_data('_artisan_quote', $values['artisan_quote'], true);
+        if (!empty($values['artisan_quote_choice'])) {
+            $line->add_meta_data('_artisan_quote_choice', wp_json_encode($values['artisan_quote_choice']), true);
+        }
         foreach ((array) ($values['artisan_quote_desc'] ?? array()) as $k => $v) {
             $line->add_meta_data($k, $v, true);
         }
     }
 }, 10, 3);
+
+/* A quote runs out, and the customer's file with it: it leaves the cart before it is paid for. If the hub does not answer, the
+ * sale goes on; the hub then says so at the review. */
+function artisan_quote_check_cart() {
+    static $done = false;
+    if ($done || !function_exists('WC') || !WC()->cart) {
+        return;
+    }
+    $done = true;
+    foreach (WC()->cart->get_cart() as $key => $item) {
+        if (empty($item['artisan_quote'])) {
+            continue;
+        }
+        $q = artisan_quote_hub('GET', '/api/store/quotes/' . $item['artisan_quote'], array('timeout' => 8));
+        $gone = is_wp_error($q) ? (($q->get_error_data()['status'] ?? 0) === 404) : (($q['status'] ?? '') !== 'ready');
+        if ($gone) {
+            WC()->cart->remove_cart_item($key);
+            wc_add_notice(sprintf('The price for your model "%s" has run out, so it was taken out of the cart. Upload it again for a new price.',
+                esc_html($item['artisan_quote_desc']['Model'] ?? '')), 'error');
+        }
+    }
+}
+add_action('woocommerce_check_cart_items', 'artisan_quote_check_cart');
 
 add_filter('woocommerce_cart_item_quantity', function ($html, $key, $item) {
     return !empty($item['artisan_quote']) ? '1' : $html;   // pieces are part of the quote
@@ -222,8 +253,15 @@ add_shortcode('artisan_quote', function () {
     $api = esc_url_raw(rest_url('artisan/v1/quote'));
     $nonce = wp_create_nonce('wp_rest');
     $cur = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$';
+    $cfg = get_transient('artisan_quote_max');              // the smaller of the hub's limit and this site's own
+    if (!$cfg) {
+        $hub = artisan_quote_hub('GET', '/api/store/quotes/config', array('timeout' => 5));
+        $cfg = array('mb' => is_array($hub) ? (float) ($hub['max_mb'] ?? 50) : 50);
+        set_transient('artisan_quote_max', $cfg, 10 * MINUTE_IN_SECONDS);
+    }
+    $max = min($cfg['mb'] * MB_IN_BYTES, wp_max_upload_size());
     ob_start(); ?>
-<div class="artisan-quote" data-api="<?php echo esc_attr($api); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-cur="<?php echo esc_attr(html_entity_decode($cur)); ?>">
+<div class="artisan-quote" data-api="<?php echo esc_attr($api); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-cur="<?php echo esc_attr(html_entity_decode($cur)); ?>" data-max="<?php echo esc_attr((int) $max); ?>">
   <style>
     .artisan-quote{max-width:720px;border:1px solid rgba(0,0,0,.12);border-radius:12px;padding:20px;margin:1.5em 0}
     .artisan-quote .aq-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0}
@@ -239,7 +277,7 @@ add_shortcode('artisan_quote', function () {
   </style>
   <div class="aq-step1">
     <p><label>Your model (STL, 3MF or OBJ)<br><input type="file" class="aq-file" accept=".stl,.3mf,.obj"></label></p>
-    <p class="aq-muted">We slice it on our printers to work out the filament and time. Big or detailed models can take a minute.</p>
+    <p class="aq-muted">Up to <?php echo esc_html(size_format($max)); ?>. We slice it on our printers to work out the filament and time. Big or detailed models can take a minute.</p>
   </div>
   <div class="aq-status aq-muted" aria-live="polite"></div>
   <div class="aq-step2" hidden>
@@ -286,6 +324,7 @@ add_shortcode('artisan_quote', function () {
       var qty=Math.max(1,parseInt($('.aq-qty').value||'1',10));
       req('POST',api+'/'+q.token+'/choose',{material:mat,colour:col,quantity:qty}).then(function(j){q=j}).catch(function(e){st.textContent=e.message}).then(function(){busy=false;show()})}
     $('.aq-file').onchange=function(e){var f=e.target.files[0];if(!f)return;clearTimeout(timer);q=null;mat=null;col=null;$('.aq-step2').hidden=true;
+      if(f.size>Number(root.dataset.max)){st.innerHTML='<span class="aq-err"></span>';st.firstChild.textContent='This file is too large: the most is '+Math.floor(root.dataset.max/1048576)+' MB.';e.target.value='';return}
       st.textContent='Uploading...';var fd=new FormData();fd.append('file',f);
       req('POST',api,fd,true).then(function(j){q=j;show();poll()}).catch(function(e){st.innerHTML='<span class="aq-err"></span>';st.firstChild.textContent=e.message})};
     $('.aq-qty').onchange=choose;

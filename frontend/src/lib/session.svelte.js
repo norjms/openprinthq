@@ -1,10 +1,10 @@
-import { api } from './api.js';
+import { api, setCurrency } from './api.js';
 
 // Who is signed in, which team they are acting for, and what their role allows.
 export const session = $state({ me: null, loaded: false, noTeam: false });
 
 export async function loadMe() {
-  try { session.me = await api.get('/api/me'); session.noTeam = false; }
+  try { const me = await api.get('/api/me'); setCurrency(me?.currency); session.me = me; session.noTeam = false; }
   catch (e) { session.me = null; session.noTeam = e?.status === 403 && e?.message === 'no_team'; }
   session.loaded = true;
   return session.me;

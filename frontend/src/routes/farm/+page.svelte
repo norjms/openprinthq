@@ -439,14 +439,14 @@
           <p class="text-xs muted">When several plates are passed together the hub sets the printers Ready one at a time, so they don't all heat up at once. Prints that start on their own count too. 0 turns it off.</p>
         </div>
         <div class="panel p-4 flex flex-col gap-3">
-          <h2 class="font-semibold">WooCommerce orders</h2>
+          <h2 class="font-semibold">Store orders</h2>
           <div class="flex gap-2">
             <button class="btn {st.order_routing === 'hub' ? 'primary' : ''}" disabled={!edit || st.order_routing === 'hub'} onclick={() => setRouting('hub')}>Hub sends them</button>
             <button class="btn {st.order_routing === 'off' ? 'primary' : ''}" disabled={!edit || st.order_routing === 'off'} onclick={() => setRouting('off')}>Queue by hand</button>
           </div>
           <p class="text-xs muted">{st.order_routing === 'hub'
-            ? 'Paid orders go to the farm from the hub (the approved print files). Canceled orders pull jobs that have not started. When every job has printed the Woo order gets a private note.'
-            : 'Orders are not sent to the farm: queue their prints by hand.'}</p>
+            ? 'Paid orders go to the farm from the hub (the approved print files). Canceled orders pull jobs that have not started. When every job has printed, the order in WooCommerce or Shopify gets a private note.'
+            : 'Orders are not sent to the farm by themselves: press Send to printers on the Orders page, or queue their prints by hand.'}</p>
           <label class="text-sm">Orders should ship within
             <input class="input inline-block" style="width: 5rem" type="number" min="1" max="60" disabled={!edit} value={st.ship_within_days}
               onchange={(e) => saveSettings({ ship_within_days: Number(e.target.value) })} /> days of being placed (the default due date)</label>

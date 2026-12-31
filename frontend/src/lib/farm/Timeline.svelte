@@ -1,7 +1,7 @@
 <script>
   import { farmName, FarmName } from '#lib/nav.svelte.js';
   import { onMount } from 'svelte';
-  import { api } from '#lib/api.js';
+  import { api, dueAt, dayOf } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
 
@@ -41,7 +41,7 @@
   const stateLabel = { late: 'late', at_risk: 'at risk', on_time: 'on time', unknown: "can't tell" };
 
   async function setDue(o, v) {
-    await attempt(() => api.put(`/api/orders/${o.id}/due`, { due_at: v || null }), v ? 'Due date set' : 'Back to the default due date');
+    await attempt(() => api.put(`/api/orders/${o.id}/due`, { due_at: dueAt(v) }), v ? 'Due date set' : 'Back to the default due date');
     load();
   }
   async function prioritise(o, p = 75) {
@@ -64,7 +64,7 @@
         {#each tl.orders as o}
           <tr>
             <td>#{o.number} <span class="text-xs muted">{o.customer || ''}</span></td>
-            <td>{#if can('farm_queue')}<input class="input" style="width: 10rem" type="date" value={o.due_at ? o.due_at.slice(0, 10) : ''} onchange={(e) => setDue(o, e.target.value)} />{:else}{fmt(o.due_at)}{/if}
+            <td>{#if can('farm_queue')}<input class="input" style="width: 10rem" type="date" value={dayOf(o.due_at)} onchange={(e) => setDue(o, e.target.value)} />{:else}{fmt(o.due_at)}{/if}
               {#if !o.due_set}<div class="text-xs muted">default</div>{/if}</td>
             <td class="text-sm">{o.projected ? fmt(o.projected) : ''}</td>
             <td><span class="chip {stateCls[o.state]}">{stateLabel[o.state]}</span>{#if o.stuck}<div class="text-xs muted">{o.stuck} job(s) can't be placed</div>{/if}</td>

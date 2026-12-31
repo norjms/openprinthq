@@ -3,13 +3,14 @@
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
-  import { can } from '#lib/session.svelte.js';
+  import { can, session } from '#lib/session.svelte.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   let tab = $state('parts');
   let parts = $state([]);
   let fil = $state(null);
   let q = $state('');
   let onlyUsed = $state(false);
+  const tree = $derived(session.me?.links?.inventree?.replace(/\/+$/, ''));
   async function load() {
     parts = await api.get('/api/inventory/parts');
     fil = await api.get('/api/inventory/filament');
@@ -34,7 +35,7 @@
   const shown = $derived(parts.filter((p) => (!onlyUsed || p.used_by.length) && (p.name + ' ' + (p.ipn || '') + ' ' + (p.category || '')).toLowerCase().includes(q.toLowerCase())));
 </script>
 
-<Page title="Inventory" description="Parts from InvenTree and filament from the farm's spool library. Refreshed every 5 minutes.">
+<Page title="Inventory" description="Parts from InvenTree and filament from your spool library. Refreshed every 5 minutes.">
 {#snippet actions()}
 <button class="btn" onclick={refresh}>Refresh now</button>
 {/snippet}
@@ -49,7 +50,7 @@
     <div class="flex gap-3 mb-3 items-center">
       <input class="input w-72" aria-label="Search parts" placeholder="Search parts" bind:value={q} />
       <label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={onlyUsed} /> Used by products</label>
-      {#if fil}<a class="btn sm ml-auto" target="_blank" href={parts[0]?.url?.split('/web/')[0] + '/web/part/'}>Open InvenTree</a>{/if}
+      {#if tree}<a class="btn sm ml-auto" target="_blank" href={`${tree}/web/part/`}>Open InvenTree</a>{/if}
     </div>
     <div class="scroll-x"><table class="grid">
       <thead><tr><th>Part</th><th>Category</th><th class="text-right">In stock</th><th class="text-right">Open orders</th><th class="text-right">Available</th><th class="text-right">Low at</th><th class="text-right">On order</th><th>Used by</th><th>Supplier</th><th>Adjust</th></tr></thead>
@@ -71,7 +72,7 @@
               <button class="btn sm" onclick={() => { const n = Number(prompt('Add how many? (negative to remove)')); if (n) adjust(p, n); }}>±</button>
             </td>
           </tr>
-        {:else}<tr><td colspan="10" class="muted text-center py-6">No parts yet. Add them from a model's Materials tab or in InvenTree.</td></tr>{/each}
+        {:else}<tr><td colspan="10" class="muted text-center py-6">{#if tree || parts.length}No parts yet. Add them from a model's Materials tab or in InvenTree.{:else}Parts, boxes and spare nozzles are counted in InvenTree, a separate program that you run yourself. Connect it under <a class="underline" href="/connections">Connections</a>. Filament and finished pieces work without it.{/if}</td></tr>{/each}
       </tbody>
     </table></div>
   </div>
@@ -90,7 +91,7 @@
             <div class="text-sm font-semibold">{s.remaining_g} g</div>
           </div>
         </div>
-      {:else}<p class="muted">No spools in Spoolman.</p>{/each}
+      {:else}<p class="muted">No spools yet. Add them on the Filament page, under Print.</p>{/each}
     </div>
   </div>
 {:else if tab === 'needs' && fil}

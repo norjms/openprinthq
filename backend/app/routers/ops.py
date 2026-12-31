@@ -57,6 +57,7 @@ def spoolman_page() -> str | None:
 # ---------- me / stats ----------
 @router.get("/api/me")
 def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
+    from ..services.shop import currency
     from ..clients import public_url
     from ..models import User
     from ..services.teams import team_dir, user_teams
@@ -68,7 +69,7 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
         teams = user_teams(db, u) if u else []
         prefs = themes.normalize(u.prefs) if u else {}
     return {"user": {k: p.get(k) for k in ("username", "email", "name", "kind", "user_id", "platform_admin")},
-            "prefs": prefs,
+            "prefs": prefs, "currency": currency(db),
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
             "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
             # Folders on the server this team imports from, for the pages that speak of them.
@@ -149,6 +150,7 @@ def unresolved_failures(db: Session) -> int:
 
 @router.get("/api/stats")
 def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read"))):
+    from ..services import stores
     models = db.execute(select(func.count(Model.id)).where(Model.status != "archived")).scalar()
     live = db.execute(select(func.count(Product.id)).where(Product.live.is_(True))).scalar()
     on_woo = db.execute(select(func.count(Product.id)).where(Product.woo_product_id.is_not(None))).scalar()
@@ -162,6 +164,7 @@ def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read")))
             "plate_checks": _plate_checks(db),
             **_alerts_open(db),
             "quotes_waiting": _quotes_waiting(db), "last_done": _last_done(db, me_),
+            "stores": stores.connected_channels(),          # Etsy's fee is asked about before many go live
             "images": db.execute(select(func.count(Image.id))).scalar()}
 
 
@@ -296,8 +299,11 @@ def adjust_part(part_id: int, body: Adjust, db: Session = Depends(get_db), p: Pr
         inv.add_stock(part_id, body.delta, loc, note)
     elif body.delta < 0:
         left = -body.delta
-        batch = []
-        for it in inv.stock(part=part_id, in_stock="true"):
+        batch, items = [], inv.stock(part=part_id, in_stock="true")
+        there = sum(float(it["quantity"]) for it in items)
+        if left > there:
+            raise HTTPException(409, f"InvenTree has only {there:g} of it, so nothing was taken off")
+        for it in items:
             take = min(left, float(it["quantity"]))
             if take > 0:
                 batch.append({"pk": it["pk"], "quantity": take})
@@ -354,21 +360,35 @@ def planner_csv(include: str = "live", db: Session = Depends(get_db), _: Princip
 
 
 @router.post("/api/planner/purchase-orders")
-def make_pos(db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
-    plan = availability.planner(db, "live")
-    by_supplier: dict = {}
+def make_pos(include: str = "live", db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+    """An order per supplier in InvenTree, for the packs the page shows. The parts are read again before, so that nothing is
+    ordered that is on an order already, and after, so that the page and a second press know of these."""
+    from ..services.inventory import refresh_parts
+    inv = inventree()
+    refresh_parts(db)
+    plan = availability.planner(db, include)
+    by_supplier, left_out = {}, []
     for item in plan["parts"]:
         s = item["supplier"]
-        if item["buy_packs"] > 0 and s and s.get("supplier_id"):
-            by_supplier.setdefault(s["supplier_id"], []).append((s["supplier_part_id"], item["buy_packs"] * (s.get("pack_qty") or 1)))
+        if item["buy_packs"] <= 0:
+            continue
+        if s and s.get("supplier_id") and s.get("supplier_part_id"):
+            by_supplier.setdefault(s["supplier_id"], []).append((s["supplier_part_id"], item["buy_packs"]))
+        else:
+            left_out.append(item["name"])
     created = []
-    inv = inventree()
-    for sid, lines in by_supplier.items():
-        po = inv.create_purchase_order(sid, description="OpenPrintHQ shopping list")
-        for spid, qty in lines:
-            inv.add_po_line(po["pk"], spid, qty)
-        created.append(po.get("reference") or po["pk"])
-    return {"purchase_orders": created}
+    try:
+        for sid, lines in by_supplier.items():
+            po = inv.create_purchase_order(sid, description="OpenPrintHQ shopping list")
+            created.append(po.get("reference") or po["pk"])
+            for spid, packs in lines:       # InvenTree counts an order's lines in the supplier's packs
+                inv.add_po_line(po["pk"], spid, packs)
+    finally:
+        if created:
+            refresh_parts(db)
+            event(db, "team", f"Purchase orders in InvenTree: {', '.join(str(x) for x in created)}", actor=p.actor)
+            db.commit()
+    return {"purchase_orders": created, "no_supplier": left_out}
 
 
 # ---------- orders ----------
@@ -396,10 +416,11 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
     def gone(o):
         """Its store was disconnected or replaced: it is finished here alone."""
         return o.channel in away or (o.raw or {}).get("old_store") is not None
-    return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
+    return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at or any(ln.farm_job_ids or ln.farm_error for ln in o.lines) else None, "woo_order_id": o.woo_order_id,
              "channel": o.channel or "woo", "store": stores.LABEL.get(o.channel or "woo", "Made here"), "ext_id": o.ext_id,
              "number": o.number, "status": o.status, "customer": o.customer,
              "total": o.total, "currency": o.currency, "is_test": o.is_test, "consumed": o.consumed,
+             "deducted": o.consumed_at is not None, "due_at": o.due_at.isoformat() if o.due_at else None, "refunded": (o.raw or {}).get("refunded"),
              "placed_at": o.placed_at.isoformat() if o.placed_at else None,
              **stores.order_links(o), "store_gone": gone(o),
              "woo_url": f"{_pub('woo', 'url')}/wp-admin/post.php?post={o.woo_order_id}&action=edit"
@@ -429,6 +450,25 @@ class StepDone(BaseModel):
 
 class ProblemIn(BaseModel):
     text: str | None = None
+
+
+@router.post("/api/orders/{order_id}/send")
+def order_send(order_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
+    """Sends a paid order's items to the print queue: the ones that are not there yet."""
+    from ..clients.base import ApiError
+    from ..services import farm
+    o = db.get(Order, order_id)
+    if not o:
+        raise HTTPException(404, "order not found")
+    if o.status != "processing":
+        raise HTTPException(409, f"Order #{o.number} isn't paid and waiting, so it can't go to the printers")
+    try:
+        out = farm.route_order(db, o.id)
+    except ApiError as e:
+        raise HTTPException(502, f"The farm said: {e.message[:300]}")
+    event(db, f"order:{o.id}", f"Order #{o.number} was sent to the print queue by hand", actor=p.actor)
+    db.commit()
+    return out
 
 
 @router.get("/api/order-steps")

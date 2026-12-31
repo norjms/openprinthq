@@ -31,7 +31,7 @@
   <div class="flex items-center justify-between mb-3">
     <div>
       <h3 class="font-semibold">Color options</h3>
-      <p class="text-sm muted">Each active color becomes a Woo variation with its own SKU and stock, linked to a Spoolman filament so supplies are tracked per color. Leave empty to sell one fixed color.</p>
+      <p class="text-sm muted">Each active color becomes a choice in your stores with its own SKU and stock, linked to a Spoolman filament so supplies are tracked per color. Leave empty to sell one fixed color.</p>
     </div>
     <button class="btn" onclick={add}>+ Add color</button>
   </div>

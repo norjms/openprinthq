@@ -13,6 +13,22 @@ class ApiError(Exception):
         self.message = message
 
 
+def said(e: Exception) -> str:
+    """What the other side said was wrong, in its words, without the JSON around them."""
+    import json
+    text = str(getattr(e, "message", None) or e).strip()
+    try:
+        d = json.loads(text)
+    except ValueError:
+        return text[:500]
+    if not isinstance(d, dict):
+        return text[:500]
+    msg = d.get("message") or d.get("error_description") or d.get("error") or text
+    why = (d.get("data") or {}).get("params") if isinstance(d.get("data"), dict) else None
+    more = "; ".join(f"{k}: {v}" for k, v in why.items()) if isinstance(why, dict) else ""
+    return f"{msg}{f' ({more})' if more else ''}"[:500]
+
+
 class BaseClient:
     service = "api"
 

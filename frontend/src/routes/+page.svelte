@@ -109,6 +109,7 @@
     const s = new Set(selected); s.has(id) ? s.delete(id) : s.add(id); selected = s;
   }
   async function bulk(live) {
+    if (live && stats?.stores?.includes('etsy') && !confirm(`Etsy charges you its listing fee for each of these that is not in your Etsy shop yet (${selected.size} picked). Go live?`)) return;
     const r = await attempt(() => api.post('/api/products/bulk-live', { model_ids: [...selected], live }));
     toast(`${live ? 'Going live' : 'Hiding'}: ${r.queued.length} queued${r.refused.length ? `, ${r.refused.length} need attention` : ''}`);
     if (r.refused.length) toast(r.refused.slice(0, 3).map((x) => `${x.code}: ${x.problems.join(', ')}`).join(' | '), 'bad', 9000);

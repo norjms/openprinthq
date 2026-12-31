@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, fmtMoney } from '#lib/api.js';
+  import { api, fmtMoney, dueAt } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
 
   // "Print me one of these": a WooCommerce order for this model, with Woo's invoice and pay link (services/manual_orders.py).
@@ -29,7 +29,7 @@
         address: f.fulfilment === 'ship' ? { address_1: f.address_1, city: f.city, state: f.state, postcode: f.postcode, country: f.country } : null,
         quantity: Number(f.quantity) || 1, total: Number(f.total), fulfilment: f.fulfilment,
         shipping_cost: f.fulfilment === 'ship' ? Number(f.shipping_cost) || 0 : 0,
-        due_date: f.due_date || null, note: f.note || null, send_invoice: woo && f.send_invoice, print_now: f.print === 'now',
+        due_date: dueAt(f.due_date), note: f.note || null, send_invoice: woo && f.send_invoice, print_now: f.print === 'now',
         variant_id: f.variant_id, options: f.text.trim() ? [{ name: 'Text', value: f.text.trim() }] : [], paid: !woo && f.paid
       };
       done = await attempt(() => api.post(`/api/models/${model.id}/order`, body));
@@ -76,10 +76,10 @@
       {/if}
       <label>Due date (optional) <input class="input" type="date" bind:value={f.due_date} /></label>
       <input class="input" placeholder="Note (shows on the order)" bind:value={f.note} />
-      {#if !woo}<div class="grid grid-cols-2 gap-2">
-        {#if colors.length}<label>Color <select class="input" bind:value={f.variant_id}><option value={null}>Any</option>{#each colors as v}<option value={v.id}>{v.color_name}</option>{/each}</select></label>{/if}
+      <div class="grid grid-cols-2 gap-2">
+        {#if colors.length}<label>Color <select class="input" bind:value={f.variant_id}><option value={null}>Any (as the print file has it)</option>{#each colors as v}<option value={v.id}>{v.color_name}</option>{/each}</select></label>{/if}
         <label>Text for it, like an engraving <input class="input" bind:value={f.text} /></label></div>
-      <label class="flex items-center gap-2"><input type="checkbox" bind:checked={f.paid} /> It is paid already</label>
+      {#if !woo}<label class="flex items-center gap-2"><input type="checkbox" bind:checked={f.paid} /> It is paid already</label>
       {:else}<label class="flex items-center gap-2"><input type="checkbox" bind:checked={f.send_invoice} /> Email the invoice now (Woo's invoice, with a Pay link)</label>{/if}
       <div class="flex flex-col gap-1">
         <span class="text-xs muted font-semibold">Send it to the farm</span>

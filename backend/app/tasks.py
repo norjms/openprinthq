@@ -28,15 +28,33 @@ def _dam_meta(db, job):
     return damsvc.refresh_metadata(db, job.payload["model_id"])
 
 
+def _to_store(db, job, channel, work):
+    """Sends a product to a store. What the store refused is kept on the product: the job's own changes are undone."""
+    from .clients.base import said
+    from .services import stores
+    from .services.connections import NotConnected
+    pid = job.payload["product_id"]
+    try:
+        return work()
+    except NotConnected:
+        raise
+    except Exception as e:
+        db.rollback()
+        stores.note_error(db, pid, channel, said(e))
+        db.commit()
+        raise
+
+
 @handler("woo.push_product")
 def _woo_push(db, job):
-    return shop.push_product(db, job.payload["product_id"], job.created_by)
+    return _to_store(db, job, "woo", lambda: shop.push_product(db, job.payload["product_id"], job.created_by))
 
 
 @handler("woo.set_live")
 def _woo_live(db, job):
-    return shop.set_live(db, job.payload["product_id"], bool(job.payload["live"]), job.created_by,
-                         this_store_only=bool(job.payload.get("this_store_only")))
+    return _to_store(db, job, "woo", lambda: shop.set_live(
+        db, job.payload["product_id"], bool(job.payload["live"]), job.created_by,
+        this_store_only=bool(job.payload.get("this_store_only"))))
 
 
 @handler("woo.sync_stock")
@@ -59,14 +77,17 @@ def _store_stock(db, job):
 @handler("stores.push_product")
 def _stores_push(db, job):
     from .services import stores
-    return stores.push_product(db, job.payload["product_id"], job.payload["channel"], job.created_by)
+    channel = job.payload["channel"]
+    return _to_store(db, job, channel, lambda: stores.push_product(db, job.payload["product_id"], channel, job.created_by))
 
 
 @handler("stores.set_live")
 def _stores_live(db, job):
     from .services import stores
-    return stores.set_live(db, job.payload["product_id"], job.payload["channel"], bool(job.payload["live"]),
-                           job.created_by, this_store_only=bool(job.payload.get("this_store_only")))
+    channel = job.payload["channel"]
+    return _to_store(db, job, channel, lambda: stores.set_live(
+        db, job.payload["product_id"], channel, bool(job.payload["live"]), job.created_by,
+        this_store_only=bool(job.payload.get("this_store_only"))))
 
 
 @handler("stores.ingest_order")
@@ -750,7 +771,7 @@ def _shelf_check(db, job):
 @handler("farm.cancel_order")
 def _farm_cancel(db, job):
     from .services import farm
-    return farm.cancel_order(db, job.payload["order_id"])
+    return farm.cancel_order(db, job.payload["order_id"], job.payload.get("jobs"))
 
 
 @handler("farm.order_printed")
@@ -807,7 +828,16 @@ def _quote_slice(db, job):
 @handler("quote.produce")
 def _quote_produce(db, job):
     from .services import quotes
-    return quotes.produce(db, job.payload["quote_id"])
+    from .clients.base import said
+    from .jobs import PermanentError
+    try:
+        return quotes.produce(db, job.payload["quote_id"])
+    except Exception as e:
+        if job.attempts >= job.max_attempts or isinstance(e, (PermanentError, ValueError)):
+            db.rollback()
+            quotes.not_sent(db, job.payload["quote_id"], said(e))
+            db.commit()
+        raise
 
 
 @handler("quote.refuse_note")

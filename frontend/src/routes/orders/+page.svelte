@@ -24,8 +24,21 @@
   async function load() { orders = await api.get('/api/orders'); }
   onMount(async () => {
     load();
+    api.get('/api/farm/settings').then((s) => (routing = s.order_routing)).catch(() => {});
     try { connected = (await api.get('/api/stores')).connected; } catch { connected = ['woo']; }
   });
+  let routing = $state(null);       // 'hub' | 'off'
+  const waits = (o) => o.status === 'processing' && !o.is_test && o.lines.some((l) => !l.farm_job_ids.length && !l.quote);
+  async function send(o) {
+    const r = await attempt(() => api.post(`/api/orders/${o.id}/send`));
+    if (r) toast(r.problems?.length ? `Not all of it was sent: ${r.problems.join('; ')}` : `${r.jobs} print ${r.jobs === 1 ? 'job' : 'jobs'} added to the print queue`, r.problems?.length ? 'bad' : 'ok', 7000);
+    load();
+  }
+  async function cancel(o) {
+    if (o.status === 'processing' && !confirm(`Cancel order ${o.number}? Its prints that have not started leave the print queue. If it was paid, the money goes back by hand: the hub does not refund it.`)) return;
+    setStatus(o, 'cancelled', `${o.number} is canceled`);
+  }
+  const day = (iso) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
   async function poll() {
     for (const c of connected) await api.post(`/api/actions/${POLL[c]}`);
     toast(`Checking ${connected.map((c) => LABEL[c]).join(', ')}…`);
@@ -41,9 +54,10 @@
   const storeNames = $derived(connected.map((c) => LABEL[c]).join(', ') || 'your stores');
 </script>
 
-<Page title="Orders" description={`From ${storeNames} (webhooks and a 10 minute check). The farm receives them from the hub when the Farm overview says so. Stock is one pool across every store.`}>
+<Page title="Orders" description={`From ${storeNames} (webhooks and a 10 minute check). Stock is one pool across every store.`}>
 {#snippet actions()}{#if can('store')}<button class="btn primary" onclick={() => show('new')}>New order</button>{/if}<button class="btn" onclick={() => show('skus')}>Other SKUs</button>{#if can('settings')}<button class="btn" onclick={() => show('steps')}>Steps</button>{/if}<button class="btn" onclick={poll} disabled={!connected.length}>Check stores now</button>{/snippet}
 <section class="ah-glass ah-card ah-scroll" style="flex:1">
+  {#if routing === 'off' && orders.some(waits)}<p class="text-sm mb-2" data-testid="by-hand">Paid orders are not sent to the printers by themselves. Press Send to printers on each, or let the hub do it: <a class="underline" href="/farm?view=settings">Farm overview, Settings</a>, Store orders.</p>{/if}
   <h2 class="ah-card-title">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</h2>
   <table class="grid">
     <thead><tr><th>Order</th><th>Store</th><th>Placed</th><th>Customer</th><th>Status</th><th>Items</th><th class="text-right">Total</th><th>Printing</th>{#if hasSteps}<th>Before shipping</th>{/if}<th>Parts</th><th></th></tr></thead>
@@ -52,7 +66,7 @@
         <tr data-testid="order-{o.number}">
           <td class="whitespace-nowrap">{#if o.store_url}<a class="font-medium underline" target="_blank" href={o.store_url}>{isNaN(o.number) ? '' : '#'}{o.number}</a>{:else}<span class="font-medium">{isNaN(o.number) ? '' : '#'}{o.number}</span>{/if}{#if o.is_test} <span class="chip warn">test</span>{/if}</td>
           <td class="text-sm">{o.store}{#if o.store_gone}<div class="text-xs muted">no longer connected</div>{/if}</td>
-          <td class="text-xs muted">{ago(o.placed_at)}</td>
+          <td class="text-xs muted">{ago(o.placed_at)}{#if o.due_at && ['processing', 'on-hold', 'pending'].includes(o.status)}<div class="whitespace-nowrap">due {day(o.due_at)}</div>{/if}</td>
           <td>{o.customer || ''}</td>
           <td><span class="chip {o.status === 'completed' ? 'ok' : o.status === 'processing' ? 'warn' : ''}">{statusText(o.status)}</span></td>
           <td class="text-sm">{#each o.lines as l}<div class="py-0.5">
@@ -66,11 +80,11 @@
               {#if l.make?.file && can('models') && !l.farm_job_ids.length && !l.file_id && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('make', { order: o, line: l })}>{l.make.made ? 'Make it again' : 'Make it'}</button>{/if}
               {#if can('store') && !l.farm_job_ids.length && (l.file_id || l.options?.length) && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('file', { order: o, line: l })}>{l.file_id ? 'Has its own file' : 'Give it its own file'}</button>{/if}
             </div>{/each}{#if o.note}<div class="text-xs muted" title="Note from the buyer">"{o.note}"</div>{/if}</td>
-          <td class="text-right">{fmtMoney(o.total)}</td>
-          <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad" title={o.print.errors.join('; ')}>not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length && o.print.jobs}<div class="text-xs text-red-600">{o.print.errors.join('; ')}</div>{/if}{/if}</td>
+          <td class="text-right">{fmtMoney(o.total, o.currency)}{#if o.refunded && o.status !== 'refunded'}<div class="text-xs"><span class="chip warn">{fmtMoney(o.refunded, o.currency)} refunded</span></div>{/if}</td>
+          <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad">not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length}<div class="text-xs" style="color:var(--bad)">{o.print.errors.join('; ')}</div>{/if}{/if}</td>
           {#if hasSteps}<td>{#if o.steps?.length || o.problem}<OrderSteps order={o} onchange={load} />{/if}</td>{/if}
-          <td>{#if o.consumed}<span class="chip ok">deducted</span>{:else if o.status === 'completed'}<span class="chip warn">pending</span>{:else}<span class="chip">reserved</span>{/if}</td>
-          <td><div class="flex flex-wrap gap-1">{#if can('store') && (o.channel === 'hub' || o.store_gone) && ['pending', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button>{/if}{#if can('store') && ((o.channel === 'hub' && o.status === 'on-hold') || (o.store_gone && ['pending', 'on-hold', 'processing'].includes(o.status)))}<button class="btn sm" onclick={() => setStatus(o, 'cancelled', `${o.number} is canceled`)}>Cancel</button>{/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</div></td>
+          <td>{#if o.consumed}{#if o.deducted}<span class="chip ok">deducted</span>{/if}{:else if o.status === 'completed'}<span class="chip warn">pending</span>{:else if ['processing', 'on-hold', 'pending'].includes(o.status)}<span class="chip">reserved</span>{/if}</td>
+          <td><div class="flex flex-wrap gap-1">{#if can('store') && (o.channel === 'hub' || o.store_gone) && ['pending', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => setStatus(o, 'processing', `${o.number} is paid`)}>Paid</button>{/if}{#if can('farm_queue') && waits(o)}<button class="btn sm" onclick={() => send(o)}>{o.print?.jobs ? 'Send the rest' : o.print?.errors?.length ? 'Send it again' : 'Send to printers'}</button>{/if}{#if can('store') && (o.channel === 'hub' || o.store_gone) && ['pending', 'on-hold', 'processing'].includes(o.status)}<button class="btn sm" onclick={() => cancel(o)}>Cancel</button>{/if}{#if can('store') && ['processing', 'on-hold'].includes(o.status)}<button class="btn sm" onclick={() => (shipping = { order: o, company: '', number: '', url: '' })}>Mark shipped</button>{/if}</div></td>
         </tr>
       {:else}<tr><td colspan={hasSteps ? 11 : 10} class="muted text-center py-6">No orders yet.</td></tr>{/each}
     </tbody>

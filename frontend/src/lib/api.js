@@ -54,7 +54,10 @@ export const fmtTime = (s) => {
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
   return h ? `${h}h ${m}m` : `${m}m`;
 };
-export const fmtMoney = (v) => (v == null || v === '' ? '' : `$${Number(v).toFixed(2)}`);
+// The currency the shop sells in, known once somebody is signed in (session.svelte.js).
+let shopCurrency = 'USD';
+export function setCurrency(code) { if (/^[A-Z]{3}$/.test(code || '')) shopCurrency = code; }
+export const fmtMoney = (v, currency = null) => (v == null || v === '' ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency: /^[A-Z]{3}$/.test(currency || '') ? currency : shopCurrency }).format(Number(v)));
 export const fmtBytes = (b) => {
   if (!b) return '';
   const u = ['B', 'KB', 'MB', 'GB']; let i = 0; let n = b;
@@ -75,3 +78,7 @@ export const ago = (iso) => {
   if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
   return new Date(iso).toLocaleDateString();
 };
+
+// A day picked in a date box is 5 PM of that day where the person is, and is shown as the same day again.
+export const dueAt = (day) => (day ? new Date(`${day}T17:00`).toISOString() : null);
+export const dayOf = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
