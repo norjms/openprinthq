@@ -168,5 +168,5 @@ Before every **Requeue**, look at the plate. A failed print may have left plasti
 - **Print more than one thing, and look back at what you printed:** [Run the print queue and look back](guide-queue.md).
 - **Make it a product:** **Library** > **Add model** keeps the photos, files and price of a design together.
 - **Print from your slicer:** [the desktop app](desktop-app.md) slices on your computer and sends the plates to this queue.
-- **Sell what you print:** [connect a store](stores.md).
+- **Sell what you print:** [connect a store and fill orders](guide-shop.md).
 - **Hear when a print ends or fails:** [alerts](alerts.md).

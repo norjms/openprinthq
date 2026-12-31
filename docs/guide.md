@@ -61,10 +61,10 @@ Read these first five in order. At the end your printer has made something.
 
 | To do this | Read |
 | --- | --- |
-| Connect a store and put a product on sale | [Stores](stores.md) |
-| Fill orders | [Stores](stores.md). A chapter is still to come |
-| Give instant quotes | [Stores](stores.md) |
-| Count parts and keep a shopping list | Still to come |
+| Connect a store and put a product on sale | [Sell what you print](guide-shop.md), and [Stores](stores.md) for every detail |
+| Fill orders | [Sell what you print](guide-shop.md#fill-an-order) |
+| Give instant quotes | [Sell what you print](guide-shop.md#give-instant-quotes) |
+| Count parts and keep a shopping list | [Sell what you print](guide-shop.md#parts-and-the-shopping-list) |
 
 ## Phones, computers and other machines
 
