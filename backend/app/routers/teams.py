@@ -30,13 +30,27 @@ def _member_view(m: Membership, u: User) -> dict:
             "perms": m.effective_perms, "custom": m.perms is not None and m.role != "owner",
             "joined_at": _iso(m.created_at), "last_login_at": _iso(u.last_login_at),
             # the farm's printers they may see and send to: "all", or the chosen printers' keys (owners: all)
-            "printers": "all" if (m.role == "owner" or m.printers is None) else list(m.printers)}
+            "printers": "all" if (m.role == "owner" or m.printers is None) else list(m.printers),
+            "first_owner": _first_owner(m, u)}
+
+
+def _first_owner(m: Membership, u: User) -> bool:
+    """Whoever installed the hub (HUB_ADMIN_GROUP). No other owner changes their role or removes them, so whoever is
+    made an owner later can't lock them out."""
+    return bool(m.role == "owner" and u.platform_admin)
+
+
+def _keep_first_owner(m: Membership, u: User, p: Principal) -> None:
+    if _first_owner(m, u) and not p.get("platform_admin"):
+        raise HTTPException(403, "the hub's first owner keeps this role: only they can change it")
 
 
 def _push_printers(db: Session):
-    """People changed: the farm learns who may use which printers (services/printer_access.py)."""
-    from ..services import printer_access
+    """People changed: the farm learns who may use which printers (services/printer_access.py), and the user directory
+    who is an owner (services/owners.py)."""
+    from ..services import owners, printer_access
     printer_access.push_soon(db)
+    owners.follow_soon(db)
 
 
 def _owners_left(db: Session, team_id: int, excluding: int | None = None) -> int:
@@ -126,10 +140,12 @@ class TeamIn(BaseModel):
 
 @router.get("/team")
 def team_info(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
+    from ..services import owners
     t = db.get(Team, p.team_id)
     rows = db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
                       .where(Membership.team_id == t.id).order_by(Membership.role.desc(), User.name)).all()
     out = {"id": t.id, "slug": t.slug, "name": t.name, "personal": t.personal, "me": p.get("user_id"), "role": p.get("role"),
+           "owners_open_installer": bool(owners.group()),
            "my_perms": p.get("perms") or [], "perm_catalog": PERMS, "role_perms": ROLE_PERMS,
            "members": [_member_view(m, u) for m, u in rows]}
     if "invite" in (p.get("perms") or []):
@@ -165,6 +181,7 @@ def set_member(user_id: int, body: MemberIn, db: Session = Depends(get_db), p: P
         raise HTTPException(400, "you can't change your own role or permissions")
     if m.role == "owner" and p.get("role") != "owner":
         raise HTTPException(403, "only an owner can change an owner")
+    _keep_first_owner(m, db.get(User, user_id), p)
     role = body.role or m.role
     if m.role == "owner" and role != "owner" and not _owners_left(db, p.team_id, excluding=user_id):
         raise HTTPException(400, "a team needs at least one owner")
@@ -243,6 +260,7 @@ def remove_member(user_id: int, db: Session = Depends(get_db), p: Principal = De
     if m.role == "owner" and not _owners_left(db, p.team_id, excluding=user_id):
         raise HTTPException(400, "a team needs at least one owner")
     u = db.get(User, user_id)
+    _keep_first_owner(m, u, p)
     db.delete(m)
     _revoke_access(db, p.team_id, user_id)
     event(db, "team", f"Removed {u.label} from the team", actor=p.actor)

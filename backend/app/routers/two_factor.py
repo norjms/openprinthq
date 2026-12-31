@@ -1,5 +1,5 @@
 """Two-factor sign-in: the pages where a person turns it on or off for their own login, and gets back in without their
-phone, and what the hub's owner sees and does about it on People (docs/sign-in.md).
+phone, and what the hub's owners see and do about it on People (docs/sign-in.md).
 
 /account/two-factor        the QR code for an authenticator app and its first code; then the recovery codes, once
 /account/two-factor/lost   a password and a recovery code turn it off, before signing in
@@ -236,7 +236,7 @@ def _lost(login: str = "", error: str = "", status: int | None = None) -> HTMLRe
         '<label for="rc">Recovery code<input id="rc" name="code" type="text" maxlength="40" autocomplete="off"'
         ' autocapitalize="none" spellcheck="false" required></label>'
         f'{_error(error)}<button type="submit">Turn off and sign in</button></form>'
-        "<p>No recovery code either? Ask the hub's owner: they can turn it off for you on People.</p>" + _back(),
+        "<p>No recovery code either? Ask an owner of the hub: they can turn it off for you on People.</p>" + _back(),
         status or (400 if error else 200))
 
 
@@ -269,10 +269,18 @@ def lost(request: Request, login: str = Form(""), password: str = Form(""), code
     return RedirectResponse("/auth/login", status_code=303)
 
 
-# ---- People, for the hub's owner -------------------------------------------------------------------------------------
+# ---- People, for the hub's owners -------------------------------------------------------------------------------------
+
+def an_owner(p=Depends(need("read"))):
+    """Any owner, signed in as themselves, or the first owner's own key: the way back for an owner who lost their phone
+    and their recovery codes is another owner."""
+    if not p.get("platform_admin") and not (p.get("role") == "owner" and p.get("kind") == "user"):
+        raise HTTPException(403, "only an owner can do this")
+    return p
+
 
 @router.get("/api/platform/two-factor")
-def who_has_it(db: Session = Depends(get_db), p=Depends(need("platform"))):
+def who_has_it(db: Session = Depends(get_db), p=Depends(an_owner)):
     """Who has two-factor sign-in on, by person, and since when."""
     if not two_factor.available():
         return {"available": False, "on": {}, "error": None}
@@ -286,7 +294,7 @@ def who_has_it(db: Session = Depends(get_db), p=Depends(need("platform"))):
 
 
 @router.delete("/api/platform/users/{user_id}/two-factor")
-def owner_turns_it_off(user_id: int, db: Session = Depends(get_db), p=Depends(need("platform")),
+def owner_turns_it_off(user_id: int, db: Session = Depends(get_db), p=Depends(an_owner),
                        _: None = Depends(signin.recent("turn off two-factor sign-in for someone"))):
     """For someone who lost their phone and their recovery codes: their password alone signs them in again."""
     u = db.get(User, user_id)
@@ -301,5 +309,5 @@ def owner_turns_it_off(user_id: int, db: Session = Depends(get_db), p=Depends(ne
         db.commit()
     except signin.Unavailable:
         raise HTTPException(503, WAIT) from None
-    log.info("two-factor sign-in off for %s, by the hub's owner", u.username)
+    log.info("two-factor sign-in off for %s, by an owner", u.username)
     return {"user_id": u.id, "on": False}
