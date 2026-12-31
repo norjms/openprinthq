@@ -255,7 +255,7 @@ scrape_configs:
   </div>
   <div class="rate-row">
     <span class="cur mono">{currencySymbol}</span>
-    <input class="input rate-in" type="number" step="0.01" min="0" bind:value={rate} placeholder="0.15" />
+    <input class="input rate-in" type="number" step="0.01" min="0" bind:value={rate} placeholder="0.15" aria-label="Price per kWh" />
     <span class="muted per">per kWh</span>
     <button class="btn btn-primary btn-sm" onclick={saveRate} disabled={rateSaving}>{rateSaving ? 'Saving' : 'Save'}</button>
   </div>
@@ -303,7 +303,7 @@ scrape_configs:
   <span class="eyebrow">Integrations, Home Assistant · Homepage · Prometheus</span>
   <p class="muted">A read-only access token lets external dashboards pull your fleet status without signing in. Keep it private, anyone with it can read your fleet summary.</p>
   <div class="tokrow">
-    <input class="input mono tok" type={intReveal ? 'text' : 'password'} readonly value={intToken ?? ''} />
+    <input class="input mono tok" type={intReveal ? 'text' : 'password'} readonly aria-label="Read-only token" value={intToken ?? ''} />
     <button class="btn btn-ghost btn-sm" onclick={() => (intReveal = !intReveal)}>{intReveal ? 'Hide' : 'Show'}</button>
     <button class="btn btn-ghost btn-sm" onclick={() => copy(intToken, 'token')} disabled={!intToken}>{copied === 'token' ? 'Copied' : 'Copy'}</button>
     <button class="btn btn-ghost btn-sm" onclick={regenToken} disabled={intBusy}>Regenerate</button>
