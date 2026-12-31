@@ -87,6 +87,11 @@ code filled in. It works for 10 minutes.
 
 On **Printers**, **Cameras** shows all cameras at once.
 
+A job that waits for your go is marked in **Queue**. Tap it, then **Release**. As in the hub, you are asked first when no printer can
+take it now, when too little filament is loaded, or when it would start on a plate that isn't marked as cleared. **Keep it waiting**
+leaves it held. An older app can't ask about the plate: it tells you why, and the job stays held until you clear the plate or release
+the job in the hub.
+
 Without a label printer, a label can be shared as a PDF or a picture. Label printers are added in the hub, not in the app: see
 [Connect other services](guide-connections.md#the-other-cards).
 

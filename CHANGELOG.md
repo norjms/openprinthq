@@ -7,6 +7,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Adding a printer profile with a name that is taken says so. Before, it only failed.
 - **Release all looks before it releases**, as Release does. A job that no printer can take, or that would start on a plate nobody marked
   as cleared, stays held with the reason under it. Before, all of them went out.
+- **Release in the phone app asks the same questions** as the hub's. The hub checks them too, so an app that isn't updated yet can't start a
+  job on a plate nobody marked as cleared: it says why, and the job stays held.
 - Orders: an item made for each buyer can be given its own file when the buyer typed nothing. Before, the button was missing and the order
   couldn't print.
 - Orders, Make it: the customer's piece is left out when the product is sliced. Before, it could end up in the file that every buyer gets.

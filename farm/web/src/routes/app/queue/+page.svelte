@@ -110,13 +110,12 @@
     const pre = await api.queuePreflight(q.id).catch(() => null);
     const list = pre?.printers || [];
     const ready = list.some((p) => (p.reasons || []).every((r) => WAITING.test(r)));
-    if (list.length && !ready) return { list, ask: { item: q, first, reasons: list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`) } };
     // Without the wait for a cleared plate the farm starts it on what is still there, so that is asked first.
-    const full = list.filter((p) => (p.reasons || []).some((r) => /plate/i.test(r)));
-    if (full.length && !list.some((p) => !(p.reasons || []).length) && !(await plateRule())) {
-      return { list, ask: { item: q, first, plate: true, reasons: full.map((p) => `The plate of ${p.name} isn't marked as cleared. The print would start on top of what is still there.`) } };
-    }
-    return { list, ask: null };
+    const full = list.filter((p) => (p.reasons || []).some((r) => /^plate not cleared$/i.test(r)));
+    const onTop = full.length && !list.some((p) => !(p.reasons || []).length) && !(await plateRule())
+      ? full.map((p) => `The plate of ${p.name} isn't marked as cleared. The print would start on top of what is still there.`) : [];
+    if (list.length && !ready) return { list, ask: { item: q, first, reasons: [...list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`), ...onTop] } };
+    return { list, ask: onTop.length ? { item: q, first, plate: true, reasons: onTop } : null };
   }
   async function release(q, first = false) {
     busyId = q.id;

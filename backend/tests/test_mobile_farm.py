@@ -399,8 +399,15 @@ def test_giving_a_waiting_job_to_another_printer(c, farm, monkeypatch):
     assert go(1, 11).status_code == 404 and go(1, None).status_code == 409
 
 
+def _ready(farm, *printers, waits=True):
+    """What the farm says of job 1's printers, and whether it waits for a cleared plate."""
+    farm.answers["/queue/1/preflight"] = {"printers": [{"printer_id": i, "name": n, "eligible": not why, "reasons": why} for i, n, why in printers]}
+    farm.answers["/settings/"] = {"require_plate_clear": waits}
+
+
 def test_releasing_a_held_job(c, farm):
     farm.answers["/queue/"] = [_q(1, manual_start=True)]
+    _ready(farm, (10, "H2C", []))
     go = lambda **b: c.post(f"{M}/queue/1/release", json=b)  # noqa: E731
     farm.raises[("POST", "/queue/1/start")] = ApiError("openprinthq", 409, json.dumps({"detail": {"code": "insufficient_filament", "deficit": [{"slot_id": 1, "filament_type": "PLA", "required_grams": 120.4, "remaining_grams": 60}]}}))
     r = go()
@@ -408,6 +415,62 @@ def test_releasing_a_held_job(c, farm):
     farm.raises.clear()
     farm.calls.clear()
     assert go(anyway=True).status_code == 200 and farm.did() == [("/queue/1/start", None, {"skip_filament_check": "true"})]
+
+
+def test_releasing_onto_a_plate_that_is_not_cleared(c, farm):
+    """OPHQ-386: with the wait for a cleared plate off, the farm would start it on the last print."""
+    farm.answers["/queue/"] = [_q(1, manual_start=True)]
+    go = lambda **b: c.post(f"{M}/queue/1/release", json=b)  # noqa: E731
+    _ready(farm, (10, "H2C", ["plate not cleared"]), (11, "H2C-2", ["busy"]), waits=False)
+    r = go(yes=[])
+    assert (r.status_code, r.json()["detail"]["ask"], farm.did()) == (409, "plate", []), "nothing starts before the answer"
+    assert r.json()["detail"]["detail"] == "The plate of H2C isn't marked as cleared. The print would start on top of what is still there"
+    assert go(yes=[], anyway=True).json()["detail"]["ask"] == "plate", "a yes about filament is none about the plate"
+    assert go(yes=["printers"]).status_code == 409 and farm.did() == []
+    farm.raises[("POST", "/queue/1/start")] = ApiError("openprinthq", 409, json.dumps({"detail": {"code": "insufficient_filament", "deficit": [{"slot_id": 1, "filament_type": "PLA", "required_grams": 120.4, "remaining_grams": 60}]}}))
+    r = go(yes=["plate"])
+    assert (r.status_code, r.json()["detail"]) == (409, {"detail": "Not enough filament: PLA needs 120 g, 60 g left", "ask": "filament"}), "and the other way round"
+    farm.raises.clear()
+    farm.calls.clear()
+    assert go(yes=["plate"]).status_code == 200 and farm.did() == [("/queue/1/start", None, None)]
+    _ready(farm, (10, "H2C", ["plate not cleared"]))
+    assert go(yes=[]).status_code == 200, "the farm waits for the plate itself"
+    _ready(farm, (10, "H2C", ["plate not cleared"]), (11, "H2C-2", []), waits=False)
+    assert go(yes=[]).status_code == 200, "a printer with a clear plate takes it"
+    _ready(farm, (10, "H2C", ["Plate not cleared"]), (11, "H2C-2", ["plate not cleared"]), waits=False)
+    assert go(yes=[]).json()["detail"]["detail"].startswith("The plates of H2C and H2C-2 aren't marked")
+
+
+def test_an_older_app_cannot_release_past_the_plate(c, farm):
+    farm.answers["/queue/"] = [_q(1, manual_start=True)]
+    _ready(farm, (10, "H2C", ["plate not cleared"]), waits=False)
+    for b in ({}, {"anyway": True}):
+        r = c.post(f"{M}/queue/1/release", json=b)
+        said = r.json()["detail"]["detail"]
+        assert r.status_code == 409 and "It stays held. Clear the plate first" in said, b
+        assert "filament" not in said, "on that word it would offer to release it anyway"
+    assert farm.did() == []
+    _ready(farm, (10, "H2C", ["plate not cleared", "missing filament: PETG"]), waits=False)
+    ask = lambda **b: c.post(f"{M}/queue/1/release", json=b).json()["detail"]["ask"]  # noqa: E731
+    assert (ask(), ask(anyway=True)) == ("printers", "plate"), "its yes to one question isn't one to the plate"
+    assert (ask(yes=[]), ask(yes=["printers"]), farm.did()) == ("printers", "plate", []), "nor is a newer app's"
+    assert c.post(f"{M}/queue/1/release", json={"yes": ["printers", "plate"]}).status_code == 200
+
+
+def test_releasing_a_job_no_printer_can_take(c, farm, monkeypatch):
+    farm.answers["/queue/"] = [_q(1, manual_start=True)]
+    go = lambda **b: c.post(f"{M}/queue/1/release", json=b)  # noqa: E731
+    _ready(farm, (10, "H2C", ["busy", "missing filament: PETG"]), (11, "H2C-2", ["offline"]))
+    assert go(yes=[]).json()["detail"] == {"detail": "No printer can take it right now. H2C: missing filament: PETG; H2C-2: offline", "ask": "printers"}
+    assert go().status_code == 409 and farm.did() == []
+    assert go(yes=["printers"]).status_code == 200 and farm.did() == [("/queue/1/start", None, None)]
+    farm.calls.clear()
+    assert go(anyway=True).status_code == 200, "an older app asked its one question"
+    _only(monkeypatch, "10")
+    assert go(yes=[]).json()["detail"]["detail"].endswith("right now. H2C: missing filament: PETG"), "another team's printer isn't named"
+    farm.raises[("GET", "/queue/1/preflight")] = ApiError("openprinthq", 500, "down")
+    farm.calls.clear()
+    assert go(yes=[]).status_code == 502 and farm.did() == [], "a job that couldn't be looked at isn't released"
 
 
 # ---------------------------------------------------------------- projects
