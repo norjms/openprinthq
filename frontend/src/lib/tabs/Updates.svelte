@@ -151,11 +151,11 @@
         <dt>Turning off</dt><dd>Takes effect at once. An update already being installed finishes, or goes back, first.</dd>
       </dl>
     </section>
-    {#if u.installer}
+    {#if u.installer && u.opens_installer}
       <section class="ah-glass ah-card" id="machine">
         <h2 class="ah-card-title">The computer it runs on</h2>
         <div class="panel ah-kv up-pad"><div><div class="up-b">System updates, restart and backups</div>
-            <div class="ah-muted">These are on the installer's own page, for the hub's owner. It asks you to sign in.</div></div>
+            <div class="ah-muted">These are on the installer's own page, which opens for the hub's owners.</div></div>
           <a class="btn sm up-nowrap" href="/manage/" data-sveltekit-reload>Open the installer</a></div>
       </section>
     {/if}

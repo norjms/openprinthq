@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from ..auth import current
 from ..db import get_db
 from ..models import Installation
-from ..services import updates
+from ..services import owners, updates
 from .crafts import may_change
 
 router = APIRouter(prefix="/api/updates", tags=["updates"])
@@ -31,6 +31,7 @@ class UpdatesOut(BaseModel):
     automatic: bool
     trains: list[TrainOut]
     can_change: bool
+    opens_installer: bool            # this person may open the installer itself, at /manage
     installer: bool                  # an installer that can update this hub is answering
     requested: str | None            # check | install, pressed and not taken by the installer yet
     status: dict[str, Any] | None    # how updates stand, as the installer last said (docs/updates.md)
@@ -46,7 +47,9 @@ def _answer(row: Installation | None, p: dict) -> UpdatesOut:
     asked = updates.request(row)
     return UpdatesOut(train=updates.train(row), automatic=bool(row and row.auto_update),
                       trains=[TrainOut(id=k, label=v[0], summary=v[1]) for k, v in updates.TRAINS.items()],
-                      can_change=may_change(p), installer=updates.answering(row),
+                      can_change=may_change(p),
+                      opens_installer=owners.may_open_installer(p.get("role"), bool(p.get("platform_admin"))),
+                      installer=updates.answering(row),
                       requested=asked["kind"] if asked else None, status=row.update_status if row else None,
                       status_at=row.update_status_at if row else None)
 

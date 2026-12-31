@@ -80,7 +80,7 @@
   async function srcOut(p) { if (confirm('Disconnect?')) { await api.del(`/api/sources/${p}/login`); loadSrcs(); } }
   // The OpenPrintHQ installer's own pages, when one looks after this hub (docs/updates.md).
   let installer = $state(false);
-  async function loadInstaller() { try { const u = await api.get('/api/updates/v1'); installer = u.installer && u.can_change; } catch { installer = false; } }
+  async function loadInstaller() { try { const u = await api.get('/api/updates/v1'); installer = u.installer && u.opens_installer; } catch { installer = false; } }
   let mp = $state({ mat: '', price: '' });
   const tzs = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['UTC', 'America/Chicago', 'America/New_York', 'America/Denver', 'America/Los_Angeles', 'Europe/London']; } })();
   let bl = $state(null);
@@ -173,7 +173,7 @@
       <section class="ah-glass ah-card" id="installer">
         <h2 class="ah-card-title">Backups and this installation</h2>
         <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">The installer's settings</div>
-            <div class="ah-muted">Backups and restoring one, the apps that are installed, the hub's name and this machine's own updates. It asks for a sign-in of its own.</div></div>
+            <div class="ah-muted">Backups and restoring one, the apps that are installed, the hub's name and this machine's own updates. It opens for the hub's owners.</div></div>
           <a class="btn sm" href="/manage/" data-sveltekit-reload>Open</a></div>
       </section>
     {/if}

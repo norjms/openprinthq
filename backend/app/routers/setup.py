@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -204,6 +204,22 @@ def password_link(body: PasswordLinkIn, db: Session = Depends(get_db), p=Depends
     link = new_password_link(db, found["id"], body.email, timedelta(minutes=30))
     db.commit()
     return PasswordLinkOut(link=link, expires_in_minutes=30, user=found["id"])
+
+
+class InstallerAccessOut(BaseModel):
+    allowed: bool
+
+
+@router.get("/installer-access", response_model=InstallerAccessOut)
+def installer_access(login: str = Query(min_length=1, max_length=320), db: Session = Depends(get_db),
+                     p=Depends(need("read"))) -> InstallerAccessOut:
+    """Whether this login is an owner of the hub now. The installer asks before it opens for someone who was made an
+    owner on People, so a changed role counts at once. Only the key setup minted may ask."""
+    row = db.get(Installation, 1)
+    if not row or not row.installer_key_id or p.get("key_id") != row.installer_key_id:
+        raise HTTPException(403, "only the key made at setup can ask who may open the installer")
+    from ..services import owners
+    return InstallerAccessOut(allowed=owners.is_owner(db, login))
 
 
 @router.post("/reach", response_model=ReachOut)
