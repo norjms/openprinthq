@@ -36,6 +36,7 @@ class FakeOPHQ:
         ]
         self.next_id = 100
         self.providers = []
+        self.made = 0
         # False = an engine from before out of service / maintenance log / priority (the probe gets a 422).
         self.parity = False
         self.down = []
@@ -111,8 +112,12 @@ class FakeOPHQ:
         if p == API + "/notifications/" and m == "GET":
             return httpx.Response(200, json=self.providers)
         if p == API + "/notifications/" and m == "POST":
-            self.providers.append({"id": 3, **body})
+            self.providers.append({"id": 3 + self.made, **body, "config": {**body["config"], "webhook_url": "********"}})
+            self.made += 1
             return httpx.Response(200, json=self.providers[-1])
+        if p.startswith(API + "/notifications/") and m == "DELETE":
+            self.providers = [x for x in self.providers if x["id"] != int(p.rsplit("/", 1)[1])]
+            return httpx.Response(200, json={})
         if p == API + "/maintenance/overview":
             return httpx.Response(200, json=[{"printer_id": 1, "printer_name": "X1C", "total_print_hours": 120.0,
                 "due_count": 1, "warning_count": 0, "maintenance_items": [
@@ -263,7 +268,8 @@ def test_webhook_is_a_signed_notification_provider(ophq):
     assert body["provider_type"] == "webhook" and body["config"]["signing_secret"] == "s3cret"
     assert body["on_print_complete"] and body["on_queue_job_started"] and body["on_printer_error"]
     hooks = c.webhooks()
-    assert hooks == [{"id": 3, "url": "https://hub.example/hooks/openprinthq", "events": FARM_EVENTS, "active": True}]
+    # the farm does not tell where a webhook goes, as other people on the farm may see the list
+    assert hooks == [{"id": 3, "name": "OpenPrintHQ", "url": "********", "events": FARM_EVENTS, "active": True}]
 
 
 def test_openprinthq_webhook_checks_the_signature_and_routes(env):
@@ -519,3 +525,37 @@ def test_a_nozzle_is_not_a_filament_problem():
     assert hub_status({"waiting_reason": "Waiting for filament: X1C (needs PETG)"}) == "waiting_filament"
     assert hub_status({"filament_short": True, "printer_id": 1}) == "waiting_filament"
     assert hub_status({"waiting_on": "busy", "waiting_reason": "Busy: X1C", "printer_id": 1}) == "assigned"
+
+
+def test_the_farm_reports_to_the_hub_without_anyone_pressing_a_button(env, ophq, monkeypatch):
+    """A job of its own from the first connection on. The farm hides the address of a webhook, so the hub goes by the one
+    it made: it never makes a second, and takes away the ones that earlier versions left behind."""
+    from app import tasks  # noqa: F401  (registers the handlers)
+    from app.db import session_scope
+    from app.jobs import HANDLERS, PERIODIC
+    from app.services import setup
+    from app.tenant import use_team
+    c, fake = ophq
+    monkeypatch.setattr(setup, "farm", lambda: c)
+    assert "farm.webhook" in HANDLERS and any(k == "farm.webhook" for k, _, _ in PERIODIC)
+    made = []
+    real = c.add_webhook
+    monkeypatch.setattr(c, "add_webhook", lambda url, *a: (made.append(url), real(url, *a))[1])
+    fake.providers = [
+        {"id": 90, "name": "OpenPrintHQ", "provider_type": "webhook", "enabled": True, "config": {"webhook_url": "********"}},
+        {"id": 91, "name": "My phone", "provider_type": "webhook", "enabled": True, "config": {"webhook_url": "********"}}]
+
+    def run():
+        with use_team(1), session_scope() as db:
+            return HANDLERS["farm.webhook"](db, None)["farm_webhook"]
+    with use_team(1), session_scope() as db:
+        setup.set_setting(db, "ophq_webhook", None)
+    assert run() == "updated" and run() == "exists" and run() == "exists"
+    assert made == ["http://test/hooks/openprinthq"]
+    assert [p["name"] for p in fake.providers] == ["My phone", "OpenPrintHQ"]       # somebody's own one stays
+    # A farm beside the hub gets the hub's address there: it may not trust the public name's certificate.
+    monkeypatch.setattr(setup.settings(), "internal_url", "http://hub:8080/")
+    assert run() == "updated" and run() == "exists"
+    assert made[-1] == "http://hub:8080/hooks/openprinthq" and len(fake.providers) == 2
+    fake.providers = []                                                             # the farm was set up anew
+    assert run() == "created" and run() == "exists"

@@ -1,6 +1,15 @@
 // The Help page: the guides are in the hub itself, can be searched, and link to each other.
 import { test, expect } from '@playwright/test';
 
+test('the API reference shows its requests, all from the hub', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (/^https?:/.test(r.url())) asked.push(new URL(r.url()).origin); });
+  await page.goto('/api/docs');
+  await expect(page.getByRole('heading', { name: /OpenPrintHQ/ })).toBeVisible();
+  await expect(page.locator('.opblock').first()).toBeVisible();
+  expect([...new Set(asked)]).toEqual([new URL(page.url()).origin]);
+});
+
 test('the question mark opens the guides, search finds one, links stay in the hub', async ({ page }, info) => {
   const outside = [];
   page.on('request', (r) => { if (!r.url().startsWith(new URL(page.url() === 'about:blank' ? r.url() : page.url()).origin) && !r.url().startsWith('data:')) outside.push(r.url()); });

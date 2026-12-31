@@ -89,7 +89,7 @@
 {/if}
 {#if byHand}
   <form class="panel p-3 flex flex-wrap gap-2 mb-4" action={byHand.split('?')[0]} method="get" target="_blank">
-    <input class="input flex-1 min-w-[200px]" name={wordsField} placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
+    <input class="input flex-1 min-w-[200px]" name={wordsField} aria-label="Search for models" placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
     <button class="btn primary">Search on {siteName}</button>
   </form>
   <div class="panel p-5 mb-4 text-sm">
@@ -102,7 +102,7 @@
   <SourceImport compact />
 {:else}
 <form class="panel p-3 flex flex-wrap gap-2 mb-4" onsubmit={(e) => { e.preventDefault(); search(); }}>
-  <input class="input flex-1 min-w-[200px]" placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
+  <input class="input flex-1 min-w-[200px]" aria-label="Search for models" placeholder="Search: planter, articulated dragon, cable organizer" bind:value={q} />
   <select class="input w-auto" aria-label="License" bind:value={lic} onchange={() => search()}>
     {#each LICENSE_CHOICES as [v, l]}<option value={v}>{l}</option>{/each}
     <optgroup label="One license that allows selling">

@@ -890,7 +890,7 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
             if p.get("provider_type") != "webhook":
                 continue
             cfg = p.get("config") or {}
-            out.append({"id": p.get("id"), "url": cfg.get("webhook_url"), "events": cfg.get("hub_events") or [],
+            out.append({"id": p.get("id"), "name": p.get("name"), "url": cfg.get("webhook_url"), "events": cfg.get("hub_events") or [],
                         "active": bool(p.get("enabled", True))})
         return out
 

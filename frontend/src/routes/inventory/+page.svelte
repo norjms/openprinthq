@@ -48,7 +48,7 @@
 {#if tab === 'parts'}
   <div class="panel p-4">
     <div class="flex gap-3 mb-3 items-center">
-      <input class="input w-72" placeholder="Search parts" bind:value={q} />
+      <input class="input w-72" aria-label="Search parts" placeholder="Search parts" bind:value={q} />
       <label class="text-sm flex items-center gap-2"><input type="checkbox" bind:checked={onlyUsed} /> Used by products</label>
       {#if tree}<a class="btn sm ml-auto" target="_blank" href={`${tree}/web/part/`}>Open InvenTree</a>{/if}
     </div>

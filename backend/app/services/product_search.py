@@ -241,7 +241,7 @@ def _failed(model: str, why: str) -> dict:
 
 def _not_set_up() -> dict:
     return {"matches": [], "sources": [], "engine": None,
-            "note": "online search needs the Google (Gemini) connection with a paid-tier key (Settings, Connected services)"}
+            "note": "online search needs the Google (Gemini) connection with a paid-tier key (Admin, Connections)"}
 
 
 def by_barcode(code: str) -> dict:

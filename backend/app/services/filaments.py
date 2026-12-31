@@ -279,7 +279,7 @@ def _with_measured(cat: list[dict]) -> list[dict]:
     try:
         meas = _bambu_measured(cat)
     except Exception as e:  # noqa: BLE001
-        log.warning("measured Bambu colours unavailable: %s", e)
+        log.warning("measured Bambu colors unavailable: %s", e)
         meas = {}
     out = []
     for c in cat:
@@ -565,7 +565,7 @@ def match_bambu(req: dict, catalog: list[dict] | None = None) -> dict | None:
         for fam in families[:1]:            # only within the product line asked for
             for c in catalog:
                 if c["family"] == fam and _norm_name(c["name"]) == nm:
-                    return {**c, "delta_e": 0.0, "why": "same Bambu Lab colour"}
+                    return {**c, "delta_e": 0.0, "why": "same Bambu Lab color"}
     # the same colour name in an allowed Bambu line wins outright (Latte Brown -> PLA Matte Latte Brown)
     nm = _norm_name(req.get("name"))
     if nm:
@@ -575,7 +575,7 @@ def match_bambu(req: dict, catalog: list[dict] | None = None) -> dict | None:
                     exact_hex = req.get("hex") and not str(req.get("hex_source") or "").startswith("approx")
                     cmp = (c.get("measured_hex") or c["hex"]) if req.get("hex_source") == "measured" else c["hex"]
                     return {**c, "delta_e": round(delta_e(req["hex"], cmp), 1) if exact_hex else 0.0,
-                            "why": f"same colour name in {c['family']}"}
+                            "why": f"same color name in {c['family']}"}
     target = req.get("hex")
     measured = req.get("hex_source") == "measured"
 
@@ -583,7 +583,7 @@ def match_bambu(req: dict, catalog: list[dict] | None = None) -> dict | None:
         return (c.get("measured_hex") or c["hex"]) if measured else c["hex"]
     if not target:
         c = next((c for c in catalog if c["family"] == families[0] and c["name"] in ("Black", "Jade White")), None)
-        return {**c, "delta_e": None, "why": "no colour requested"} if c else None
+        return {**c, "delta_e": None, "why": "no color requested"} if c else None
     def nearest(fams, penalty=2):         # a later line has to be clearly closer to win
         best = None
         for rank, fam in enumerate(fams):
@@ -604,7 +604,7 @@ def match_bambu(req: dict, catalog: list[dict] | None = None) -> dict | None:
     if not best:
         return None
     cost, d, c = best
-    why = f"closest {c['family']} colour (difference {d:.1f}{', measured' if measured and c.get('measured_hex') else ''})"
+    why = f"closest {c['family']} color (difference {d:.1f}{', measured' if measured and c.get('measured_hex') else ''})"
     return {**c, "delta_e": round(d, 1), "why": why}
 
 
@@ -689,7 +689,7 @@ def apply_brand(db, model, brand: str = "Bambu Lab", refresh: bool = False) -> d
     pr = production_result(db, model)
     if pr is not None and pr.source == "file":
         # a file chosen for the default printer prints its own colours; they are the materials list (sync_bom)
-        return {"changed": 0, "reason": "the production file sets the colours", "production_file": True}
+        return {"changed": 0, "reason": "the production file sets the colors", "production_file": True}
     if not req["slots"]:
         return {"changed": 0, "reason": "no filament recorded for this model"}
     prod = model.product or importer.ensure_product(db, model)

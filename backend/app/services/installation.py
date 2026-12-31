@@ -131,6 +131,23 @@ def bootstrap(db: Session, fresh: bool) -> None:
     forget()
 
 
+# What docs, compose.example.yml and the code itself have shown as a session secret: known to everybody.
+EXAMPLE_SECRETS = {"", "change-me", "CHANGE_ME_LONG_RANDOM_VALUE"}
+
+
+def example_secret() -> bool:
+    return settings().session_secret.strip() in EXAMPLE_SECRETS and not settings().dev_auth_bypass
+
+
+def warn_example_secret() -> None:
+    """Whoever knows the session secret can sign in as anyone. A new hub refuses first-run setup with an example value
+    (routers/setup.py); one already in use says it at every start."""
+    if example_secret():
+        log.error("HUB_SESSION_SECRET is an example value that everybody knows, so anyone who can open this hub can sign "
+                  "in as anyone. Set a long random value, give the old one along once as HUB_CONNECTION_KEY_OLD="
+                  "hub-connections:THE-OLD-VALUE, and start the hub again.")
+
+
 def record_farm(db: Session) -> None:
     """An installation that has no farm yet (one older than the explicit choice) gets the farm once it is
     connected."""

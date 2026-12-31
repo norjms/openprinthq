@@ -8,7 +8,8 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json* frontend/.npmrc ./
 RUN npm install --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build
+ARG OPHQ_APP_COMMIT=""
+RUN OPHQ_APP_COMMIT=$OPHQ_APP_COMMIT npm run build
 
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="OpenPrintHQ" \

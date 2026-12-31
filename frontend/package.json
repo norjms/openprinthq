@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node tools/api-viewer.js",
     "check": "svelte-kit sync && svelte-check",
     "screens": "playwright test"
   },
+  "scarfSettings": { "enabled": false },
   "devDependencies": {
     "@playwright/test": "1.65.0",
     "@sveltejs/adapter-static": "^4.0.2",
@@ -29,6 +30,7 @@
     "@fontsource/jetbrains-mono": "^5.1.0",
     "marked": "^18.4.4",
     "openprinthq-ui": "file:../ui",
+    "swagger-ui-dist": "5.36.0",
     "three": "^0.180.0"
   }
 }

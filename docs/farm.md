@@ -9,10 +9,12 @@ the printers, the print queue, the print files it was sent and the filament libr
 1. Finish first-run setup at `/setup` (or through the setup API, `docs/setup-api.md`). It records the farm as
    the installation's farm.
 2. In the farm, create an API key with the `control` scope.
-3. In the hub, open Settings, Connected services, the farm, and enter the farm's address and that key. Test
+3. In the hub, open Admin, Connections, the farm, and enter the farm's address and that key. Test
    the connection, then save.
-4. On Sync health, run "Set up connected apps". It registers the hub's signed webhook with the farm (and adds the
-   starter categories to the other connected apps). Running it again is safe.
+
+Within ten minutes the hub registers its signed webhook with the farm by itself, and keeps it registered, so that printers
+going offline and errors become alerts at once. "Set up connected apps" on Sync health does the same at once, and adds the
+starter categories to the other connected apps.
 
 The connection lives in the hub's database, per team.
 

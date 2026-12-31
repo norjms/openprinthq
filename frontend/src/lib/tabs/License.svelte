@@ -37,8 +37,11 @@
     onsaved?.();
   }
   async function addDesigner() {
-    const d = await attempt(() => api.post('/api/designers', newD));
-    newD = null; await load(); designerId = d.id;
+    busy = true;      // Save waits: before the new designer is chosen it would save the old one
+    try {
+      const d = await attempt(() => api.post('/api/designers', newD));
+      newD = null; await load(); designerId = d.id;
+    } finally { busy = false; }
   }
   async function upload() {
     const fd = new FormData();

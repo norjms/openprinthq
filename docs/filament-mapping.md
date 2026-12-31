@@ -13,9 +13,9 @@ in the hub's alert settings.
 
 ## The mapping screen
 
-One row per filament the model prints with: its colour, material and grams, and a picker of the chosen
+One row per filament the model prints with: its color, material and grams, and a picker of the chosen
 printer's loaded filament (AMS slot, external spool), with the farm's best guess picked and a badge (same,
-close colour, colour family, different colour, different material). "Show every printer" also offers printers
+close color, color family, different color, different material). "Show every printer" also offers printers
 of other models. "Remember this mapping" saves it in the farm so the same filaments match next time.
 
 - **Same printer model and, for every filament, the same material group** (PLA for PLA, PETG for PETG): the

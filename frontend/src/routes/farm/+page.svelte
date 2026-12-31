@@ -18,6 +18,7 @@
   import PhonePush from '#lib/farm/PhonePush.svelte';
   import CameraFull from '#lib/farm/CameraFull.svelte';
   import CameraTile from '#lib/farm/CameraTile.svelte';
+  import NoPrinters from '#lib/farm/NoPrinters.svelte';
 
   const VIEWS = { printers: ['Printers', 'Every printer in the farm. Click one to control it.'], cameras: ['Cameras', "A picture from each printer's camera, refreshed every 2 seconds."],
     queue: ['Print queue', 'Jobs waiting and printing, as the hub sees them.'], filament: ['Filament', 'What is loaded in each printer, and the spools the farm knows.'] };
@@ -242,7 +243,7 @@
             {#if p.busy && p.eta_minutes != null}<span style="margin-left:auto">{fmtTime(p.eta_minutes * 60)} left</span>{/if}
           </div>
         </button>
-      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</div>{/each}
+      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center"><NoPrinters /></div>{/each}
     </div>
   {:else if view === 'cameras'}
     <div class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">
@@ -257,7 +258,7 @@
                aria-valuenow={p.busy ? Math.round(p.progress || 0) : 0}><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
           <div class="ah-muted truncate">{p.busy ? `${p.job || 'Printing'}${p.eta_minutes != null ? `, ${fmtTime(p.eta_minutes * 60)} left` : ''}` : p.online ? (p.ready ? 'Ready for the next job' : 'Waiting for the plate to be cleared') : 'Not reachable'}</div>
         </section>
-      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</div>{/each}
+      {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center"><NoPrinters /></div>{/each}
     </div>
   {/if}
   {#if hiddenCodes.length}

@@ -287,9 +287,8 @@ export const api = {
   cloudVerify: (body) => req('/engine/api/v1/cloud/verify', { method: 'POST', body: JSON.stringify(body) }),
   cloudLogout: () => req('/engine/api/v1/cloud/logout', { method: 'POST' }),
   cloudDevices: () => req('/engine/api/v1/cloud/devices'),
-  // ---- API keys (#15): scoped keys for the /webhook/* automation endpoints ----
+  // ---- old keys of the engine itself (ApiKeys.svelte) ----
   apiKeys: () => req('/engine/api/v1/api-keys/'),
-  createApiKey: (body) => req('/engine/api/v1/api-keys/', { method: 'POST', body: JSON.stringify(body) }),
   updateApiKey: (id, body) => req('/engine/api/v1/api-keys/' + id, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteApiKey: (id) => req('/engine/api/v1/api-keys/' + id, { method: 'DELETE' }),
   // ---- integrations (Home Assistant / Homepage / Prometheus) ----

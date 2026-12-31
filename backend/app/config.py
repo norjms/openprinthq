@@ -11,6 +11,9 @@ class Settings(BaseSettings):
 
     # Core
     public_url: str = "http://localhost:8080"
+    # The hub's address for a farm that runs beside it, on the same private network, for example http://hub:8080: the
+    # farm reports there. Empty = public_url, which such a farm may not reach or whose certificate it may not trust.
+    internal_url: str = ""
     worker_threads: int = 3
     database_url: str = "postgresql+psycopg://hub:hub@db:5432/hub"
     session_secret: str = "change-me"
@@ -37,6 +40,7 @@ class Settings(BaseSettings):
     oidc_issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
+    oidc_internal_url: str = ""                 # where the hub itself reaches the OIDC provider, when not at its public address
     oidc_ca_pem: str = ""                       # PEM of a private authority to trust for the OIDC provider, besides the system's
     admin_group: str = "hub-admins"           # platform admins (manage all teams, server folders)
     user_groups: str = "hub-users"               # comma list of OIDC groups allowed to sign in (plus admin_group)

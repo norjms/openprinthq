@@ -7,12 +7,12 @@
   import { page } from '$app/state';
   import { api, fmtMoney } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
-  import { session, NO_PRINTERS } from '#lib/session.svelte.js';
   import { licenseChip } from '#lib/license.js';
   import SourceImport from '#lib/SourceImport.svelte';
   import { Icon } from 'openprinthq-ui';
   import Glyph from '#lib/Glyph.svelte';
   import PrinterStatus from '#lib/farm/PrinterStatus.svelte';
+  import NoPrinters from '#lib/farm/NoPrinters.svelte';
   let byLink = $state(false);
 
   let items = $state([]);
@@ -169,13 +169,13 @@
             <div class="flex items-center gap-[10px] ah-muted" style="margin:6px 0 4px"><span class="truncate">{p.ready ? 'Ready for the next job' : p.job || ''}</span><span class="ah-num" style="margin-left:auto">{p.eta_minutes != null && p.busy ? `${Math.floor(p.eta_minutes / 60)}h ${p.eta_minutes % 60}m left` : ''}</span></div>
             <div class="ah-progress{p.online && !p.busy && !p.ready ? ' ah-progress--attention' : ''}" role="progressbar" aria-label="Progress on {p.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p.progress || 0)}><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
           </div>
-        {:else}<p class="ah-muted">{session.me?.no_printers ? NO_PRINTERS : 'The farm reports no printers yet.'}</p>{/each}
+        {:else}<NoPrinters />{/each}
       </div>
     {/if}
   </section>
   <section class="ah-glass ah-card">
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="cart" /></div>
-      <div style="flex:1;min-width:0"><h3 class="ah-widget-title">Open orders</h3><div class="ah-muted">{orders ? `${orders.length} from WooCommerce` : 'Loading...'}</div></div>
+      <div style="flex:1;min-width:0"><h3 class="ah-widget-title">Open orders</h3><div class="ah-muted">{orders ? `${orders.length} from your stores` : 'Loading...'}</div></div>
       <a class="ah-round-btn" href="/orders" aria-label="Open Orders"><Icon name="chevron-right" size={14} /></a></div>
     {#if orders?.length}
       <table class="grid"><thead><tr><th>Order</th><th>Items</th><th>Status</th></tr></thead><tbody>
@@ -269,7 +269,7 @@
   {#if !loading && !items.length}
     <div class="panel flex flex-col items-center gap-2" style="padding:32px">
       <div class="ah-card-title">No models yet</div>
-      <p class="ah-muted">Import runs automatically from the folders assigned to your team, or add one now.</p>
+      <p class="ah-muted">Add your first one: drop its files, or paste a link to it.</p>
       <a href="/new" class="btn primary"><Icon name="plus" size={16} />Add a model</a>
     </div>
   {/if}
