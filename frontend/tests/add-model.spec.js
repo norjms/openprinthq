@@ -73,7 +73,7 @@ test('a model from a ZIP, its photos and a new version of a file', async ({ page
   await expect(page.getByText("broken.jpg was left out: it can't be read as a picture")).toBeVisible();
   await expect(shown.nth(0)).toHaveValue('hero');
   await shown.nth(2).selectOption('hero');
-  await expect(page.getByText('HERO')).toHaveCount(1);
+  await expect(page.getByText('HERO', { exact: true })).toHaveCount(1);
   await expect(shown.nth(0)).toHaveValue('hero');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/add-model-photos-${info.project.name}.png` });
 });
