@@ -519,13 +519,15 @@ def _slice(db, job):
     from sqlalchemy import func as _f
     p = job.payload
     if slicing.cfg(db, "slice_paused"):
-        raise Defer(300, "slicing is paused for this team (Settings > Slicing)")
+        raise Defer(300, "slicing is paused for this team (Settings, Slicing and costs)")
     from .models import PrinterProfile as _PP
     _m, _pp = db.get(Model, p["model_id"]), db.get(_PP, p["profile_id"])
-    if _pp is not None and not _pp.active:
+    if _m is None or _pp is None:
+        return {"skipped": "the model or the printer profile is gone"}
+    if not _pp.active:
         slicing.drop_pending(db, p["model_id"], _pp.id)
         return {"skipped": f"{_pp.name} is turned off for slicing"}
-    _why = slicing.skips_on(db, _m, _pp) if _m is not None and _pp is not None else None
+    _why = slicing.skips_on(db, _m, _pp)
     if _why:
         slicing.drop_pending(db, _m.id, _pp.id)
         return {"skipped": _why}
@@ -537,7 +539,7 @@ def _slice(db, job):
     def fail(msg: str, permanent: bool):
         db.rollback()
         if permanent or job.attempts >= job.max_attempts:
-            slicing.mark_failed(db, p["model_id"], p["profile_id"], msg)
+            slicing.mark_failed(db, p["model_id"], p["profile_id"], msg, p.get("opts"))
             db.commit()
         raise PermanentError(msg) if permanent else RuntimeError(msg)
 
@@ -546,7 +548,9 @@ def _slice(db, job):
     except ValueError as e:
         fail(str(e), True)
     except ApiError as e:
-        fail(f"slicer: {e.message[:300]}", bool(e.status and 400 <= e.status < 500))
+        if e.status and 400 <= e.status < 500:
+            fail(slicing.in_words(e.message[:400], _pp.name), True)
+        fail(f"The slicer service doesn't answer. Look at Connections, then slice it again\nThe hub got: {e.message[:300]}", False)
     m = db.get(Model, p["model_id"])
     mins = round((r.get("time_s") or 0) / 60)
     event(db, f"model:{m.id}", f"Sliced for {r['printer']} ({r['process']}): {mins // 60}h {mins % 60}m, {r['grams']} g, "

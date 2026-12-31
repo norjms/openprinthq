@@ -70,6 +70,19 @@ def client():
     return slicer()
 
 
+def ready() -> bool:
+    """A slicer service is set up, so there is something to slice with."""
+    try:
+        client()
+        return True
+    except ApiError:
+        return False
+
+
+NO_SLICER = "No slicer service is connected, so the hub can't slice. Connect one under Connections, or upload a file that is sliced already"
+NO_PRINTER = "No printer is set up for slicing yet: add one under Slicing, Printer profiles"
+
+
 def engine_of(prof: PrinterProfile) -> str:
     return prof.engine or "orca"
 
@@ -184,7 +197,7 @@ def problems_for(model: Model, prof: PrinterProfile) -> list[dict]:
     if need > have and have > 1:          # a one-filament printer prints every model in one colour (by choice)
         held = (f"holds {have} filament{'s' if have != 1 else ''}" if prof.filament_slots
                 else f"has {have} tool{'s' if have != 1 else ''}")
-        out.append({"code": "tools", "msg": f"needs {need} colours, {prof.name} {held}"
+        out.append({"code": "tools", "msg": f"needs {need} colors, {prof.name} {held}"
                     + (" (it will print with filament changes)" if have == 1 else "")})
     prod = model.product
     loaded = [material_type(t.get("material")) for t in tools if t.get("material")]
@@ -192,7 +205,7 @@ def problems_for(model: Model, prof: PrinterProfile) -> list[dict]:
         for b in prod.filaments:
             mat = material_type(b.material)
             if mat not in loaded:
-                out.append({"code": "material", "msg": f"colour {b.slot} wants {mat}; {prof.name} has {', '.join(sorted(set(loaded)))} loaded"})
+                out.append({"code": "material", "msg": f"color {b.slot} wants {mat}; {prof.name} has {', '.join(sorted(set(loaded)))} loaded"})
     return out
 
 
@@ -590,12 +603,50 @@ def _retire(db: Session, model: Model, ids: list[int], owner=None, force: bool =
     db.flush()
 
 
-def mark_failed(db: Session, model_id: int, profile_id: int, error: str):
+# what the slicer says when it gives up -> what it means and what to do about it. The first that fits wins.
+FAILURES = [
+    (r"not compatible with the plate type", "The model's filament can't be printed on the build plate set for {printer}. Choose another "
+     "plate (Slicing, Printer profiles, Edit) or another filament"),
+    (r"print-by-object|object conflicts", "The project prints its parts one after another, and two of them stand too close together for "
+     "{printer}. Open it in the slicer on a computer, move them apart or print them all at once, and upload it again"),
+    (r"g-code conflicts", "Two parts, or a part and the prime tower, are in each other's way on {printer}. Open the project in the slicer "
+     "on a computer, move them apart, and upload it again"),
+    (r"over the boundary|outside the (print|build) (volume|area)", "A part sticks out over the edge of {printer}'s bed. Scale the model down, "
+     "split it, or slice it for a bigger printer"),
+    (r"empty first layer", "A part doesn't touch the bed, so there is nothing to start on. Choose another face under On the bed, or turn on supports"),
+    (r"preset file is invalid|presets? .*(not compatible|incompatible)", "The slicer can't use {printer}'s settings. Open Slicing, Printer "
+     "profiles, Edit: choose its printer preset again and take out your own overrides"),
+    (r"timed? ?out", "The slicer took too long and was stopped. Slice the model on a computer and upload the sliced file"),
+]
+OWN_WORDS = "slicing failed: "      # how failures were stored before they were put in words
+NOISE = re.compile(r"\s*Please verify the slicing of all plates (in|on) Orca Slicer before uploading\.?|\s*run found error, return -?\d+, exit\.*", re.I)
+
+
+def in_words(said: str, printer: str) -> str:
+    """A slicer's failure as something to act on: the reason in plain words, and on the next line what the slicer said."""
+    said = NOISE.sub("", said or "").strip()
+    why = next((w for p, w in FAILURES if re.search(p, said, re.I)), "The slicer could not slice this model. Open it in the slicer on a "
+               "computer: it shows where the trouble is")
+    return why.format(printer=printer) + (f"\nThe slicer said: {said[:400]}" if said else "")
+
+
+def shown_error(error: str | None, printer: str) -> str | None:
+    """A stored failure as people read it, also one from before failures were put in words."""
+    return in_words(error[len(OWN_WORDS):], printer) if error and error.startswith(OWN_WORDS) else error
+
+
+def mark_failed(db: Session, model_id: int, profile_id: int, error: str, opts: dict | None = None):
     r = result_for(db, model_id, profile_id, create=True)
     r.error = error[:4000]
+    if opts and not r.approved_file_ids:
+        r.spec = {**(r.spec or {}), "_opts": opts}      # slicing it again asks for the same thing
     r.state = "approved" if r.approved_file_ids and r.approved_hash == r.inputs_hash else "failed"
     if r.approved_file_ids:
-        r.problems = [p for p in (r.problems or []) if p.get("code") != "failed"] + [{"code": "failed", "msg": "last re-slice failed: " + error[:300]}]
+        r.problems = [p for p in (r.problems or []) if p.get("code") != "failed"] + [{"code": "failed", "msg": "The last re-slice failed. " + error.split("\n")[0][:300]}]
+
+
+def no_preset(prof: PrinterProfile) -> str:
+    return f"{prof.name} has no printer preset yet: choose it under Slicing, Printer profiles, Edit"
 
 
 def slice_model(db: Session, model_id: int, profile_id: int, opts: dict | None = None, actor: str | None = None) -> dict:
@@ -604,6 +655,8 @@ def slice_model(db: Session, model_id: int, profile_id: int, opts: dict | None =
     prof = db.get(PrinterProfile, profile_id)
     if not model or not prof:
         raise ValueError("model or printer profile not found")
+    if not prof.machine_preset:
+        raise ValueError(no_preset(prof))
     res_row = result_for(db, model.id, prof.id)
     report = _slice_into(db, model, prof, res_row, opts, actor)
     if opts.get("approve") or opts.get("make_production"):
@@ -677,7 +730,7 @@ def _slice_into(db: Session, model: Model, prof: PrinterProfile, res_row, opts: 
         if "nothing to slice" in err or "inside the print volume" in err:
             raise ValueError(f"the model doesn't fit on {prof.name}'s bed (or the plate is empty): scale it, split it, "
                              f"or slice it for a bigger printer")
-        raise ValueError(f"slicing failed: {err} {res.get('log_tail', '')[-300:]}")
+        raise ValueError(in_words(f"{err} {res.get('log_tail', '')[-300:]}", prof.name))
     files = res.get("files") or []
     layer = re.search(r"([\d.]+)mm", spec["process"] or "")
     h = inputs_hash(model, prof, opts, ever, sources)
@@ -1324,6 +1377,8 @@ def skips_on(db: Session, model: Model, prof: PrinterProfile) -> str | None:
     """Why this model isn't sliced for this printer (None when it is)."""
     if skips_slicing(model):
         return "slicing is turned off for this model"
+    if not prof.machine_preset:       # added to print files sliced elsewhere, before there was a slicer
+        return no_preset(prof)
     if filament_capacity(prof) == 1 and filaments_used(db, model) > 1:
         # One-filament printers (Voron, Prusas) only get single-colour models
         return f"multi-color model, and {prof.name} holds one filament"

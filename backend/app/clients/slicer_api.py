@@ -15,7 +15,7 @@ class SlicerClient(BaseClient):
 
     def __init__(self, url: str, token: str):
         if not url:
-            raise ApiError("slicer", None, "no slicer configured (HUB_SLICER_URL or the team's Slicer connection)")
+            raise ApiError("slicer", None, "no slicer service is connected (Connections, Slicer service)")
         super().__init__(url, headers={"Authorization": f"Bearer {token}"}, timeout=60.0)
         self._health = (0.0, None)
 

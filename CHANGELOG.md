@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Slice, on the farm's files: it works for Prusa, Voron and Snapmaker printers. Before, every slice for them was refused, and most single
+  models for a Bambu Lab printer failed on the wrong build plate. The window asks which plate is on a Bambu Lab printer, and OBJ files work.
+- Slice knows the Prusa MINI, XL and CORE One L, the Voron 0.1, 0.2, Trident and Switchwire, and the Snapmaker J1 and Artisan. For a printer it
+  can't slice for it says why, and what to do.
+- A slice that fails says what is wrong and what to change, with the slicer's own line under it.
+- Slicing: without a slicer service the page takes your printers all the same, for files you sliced elsewhere, and a model's Print tab sends them.
 - A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
   gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C.
 - Labels: with more than 300 ticked spools you get one file for each 300. Before, the rest was left out without a word.

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile, stat, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  addonFor, addonVersion, readAddon, originOf, orcaPrinterPreset, presetName, desktopPrinters, writeConnection,
+  addonFor, addonVersion, readAddon, originOf, orcaPrinterPreset, presetName, desktopPrinters, whyNoPreset, writeConnection,
   desktopConnection, dropPendingConnection, CONNECTION_FILE, APPLIED_FILE
 } from '../src/orcaslicer.js';
 
@@ -53,6 +53,30 @@ test('farm printers become OrcaSlicer printers where OrcaSlicer has one', () => 
   assert.equal(orcaPrinterPreset({ name: 'MK3.5', connection_type: 'prusalink' }), 'Prusa MK3.5 0.4 nozzle');
 });
 
+test('every model the slicer has presets for is matched, and none by half a name', () => {
+  const of = (model, connection_type = 'octoprint', name = 'left') => orcaPrinterPreset({ name, model, connection_type });
+  assert.equal(of('Prusa CORE One L'), 'Prusa CORE One L 0.4 nozzle');
+  assert.equal(of('Prusa CORE One'), 'Prusa CORE One 0.4 nozzle');
+  assert.equal(of('Prusa CORE One INDX 8T'), null);
+  assert.equal(of('Original Prusa MINI+'), 'Prusa MINI 0.4 nozzle');
+  assert.equal(of(null, 'prusalink', 'MINI'), 'Prusa MINI 0.4 nozzle');
+  assert.equal(of(null, 'octoprint', 'mini'), null);
+  assert.equal(of('Prusa XL'), 'Prusa XL 0.4 nozzle');
+  assert.equal(of('Prusa XL 5T'), 'Prusa XL 5T 0.4 nozzle');
+  assert.equal(of('Voron Trident 300', 'klipper'), 'Voron Trident 300 0.4 nozzle');
+  assert.equal(of('Voron V0.2', 'klipper'), 'Voron 0.1 0.4 nozzle');
+  assert.equal(of('Snapmaker J1s', 'klipper'), 'Snapmaker J1 (0.4 nozzle)');
+});
+
+test('a printer that cannot be sliced for says why, and never that OrcaSlicer lacks a profile it has', () => {
+  assert.match(whyNoPreset({ model: 'N11', connection_type: 'bambu' }), /no profile for this model yet/);
+  assert.match(whyNoPreset({ model: 'Voron 2.4', connection_type: 'klipper' }), /how big its bed is/);
+  assert.match(whyNoPreset({ model: null, connection_type: 'klipper' }), /no model yet/);
+  const k1 = whyNoPreset({ model: 'Creality K1', connection_type: 'klipper' });
+  assert.match(k1, /upload the file/);
+  assert.doesNotMatch(k1, /no profile/);
+});
+
 test('preset names are safe file names that name the printer', () => {
   assert.equal(presetName('H2D'), 'H2D - OpenPrintHQ Farm');
   assert.equal(presetName('a/b:c'), 'a-b-c - OpenPrintHQ Farm');
@@ -65,7 +89,8 @@ test('preset names are safe file names that name the printer', () => {
     { id: 6, name: 'old', model: 'H2C', connection_type: 'bambu', is_active: false }
   ]);
   assert.deepEqual(d.printers, [{ id: 1, name: 'H2D', preset: 'H2D - OpenPrintHQ Farm', inherits: 'Bambu Lab H2D 0.4 nozzle' }]);
-  assert.deepEqual(d.skipped, [{ id: 5, name: 'voron01' }]);
+  assert.deepEqual(d.skipped.map(({ id, name }) => ({ id, name })), [{ id: 5, name: 'voron01' }]);
+  assert.match(d.skipped[0].why, /Voron 2\.4 350/);
 });
 
 test('the connection file is the owner\'s only, and the status never shows its key', async () => {

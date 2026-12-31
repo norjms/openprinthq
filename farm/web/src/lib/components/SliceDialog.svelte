@@ -20,7 +20,7 @@
   import { api } from '#lib/api.js';
   import {
     flattenPresets, keyOf, tierLabel, systemPrinterFor, printerProfiles, systemOf, presetsFor, defaultProcess,
-    loadedSlots, defaultSlots, presetForSlot, presetForType, hexColour
+    loadedSlots, defaultSlots, presetForSlot, presetForType, hexColour, platesFor, defaultPlate, asksPlate
   } from '#lib/slice.js';
 
   let {
@@ -54,6 +54,8 @@
   let selProfile = $state('');      // preset key
   let selProcess = $state('');
   let nozzle = $state(null);
+  const isProject = /\.3mf$/i.test(file.name || '');
+  let bed = $state('');   // the build plate, for the printers whose profiles go by it
   let slotFor = $state({});         // plate slot_id -> loaded slot key
   let presetPick = $state({});      // plate slot_id -> filament preset key the person chose
   let addQueue = $state(true);
@@ -84,7 +86,7 @@
     }),
     ...skipped.map((p) => ({
       value: 'skip:' + p.id, label: p.name,
-      sub: 'OrcaSlicer has no profile for this printer model yet', disabled: true
+      sub: p.why || 'The farm can\'t slice for this printer yet. Slice on a computer and upload the file', disabled: true
     }))
   ]);
   const profileOpts = $derived(profiles.map((p) => ({ value: keyOf(p), label: p.name, sub: tierLabel(p) })));
@@ -163,6 +165,7 @@
   function resetForPrinter() {
     selProfile = profiles[0] ? keyOf(profiles[0]) : '';
     pickProcess();
+    bed = defaultPlate(farmPrinter, isProject);
     slotFor = defaultSlots(usedFils, slots);
     presetPick = {};
   }
@@ -207,6 +210,7 @@
       filament_preset: fil[0],
       filament_presets: fil,
       filament_colours: colours,
+      ...(asksPlate(sys) && bed ? { bed_type: bed } : {}),
       ...(plates.length > 1 ? { plate: plateId } : {})
     };
   }
@@ -253,7 +257,7 @@
       if (queueOption && addQueue) {
         msg = 'Sliced, adding to the print queue';
         const q = await api.addToQueue([newId], farmPrinter.id);
-        if (q?.errors?.length) throw new Error(q.errors[0].error || 'sliced, but could not add it to the queue');
+        if (q?.errors?.length) throw new Error(q.errors[0].error ? `Sliced, but not added to the queue: ${q.errors[0].error}` : 'Sliced, but could not add it to the queue');
         queued = true;
         msg = `Sliced and added to the print queue for ${farmPrinter.name}.`;
       } else {
@@ -261,7 +265,7 @@
       }
       ondone?.({ libraryFileId: newId, libraryFileIds: [newId], printerId: farmPrinter.id, queued });
     } catch (e) {
-      err = e.message || 'slice failed';
+      err = e.message || 'The slicer gave no reason'; msg = null;
     } finally {
       slicing = false; progress = null;
     }
@@ -322,6 +326,14 @@
           <PresetSelect id="sd-process" options={processOpts} bind:value={selProcess} placeholder="Search processes" disabled={slicing} />
           {#if processes.length === 0}<p class="err hint">No process fits {profile?.name || 'this printer'}.</p>{/if}
         </div>
+
+        {#if asksPlate(sys)}
+          <div class="field">
+            <label for="sd-bed">Build plate on the printer</label>
+            <PresetSelect id="sd-bed" options={platesFor(isProject).map(([value, label]) => ({ value, label }))} bind:value={bed} searchable={false} disabled={slicing} />
+            <p class="muted hint">It sets how hot the bed gets. Print on the plate you choose here.</p>
+          </div>
+        {/if}
 
         <div class="field">
           <span class="lbl-row">{allPlates && plates.length > 1 ? 'Filaments in this project' : 'Filaments on this plate'}</span>
@@ -397,7 +409,7 @@
   .arrow { min-height: 38px; display: grid; place-items: center; color: var(--ophq-muted); }
   .sw { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); flex: 0 0 auto; }
   .q-opt { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; margin: 0.4rem 0; }
-  .err { color: var(--ophq-danger); font-size: 0.9rem; }
+  .err { color: var(--ophq-danger); font-size: 0.9rem; white-space: pre-line; }
   .ok-msg { color: var(--ophq-success); font-size: 0.9rem; }
   .bar { height: 8px; background: var(--ophq-bg-2); border: 1px solid var(--ophq-border); border-radius: 999px; overflow: hidden; margin: 0.6rem 0 0.2rem; }
   .fill { height: 100%; background: linear-gradient(90deg, var(--ophq-primary), var(--ophq-primary-2)); transition: width 0.4s ease; }
