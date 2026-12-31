@@ -17,7 +17,7 @@ slices a library file with the engine's OrcaSlicer for one of the farm's printer
   out by the slicing service, conditions included), and the person's own that do or were saved from one that does.
 - **Filaments**: one row per filament the chosen plate uses (`GET /library/files/{id}/filament-requirements`). Each
   row maps the plate's filament to a filament loaded in the printer (AMS, AMS HT, rack, external spool, from the
-  engine's `/slicer/loaded-spools`), defaulting to the same material and the nearest colour. The filament preset
+  engine's `/slicer/loaded-spools`), defaulting to the same material and the nearest color. The filament preset
   follows from the slot (the preset the slot is set to, else the closest fitting one) and can be changed. A printer
   that reports no loaded filament gets a filament preset per row instead.
 

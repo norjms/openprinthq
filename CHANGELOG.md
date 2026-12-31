@@ -4,6 +4,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Help, licenses and keys.** The API reference opens without the internet. The account menu leads to the license and the
+  source of the version that runs, and Help to support by email and the privacy policy. Farm settings no longer hands
+  out engine keys that worked nowhere: integration keys do that job, and old ones can still be revoked there. The rest
+  of the British spelling is gone, and a check keeps it out.
 - **Other services and settings say what is so.** The addresses for Home Assistant, Homepage and Prometheus in Farm settings
   were missing the farm's path, so none of them answered. A switch in Settings goes back when its change was refused.
   Saving a paused connection no longer tests it and calls it broken. Sync health names its background jobs in plain words

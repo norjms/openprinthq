@@ -248,7 +248,7 @@ not, and `state`, when it could start, in words), `any` (`can`, `model`, `count`
 The look to draw with, read from the hub's shared stylesheet (`/theme/apps.css`), so it always matches the web apps.
 
 - The key owner's skin and light/dark choice (`mode` is `system`, `light` or `dark`; `system` means follow the phone).
-- `colors.light` and `colors.dark`: every plain colour token (`bg`, `panel`, `panel_2`, `line`, `text`, `muted`,
+- `colors.light` and `colors.dark`: every plain color token (`bg`, `panel`, `panel_2`, `line`, `text`, `muted`,
   `accent`, `accent_hover`, `accent_text`, `ok`, `warn`, `bad`, `info`, and the rest).
 - `fonts.body` and `fonts.mono`: family name and its font files (weight, style, `url` of the web font and `ttf`
   of a TrueType copy, which is what phones load). URLs are paths on the hub;
@@ -301,14 +301,14 @@ The key itself never appears on a screen. The panel's **Copy link** gives the sa
 | `POST /pairings` `{"access": "act", "days": 90}` | api_keys permission | Start: returns `id`, `url`, `qr_svg`, `expires_at` |
 | `GET /pairings/{id}` | api_keys | `waiting`, `connected` (with the phone's name), `expired` or `cancelled` |
 | `DELETE /pairings/{id}` | api_keys | Cancel a code that has not been used |
-| `GET /pair/{code}` | none (the code) | Preview for the confirmation screen: hub, team, who made it, what the phone can do, how long, the hub's accent colours. Uses nothing up |
+| `GET /pair/{code}` | none (the code) | Preview for the confirmation screen: hub, team, who made it, what the phone can do, how long, the hub's accent colors. Uses nothing up |
 | `POST /pair/{code}/claim` `{"device": "iPhone"}` | none (the code) + `X-Hub-Instance` | Makes the key tied to that install and uses the code up; returns the key once |
 
 - Only a hash of the code is stored. Two phones racing for one code: the first wins, the other gets 410.
 - A pairing never grants more than its maker holds; "Everything" leaves out the owner scope, raw relay and the
   permission to make keys.
 - Unauthenticated pairing calls are limited to 30 a minute per address.
-- Errors the app shows as they come: 404 (not from this hub), 410 (used, cancelled or expired), 429 (too many tries).
+- Errors the app shows as they come: 404 (not from this hub), 410 (used, canceled or expired), 429 (too many tries).
 
 ### Keys for a phone
 
@@ -434,7 +434,7 @@ order `details, status`; barcode `new_spool, learn`. A code that is not found an
 Formats: `pdf_avery5160` (Letter sheet of 30, Avery 5160 / L7160 layout), `pdf_62x29`, `pdf_62x100` (one label per
 page), `png_62x29`, `png_40x30` (300 dpi, for a Bluetooth label maker), `printer`. Every label has a big QR code
 with `https://<hub public URL>/l/<code>` (the hub's `HUB_PUBLIC_URL`, the same base the pairing links use), the
-name, what it is (and the printer for slots), and for spools vendor, material, weight, a colour swatch and the code.
+name, what it is (and the printer for slots), and for spools vendor, material, weight, a color swatch and the code.
 
 Label printers are the team's `labelprinter` connection (web: Admin, Connections, Label printers, a JSON list).
 Brother QL: raster built by the `brother_ql` package, sent raw to TCP 9100 (tapes 62x29, 62, 62x100, 29x90, 29,
@@ -482,9 +482,9 @@ print is over or another one runs. Answers `{"ok", "did"}`, what was done in wor
 | `POST /sources/import` | `{"url", "profile_id"?}` -> `{"job_id", "model_id" (set when already imported), "platform"}` |
 | `GET /jobs/{id}` | `{id, kind, status: queued \| running \| done \| failed, result: {model_id, product_id, ...} \| null, error}` |
 | `GET /media/{image_id}/thumb\|large\|original` | A product or model image with the phone's key (send the same headers as every call). |
-| `GET /products/{id}` | `images: [{id, thumb, large, role, public}]`: `thumb` and `large` are `/api/mobile/v1/media/...` links (key needed), `public` is a signed JPEG link that needs no headers (for image loaders that can't send them). Also title, descriptions, price, sale price, SKU, category, images, variants, BOM summary, licence (`problems` = why it can't be sold), slice status, live, store URL. |
+| `GET /products/{id}` | `images: [{id, thumb, large, role, public}]`: `thumb` and `large` are `/api/mobile/v1/media/...` links (key needed), `public` is a signed JPEG link that needs no headers (for image loaders that can't send them). Also title, descriptions, price, sale price, SKU, category, images, variants, BOM summary, license (`problems` = why it can't be sold), slice status, live, store URL. |
 | `PATCH /products/{id}` | `{title, short_description, description, price, sale_price, categories}`; a model has one category: the first name or id is used (a new name is made). |
-| `POST /products/{id}/push` | `{"job_id"}`; 400 with the licence problems when it can't be sold. |
+| `POST /products/{id}/push` | `{"job_id"}`; 400 with the license problems when it can't be sold. |
 | `POST /products/{id}/live` | (as before) |
 | `POST /orders/{id}/status` | `{"status": "processing" \| "completed" \| "on-hold"}` [store]: set in WooCommerce, then here. |
 

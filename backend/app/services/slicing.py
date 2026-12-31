@@ -1510,7 +1510,7 @@ def record_print(db: Session, r: SliceResult | None, model_id: int, outcome: str
                  printed_at: datetime | None = None):
     from ..models import PrintRecord
     if outcome not in ("ok", "failed", "cancelled"):
-        raise ValueError("outcome is ok, failed or cancelled")
+        raise ValueError("outcome is ok, failed or `cancelled`")
     if external_id and db.execute(select(PrintRecord).where(PrintRecord.source == source,
                                                             PrintRecord.external_id == external_id)).first():
         return None

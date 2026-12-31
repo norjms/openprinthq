@@ -1,4 +1,5 @@
 <script>
+  import { SOURCE } from '#lib/source.js';
   import '../app.css';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -159,6 +160,7 @@
                   {#if me.links[k]}<a target="_blank" rel="noopener" href={me.links[k]}>{l}</a>{/if}
                 {/each}
               {/if}
+              <a href={SOURCE} target="_blank" rel="noopener">License and source code</a>
               <a href="/auth/logout" style="margin-top:6px;border-top:1px solid var(--ah-row-line)">Sign out</a>
             </div>
           {/if}

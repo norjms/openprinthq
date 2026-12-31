@@ -10,7 +10,7 @@ Tests: `backend/tests/test_url_import.py` with recorded answers in `backend/test
 
 ## Where an imported model goes
 
-Into the hub catalogue, a `model`
+Into the hub catalog, a `model`
 row (code `<site prefix>-<site id>`, `source_platform`, `source_ext_id`, `source_url`), its photos, a draft
 `product` (never live until the license allows and you set it live), and the files copied into the model's folder
 in the shared Manyfold library (`HUB_LIBRARY_ROOT`, `/srv/library` by default; Manyfold sees it at the team's
@@ -104,7 +104,7 @@ scope `clip`, made by a person for themselves on the **Browser add-on** page (`/
 models). A clip key:
 
 - can only call `/api/clip/v1/*`: hello, sites, preview, import, its own person's import jobs, and send files to a
-  model that was imported by link; it cannot read the catalogue (`view` is not granted), the store, settings or keys;
+  model that was imported by link; it cannot read the catalog (`view` is not granted), the store, settings or keys;
 - works only while its person is in the team and may add models (checked on every request), expires after a year,
   and is revoked on the same page (or by an admin in Settings, API keys);
 - is stored by the add-on in extension storage, never in a web page, and sent only as `Authorization: Bearer`.

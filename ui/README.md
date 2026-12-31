@@ -10,9 +10,9 @@ One source, `tokens/tokens.json`, generates:
 | `dist/theme.css` | CSS custom properties (`--ah-*`) for every web app |
 | `dist/tailwind.css` | a Tailwind 4 `@theme` mapping those properties |
 | `dist/openprinthq_ui.dart` | the Flutter phone app |
-| `dist/openprinthq_ui.h` | the OrcaSlicer recolour |
+| `dist/openprinthq_ui.h` | the OrcaSlicer recolor |
 | `dist/tokens.json` | anything else |
-| `dist/mark.svg`, `dist/mark-mono.svg` | the OpenPrintHQ mark: on its accent tile, and in the text's colour |
+| `dist/mark.svg`, `dist/mark-mono.svg` | the OpenPrintHQ mark: on its accent tile, and in the text's color |
 | `dist/app-icon.svg` | phone and desktop app icons, full bleed on the page gradient |
 
 Plus `src/lib/base.css` (shared classes), `src/lib/fonts.css` (Manrope, Sora and JetBrains Mono, all SIL Open Font
