@@ -78,4 +78,4 @@ Read these first five in order. At the end your printer has made something.
 
 ## When you are stuck
 
-Every chapter ends with the things that go wrong most often. Search all guides with the box on the Help page. Something missing or broken? **Report a problem** on the same page opens OpenPrintHQ's public list on GitHub. Everyone can read it, so leave out addresses, keys and customers' names.
+Every chapter ends with the things that go wrong most often. To find a word in the guide, use the search box: at the top of the page on openprinthq.com, or on **Help** in your hub. Something missing or broken? **Report a problem**, on **Help** in your hub, opens OpenPrintHQ's public list on GitHub. Everyone can read it, so leave out addresses, keys and customers' names.
