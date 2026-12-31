@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isSlot, ownPlaces, parentsFor, slotGroups } from '../src/lib/places.js';
+import { isSlot, ownPlaces, parentsFor, placeToStart, slotGroups } from '../src/lib/places.js';
 
 const ROWS = [
   { id: 1, name: 'Box 1', kind: 'drybox', parent_id: 3 }, { id: 2, name: 'Garage', kind: 'other', parent_id: null }, { id: 3, name: 'Rack', kind: 'storage', parent_id: null },
@@ -17,6 +17,13 @@ test('your own places stand under the place they are in', () => {
 test('a place never goes inside itself', () => {
   assert.deepEqual(parentsFor(ownPlaces(ROWS), 3).map((p) => p.name), ['Garage']);
   assert.equal(parentsFor(ownPlaces(ROWS), null).length, 4);
+});
+test('a spool that leaves its printer starts on the place it has', () => {
+  assert.deepEqual(placeToStart(ROWS, 'garage '), { to: 'Garage', kept: '' });
+  assert.deepEqual(placeToStart(ROWS, 'Attic'), { to: 'Attic', kept: 'Attic' }); // typed by hand, not in the list: never lost unseen
+  assert.deepEqual(placeToStart(ROWS, ''), { to: null, kept: '' });
+  assert.deepEqual(placeToStart(ROWS, 'U1 - Toolhead 1'), { to: null, kept: '' }); // the slot it leaves is no place to keep it
+  assert.deepEqual(placeToStart([ROWS[4]], null), { to: '', kept: '' });
 });
 test('slots by printer, and the ones whose printer is gone last', () => {
   const g = slotGroups(ROWS, [{ id: 9, name: 'Snapmaker U1' }]);

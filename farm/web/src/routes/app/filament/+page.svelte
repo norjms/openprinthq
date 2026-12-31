@@ -18,7 +18,7 @@
   import { loadHubNav } from '#lib/hubnav.js';
   import { branding } from '#lib/stores/appearance.js';
   import { can } from '#lib/rights.js';
-  import { ownPlaces } from '#lib/places.js';
+  import { ownPlaces, placeToStart } from '#lib/places.js';
   import { moneySign } from '#lib/money.js';
   import { spoolSlotLabel, spoolSlotOptions } from '#lib/spoolSlots.js';
   import { fmtWeight, nextOrder, readOrder, sortRows } from '#lib/queueTable.js';
@@ -102,7 +102,7 @@
   const close = () => { box = null; wrong = ''; };
   async function doBox(fn, done) {
     busy = true; wrong = '';
-    try { await fn(); close(); say(done); await load(true); } catch (e) { wrong = e.message || 'It could not be saved. Try again.'; } finally { busy = false; }
+    try { await fn(); close(); say(done); await load(true); } catch (e) { wrong = e.message || 'It could not be saved. Try again.'; load(true); } finally { busy = false; }
   }
   const scale = $derived(box?.is === 'weigh' ? weighed(box.s, box.gross, box.tare) : null);
   const saveWeight = () => doBox(() => {
@@ -118,19 +118,29 @@
   const setPreset = (p) => doBox(() => api.updateSpool(box.s.id, { slicer_filament: p?.filament_id || '', slicer_filament_name: p?.name || '' }), p ? `${box.s.name} uses the preset ${p.name}.` : 'The preset link is gone.');
 
   // ---- put away: into one of your storage locations, and out of the printer when it was in one ----
+  // from: the slot whose Remove was pressed, for one spool. The spool leaves every slot it is listed in: it can be in one place only.
   let places = $state(null);
-  async function openStore(list) {
-    box = { is: 'store', list, to: null, out: true };
-    try { places = ownPlaces(await api.spoolLocations()); } catch (e) { places = []; wrong = e.message || 'The locations could not be read.'; }
+  async function openStore(list, from = null) {
+    places = null; wrong = '';
+    box = { is: 'store', list, from, to: null, kept: '', out: true };
+    const mine = box;
+    try {
+      const got = await api.spoolLocations();
+      if (box !== mine) return;
+      if (from) Object.assign(box, placeToStart(got, list[0].location));
+      places = ownPlaces(got);
+    } catch (e) { if (box === mine) wrong = `Your storage locations could not be read. Close this and try again. ${e.message || ''}`; }
   }
   const store = () => {
-    const { list, to, out } = box, slots = list.flatMap(bindings);
+    const { list, to, out, from } = box, slots = out ? list.flatMap(bindings) : [], one = list.length === 1;
     return doBox(async () => {
-      const { errors } = await api.spoolsBulk('update', list.map((s) => s.id), { storage_location: to });
-      if (errors.length) throw new Error(`${errors.length} of ${list.length} could not be moved. ${errors[0].detail || ''}`);
-      if (out) for (const a of slots) await api.unassignSpool(a);
+      if (!from || to !== (list[0].location || '')) {
+        const { errors } = await api.spoolsBulk('update', list.map((s) => s.id), { storage_location: to }).catch((e) => { if (from) return { errors: [{ detail: e.message }] }; throw e; });
+        if (errors.length) throw new Error(`${from ? 'The location could not be saved, so the spool was not removed.' : `${errors.length} of ${list.length} could not be moved.`} ${errors[0].detail || ''}`);
+      }
+      for (const a of slots) await api.unassignSpool(a).catch((e) => { throw new Error(`${to ? `The location is ${to} now, but ` : ''}${one ? 'the spool is' : 'not all spools are out: one is'} still listed in ${slotName(a)}. Try again. ${e.message || ''}`); });
       picked = [];
-    }, to ? `${names(list)} ${list.length === 1 ? 'is' : 'are'} in ${to}.` : `${names(list)}: no storage location.`);
+    }, from ? `${names(list)} is out of ${slotName(from)}${to ? ` and in ${to}` : ''}.` : to ? `${names(list)} ${one ? 'is' : 'are'} in ${to}.` : `${names(list)}: no storage location.`);
   };
 
   const names = (list) => (list.length === 1 ? list[0].name : `${list.length} spools`);
@@ -238,7 +248,7 @@
             {#if s.remaining != null}<span>{s.remaining ? fmtWeight(s.remaining) : 'Empty'}{#if s.total && s.remaining}<small>{' '}of {fmtWeight(s.total)}</small>{/if}{#if sealed.includes(s.id)}<small class="sealed">Sealed</small>{/if}</span>
               {#if s.pct != null}<span class="meter"><span class={{ low: s.pct <= 15 }} style="width:{s.pct}%"></span></span>{/if}{/if}
           </span>
-          <span>{#each bindings(s) as a}<small class="on">{slotName(a)}{#if $can.spools}<button class="x" onclick={() => run(() => api.unassignSpool(a), 'Taken out of its slot.')} aria-label="Take out of {slotName(a)}"><Icon name="x" size={11} /></button>{/if}</small>{/each}{s.location}</span>
+          <span>{#each bindings(s) as a}<small class="on">{slotName(a)}{#if $can.spools}<button class="out" onclick={() => openStore([s], a)} aria-label="Remove from {slotName(a)}">Remove</button>{/if}</small>{/each}{s.location}</span>
           <span title={s.driedTemp ? `${s.driedTemp} °C${s.driedHours ? `, ${s.driedHours} hours` : ''}` : undefined}>{ago(s.dried)}</span>
           <span class="num">{money(s.costPerKg)}</span>
           <span class="num">{money(s.value)}</span>
@@ -310,14 +320,18 @@
     {#snippet footer()}{@render foot('Save', load1, !box.slot)}{/snippet}
   </ModalShell>
 {:else if box?.is === 'store'}
-  <ModalShell title="Put in a storage location" subtitle={box.list.length === 1 ? `${box.list[0].name} ${box.list[0].colorName}` : `${box.list.length} spools`} width="420px" {busy} onclose={close}>
-    {#if places && !places.length}<p>You have no storage locations yet. <a href="{basePath}/app/filament/locations">Add one</a></p>
+  <ModalShell title={box.from ? `Remove from ${slotName(box.from)}` : 'Put in a storage location'} subtitle={box.list.length === 1 ? `${box.list[0].name} ${box.list[0].colorName}` : `${box.list.length} spools`} width="420px" {busy} onclose={close}>
+    {#if places && !places.length && !box.kept}<p>You have no storage locations yet. <a href="{basePath}/app/filament/locations">Add one</a></p>
     {:else}
-      <div class="field"><label for="st-p">Location</label><select id="st-p" bind:value={box.to} disabled={!places}><option value={null} disabled>{places ? 'Choose one' : 'Loading'}</option>{#each places || [] as p (p.id)}<option value={p.name}>{'\u2003'.repeat(p.depth)}{p.name}</option>{/each}<option value="">None, clear it</option></select></div>
+      <div class="field"><label for="st-p">{box.from ? 'Where does it go?' : 'Location'}</label><select id="st-p" bind:value={box.to} disabled={!places}><option value={null} disabled>{places ? 'Choose one' : wrong ? 'Not available' : 'Loading'}</option>{#if box.kept}<option value={box.kept}>{box.kept}</option>{/if}{#each places || [] as p (p.id)}<option value={p.name}>{'\u2003'.repeat(p.depth)}{p.name}</option>{/each}<option value="">{box.from ? 'No storage location' : 'None, clear it'}</option></select></div>
     {/if}
-    {#if box.list.some((s) => bindings(s).length)}<label class="check"><input type="checkbox" bind:checked={box.out} /> Take {box.list.length === 1 ? 'it' : 'them'} out of {[...new Set(box.list.flatMap(bindings).map(slotName))].join('; ')}</label>{/if}
+    {#if box.from}
+      {@const also = bindings(box.list[0]).map(slotName).filter((n) => n !== slotName(box.from))}
+      {#if also.length}<p>It is also listed in {also.join(' and ')}, and comes out of there too.</p>{/if}
+      <p class="muted">Prints from there no longer count against this spool. This doesn't move any filament.</p>
+    {:else if box.list.some((s) => bindings(s).length)}<label class="check"><input type="checkbox" bind:checked={box.out} /> Take {box.list.length === 1 ? 'it' : 'them'} out of {[...new Set(box.list.flatMap(bindings).map(slotName))].join('; ')}</label>{/if}
     {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
-    {#snippet footer()}{@render foot('Save', store, box.to == null)}{/snippet}
+    {#snippet footer()}{@render foot(box.from ? 'Remove' : 'Save', store, !places || box.to == null)}{/snippet}
   </ModalShell>
 {:else if box?.is === 'preset'}
   <ModalShell title="Slicer preset" subtitle="{box.s.name} {box.s.colorName}" width="480px" {busy} onclose={close}>
@@ -369,7 +383,8 @@
   .left small { display: inline; white-space: pre; }
   .note { border-left: 2px solid var(--ah-accent); padding-left: 0.4rem; margin-top: 2px; }
   .on { color: var(--ah-text); }
-  .x { all: unset; cursor: pointer; padding: 2px 5px; vertical-align: middle; }
+  .out { all: unset; cursor: pointer; margin-left: 0.5rem; padding: 2px 0; color: var(--ah-accent); text-decoration: underline; text-underline-offset: 2px; }
+  .out:hover { color: var(--ah-text); } .out:focus-visible { box-shadow: var(--ah-focus); border-radius: 4px; }
   .col { display: flex; align-items: center; gap: 0.5rem; }
   .col i, td i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--ah-field-line); flex: none; display: inline-block; }
   .meter { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--ah-row-line); overflow: hidden; }

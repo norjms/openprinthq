@@ -240,7 +240,7 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${M}/printers/[^/]+(/loaded)?$`))) && raw(key)) return json(m[1] ? loaded(raw(key), w) : mobilePrinter(raw(key), w, now));
     if (path === `${F}/instance/stats`) { const st = Object.values(w.st), t = w.stats || {}; return json({ printersTotal: st.length, printersOnline: st.filter((s) => s.status.connected).length, activeJobs: st.filter((s) => isBusy(s.status)).length, queued: queueList(w, now).filter((x) => x.status === 'pending').length, totalPrints: t.total_prints ?? null, successRate: t.total_prints ? Math.round((t.successful_prints / t.total_prints) * 100) : null }); }
     if (path === `${E}/archives/stats`) return json({ ...raw(key), ...(w.stats || {}), printer_names: NAMES });
-    if (path === `${E}/inventory/spools`) return json([...raw(path).filter((x) => !x.archived_at || q.get('include_archived') === 'true'), ...loadedSpools(w).map((x) => x.spool)]);
+    if (path === `${E}/inventory/spools`) return json([...raw(path).filter((x) => !x.archived_at || q.get('include_archived') === 'true'), ...loadedSpools(w).map((x) => ({ ...x.spool, storage_location: null }))]);
     if (path === `${E}/filament-matching/aliases`) return json([]);
     if (path === `${M}/filaments`) return json({ filaments: [] });
     if (path === `${M}/labels/address`) return json({ address: 'https://your-hub.example', own: 'https://your-hub.example' });
@@ -401,7 +401,7 @@ export function createSim(data) {
     ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/batches\/(\d+)$/, (id, b) => { const name = String(b?.name || '').trim().slice(0, 255), of = raw(`${E}/queue/`).filter((x) => x.batch_id === id); if (!name || !of.length) return null; for (const x of of) x.batch_name = name; return { id, name }; }],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools()\/bulk-(update|archive|restore|delete)$/, (_, b, how, now) => changeSpools(b?.ids, how || 'update', b?.update, now)],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools()(\/bulk)?$/, (_, b, many, now) => addSpools(many ? b?.spool : b, many ? num(b?.quantity, 1) : 1, !!many, now)],
-    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools\/(\d+)$/, (id, b, _, now) => changeSpools([id], 'update', b, now)?.spools?.[0] ?? null],
+    ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools\/(\d+)$/, (id, b, _, now) => { const r = changeSpools([id], 'update', b, now); return r === 'printer' ? r : r?.spools?.[0] ?? null; }],
     ['PUT', /^\/api\/farm\/settings$/, (_, b) => { const d = raw('/api/farm/settings'); if (typeof b?.spool_archive === 'boolean') d.spool_archive = b.spool_archive; if (b?.spool_archive_g >= 0 && b.spool_archive_g <= 200) d.spool_archive_g = +b.spool_archive_g; return { spool_archive: false, spool_archive_g: 5, ...d }; }],
     ['PUT', /^\/apps\/farm\/api\/engine\/api\/v1\/filament-matching\/settings$/, (_, b) => { const d = raw(`${E}/filament-matching/settings`); if (d.levels.includes(b?.level)) d.level = b.level; if (b?.material_groups && typeof b.material_groups === 'object') d.material_groups = Object.fromEntries(Object.entries(b.material_groups).slice(0, 100).map(([x, y]) => [x.slice(0, 40), String(y).slice(0, 40)])); return d; }],
     ['DELETE', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id) => dropJob(id)],
@@ -412,7 +412,7 @@ export function createSim(data) {
   const SPOOL = ['material', 'subtype', 'color_name', 'rgba', 'brand', 'label_weight', 'core_weight', 'weight_used', 'weight_used_baseline', 'cost_per_kg', 'note', 'storage_location', 'location_id', 'last_dried_at', 'slicer_filament', 'slicer_filament_name'];
   function changeSpools(ids, how, update, now) {
     const all = raw(`${E}/inventory/spools`), want = new Set((Array.isArray(ids) ? ids : []).slice(0, 500).map(Number)), of = all.filter((x) => want.has(x.id));
-    if (!of.length) return null;
+    if (!of.length) return [...want].some((id) => id > 9000 && id < 10_000) ? 'printer' : null; // a spool that is in a real printer
     if (how === 'delete') A.set(`${E}/inventory/spools`, all.filter((x) => !want.has(x.id)));
     else for (const x of of) Object.assign(x, how === 'update' ? small(update, SPOOL) : { archived_at: how === 'archive' ? new Date(now).toISOString() : null });
     return { spools: of, updated: of.length, archived: of.length, restored: of.length, deleted: of.length, not_found: [] };

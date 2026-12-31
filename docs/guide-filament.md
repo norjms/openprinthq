@@ -122,6 +122,9 @@ toolhead when the printer has several.
 The column **Where** now shows the printer and the slot. A slot holds one spool, so a new one takes the place of the old
 one.
 
+When you take the spool out of the printer, press **Remove** beside the slot. Pick the storage location it goes to, or
+**No storage location**, and press **Remove**. **Cancel** leaves everything as it was.
+
 Good to know:
 
 - Bambu Lab's own spools have a tag that the AMS reads. The hub finds those by themselves.

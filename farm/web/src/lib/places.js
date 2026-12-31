@@ -20,6 +20,16 @@ export function ownPlaces(rows) {
   return out;
 }
 
+/** What "Where does it go?" starts on for a spool that leaves its printer: { to, kept }. to: the place it has, spelled as in your
+ *  list; null when someone has to pick one; '' when there is none to pick. kept: that place when your list doesn't have it. */
+export function placeToStart(rows, location) {
+  const at = String(location || '').trim(), same = (l) => String(l.name).trim().toLowerCase() === at.toLowerCase();
+  const mine = ownPlaces(rows), hit = at && mine.find(same);
+  if (hit) return { to: hit.name, kept: '' };
+  if (at && !(rows || []).some((l) => isSlot(l) && same(l))) return { to: at, kept: at };
+  return { to: mine.length ? null : '', kept: '' };
+}
+
 /** Where a place can go: any of your places but itself and what is inside it. */
 export function parentsFor(places, id) {
   const under = new Set([id]);
