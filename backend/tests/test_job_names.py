@@ -8,7 +8,8 @@ def test_every_job_has_a_name_people_understand():
     from app.jobs import HANDLERS
     text = (Path(__file__).parents[2] / "frontend/src/lib/jobNames.js").read_text(encoding="utf-8")
     named = set(re.findall(r"^  '([a-z_.]+)':", text, re.M))
-    assert set(HANDLERS) - named == set(), "add these to frontend/src/lib/jobNames.js"
+    ours = {kind for kind, fn in HANDLERS.items() if fn.__module__.startswith("app.")}     # not the ones tests make up
+    assert ours - named == set(), "add these to frontend/src/lib/jobNames.js"
 
 
 def test_sync_health_knows_what_this_hub_has(env, monkeypatch):
