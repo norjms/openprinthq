@@ -4,6 +4,13 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Weekly license check: a change is told once, not every week. A Thangs model whose page names no license is no longer called removed.
+- Weekly license check: a site that could not be read is told once, and Settings, Model sites says which and why.
+- A model's License tab promises the weekly check only for the sites that have one.
+- Importing a model that lists hardware on a hub without InvenTree keeps the list in the model's private notes, instead of a red message for
+  each part. The preview says so beforehand, and also when no AI is connected to put a model into English.
+- A file that gets a new name because the model has one like it is named after the import or upload.
+- Devices: the browser add-on's button is called Save and test.
 - Add a model and the Files tab: a new version of a file with the same name and size is the one that is kept and printed; before, the old
   contents stayed. Two different files with one name are both kept, the second as "part (2).stl".
 - Add a model and the Files tab: a ZIP is unpacked, its photos included, and every file that is left out is named, with the reason.
