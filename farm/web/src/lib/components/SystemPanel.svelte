@@ -37,7 +37,7 @@
       {/each}
       <div class="ah-panel tile">
         <span class="muted">Processor temperature</span>
-        {#if now.cpu.temperature_c != null}<b class:hot={now.cpu.temperature_c >= 85}>{now.cpu.temperature_c}°C</b>
+        {#if now.cpu.temperature_c != null}<b class:hot={now.cpu.temperature_c >= 85}>{Math.round(now.cpu.temperature_c)}°C</b>
         {:else}<b class="none">Not reported</b><span class="sub muted">Normal on a virtual machine.</span>{/if}
       </div>
       <div class="ah-panel tile">
