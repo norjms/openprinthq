@@ -300,6 +300,9 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
                "what it reads now.", link=_link("/apps/farm/app/settings?tab=sensors"),
                ref=f"alert:sensor:{where}:{data.get('sensor') or ''}"[:200], subject={"printer": who, "sensor": data.get("sensor")})
         return {"event": name}
+    if name == "print.no_spool":
+        from . import no_spool
+        return {"event": name, "alert": no_spool.told(db, _client(), data)}
     if name in ("printer.offline", "alarm.raised", "vision.failure_detected"):
         from . import power_loss
         from .alerts import notify

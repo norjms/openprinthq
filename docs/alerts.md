@@ -19,6 +19,7 @@ anything left open after two weeks.
 | Printer alarm (`alarm`) | try again and go on with the print (the step the printer has for that error); clear the alarm; stop alerts for this code on this printer; stop the print; open its maintenance task |
 | Printer went offline mid-print (`printer_offline`) | Check again; take it out of service; send its waiting jobs to another printer. Closes by itself when the printer is back online and its print goes on. When the print didn't go on (a power cut), it says so and offers: resume (the printer's own step for a paused print, or a Klipper printer's own macro for it), print it again, stop it, or leave it |
 | Maintenance due (`maintenance_due`) | Done (with notes; parts come out of stock); not needed this time (its plan counts from now); take the printer out of service while I do it (back in service when marked done) |
+| Printing from a slot without a spool (`spool_missing`) | None here: it opens the farm's Filament page, where the spool is set |
 | Sensor past its limit (`sensor_alert`) | None here: it opens the farm's sensors, and closes after a day |
 | Order couldn't go to the farm (`order_problem`) | Try again; open the order |
 | Order may ship late (`order_late`) | Print it sooner (high or urgent priority); move the due date (1, 2, 3 or 7 days); open the farm timeline |
@@ -34,7 +35,7 @@ text or a switch), whether it asks first, and why it can't be used right now. `P
 a page has `open` (`web` path, `app` place) instead.
 
 Alerts close by themselves when the problem goes away elsewhere: a plate check done on the farm page, an alarm the
-printer clears, a printer back online, a maintenance task done or dismissed, an order sent to the farm, a quote
+printer no longer reports (the hub compares with the farm's list every 30 seconds), a printer back online, a maintenance task done or dismissed, an order sent to the farm, a quote
 approved or refused, a print that ends after the camera saw a failure.
 
 Updates (print started, order shipped, ...) have no fix: **Fix it** opens the page where they are dealt with.
@@ -48,6 +49,19 @@ next print starts on that printer, a finished one after a day. The sound in the 
 
 This needs the farm's link to the hub (the signed webhook, `docs/farm.md`). It stands in the farm's settings under Other
 ways to get alerts as **This hub**, and can't be deleted there.
+
+## A print started again at the printer
+
+Printers can print a file again from their own screen. The hub takes that as proof that the plate was cleared: the plate check
+and the alert of the print before close, however soon the next one started. The new print gets its own when it ends.
+
+## A slot without a spool
+
+The filament can be changed at the printer, and a print can be started there. When a print feeds from a slot no spool is set for,
+the hub makes a yellow alert as it starts: the spool set before the print ends is the one its filament is taken off. The alert
+closes when a spool is set there. If none was, a second one says at the end that the print's filament was not counted. For a
+Klipper, Prusa or OctoPrint printer it is made when the printer has no spool at all. A farm that sets no spools anywhere never
+gets it. Code: `services/no_spool.py`; the farm's event is `print_missing_spool_assignment`.
 
 ## An open door
 

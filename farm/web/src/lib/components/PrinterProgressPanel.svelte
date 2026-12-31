@@ -28,7 +28,8 @@
   const hasJob = $derived(isPrinting || isPaused);
   // Why the job buttons are gray right now.
   const cant = $derived(!online ? 'The printer is offline' : !hasJob ? 'Nothing is printing' : '');
-  const awaitingClear = $derived(!!st.awaiting_plate_clear);
+  // A print started again at the printer runs with the last one never marked clear: there is nothing to clear now.
+  const awaitingClear = $derived(!!st.awaiting_plate_clear && !isPrinting && !isPaused);
   const progress = $derived(Math.min(100, Math.max(0, Number(st.progress) || 0)));
   const jobName = $derived(st.subtask_name || st.gcode_file || st.current_print || '');
 

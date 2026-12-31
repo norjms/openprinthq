@@ -317,7 +317,7 @@
     <div class="field"><label for="l-p">Printer</label><select id="l-p" bind:value={box.printer} onchange={() => (box.slot = slots(box.printer)[0]?.v || '')}>{#each printers as p}<option value={String(p.id)}>{p.name}</option>{/each}</select></div>
     <div class="field"><label for="l-s">Slot</label><select id="l-s" bind:value={box.slot}>{#each slots(box.printer) as o}<option value={o.v}>{o.l}</option>{/each}</select></div>
     <p class="muted">Prints from this slot are taken off this spool. Bambu spools with a tag are found by themselves. This doesn't move any filament.</p>
-    {#if /^prusa/i.test(printer(Number(box.printer))?.connection_type || '')}<p class="muted">A print started on the printer itself or from PrusaSlicer isn't counted, because a Prusa doesn't say what it uses. Print it from here, or weigh the spool afterwards.</p>{/if}
+    {#if /^prusa/i.test(printer(Number(box.printer))?.connection_type || '')}<p class="muted">A print started on the printer itself or from PrusaSlicer is counted when it is over, from the file on the printer's USB stick. Leave the stick in until then.</p>{/if}
     {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
     {#snippet footer()}{@render foot('Save', load1, !box.slot)}{/snippet}
   </ModalShell>

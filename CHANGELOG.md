@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- A print you start again on the printer's own screen is followed like any other: the last one's plate check and alert close, and its
+  filament is taken off the spools in the slots it prints from.
+- New alert: a print feeds from a slot without a spool. Set the spool before the print ends and its filament is counted.
+- An alarm closes in the hub when the printer no longer reports it. Before, it stayed open until somebody dismissed it.
+- A print started on a Prusa itself, or sent from PrusaSlicer, is counted: the farm reads the file on the printer when it is over.
 - Cameras: one you add to a printer without its own is used for the photo at the end of a print, the plate check, timelapses, failure
   detection and the Discord bot. Before, only its live picture worked. The box Cameras says which camera of a printer they use.
 - Cameras: "Save a still frame" saves the camera you are looking at. Before, it asked for the printer's own, whichever was shown.

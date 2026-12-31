@@ -30,7 +30,8 @@ def farm_hook_url(db: Session) -> str:
 WOO_TOPICS = ["order.created", "order.updated", "product.updated"]
 FARM_EVENTS = ["queue.job_submitted", "queue.job_assigned", "queue.job_printing", "queue.job_completed", "queue.job_failed",
              "queue.job_cancelled", "printer.online", "printer.offline", "alarm.raised", "alarm.cleared",
-             "vision.failure_detected", "shop.order.fulfilled", "shop.order.status_changed", "shop.order.ready_to_ship", "sensor.alert"]
+             "vision.failure_detected", "shop.order.fulfilled", "shop.order.status_changed", "shop.order.ready_to_ship", "sensor.alert",
+             "print.no_spool"]
 FARM_HOOK = "OpenPrintHQ"      # the name the farm's webhook to the hub has there (clients/openprinthq_api.py)
 INV_CATEGORIES = ["Hardware", "Hardware/Magnets", "Hardware/Fasteners", "Hardware/Heat-set inserts", "Hardware/Bearings",
                   "Electronics", "Electronics/LEDs", "Packaging", "Packaging/Boxes", "Packaging/Bags", "Packaging/Labels",

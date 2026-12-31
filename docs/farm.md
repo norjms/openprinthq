@@ -42,8 +42,10 @@ Filament > Spools is the farm's own table of the filament library, whichever one
 - **Refill** puts new filament on the reel you have. The spool keeps its number, so its label stays good.
 - **Export** writes a CSV file and **Import** reads one, from here or from another program that names its columns alike. The rows
   are shown before anything is added, and a row that can't be read says why.
-- **What a print used** is taken off the spool in the printer's slot. A print started on a Prusa itself or sent from PrusaSlicer isn't:
-  PrusaLink doesn't say what it uses. While Spoolman is away, what prints used is kept and taken off once it is back.
+- **What a print used** is taken off the spool in the printer's slot, however the print was started: from the queue, from a slicer,
+  through Bambu's cloud, or again on the printer's own screen. The printer says which slots it feeds from, and the spool set there when
+  the print ends is the one that counts. For a print started on a Prusa itself the farm reads the file on its USB stick when the print
+  is over. A print from a slot without a spool makes an alert (`docs/alerts.md`). While Spoolman is away, what prints used is kept and taken off once it is back.
 - **Say where it is loaded** links a spool to a printer's slot, and takes it out of the slot it was in: a spool is in one place only. Its
   storage location stays, so it says where the spool goes back to.
 - **Archive** takes a spool out of the lists; it can be put back from the Archive view. **Delete** can't be undone.
