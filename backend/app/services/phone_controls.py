@@ -142,11 +142,11 @@ def rack(s: dict) -> bool:
         any(247 <= (whole(t.get("id")) or 0) < 254 for t in _vt(s))
 
 
-def _slot(t: dict, tray: int, label: str, now: int | None) -> dict:
+def _slot(t: dict, tray: int, label: str, now: int | None, by_hand: bool = False) -> dict:
     left = whole(t.get("remain"))
     kind = str(t.get("tray_type") or "")
     return {"tray": tray, "label": label, "material": kind or None, "name": t.get("tray_sub_brands") or kind or None, "color": color(t.get("tray_color")),
-            "percent": left if left and left > 0 else None, "loaded": bool(kind) and now == tray}
+            "percent": left if left and left > 0 else None, "loaded": bool(kind) and now == tray, "by_hand": by_hand}
 
 
 def _dryer(s: dict, u: dict, kind: int, slots: list[dict]) -> dict | None:
@@ -168,7 +168,8 @@ def _dryer(s: dict, u: dict, kind: int, slots: list[dict]) -> dict | None:
 
 
 def filament(p: dict, s: dict) -> dict:
-    """The AMS units with their slots, and the spool holders outside them."""
+    """The AMS units with their slots, and the spool holders outside them. `by_hand`: the printer can't pull this one in by itself
+    (an AMS-B, or a holder of an H3C or P3C), so there is nothing to load or unload over the network."""
     now, units, outside = whole(s.get("tray_now")), [], []
     if family(p) != "bambu":
         return {"units": [], "outside": [], "can_load": False, "loaded": None}
@@ -183,14 +184,14 @@ def filament(p: dict, s: dict) -> dict:
         for j, t in enumerate(u.get("tray") or []):
             n = whole(t.get("id"))
             n = j if n is None else n
-            slots.append(_slot(t, tray_id(unit, n, u.get("ams_type")), f"HT-{letter}" if kind == 4 else f"{letter}{n + 1}", now))
+            slots.append(_slot(t, tray_id(unit, n, u.get("ams_type")), f"HT-{letter}" if kind == 4 else f"{letter}{n + 1}", now, kind == 7))
         units.append({"id": unit, "label": {4: f"AMS HT {letter}", 6: "AMS 3H", 7: "AMS-B"}.get(kind, f"AMS {letter}"), "humidity": whole(u.get("humidity")),
                       "temp": num(u.get("temp")), "slots": slots, "dry": _dryer(s, u, kind, slots)})
     if rack(s):
         for t in sorted(_vt(s), key=lambda x: -(whole(x.get("id")) or 0)):
             n = whole(t.get("id")) or 0
             if 247 <= n <= 255 and t.get("tray_type"):          # 255 also means nothing is loaded, so it is never "loaded"
-                outside.append(_slot(t, n, f"Hotend {256 - n}", now if now != 255 else None))
+                outside.append(_slot(t, n, f"Hotend {256 - n}", now if now != 255 else None, True))
     else:
         two = dual(p, s)
         for i, t in enumerate(_vt(s)[:2]):

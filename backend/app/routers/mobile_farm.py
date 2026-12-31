@@ -223,6 +223,8 @@ def filament_load(name: str, body: LoadIn, db: Session = Depends(get_db), p: Pri
     slot = pc.tray_ids(pr, s).get(body.tray)
     if not slot or not slot["material"]:
         raise HTTPException(409, "That slot is empty")
+    if slot["by_hand"]:
+        raise HTTPException(400, f"{pr['name']} can't load {slot['label']} by itself. Push the filament in by hand, or load it on the printer's screen.")
     _e("POST", f"/printers/{int(pr['id'])}/ams/load", params={"tray_id": body.tray})
     _did(db, p, "farm", f"{pr['name']}: loading {slot['name']} from {slot['label']}")
     return {"ok": True}
@@ -239,6 +241,9 @@ def filament_unload(name: str, body: UnloadIn, db: Session = Depends(get_db), p:
     _free(pr, s, "unloading filament")
     if not pc.filament(pr, s)["can_load"]:
         raise HTTPException(400, f"{pr['name']} does not unload filament over the network")
+    slot = pc.tray_ids(pr, s).get(body.tray) if body.tray is not None else None
+    if slot and slot["by_hand"]:
+        raise HTTPException(400, f"{pr['name']} can't unload {slot['label']} by itself. Unload it on the printer's screen.")
     _e("POST", f"/printers/{int(pr['id'])}/ams/unload", params={"tray_id": body.tray} if body.tray is not None else None)
     _did(db, p, "farm", f"{pr['name']}: unloading filament")
     return {"ok": True}

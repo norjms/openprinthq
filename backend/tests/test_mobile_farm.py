@@ -266,6 +266,20 @@ def test_loading_and_unloading(c, farm):
     assert c.post(f"{M}/printers/MK4S/filament/unload", json={}).status_code == 400
 
 
+def test_a_slot_that_is_fed_by_hand_is_not_loaded_from_the_phone(c, farm):
+    """An AMS-B and the holders of an H3C or P3C: the printer can't pull their filament in, and 255 would even mean "unload"."""
+    farm.status[8] = {**IDLE, "tray_now": 255, "ams": [{"id": 32, "ams_type": 6, "tray": [_tray(0, "PLA", "0178BFFF")]}, {"id": 33, "ams_type": 7, "tray": [_tray(1, "PETG", "FFFFFFFF")]}],
+                      "vt_tray": [_tray(255, "PLA", "111111FF"), _tray(247, "TPU", "951751FF")]}
+    f = c.get(f"{M}/printers/H3C/controls").json()["filament"]
+    assert [(x["tray"], x["by_hand"]) for x in [y for u in f["units"] for y in u["slots"]] + f["outside"]] == [(28, False), (38, True), (255, True), (247, True)]
+    for tray in (38, 247, 255):
+        for what in ("load", "unload"):
+            r = c.post(f"{M}/printers/H3C/filament/{what}", json={"tray": tray})
+            assert r.status_code == 400 and "by itself" in r.json()["detail"], (what, tray)
+    assert farm.did() == []
+    assert c.post(f"{M}/printers/H3C/filament/load", json={"tray": 28}).status_code == 200
+
+
 def test_drying(c, farm):
     start = lambda **b: c.post(f"{M}/printers/H2C/drying/start", json={"unit": 0, "temp": 45, "hours": 8, **b})  # noqa: E731
     assert start().status_code == 200
