@@ -159,6 +159,19 @@ The reason is under your job on the **Print queue** page.
 
 Before every **Requeue**, look at the plate. A failed print may have left plastic on it.
 
+## Looking back at your prints
+
+- **The list of prints**: **Farm**, **Statistics**, at the bottom, holds every print, whoever started it. **Farm overview**, **History**
+  holds the last 30 jobs of the print queue only.
+- **One print's details**, with its picture and video, are in the phone app, under history.
+- **What prints cost**: **Farm**, **Print reports**. Pick the days and press **Download PDF**. A print needs its filament weight and a price
+  for the cost. Prints sent from the hub's queue have the weight; a Bambu Lab printer keeps a file sent straight from the slicer to itself.
+- **The success rate** counts the prints that ended by themselves. A canceled print is shown apart.
+- **Shop**, **Reports** counts the jobs of the print queue, not prints sent straight from a slicer.
+- **Videos**: **Farm**, **Timelapses**. Bambu Lab printers make them, for prints from the hub when **Record on new prints** is on, and for
+  prints from a slicer when the slicer's own timelapse setting is on. They stay until the hub's disk is cleaned up.
+- **Projects** get their files from OrcaSlicer: choose the project when you send. A project can't be renamed or deleted on the page yet.
+
 ## Next
 
 - **Make it a product:** **Library** > **Add model** keeps the photos, files and price of a design together.
