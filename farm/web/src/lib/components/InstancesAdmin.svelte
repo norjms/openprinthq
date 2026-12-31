@@ -129,7 +129,8 @@
 
   onMount(async () => {
     try {
-      team = !!(await api.adminSummary())?.team;
+      await api.adminSummary();
+      team = !!(await api.me()).team;
       authorized = true;
       await loadAll();
     } catch { authorized = false; }

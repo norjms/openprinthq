@@ -1504,7 +1504,7 @@ app.post('/api/instance/claim', async (req, reply) => {
 // Every route is requireOwner-gated, so non-owners can't even enumerate the tab.
 app.get('/api/admin/summary', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
-  return { isOwner: true, ownerGroup: OWNER_GROUP, authentik: authentikConfigured(), team: teamMode() };
+  return { isOwner: true, ownerGroup: OWNER_GROUP, authentik: authentikConfigured() };
 });
 app.get('/api/admin/invites', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
