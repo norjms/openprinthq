@@ -6,7 +6,7 @@ import { serve } from '../serve.mjs';
 import { launch } from './chrome.mjs';
 
 // name: the file in docs/guide/. at: the page. press: a button to press first. tick: a box to
-// tick then.  show: an element, or left, top, width, height.
+// show as ticked. show: an element, or left, top, width, height.
 const PICTURES = [
   { name: 'queue-settings', at: '/apps/farm/app/queue', press: 'Settings', tick: 'Wait for a cleared plate', show: '[role=dialog]' },
   { name: 'queue-statistics', at: '/apps/farm/app/statistics', show: [290, 64, 1130, 584] },
@@ -28,7 +28,7 @@ for (const { name, at, press, tick, show } of PICTURES) {
     await page.waitForTimeout(3500);
     await page.addStyleTag({ content: '[class^="ophq-demo"]{display:none!important}' });
     if (press) { await page.locator('main').getByRole('button', { name: press, exact: true }).click(); await page.waitForTimeout(800); }
-    if (tick) { await page.getByLabel(tick).first().check(); await page.waitForTimeout(500); }
+    if (tick) await page.getByLabel(tick).first().evaluate((box) => { box.checked = true; });  // only drawn: the demo refuses the change
     const how = { path, type: 'jpeg', quality: 82 };
     if (Array.isArray(show)) { const [x, y, width, height] = show; await page.screenshot({ ...how, clip: { x, y, width, height } }); }
     else await page.locator(show).last().screenshot({ ...how, timeout: 10000 });
