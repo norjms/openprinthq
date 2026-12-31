@@ -71,9 +71,10 @@ class WooClient(BaseClient):
         return self.get(f"/orders/{oid}")
 
     def list_orders(self, after=None, page=1, status="any"):
+        """after is in UTC. Woo reads a time as the store's own unless it is told that it is GMT."""
         p = {"per_page": 100, "page": page, "status": status, "orderby": "date", "order": "desc"}
         if after:
-            p["modified_after"] = after
+            p.update({"modified_after": after, "dates_are_gmt": "true"})
         return self.get("/orders", params=p)
 
     def create_order(self, data):
@@ -104,6 +105,10 @@ class WooClient(BaseClient):
         return self.put(f"/webhooks/{wid}", json=data)
 
     # misc
+    def check_write(self):
+        """Fails with a key that may only read. An empty batch changes nothing in the store."""
+        return self.post("/products/batch", json={})
+
     def system_status(self):
         return self.get("/system_status")
 

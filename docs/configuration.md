@@ -78,8 +78,10 @@ People sign in through an OpenID Connect provider such as Authentik. Without it,
 | `HUB_WOO_WEBHOOK_SECRET` | empty | *Secret.* Secret that signs webhooks to `/hooks/woo`. |
 | `HUB_WOO_VERIFY_TLS` | `true` | Verify the store's TLS certificate. |
 
-The plugins in `woocommerce/` go on the WordPress side. Set `ARTISAN_HUB_HOST` in `wp-config.php` to the hub's
-host name, for example `define('ARTISAN_HUB_HOST', 'hub.example.com');`.
+The add-on for a WordPress you run yourself is described in `docs/stores.md`, WooCommerce. A copy from the source code
+(`woocommerce/`) needs two lines in `wp-config.php`: `define('ARTISAN_HUB_HOST', 'hub.example.com');` with the hub's host
+name, and `define('OPENPRINTHQ_KEY', 'ahk_...');` with a hub API key that may read (`view`). Without the key the check at
+checkout stays off.
 
 ## ResourceSpace (DAM)
 

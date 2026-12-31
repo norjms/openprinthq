@@ -233,6 +233,8 @@ def test_orders_routed_cancelled_and_printed(env, farm_fake, monkeypatch):
             notes.append((oid, note))
     import app.clients as cl
     monkeypatch.setattr(cl, "woo", lambda: FakeWoo())
+    from app.services import stores
+    monkeypatch.setattr(stores, "store_state", lambda db, order: "on")
     with session_scope() as db:
         m = Model(code="RT-1", name="Routed", slug="routed-rt-1")
         db.add(m)

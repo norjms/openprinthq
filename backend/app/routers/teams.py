@@ -11,6 +11,7 @@ from ..config import settings
 from ..db import get_db
 from ..services import signin
 from ..jobs import event
+from ..kv import set_setting
 from ..models import Connection, Invite, Membership, PERMS, ROLE_PERMS, ROLES, Team, User
 from ..services import connections as conns, teams as tsvc
 from ..tenant import bind_session, set_team
@@ -476,6 +477,10 @@ def ai_order_put(body: AiOrderIn, db: Session = Depends(get_db), p: Principal = 
 def delete_connection(kind: str, db: Session = Depends(get_db), p: Principal = Depends(need("connections"))):
     row = db.execute(select(Connection).where(Connection.kind == kind)).scalar()
     if row:
+        from ..services import stores
+        store = stores.address(kind, row.config)
+        if store:           # so that the same store can be connected again with its numbers, and another one without
+            set_setting(db, stores.STORE_OF.format(kind), store)
         db.delete(row)
         event(db, "team", f"Removed connection: {conns.KINDS.get(kind, (kind,))[0]}", actor=p.actor)
         db.commit()

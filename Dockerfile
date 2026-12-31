@@ -23,6 +23,8 @@ COPY backend/requirements.txt ./
 # pip itself is not needed after this, and its own weaknesses need not ship.
 RUN pip install --no-cache-dir -r requirements.txt && pip uninstall -y -q --root-user-action=ignore pip
 COPY backend/app ./app
+# The add-on for a person's own WordPress, which Connections hands out.
+COPY woocommerce/ ./woocommerce/
 COPY --from=ui /src/frontend/build ./static
 RUN groupadd -g 1000 hub && useradd -u 1000 -g 1000 -G 0 -M -d /app hub \
  && mkdir -p /data /srv/library /srv/orcaslicer-outbox/shared /srv/orcaslicer-outbox/people \

@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: OpenPrintHQ instant quotes
- * Description: The [artisan_quote] form: a customer uploads their own 3D model, OpenPrintHQ slices and prices it, and the quoted print goes in the cart as the hidden "Custom 3D print" product at the quoted price. The hub does all the work; WordPress only relays (the customer never talks to the hub directly). Needs the OpenPrintHQ connector (artisan_hub_api_key option).
+ * Description: The [artisan_quote] form: a customer uploads their own 3D model, OpenPrintHQ slices and prices it, and the quoted print goes in the cart as the hidden "Custom 3D print" product at the quoted price. The hub does all the work; WordPress only relays (the customer never talks to the hub directly). Needs the OpenPrintHQ connector.
  */
 
 if (!defined('ABSPATH')) {
@@ -12,7 +12,7 @@ if (!defined('ARTISAN_HUB_HOST')) {
 }
 
 function artisan_quote_hub($method, $path, $args = array()) {
-    $key = get_option('artisan_hub_api_key');
+    $key = function_exists('artisan_hub_key') ? artisan_hub_key() : get_option('artisan_hub_api_key');
     if (!$key) {
         return new WP_Error('artisan_quote', 'Quotes are not set up yet.', array('status' => 503));
     }

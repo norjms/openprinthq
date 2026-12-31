@@ -1230,9 +1230,12 @@ def order_status(order_id: int, body: OrderStatusIn, db: Session = Depends(get_d
     o = db.get(Order, order_id)
     if not o:
         raise HTTPException(404)
-    if (o.channel or "woo") != "woo":
+    state = stores.store_state(db, o)
+    if state == "paused":
+        raise HTTPException(409, str(stores.StorePaused(o.channel)))
+    if (o.channel or "woo") != "woo" or state == "gone":
         if body.status != "completed":
-            if o.channel == stores.HUB:
+            if state in ("hub", "gone"):
                 from ..services.manual_orders import set_status
                 out = set_status(db, o, body.status, _actor(p))
                 db.commit()
