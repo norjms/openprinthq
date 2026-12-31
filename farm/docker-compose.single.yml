@@ -8,12 +8,13 @@
 # docs/single-tenant.md.
 #
 #   cp .env.single.example .env   # then fill in the values
+#   sh images.sh >> .env          # the images of the current version, which fit each other
 #   docker compose -f docker-compose.single.yml up -d
 #
 # The published images serve the farm at /apps/farm: the web app is built for
 # that path and the router serves it (OPHQ_BASE_PATH), so open
-# http://<this machine>:8088/apps/farm/. For the root, build the web and router
-# images with BASE_PATH empty.
+# http://<this machine>:8088/apps/farm/. For the root, build the web image with BASE_PATH
+# empty and set OPHQ_BASE_PATH= in .env.
 #
 # Put it behind a reverse proxy that runs Authentik forward-auth for port 80 of
 # the router (see docs/single-tenant.md). Nothing here is published except the
@@ -21,14 +22,17 @@
 
 services:
   router:
-    image: ${OPHQ_ROUTER_IMAGE:-ghcr.io/norjms/openprinthq-farm-router:main}
+    image: ${OPHQ_ROUTER_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
+    environment:
+      # The path the published web image is built for. Leave it empty for one built for the root.
+      - OPHQ_BASE_PATH=${OPHQ_BASE_PATH-/apps/farm}
     ports:
       - "${OPHQ_HTTP_PORT:-8088}:80"
     depends_on: [web, control-plane]
 
   web:
-    image: ${OPHQ_WEB_IMAGE:-ghcr.io/norjms/openprinthq-farm-web:main}
+    image: ${OPHQ_WEB_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
     environment:
       - NODE_ENV=production
@@ -36,7 +40,7 @@ services:
       - "3000"
 
   control-plane:
-    image: ${OPHQ_CONTROL_PLANE_IMAGE:-ghcr.io/norjms/openprinthq-farm-control-plane:main}
+    image: ${OPHQ_CONTROL_PLANE_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
     environment:
       - PORT=8080
@@ -58,9 +62,7 @@ services:
     depends_on: [postgres, engine]
 
   engine:
-    # The engine the OpenPrintHQ installer pins (OPHQ_ENGINE_IMAGE in the installer's components.py); move
-    # this with it. The registry's old :prod tag is a stale build and is not published any more.
-    image: ${OPHQ_ENGINE_IMAGE:-ghcr.io/norjms/openprinthq-engine:sha-9761863}
+    image: ${OPHQ_ENGINE_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
     environment:
       - PORT=8000
@@ -75,7 +77,7 @@ services:
     depends_on: [postgres]
 
   spoolman:
-    image: ${OPHQ_SPOOLMAN_IMAGE:-ghcr.io/donkie/spoolman:latest}
+    image: ${OPHQ_SPOOLMAN_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
     environment:
       - SPOOLMAN_DB_TYPE=postgres
@@ -90,7 +92,7 @@ services:
     depends_on: [postgres]
 
   orca-slicer-api:
-    image: ${OPHQ_SLICER_IMAGE:-ghcr.io/norjms/openprinthq-farm-slicer:latest}
+    image: ${OPHQ_SLICER_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
     environment:
       - PORT=3000
@@ -102,7 +104,7 @@ services:
   # Every printer camera is a stream here, registered by the control-plane when
   # it starts and whenever the camera list changes (control-plane/src/cameras.js).
   go2rtc:
-    image: ${OPHQ_GO2RTC_IMAGE:-alexxit/go2rtc:latest}
+    image: ${OPHQ_GO2RTC_IMAGE:?run sh images.sh >> .env first}
     restart: unless-stopped
     ports:
       - "8555:8555/tcp"   # WebRTC media, so browsers on the network get video directly

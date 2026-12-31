@@ -1,11 +1,11 @@
 # OpenPrintHQ
 
 OpenPrintHQ is a self-hosted hub for small 3D print businesses and print farms. It manages every 3D model as a
-product: photos, print settings, files, colour options, bill of materials, store listing and supply levels. Other
+product: photos, print settings, files, color options, bill of materials, store listing and supply levels. Other
 systems are driven from it: the print farm, the filament inventory, the parts inventory, the model library and
 the web store.
 
-Licence: [GNU AGPL-3.0](LICENSE).
+License: [GNU AGPL-3.0](LICENSE).
 
 ## What is in this repository
 
@@ -27,14 +27,14 @@ stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambu
 
 ## Features
 
-- **Models as products.** Photos, model and print files, colour options, bill of materials, licence records and
+- **Models as products.** Photos, model and print files, color options, bill of materials, license records and
   a store listing per model.
 - **Add models many ways.** Drag files into the web UI, drop a folder into a team inbox folder, call the ingest
   API, or paste a link from Thingiverse, Creality Cloud, Thangs, MyMiniFactory, Cults3D
   or any model file link (see `docs/add-by-url.md`). Every fetched link is checked against private addresses,
   DNS rebinding and size limits.
-- **Licences.** Each model carries a licence code and evidence, and the hub refuses to put a model on sale when
-  its licence is not confirmed.
+- **Licenses.** Each model carries a license code and evidence, and the hub refuses to put a model on sale when
+  its license is not confirmed.
 - **Stores (WooCommerce, Shopify, Etsy).** New products are created as drafts and only go live from the hub.
   Stock is one pool for every store: the units buildable from parts and filament on hand, minus open orders from
   any store. Orders arrive by webhook and print on the farm the same way whichever store they came from. An instant
@@ -60,7 +60,7 @@ stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambu
 | `worker` | The same image running `python -m app.worker`: syncs, imports, scans and scheduled jobs. |
 | `db` | PostgreSQL 16. |
 
-Optional services the hub connects to:
+Services the hub connects to. All but the sign-in are optional:
 
 | Service | Role |
 |---|---|
@@ -72,27 +72,36 @@ Optional services the hub connects to:
 | Shopify | Web store (an app from your Shopify Dev Dashboard). |
 | Etsy | Marketplace shop (an app from etsy.com/developers). |
 | ResourceSpace | Digital asset management for product photos. |
-| An OpenID Connect provider, such as Authentik | Sign-in for people. |
+| An OpenID Connect provider, such as Authentik | Sign-in for people. Required; the installer brings its own. |
 | A slicer service | Runs OrcaSlicer or PrusaSlicer for the hub. |
 
-## Quick start
+## Install
 
-You need Docker with the compose plugin.
+**With the installer**, which is what most people want: one command on a Linux computer with Docker, then a web page that asks
+what you need and sets up the hub, the print farm, sign-in, certificates and backups.
+[Install OpenPrintHQ](docs/guide-install.md) goes through it step by step, and the [user guide](docs/guide.md) goes on from there.
+
+**By hand**, for people who know Docker and bring their own sign-in service (OpenID Connect) and reverse proxy:
 
 ```sh
 git clone https://github.com/norjms/openprinthq.git
 cd openprinthq
 cp compose.example.yml compose.yml
-# Edit compose.yml: set a database password and HUB_SESSION_SECRET (a long random value).
+cat > .env <<END
+HUB_PUBLIC_URL=http://localhost:8080
+HUB_DB_PASSWORD=$(openssl rand -hex 24)
+HUB_SESSION_SECRET=$(openssl rand -hex 32)
+END
 docker compose up -d --build
-docker compose logs web worker | grep -i "setup token"
+docker compose logs web worker | grep "setup token"
 ```
 
-Open `http://localhost:8080/setup`, enter the setup token from the log, choose your print farm and name your
-first team. The hub answers `GET /healthz` with 200 once the database is ready and migrations have run.
+Open `http://localhost:8080/setup`, enter the setup token from the log and name your workspace. Nobody can sign in until the hub
+has a sign-in service. [Install by hand](docs/install-by-hand.md) has the steps for that, with Authentik as the example, and
+for the print farm.
 
-Connections to the other services are made per team in the web UI under **Connections**. To let people sign in
-with their own accounts, configure an OpenID Connect provider (see below).
+The hub answers `GET /healthz` with 200 once the database is ready and migrations have run. Connections to other services are
+made per team in the web UI under **Admin**, **Connections**.
 
 ## Configuration
 
@@ -108,10 +117,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for running the hub locally and running t
 
 Please report security problems privately. See [SECURITY.md](SECURITY.md).
 
-## Licence
+## License
 
 OpenPrintHQ is free software: you can redistribute it and modify it under the terms of the GNU Affero General
 Public License, version 3, as published by the Free Software Foundation. See [LICENSE](LICENSE). If you run a
 modified version for others over a network, the AGPL asks you to offer them its source.
 
-Contributions are accepted under the contributor licence agreement in [CLA.md](CLA.md).
+Contributions are accepted under the contributor license agreement in [CLA.md](CLA.md).

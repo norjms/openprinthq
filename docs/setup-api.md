@@ -24,10 +24,14 @@ address.
 No authentication.
 
 ```json
-{"api_version": 1, "setup_complete": false, "farm": null, "crafts": ["3d_printing"]}
+{"api_version": 1, "setup_complete": false, "farm": null, "crafts": ["3d_printing"], "problems": []}
 ```
 
 `crafts` is the crafts that are on, `3d_printing` always among them (`docs/crafts.md`).
+
+`problems` is what is wrong with the hub's own settings, only while setup is not complete. Each has a `code`, a `message` for
+people and `stops`, whether setup cannot be finished until it is solved: `example_secret` (stops: `HUB_SESSION_SECRET` is an
+example value) and `no_signin` (no OpenID Connect provider is set, so nobody can sign in yet).
 
 ## `POST /api/setup/v1/initialize`
 
@@ -58,7 +62,7 @@ settings when it is no longer needed.
 | Status | Meaning |
 |---|---|
 | 401 | Missing or wrong setup token |
-| 409 | Setup is already complete |
+| 409 | Setup is already complete, or `HUB_SESSION_SECRET` still has an example value; `detail` says which |
 | 422 | A field is missing or invalid, such as an unknown farm or craft |
 | 429 | Too many attempts from this address; wait a minute |
 | 503 | The hub is still starting |

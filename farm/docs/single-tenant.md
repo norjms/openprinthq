@@ -2,7 +2,7 @@
 
 OpenPrintHQ has two ways to run.
 
-- **Multi-tenant**, as the hosted service runs: every account gets its own engine and its own Spoolman, which
+- **Multi-tenant**, for a service with many separate farms: every account gets its own engine and its own Spoolman, which
   the control-plane starts itself. For that it mounts the Docker socket.
 - **Single-tenant**, for running your own farm: one engine and one Spoolman, started next to the control-plane
   like any other service, shared by every account. The control-plane talks to them by address and runs no
@@ -19,12 +19,13 @@ engine, Spoolman, the slicing service, go2rtc for cameras, and Postgres.
 ```sh
 cd farm
 cp .env.single.example .env      # fill in the secrets: openssl rand -hex 32
+sh images.sh >> .env             # the images of the current version, which fit each other
 docker compose -f docker-compose.single.yml up -d
 ```
 
 The published images serve the farm at `/apps/farm` (`http://<this machine>:8088/apps/farm/`): the web image is
 built for that path, and the router serves it and sends the API to the control-plane without it. For the root,
-build the web and router images with `BASE_PATH` empty.
+build the web image with `BASE_PATH` empty and set `OPHQ_BASE_PATH=` in `.env`.
 
 Then put it behind your reverse proxy with Authentik forward-auth (below). The first person to sign in becomes
 the owner.
@@ -98,7 +99,7 @@ Without `OPHQ_TEAM_MODE` nothing of this applies.
 
 ## The proxy in front
 
-Same as the hosted service:
+Whatever proxy you use, it does four things:
 
 1. Forward-auth through an Authentik proxy provider for the OpenPrintHQ name, passing `X-authentik-email`,
    `X-authentik-name` and `X-authentik-groups` to the router, and removing any copies the client sent.

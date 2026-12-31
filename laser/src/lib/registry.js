@@ -27,7 +27,7 @@ export async function detect(bytes, name) {
 
 export async function readFile(bytes, name) {
   const r = await detect(bytes, name);
-  if (!r) throw new Error(`Unrecognised file type: ${name}. Supported: ${READERS.flatMap((x) => x.extensions).join(', ')}`);
+  if (!r) throw new Error(`Unrecognized file type: ${name}. Supported: ${READERS.flatMap((x) => x.extensions).join(', ')}`);
   const doc = await r.read(bytes, name);
   doc.meta.sourceLabel = r.label;
   return doc;

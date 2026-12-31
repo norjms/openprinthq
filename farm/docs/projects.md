@@ -32,7 +32,7 @@ Each project lists its versions, newest first, with the project file and the sli
 sliced for, the print time). For a version:
 
 - **Reslice for another printer**: the Slice dialog, slicing every plate into a new version for the printer you pick.
-  Each model keeps its angle to the bed. The slice is tried as laid out (the slicer centres the layout on the new
+  Each model keeps its angle to the bed. The slice is tried as laid out (the slicer centers the layout on the new
   bed); if a model is then off the bed, it is tried again with the models moved on X and Y only; if that still does
   not fit, the models may also be turned flat on the bed, about the vertical axis. A model is never tipped, flipped or
   auto-oriented, so it needs the same supports. If it still does not fit, slicing stops and says so. The file's

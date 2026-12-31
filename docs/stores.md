@@ -25,7 +25,7 @@ Order statuses are shown in the hub's terms:
 | on-hold | authorized, partially paid | |
 | processing | paid, not yet fulfilled | paid |
 | completed | fulfilled | shipped or completed |
-| cancelled | cancelled | canceled |
+| `cancelled` | `cancelled` | `canceled` |
 | refunded | refunded or voided | fully refunded |
 
 - **To the printers:** with Farm overview, Settings, Store orders on "Hub sends them", every paid order goes to the print queue

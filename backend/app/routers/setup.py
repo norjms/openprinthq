@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..auth import need, new_api_key
+from ..config import settings
 from ..db import get_db
 from ..models import Installation, ReachCheck, Team
 from ..services import crafts, installation, updates
@@ -45,18 +46,41 @@ def _limit(request: Request) -> None:
         _tries.clear()
 
 
+EXAMPLE_SECRET = ("HUB_SESSION_SECRET still has its example value, which everybody knows. Set a long random value, for "
+                  "example from: openssl rand -hex 32. Then start the hub again.")
+
+
+class Problem(BaseModel):
+    code: str
+    message: str
+    stops: bool   # setup cannot be finished until it is solved
+
+
 class Status(BaseModel):
     api_version: int
     setup_complete: bool
     farm: str | None
     crafts: list[str]   # the crafts that are on, 3d_printing always among them (docs/crafts.md)
+    problems: list[Problem] = []   # only while setup is not done: nobody else needs to know
+
+
+def _problems() -> list[Problem]:
+    from .. import auth
+    out = []
+    if installation.example_secret():
+        out.append(Problem(code="example_secret", stops=True, message=EXAMPLE_SECRET))
+    if not auth.signin_ready() and not settings().dev_auth_bypass:
+        out.append(Problem(code="no_signin", stops=False, message=auth.NO_SIGNIN))
+    return out
 
 
 @router.get("/status", response_model=Status)
 def status(db: Session = Depends(get_db)) -> Status:
     row = db.get(Installation, 1)
-    return Status(api_version=API_VERSION, setup_complete=bool(row and row.setup_completed_at),
-                  farm=row.farm if row else None, crafts=crafts.enabled(row.crafts if row else None))
+    done = bool(row and row.setup_completed_at)
+    return Status(api_version=API_VERSION, setup_complete=done,
+                  farm=row.farm if row else None, crafts=crafts.enabled(row.crafts if row else None),
+                  problems=[] if done else _problems())
 
 
 class InitializeIn(BaseModel):
@@ -94,6 +118,8 @@ def initialize(body: InitializeIn, request: Request, db: Session = Depends(get_d
     token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
     if not token or not installation.token_ok(row, token):
         raise HTTPException(401, "wrong setup token")
+    if installation.example_secret():
+        raise HTTPException(409, EXAMPLE_SECRET)
 
     try:
         picked = crafts.normalise(body.crafts)

@@ -3,7 +3,7 @@
 //   node build.mjs [--preview] [--out dir] [--timelapses dir]     --preview also works without https (serve.mjs on a home network)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { REFUSALS } from './src/sim.js';
@@ -18,6 +18,7 @@ if (existsSync(dist)) { console.error(`${relative(repo, dist)} is already there.
 
 mkdirSync(join(dist, 'apps/farm'), { recursive: true }); mkdirSync(join(dist, 'demo/files'), { recursive: true }); mkdirSync(worker, { recursive: true });
 cpSync(hub, dist, { recursive: true }); cpSync(farm, join(dist, 'apps/farm'), { recursive: true }); cpSync(laser, join(dist, 'apps/laser'), { recursive: true }); cpSync(join(here, 'seed/laser'), join(dist, 'demo/laser'), { recursive: true });
+rmSync(join(dist, 'api-viewer'), { recursive: true, force: true });     // the hub's API reference: the demo has no API
 writeFileSync(join(dist, 'apps/laser/healthz'), '{"ok":true,"app":"openprinthq-laser"}'); // how the hub's page knows that the laser tools are there
  cpSync(join(here, 'snapshot/blobs'), join(dist, 'demo/files'), { recursive: true });
 // A hub at home shows camera pictures every 2 seconds. Here they come about every 10, and the page says so.

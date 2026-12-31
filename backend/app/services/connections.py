@@ -35,8 +35,7 @@ KINDS = {
             "API user and its private key (ResourceSpace > My account > API key). Host is the public name the DAM expects."),
     "openprinthq": ("Farm", ["url", "public_url", "target_group", "verify_tls"],
                     ["api_key"],
-                    "The farm's address and an API key with control scope (the farm's Settings, API "
-                    "keys). "
+                    "The farm's address and a key that may control it (Farm settings, Integration keys). "
                     "Jobs go to the printer group named in target_group, or else to printers of the model a file was "
                     "sliced for."),
     "inventree": ("InvenTree", ["url", "host", "public_url"], ["token"], "API token of a user with part and stock access."),
