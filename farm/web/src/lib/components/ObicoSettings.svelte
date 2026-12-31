@@ -66,9 +66,9 @@
   <label class="opt"><input type="checkbox" bind:checked={cfg.obico_enabled} /><span>Enable AI failure detection</span></label>
 
   <div class="grid2">
-    <div class="fld"><label for="ml">ML server URL</label><input id="ml" class="input" bind:value={cfg.obico_ml_url} placeholder="http://192.168.1.20:3333" /></div>
+    <div class="fld"><label for="ml">ML server URL</label><input id="ml" class="input" bind:value={cfg.obico_ml_url} placeholder="http://detector:3333" /></div>
     <div class="fld"><label for="mt">Its token, if it asks for one</label><input id="mt" class="input" type="password" autocomplete="off" bind:value={token} placeholder={hasToken ? 'One is saved' : ''} /></div>
-    <div class="fld"><label for="mi">The print engine's address, as that server reaches it</label><input id="mi" class="input" bind:value={cfg.bambuddy_internal_url} placeholder="http://192.168.1.20:8000" /></div>
+    <div class="fld"><label for="mi">The print engine's address, as that server reaches it</label><input id="mi" class="input" bind:value={cfg.bambuddy_internal_url} placeholder="http://print-engine:8000" /></div>
     <div class="fld"><label for="sn">Sensitivity</label>
       <select id="sn" class="input" bind:value={cfg.obico_sensitivity}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
     </div>
