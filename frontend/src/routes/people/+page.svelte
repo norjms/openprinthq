@@ -267,7 +267,14 @@
     toast(d.inv || d.add ? 'What you typed is still here. Send it when you are ready.' : 'What you chose is still here. Save it when you are ready.');
   }
 
-  onMount(async () => { if (view === 'hub') loadHub(); await load(); carryOn(); });
+  onMount(async () => {
+    if (view === 'hub') {
+      if (!session.me) await loadMe();
+      if (owner) loadHub(); else pick('team');   // the address of the owner's part, opened by someone else
+    }
+    await load();
+    carryOn();
+  });
 </script>
 
 <Page title="People" description="Everyone who can sign in to this hub, and what they can do.">
