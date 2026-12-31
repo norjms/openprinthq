@@ -653,10 +653,13 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
     def place(name: str) -> Path:
         """A folder for each file, so that two with one name don't end up as one. hub.json is the folder's own."""
         if name == "hub.json":
-            return work / name
+            return work / "hub.json"
         n = sum(1 for _ in work.iterdir())
+        to = os.path.normpath(os.path.join(work, f"{n:04d}", name or "file"))
+        if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
+            raise HTTPException(400, f"{name[:80]} is not a name for a file")
         (work / f"{n:04d}").mkdir()
-        return work / f"{n:04d}" / (name or "file")
+        return Path(to)
 
     try:
         for f in uploads:
@@ -672,10 +675,7 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
                 except safe_fetch.FetchError as e:
                     raise HTTPException(e.status, f"{str(url)[:200]}: {e.message}") from None
                 name = Path(unquote(urlsplit(url).path)).name or got.filename or f"{uuid.uuid4().hex}.jpg"
-                to = os.path.normpath(place(name))
-                if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
-                    raise HTTPException(400, f"{str(url)[:200]}: the address names no file")
-                Path(to).write_bytes(got.content or b"")
+                place(name).write_bytes(got.content or b"")
         notes: list[str] = []
         m = importer.import_generic_folder(db, work, meta, notes)
         prod = m.product

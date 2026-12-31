@@ -152,6 +152,9 @@ def test_a_wrong_value_from_a_script_gets_a_clear_answer(c):
         r = c.post("/api/v1/ingest", json={"name": "Wrong", **meta})
         assert r.status_code == 400 and says in r.json()["detail"]
     assert c.post("/api/v1/ingest", data={"meta": "{oops"}, files=[("files", ("a.stl", b"x"))]).status_code == 400
+    up = [{"filename": "a/..", "data": ""}]
+    r = c.post("/api/v1/ingest", json={"name": "Wrong", "images_b64": up})
+    assert r.status_code == 400 and "not a name for a file" in r.json()["detail"]
     assert c.post("/api/v1/ingest", json=["name"]).status_code == 400
     assert c.post("/api/v1/ingest", content=b"{oops", headers={"Content-Type": "application/json"}).status_code == 400
     with session_scope() as db:
