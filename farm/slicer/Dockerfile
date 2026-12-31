@@ -1,4 +1,6 @@
-# OpenPrintHQ Farm's slicing service: OrcaSlicer's command line behind a small HTTP API.
+# OpenPrintHQ's slicing: OrcaSlicer's command line behind two small HTTP APIs, each run as a container of its own.
+# The farm's (the default command, port 3000) is what the engine speaks; the hub's (hub/, port 8090, "uvicorn
+# hub.main:app") lists every maker's presets, slices with the hub's settings and answers with grams and times.
 #
 # OrcaSlicer is taken from a release's Linux AppImage and checked against its SHA-256: OrcaSlicer's own
 # release, or James's fork (norjms/OrcaSlicer) while the farm needs fixes OrcaSlicer has not released yet.
@@ -65,7 +67,7 @@ ARG ORCA_SLICER_API_COMMIT
 ARG OS_UPDATES=2026-12-23
 RUN apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl \
+      ca-certificates curl python3 python3-venv xvfb xauth \
       libgl1 libgl1-mesa-dri libegl1 libopengl0 libgtk-3-0t64 libsm6 libice6 \
       libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libwebkit2gtk-4.1-0 \
  && rm -rf /var/lib/apt/lists/*
@@ -73,7 +75,11 @@ COPY --from=api /usr/local/bin/node /usr/local/bin/node
 COPY --from=api /src/dist/src /app/dist
 COPY --from=api /src/node_modules /app/node_modules
 COPY --from=orca /opt/squashfs-root /app/squashfs-root
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data /work
+# The hub's service (hub/). It keeps its work in /work and asks for the token in SLICER_TOKEN.
+COPY hub/requirements.txt /srv/hub/requirements.txt
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r /srv/hub/requirements.txt
+COPY hub/ /srv/hub/
 # BUNDLED_PROFILES_PATH is the primary vendor (Bambu Lab); BUNDLED_PROFILES_VENDORS the others listed beside it.
 # The OrcaSlicer builds the farm runs ship their presets as JSON, so the API reads them in place.
 ENV PORT=3000 \
@@ -91,5 +97,5 @@ LABEL org.opencontainers.image.title="openprinthq-farm-slicer" \
       org.openprinthq.orca-slicer-api.revision="${ORCA_SLICER_API_COMMIT}"
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -fsS http://localhost:3000/health || exit 1
+  CMD curl -fsS http://localhost:${PORT}/health || exit 1
 CMD ["node", "/app/dist/index.js"]

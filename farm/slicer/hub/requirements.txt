@@ -1,0 +1,5 @@
+# The hub's own versions (backend/requirements.txt).
+fastapi==0.135.0
+starlette==1.11.2
+uvicorn==0.34.2
+python-multipart==0.0.37

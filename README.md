@@ -41,8 +41,8 @@ stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambu
   quote form on WooCommerce lets customers upload their own model to be sliced and priced. See `docs/stores.md`.
 - **Print farm.** The farm runs the printers: print queue, plate checks,
   timeline, maintenance, alarms, and an Apple TV app that shows the farm on a wall.
-- **Slicing.** With a slicer service connected, the hub slices models for the farm's printers and re-slices
-  plates.
+- **Slicing.** The hub slices models for the farm's printers and re-slices plates, with the slicer service the installer
+  sets up beside it, or one of your own.
 - **Filament and parts.** Spoolman holds filament spools and InvenTree holds parts. The hub reads spool labels
   and barcodes, prints spool and location labels, and builds a shopping list.
 - **AI label reading and translation (optional).** A team may connect a local Ollama server, OpenAI or a
@@ -73,7 +73,7 @@ Services the hub connects to. All but the sign-in are optional:
 | Etsy | Marketplace shop (an app from etsy.com/developers). |
 | ResourceSpace | Digital asset management for product photos. |
 | An OpenID Connect provider, such as Authentik | Sign-in for people. Required; the installer brings its own. |
-| A slicer service | Runs OrcaSlicer or PrusaSlicer for the hub. |
+| A slicer service | Runs OrcaSlicer for the hub. The installer sets it up (`farm/slicer`, folder `hub`). |
 
 ## Install
 

@@ -63,3 +63,19 @@ The farm's own changes ride on top as patches (`slicer/patches/`, applied at bui
 - `0002-arrange-flat-turns.patch`: `allowRotations` and `alignToYAxis` fields, passed to OrcaSlicer as
   `--allow-rotations` and `--align-to-y-axis=0|1`. Both turn objects only about the vertical axis; the engine's
   `fit_to_bed` uses them to fit a project onto a smaller bed without tipping a model (see projects.md).
+
+## The hub's slicer service
+
+The same image holds a second service, `farm/slicer/hub`, which the installer runs in a container of its own beside the
+hub (`HUB_SLICER_URL`). The hub uses it for its Slicing page, a model's Slice button and instant quotes. It lists every
+maker's printers and presets, slices with the hub's settings, and answers with grams, times and pictures of the plates.
+
+    docker run -d --name hub-slicer -e SLICER_TOKEN=... ghcr.io/norjms/openprinthq-farm-slicer \
+      /opt/venv/bin/uvicorn hub.main:app --app-dir /srv --host 0.0.0.0 --port 8090
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SLICER_TOKEN` | empty | What the hub sends (`HUB_SLICER_TOKEN`). Without it the service refuses everything but `/health`. |
+| `SLICER_CONCURRENCY` | by the machine's size, 1 to 3 | Slices at the same time. |
+| `SLICER_TIMEOUT` | `1800` | Seconds one slice may take. |
+| `SLICER_KEEP_HOURS` | `48` | How long results stay in `/work`. |

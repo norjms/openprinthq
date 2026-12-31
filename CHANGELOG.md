@@ -15,6 +15,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Slice knows the Prusa MINI, XL and CORE One L, the Voron 0.1, 0.2, Trident and Switchwire, and the Snapmaker J1 and Artisan. For a printer it
   can't slice for it says why, and what to do.
 - A slice that fails says what is wrong and what to change, with the slicer's own line under it.
+- A new hub can slice. The hub's slicer service is part of the farm's slicing image and the installer sets it up, so the Slicing page,
+  a model's Slice button and instant quotes work from the start. A team can still connect one of its own.
 - Slicing: without a slicer service the page takes your printers all the same, for files you sliced elsewhere, and a model's Print tab sends them.
 - **Looking after printers.** A maintenance task you skip stays away until its interval is up again; before, it was back within the hour.
   A new hub gets each printer's tasks by itself. Hours count every print the farm has seen, not only the queue's. The guide has a chapter
