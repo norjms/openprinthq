@@ -135,8 +135,8 @@
     {#snippet header()}
       <div class="ah-header__name" title="This installation">{name}</div>
       <nav class="ah-header__crumbs" aria-label="Breadcrumb">
-        {#if here}<span>{here.group}</span> <span class="ah-muted" style="font-size:14px">/</span>
-          {#if shell.crumb}<a class="plain" href={here.item.href}>{here.item.label}</a> <span class="ah-muted" style="font-size:14px">/</span> <b>{shell.crumb}</b>{:else}<b>{here.item.label}</b>{/if}
+        {#if here}<span>{here.group}</span> <span class="ah-muted" style="font-size:calc(14px * var(--ophq-text-scale, 1))">/</span>
+          {#if shell.crumb}<a class="plain" href={here.item.href}>{here.item.label}</a> <span class="ah-muted" style="font-size:calc(14px * var(--ophq-text-scale, 1))">/</span> <b>{shell.crumb}</b>{:else}<b>{here.item.label}</b>{/if}
         {:else}<b>{shell.crumb || shell.title}</b>{/if}
       </nav>
       <a class="ah-round-btn" style="width:38px;height:38px;margin:0" href="/help" aria-label="Help" title="Help"><Icon name="help" size={18} /></a>

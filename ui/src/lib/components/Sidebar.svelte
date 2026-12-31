@@ -8,7 +8,7 @@
 
 <aside class="ah-glass ah-sidebar">
   <a class="ah-sidebar__brand" href={homeHref}><Mark name={product} /></a>
-  <button type="button" class="ah-input" style="display:flex;align-items:center;gap:8px;color:var(--ah-text-3);font-size:13px;cursor:pointer;text-align:left" onclick={onsearch}>
+  <button type="button" class="ah-input" style="display:flex;align-items:center;gap:8px;color:var(--ah-text-3);font-size:calc(13px * var(--ophq-text-scale, 1));cursor:pointer;text-align:left" onclick={onsearch}>
     <Icon name="search" size={16} />Search or jump to<span class="ah-muted" style="margin-left:auto">Ctrl K</span>
   </button>
   <nav class="ah-sidebar__nav" aria-label="{product} navigation">

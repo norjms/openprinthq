@@ -402,7 +402,7 @@
   .dhead h3 { margin: 0.2rem 0 0; font-size: 1.1rem; word-break: break-word; }
   .hint { font-size: 0.8rem; margin: 0.3rem 0 0; }
   .note { font-size: 0.85rem; padding: 0.6rem 0.8rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface-3); color: var(--ophq-text-2); }
-  .lbl-row { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
+  .lbl-row { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
   .frows { display: flex; flex-direction: column; gap: 0.7rem; }
   .frow { display: grid; grid-template-columns: 7.5rem 1rem 1fr; gap: 0.5rem; align-items: start; }
   .fsrc { display: flex; align-items: center; gap: 0.45rem; min-height: 38px; font-size: 0.88rem; }

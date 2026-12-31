@@ -37,7 +37,7 @@
     background: var(--ah-accent); color: var(--ah-on-accent);
   }
   .wm {
-    font-family: var(--ah-font-display); font-weight: 600; font-size: 18px;
+    font-family: var(--ah-font-display); font-weight: 600; font-size: calc(18px * var(--ophq-text-scale, 1));
     letter-spacing: -0.02em; color: var(--ah-text);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }

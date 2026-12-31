@@ -95,15 +95,15 @@
   .lf-actions { display: flex; gap: 8px; flex-shrink: 0; }
   .ok-msg { color: var(--ophq-success); margin: 0; }
   .err { color: var(--ophq-danger); margin: 0; }
-  .tiny { font-size: 13px; }
+  .tiny { font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .editor { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .epanel { margin: 0; display: flex; flex-direction: column; gap: 10px; }
   .epanel p { margin: 0; }
-  .tglabel { display: block; font-size: 12px; font-weight: 600; color: var(--ah-text-2); margin-bottom: 6px; }
+  .tglabel { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); font-weight: 600; color: var(--ah-text-2); margin-bottom: 6px; }
   .a11y { display: flex; flex-direction: column; gap: 10px; }
   .toggle { display: flex; align-items: center; gap: 12px; color: var(--ah-text-2); }
   .scale { margin-top: 6px; border-top: 1px solid var(--ah-row-line); padding-top: 12px; }
   .scale input[type=range] { width: 100%; accent-color: var(--ah-accent); }
-  .scaleticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--ah-text-3); margin-top: 2px; }
+  .scaleticks { display: flex; justify-content: space-between; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-3); margin-top: 2px; }
   @media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
 </style>

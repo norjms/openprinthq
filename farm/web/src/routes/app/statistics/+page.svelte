@@ -197,7 +197,7 @@
 <style>
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
   .tile { display: flex; flex-direction: column; gap: 0.3rem; }
-  .tile b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tile b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: calc(34px * var(--ophq-text-scale, 1)); line-height: 1.1; font-variant-numeric: tabular-nums; }
   .tile b.ok { color: var(--ophq-success); }
   .tile b.danger { color: var(--ophq-danger); }
   .tile .sub { font-size: 0.8rem; color: var(--ophq-danger); margin-top: 0.1rem; }
@@ -208,7 +208,7 @@
   .fa { margin-top: 1.2rem; }
   .fatiles { display: flex; gap: 2rem; margin: 0.9rem 0; }
   .fatile { display: flex; flex-direction: column; gap: 0.2rem; }
-  .fatile b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .fatile b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: calc(28px * var(--ophq-text-scale, 1)); font-variant-numeric: tabular-nums; }
   .fatile b.warn { color: var(--ophq-accent); }
   .fatile .of { font-size: 1rem; }
   .fahd { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 0.8rem 0 0.4rem; }

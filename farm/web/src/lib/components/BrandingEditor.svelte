@@ -204,7 +204,7 @@
   .brandgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12.5px 14px; }
   .brandgrid .span2 { grid-column: 1 / -1; }
   .brandgrid .field { margin: 0; }
-  .flabel { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
+  .flabel { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
   .upload { display: flex; align-items: center; gap: 11px; }
   .logoprev { display: inline-grid; place-items: center; width: 88px; height: 44px; border-radius: 10px; border: 1px solid var(--ah-panel-line); background: var(--ah-panel); overflow: hidden; }
   .logoprev.sm { width: 44px; }

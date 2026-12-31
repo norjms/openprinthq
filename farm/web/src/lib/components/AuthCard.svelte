@@ -23,6 +23,6 @@
   .auth-col.wide { width: min(560px, 100%); }
   .auth-mark { display: flex; justify-content: center; margin-bottom: 18px; }
   .auth-card { display: flex; flex-direction: column; gap: 16px; padding: 28px; }
-  .auth-card :global(h1) { font-size: 30px; margin: 0; }
+  .auth-card :global(h1) { font-size: calc(30px * var(--ophq-text-scale, 1)); margin: 0; }
   .auth-card :global(p) { margin: 0; }
 </style>

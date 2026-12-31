@@ -65,8 +65,8 @@
 <style>
   section h3 { margin: 0 0 0.7rem; font-size: 1rem; }
   .add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin-bottom: 0.8rem; } .add .input { width: 200px; }
-  .line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid var(--ah-row-line); font-size: 14px; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid var(--ah-row-line); font-size: calc(14px * var(--ophq-text-scale, 1)); }
   .line i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--ah-field-line); vertical-align: -2px; margin: 0 0.35rem; }
   small { color: var(--ah-text-2); margin-left: 0.7rem; } .err { color: var(--ophq-danger); }
-  summary { cursor: pointer; } .names { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 13px; color: var(--ah-text-2); }
+  summary { cursor: pointer; } .names { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: calc(13px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); }
 </style>

@@ -99,7 +99,7 @@
 
 <style>
   nav { flex-wrap: wrap; }
-  nav a { color: var(--ah-text-2); font-size: 13px; padding: 5px 12px; border-radius: var(--ah-radius-pill); text-decoration: none; }
+  nav a { color: var(--ah-text-2); font-size: calc(13px * var(--ophq-text-scale, 1)); padding: 5px 12px; border-radius: var(--ah-radius-pill); text-decoration: none; }
   nav a[aria-current] { background: var(--ah-selected); color: var(--ah-text-on-selected); font-weight: 600; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 0; }
   dt { color: var(--ah-text-3); }

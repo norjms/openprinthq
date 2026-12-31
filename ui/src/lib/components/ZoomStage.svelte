@@ -71,8 +71,8 @@
   .inner :global(img), .inner :global(video) { -webkit-user-drag: none; pointer-events: none; }
   .zoom { position: absolute; right: 14px; bottom: 14px; z-index: 2; display: flex; gap: 2px; padding: 3px; border-radius: 999px;
           background: rgba(20, 30, 38, 0.74); border: 1px solid var(--ah-field-line); }
-  .zoom button { min-width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--ah-text); font: inherit; font-size: 18px; cursor: pointer; }
-  .zoom .now { min-width: 58px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .zoom button { min-width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--ah-text); font: inherit; font-size: calc(18px * var(--ophq-text-scale, 1)); cursor: pointer; }
+  .zoom .now { min-width: 58px; font-size: calc(13px * var(--ophq-text-scale, 1)); font-weight: 600; font-variant-numeric: tabular-nums; }
   .zoom button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
   .zoom button:disabled { opacity: 0.5; cursor: default; }
 </style>

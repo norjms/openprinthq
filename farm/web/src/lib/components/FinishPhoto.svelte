@@ -42,7 +42,7 @@
 <style>
   .opt { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; cursor: pointer; }
   .opt input { width: auto; margin-top: 4px; accent-color: var(--ah-accent); }
-  .more { display: block; font-size: 13px; }
+  .more { display: block; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .secs { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
   .secs input { width: 90px; }
   .ok-msg { color: var(--ah-chip-ok-text); }

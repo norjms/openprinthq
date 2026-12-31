@@ -19,6 +19,6 @@
   .page-head { flex: none; flex-wrap: wrap; row-gap: 10px; }
   .ph-text { flex: 1 1 240px; min-width: 0; }
   .ph-text h1 { margin: 0; }
-  .ph-desc { margin: 4px 0 0; font-size: 14px; }
+  .ph-desc { margin: 4px 0 0; font-size: calc(14px * var(--ophq-text-scale, 1)); }
   .ph-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 </style>

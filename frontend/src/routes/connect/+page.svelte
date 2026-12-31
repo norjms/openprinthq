@@ -42,17 +42,17 @@
   <div class="flex items-center justify-center gap-[10px]" style="margin-bottom:18px"><span class="ah-sidebar__brand" style="padding:0"><Mark name="OpenPrintHQ" /></span></div>
   <section class="ah-glass ah-card" style="padding:28px;gap:16px">
     {#if err}
-      <h1 class="ah-title" style="font-size:30px">Can't connect this computer</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">Can't connect this computer</h1>
       <p class="ah-secondary">{err}</p>
       <a class="btn" style="align-self:flex-start" href="/">Go to OpenPrintHQ</a>
     {:else if done === 'allow'}
-      <h1 class="ah-title" style="font-size:30px">{info.computer} is connected</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">{info.computer} is connected</h1>
       <p class="ah-secondary">Go back to OpenPrintHQ on that computer; it is signed in as {info.person}. You can close this page.</p>
     {:else if done === 'refuse'}
-      <h1 class="ah-title" style="font-size:30px">Not connected</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">Not connected</h1>
       <p class="ah-secondary">{info.computer} got no access. You can close this page.</p>
     {:else if info}
-      <h1 class="ah-title" style="font-size:30px">Connect this computer?</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">Connect this computer?</h1>
       <div class="panel" style="padding:12px 14px"><b>{info.computer}</b><div class="ah-muted">OpenPrintHQ {info.version}{info.system ? `, ${info.system}` : ''}</div>
         {#if info.code_by}<div class="ah-muted">With a setup code from {info.code_by}</div>{/if}</div>
       <div><p class="ah-secondary">It will be signed in as <b>{info.person}</b>{info.team ? `, in ${info.team}` : ''}, and can:</p>

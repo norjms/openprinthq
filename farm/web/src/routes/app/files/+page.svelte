@@ -395,13 +395,13 @@
 <style>
   /* Only a problem is badged. A clean result is the expected case and a badge
      on every card teaches people to stop reading badges. */
-  .mesh { align-self: flex-start; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ah-field-line); color: var(--ah-text-2); }
+  .mesh { align-self: flex-start; font-size: calc(12px * var(--ophq-text-scale, 1)); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ah-field-line); color: var(--ah-text-2); }
   .mesh.bad { border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); background: linear-gradient(var(--ah-chip-bad-bg), var(--ah-chip-bad-bg)), var(--ah-chip-underlay); }
 
   .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: none; }
   .bar .input { width: auto; }
   .search { flex: 1 1 16rem; min-width: 12rem; }
-  .count { color: var(--ah-text-3); font-size: 13px; margin-left: auto; }
+  .count { color: var(--ah-text-3); font-size: calc(13px * var(--ophq-text-scale, 1)); margin-left: auto; }
 
   .dropzone { border: 1px dashed transparent; border-radius: var(--ah-radius-card); min-height: 6rem; }
   .dropzone.over { border-color: var(--ah-accent); background: var(--ah-panel); }
@@ -426,10 +426,10 @@
 
   .thumb { aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--ah-panel); overflow: hidden; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .noimg { color: var(--ah-text-3); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .noimg { color: var(--ah-text-3); font-size: calc(12px * var(--ophq-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.08em; }
   .meta { padding: 10px 12px 12px; display: grid; gap: 2px; }
   .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub { color: var(--ah-text-3); font-size: 12px; }
+  .sub { color: var(--ah-text-3); font-size: calc(12px * var(--ophq-text-scale, 1)); }
 
   .pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 16px; }
   .pager button { height: 32px; padding: 0 12px; border: 1px solid var(--ah-field-line); border-radius: var(--ah-radius-btn-sm); background: var(--ah-glass); color: var(--ah-text); cursor: pointer; font: 600 13px var(--ah-font-sans); }

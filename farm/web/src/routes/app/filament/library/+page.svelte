@@ -135,9 +135,9 @@
 
 <style>
   .list { padding: 0; overflow-x: auto; }
-  .tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: 13px; }
+  .tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .tools .input { max-width: 320px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--ophq-text-scale, 1)); }
   th { text-align: left; font: 500 12.5px var(--ah-font-sans); color: var(--ah-text-2); padding: 8px 16px; border-bottom: 1px solid var(--ah-row-line); white-space: nowrap; }
   td { padding: 10px 16px; border-bottom: 1px solid var(--ah-row-line); vertical-align: middle; }
   tbody tr { cursor: pointer; }
@@ -145,9 +145,9 @@
   tbody tr:last-child td { border-bottom: 0; }
   .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .name { background: none; border: 0; padding: 0; font: 550 14px var(--ah-font-sans); color: var(--ah-text); cursor: pointer; text-align: left; }
-  .sub { display: block; font-size: 12.5px; color: var(--ah-text-2); margin-top: 2px; }
-  .note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: 13.5px; border: 1px solid var(--ah-chip-warn-line); background: var(--ah-chip-warn-bg); }
-  .toast { padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: 13.5px; border: 1px solid var(--ah-chip-ok-line); background: var(--ah-chip-ok-bg); }
+  .sub { display: block; font-size: calc(12.5px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-top: 2px; }
+  .note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: calc(13.5px * var(--ophq-text-scale, 1)); border: 1px solid var(--ah-chip-warn-line); background: var(--ah-chip-warn-bg); }
+  .toast { padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: calc(13.5px * var(--ophq-text-scale, 1)); border: 1px solid var(--ah-chip-ok-line); background: var(--ah-chip-ok-bg); }
   .toast.err { border-color: var(--ah-chip-bad-line); background: var(--ah-chip-bad-bg); }
   .empty { text-align: center; padding: 42px; }
   .empty p { max-width: 48ch; margin: 8px auto 0; }

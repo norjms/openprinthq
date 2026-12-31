@@ -53,8 +53,8 @@
 
 <style>
   .list { overflow: auto; padding: 4px 6px 6px; }
-  .row { display: grid; grid-template-columns: 1.2fr 1fr 70px 90px 190px 160px; gap: 16px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--ah-row-line); font-size: 14px; }
-  .row:last-child { border-bottom: 0; } .head { font-size: 12.5px; color: var(--ah-text-2); }
+  .row { display: grid; grid-template-columns: 1.2fr 1fr 70px 90px 190px 160px; gap: 16px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--ah-row-line); font-size: calc(14px * var(--ophq-text-scale, 1)); }
+  .row:last-child { border-bottom: 0; } .head { font-size: calc(12.5px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; } .price { display: flex; align-items: center; gap: 0.4rem; } .price .input { width: 100%; }
   .end { text-align: right; } small { color: var(--ah-text-2); }
   @media (max-width: 780px) { .row { grid-template-columns: 1fr 1fr; } .head { display: none; } .num { text-align: left; } }

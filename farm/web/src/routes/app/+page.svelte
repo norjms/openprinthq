@@ -245,8 +245,8 @@
   .qa:hover { border-color: rgba(255, 255, 255, 0.3); color: var(--ah-text); }
   .qi { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--ah-chip-live-bg); border: 1px solid var(--ah-chip-live-line); color: var(--ah-accent); }
   .qa span:last-child { display: flex; flex-direction: column; }
-  .qa b { font-size: 15px; }
-  .qa small { color: var(--ah-text-3); font-size: 12px; }
+  .qa b { font-size: calc(15px * var(--ophq-text-scale, 1)); }
+  .qa small { color: var(--ah-text-3); font-size: calc(12px * var(--ophq-text-scale, 1)); }
 
   .now { display: flex; flex-direction: column; gap: 10px; padding: var(--ah-card-pad) 18px; flex: 1 1 auto; min-height: 0; }
   .now-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex: none; }
@@ -256,23 +256,23 @@
   .nr-open, .nr-open:hover { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center; color: var(--ah-text); text-decoration: none; }
   .nr-name { display: flex; flex-direction: column; min-width: 0; }
   .nr-job { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .nr-file { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nr-file { font-size: calc(13px * var(--ophq-text-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nr-state { text-align: right; }
 
   .wrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--ah-row-line); }
-  .wtext { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
-  .warn-text { font-size: 12px; color: var(--ah-chip-warn-text); }
+  .wtext { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: calc(13px * var(--ophq-text-scale, 1)); }
+  .warn-text { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-chip-warn-text); }
   .kv { display: flex; flex-direction: column; }
-  .kv div { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--ah-row-line); font-size: 13px; }
+  .kv div { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--ah-row-line); font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .kv div > span:first-child { width: 72px; flex: none; }
 
   .getstarted { padding: 22px; flex: none; }
   .getstarted h2 { margin: 6px 0 16px; }
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .step { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--ah-radius-choice); background: var(--ah-panel); border: 1px solid var(--ah-panel-line); color: var(--ah-text); }
-  .step b { font-family: var(--ah-font-display); color: var(--ah-accent); font-size: 18px; }
+  .step b { font-family: var(--ah-font-display); color: var(--ah-accent); font-size: calc(18px * var(--ophq-text-scale, 1)); }
   .step span { font-weight: 600; }
-  .step small { color: var(--ah-text-3); font-size: 12px; }
+  .step small { color: var(--ah-text-3); font-size: calc(12px * var(--ophq-text-scale, 1)); }
 
   @media (max-width: 1099px) {
     .ov { grid-template-columns: 1fr; }

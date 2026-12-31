@@ -67,16 +67,16 @@
   .list nav { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
   .list nav > * { flex: none; }
   .list nav { flex: 1 1 0; }
-  .ask { border-top: 1px solid var(--ah-panel-line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.4; }
+  .ask { border-top: 1px solid var(--ah-panel-line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: calc(13px * var(--ophq-text-scale, 1)); line-height: 1.4; }
   .ask .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .t { display: flex; flex-direction: column; min-width: 0; }
-  .hit { font-size: 12px; color: var(--ah-text-3); line-height: 1.35; }
+  .hit { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-3); line-height: 1.35; }
   .list a[aria-current] .hit { color: inherit; }
-  .doc { padding: 26px 34px 40px; overflow-y: auto; min-height: 0; line-height: 1.6; font-size: 15px; scrollbar-width: thin; }
+  .doc { padding: 26px 34px 40px; overflow-y: auto; min-height: 0; line-height: 1.6; font-size: calc(15px * var(--ophq-text-scale, 1)); scrollbar-width: thin; }
   .doc :global(> *) { max-width: 860px; }
   .doc :global(h1) { font: 600 26px/1.25 var(--ah-font-display); margin: 0 0 14px; }
   .doc :global(h2) { font: 600 19px/1.3 var(--ah-font-display); margin: 30px 0 8px; }
-  .doc :global(h3) { font-weight: 600; font-size: 16px; margin: 22px 0 6px; }
+  .doc :global(h3) { font-weight: 600; font-size: calc(16px * var(--ophq-text-scale, 1)); margin: 22px 0 6px; }
   .doc :global(p), .doc :global(ul), .doc :global(ol), .doc :global(pre), .doc :global(.scroll-x) { margin: 0 0 14px; }
   .doc :global(ul) { list-style: disc; padding-left: 22px; }
   .doc :global(ol) { list-style: decimal; padding-left: 22px; }

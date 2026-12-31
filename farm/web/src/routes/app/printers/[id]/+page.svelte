@@ -666,7 +666,7 @@
 {/if}
 
 <style>
-  .pnote { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; color: var(--ah-text-2); white-space: pre-line; }
+  .pnote { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: calc(14px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); white-space: pre-line; }
   /* ---- the live view behind everything ---- */
   .feed-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
              background: radial-gradient(80% 75% at 46% 42%, var(--ah-page-top) 0%, var(--ah-page-mid) 45%, var(--ah-page) 100%); }
@@ -680,17 +680,17 @@
   .alerts { display: flex; flex-direction: column; gap: 8px; }
   .atext { flex: 1; display: grid; gap: 2px; }
   .amore { font-weight: 400; }
-  .acode { opacity: 0.75; font-size: 12px; }
+  .acode { opacity: 0.75; font-size: calc(12px * var(--ophq-text-scale, 1)); }
   .offline-locate { align-items: flex-start; }
   .ol-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; color: var(--ah-text); }
   .ol-head { display: flex; flex-direction: column; color: var(--ah-chip-warn-text); }
-  .tiny { font-size: 12px; }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
 
   /* ---- title and actions ---- */
   .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; }
   .pv-title { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; min-width: 0; }
   .pv-title h1 { min-width: 0; margin: 0; font-size: clamp(26px, 2.4vw, 40px); overflow-wrap: anywhere; }
-  .pv-title :global(.ah-chip) { padding: 5px 13px; font-size: 14px; }
+  .pv-title :global(.ah-chip) { padding: 5px 13px; font-size: calc(14px * var(--ophq-text-scale, 1)); }
   .toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border-radius: 20px; }
   .tb { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--ah-text); font: 600 13px var(--ah-font-sans); cursor: pointer; white-space: nowrap; }
   .tb:hover:not(:disabled) { background: var(--ah-segment); border-color: var(--ah-field-line); }
@@ -709,7 +709,7 @@
   .hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 360px;
           border-radius: 28px; border: 1px solid rgba(255, 255, 255, 0.22); padding: 16px; }
   .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(20, 30, 38, 0.6); border: 1px solid var(--ah-glass-line); font-size: 13px; font-weight: 600; }
+  .live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(20, 30, 38, 0.6); border: 1px solid var(--ah-glass-line); font-size: calc(13px * var(--ophq-text-scale, 1)); font-weight: 600; }
   .live-pill .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--ah-attention); }
   .hero-cam { border-radius: 14px; padding: 4px 8px; }
   .hero-job :global(.card) { background: rgba(28, 40, 50, 0.55); }
@@ -723,7 +723,7 @@
   .pthumb { width: 54px; height: 54px; flex: 0 0 auto; border-radius: 12px; background: var(--ah-panel); border: 1px solid var(--ah-panel-line); display: grid; place-items: center; overflow: hidden; }
   .pthumb img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
   .pnames { min-width: 0; display: flex; flex-direction: column; }
-  .pmeta { display: flex; gap: 10px; color: var(--ah-text-3); font-size: 12px; flex-wrap: wrap; }
+  .pmeta { display: flex; gap: 10px; color: var(--ah-text-3); font-size: calc(12px * var(--ophq-text-scale, 1)); flex-wrap: wrap; }
   .camrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
   @media (max-width: 1099px) {
