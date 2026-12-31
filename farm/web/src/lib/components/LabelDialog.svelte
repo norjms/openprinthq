@@ -4,7 +4,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import ModalShell from '#lib/components/ModalShell.svelte';
-  import { LABEL_SIZES, labelFormat, labelUrl } from '#lib/labels.js';
+  import { LABEL_SIZES, LABELS_AT_ONCE, labelFormat, labelParts, labelUrl } from '#lib/labels.js';
   let { spools, kind = 'spool', onclose = () => {}, ondone = () => {} } = $props();
   const M = '/api/mobile/v1/labels';
   const KEEP = 'ophq.labels';
@@ -13,6 +13,7 @@
   let size = $state(kept.size || '62x29'), w = $state(kept.w || 50), h = $state(kept.h || 30), as = $state(kept.as || 'pdf'), copies = $state(1);
   let printers = $state([]), printer = $state(''), address = $state(null), typed = $state(''), noPreview = $state(false), busy = $state(false), err = $state('');
   const ids = $derived(spools.map((s) => s.id));
+  const parts = $derived(labelParts(ids));
   const format = $derived(labelFormat(size, w, h, as));
   const preview = $derived(size === 'sheet' ? labelUrl(ids.slice(0, 1), 'png_62x29', 1, kind) : labelFormat(size, w, h, 'png') ? labelUrl(ids.slice(0, 1), labelFormat(size, w, h, 'png'), 1, kind) + '&v=' + encodeURIComponent(address?.address || '') : null);
   $effect(() => { preview; noPreview = false; });
@@ -36,10 +37,11 @@
     try { localStorage.setItem(KEEP, JSON.stringify({ size, w, h, as })); } catch { /* private window */ }
     if (!printer) { window.open(labelUrl(ids, format, copies, kind), '_blank', 'noopener'); ondone(null); return; }
     busy = true;
+    let sent = 0;
     try {
-      const r = await hub('', { method: 'POST', body: JSON.stringify({ targets: ids.map((id) => ({ kind, id })), format: 'printer', printer_id: Number(printer), copies }) });
-      ondone(`${r.printed} label${r.printed === 1 ? '' : 's'} sent to the label printer.`);
-    } catch (e) { err = e.message; } finally { busy = false; }
+      for (const part of parts) sent += (await hub('', { method: 'POST', body: JSON.stringify({ targets: part.map((id) => ({ kind, id })), format: 'printer', printer_id: Number(printer), copies }) })).printed;
+      ondone(`${sent} label${sent === 1 ? '' : 's'} sent to the label printer.`);
+    } catch (e) { err = sent ? `${sent} labels were sent, then it stopped: ${e.message}` : e.message; } finally { busy = false; }
   }
 </script>
 
@@ -61,8 +63,10 @@
     <label class="lead">The code leads to<span><input class="input" bind:value={typed} placeholder={address.own} />{#if typed.trim() !== address.address}<button class="btn btn-sm" onclick={lead} disabled={busy}>Use this address</button>{/if}</span></label>
     <p class="muted">Pick an address your phone can reach. Labels you already printed keep theirs, and the app reads them all.</p>
   {/if}
+  {#if !printer && format && parts.length > 1}<p class="muted">One file holds {LABELS_AT_ONCE} labels, so these are {parts.length} files. Open them one by one:
+    {#each parts as part, i}{i ? ', ' : ' '}<a href={labelUrl(part, format, copies, kind)} target="_blank" rel="noopener">labels {i * LABELS_AT_ONCE + 1} to {i * LABELS_AT_ONCE + part.length}</a>{/each}.</p>{/if}
   {#if err}<p class="err" role="alert">{err}</p>{/if}
-  {#snippet footer()}<button class="btn btn-ghost" onclick={onclose}>Cancel</button><button class="btn btn-primary" onclick={go} disabled={busy || (!printer && !format)}>{printer ? 'Print' : 'Open the file'}</button>{/snippet}
+  {#snippet footer()}<button class="btn btn-ghost" onclick={onclose}>Cancel</button>{#if printer || parts.length < 2}<button class="btn btn-primary" onclick={go} disabled={busy || (!printer && !format)}>{printer ? 'Print' : 'Open the file'}</button>{/if}{/snippet}
 </ModalShell>
 
 <style>

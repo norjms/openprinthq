@@ -40,6 +40,16 @@ def valid_upc(code: str) -> bool:
     return (10 - total % 10) % 10 == check
 
 
+def canonical(code: str | None) -> str:
+    """One way to write a product barcode. A UPC-A of 12 digits is the same number as an EAN-13 with a zero in front,
+    and an iPhone answers it that way where Android answers 12 digits: the zeros go, down to 12."""
+    code = (code or "").strip()
+    if UPC_RE.match(code):
+        while len(code) > 12 and code[0] == "0":
+            code = code[1:]
+    return code
+
+
 def looks_like_barcode(code: str) -> bool:
     return bool(UPC_RE.match((code or "").strip()))
 
@@ -150,15 +160,24 @@ def candidates(db: Session, guess: dict, limit: int = 10) -> list[dict]:
 # ---------------------------------------------------------------- the barcode library
 
 def _team_barcode(db: Session, code: str):
+    rows = _team_barcodes(db, code)
+    return rows[0] if rows else None
+
+
+def _team_barcodes(db: Session, code: str) -> list:
+    """What was learned for a barcode, the newest first: also under the longer form a phone may have sent earlier."""
     from ..models import FilamentBarcode
-    return db.execute(select(FilamentBarcode).where(FilamentBarcode.barcode == code)).scalar()
+    c = canonical(code)
+    forms = {c, *(c.zfill(n) for n in (13, 14) if UPC_RE.match(c) and len(c) >= 12)}
+    return list(db.execute(select(FilamentBarcode).where(FilamentBarcode.barcode.in_(forms))
+                           .order_by(FilamentBarcode.id.desc())).scalars())
 
 
 def learn(db: Session, barcode: str, filament_id: int, actor: str | None = None, filament: dict | None = None,
           source: str = "learned"):
     """Remember that a barcode is this library filament (replaces what was learned before)."""
     from ..models import FilamentBarcode
-    code = (barcode or "").strip()
+    code = canonical(barcode)
     if not code or len(code) > 32:
         raise ValueError("barcode is 1 to 32 characters")
     if filament is None:
@@ -166,7 +185,13 @@ def learn(db: Session, barcode: str, filament_id: int, actor: str | None = None,
         filament = next((f for f in lib.library_filaments(db) if f.get("id") == int(filament_id)), None)
         if filament is None:
             raise LookupError(f"no filament {filament_id} in the library")
-    row = _team_barcode(db, code) or FilamentBarcode(barcode=code)
+    known = _team_barcodes(db, code)
+    row = next((x for x in known if x.barcode == code), known[0] if known else FilamentBarcode(barcode=code))
+    for other in known:              # the same barcode, learned a second time from another kind of phone
+        if other is not row:
+            db.delete(other)
+    db.flush()
+    row.barcode = code
     row.filament_id = int(filament_id)
     row.vendor, row.name, row.material = filament.get("vendor"), filament.get("name"), filament.get("material")
     row.color_hex, row.weight_g = filament.get("color_hex"), filament.get("weight_g")
@@ -222,7 +247,7 @@ def upc_lookup(db: Session, code: str) -> dict | None:
 
 def lookup(db: Session, barcode: str) -> dict:
     """{barcode, match, source: learned | upc | none, candidates, product}."""
-    code = (barcode or "").strip()
+    code = canonical(barcode)
     out = {"barcode": code, "match": None, "source": "none", "candidates": [], "product": None}
     row = _team_barcode(db, code) if code else None
     if row:
