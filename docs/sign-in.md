@@ -37,6 +37,18 @@ printers and permissions (`docs/farm.md`), so someone invited who has not accept
 A canceled or expired invite's links stop working. Inviting the same email again replaces the invite; if they never
 chose a password, it comes with a new link to do so.
 
+## Owners and the installer
+
+The installer (`/manage`: the installation's settings, updates and backups) opens for the hub's owners: the first owner,
+who installed the hub (`HUB_ADMIN_GROUP`), and everyone whose role on People is Owner. No other role opens it.
+
+The hub keeps the added owners in a group of its user directory (`HUB_OWNERS_GROUP`), which the proxy asks for. The
+installer then asks the hub about that person at each request (`GET /api/setup/v1/installer-access`), so a changed role or
+a removed person is out at once. Two-factor sign-in counts there as everywhere.
+
+The first owner can't be locked out: no other owner changes their role, removes them or gets a password link for their
+login, in the hub or in the installer. The first owner's own role in the user directory is not the hub's to change.
+
 ## Two-factor sign-in
 
 Off until a person turns it on for their own login: the round button with your initials, **Two-factor sign-in**. After the
@@ -50,7 +62,7 @@ ask for the password only. Phones, TVs, connected computers and keys are not ask
 | Without the phone | |
 |---|---|
 | With a recovery code | "Lost your phone?" on the page that asks for the code: username, password and one of the ten codes turn it off. The other nine stop working too. |
-| Without one | An owner turns it off on People, Whole hub, in the column "Two-factor sign-in". |
+| Without one | An owner turns it off on People: "Turn off two-factor" on the person's row, or, for the first owner, the column "Two-factor sign-in" under Whole hub. |
 | The only owner, without one | On the machine that runs OpenPrintHQ, with the username at the end: `docker exec $(docker ps -qf name=auth-authelia$) authelia storage user totp delete USERNAME`. Whoever can do that can read everything on the hub anyway. |
 
 Setting it up, new recovery codes and turning it off need the password typed in the last 10 minutes. The event log says who

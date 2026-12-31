@@ -308,7 +308,7 @@ def leave_groups(ld, login: dict) -> None:
     and the shared folders'. So a new invite starts them afresh. Their login stays, and so do groups the hub does not
     give."""
     from . import apps
-    given = {ld.group, (settings().orcaslicer_group or "").strip(), *(apps.group(a["id"]) for a in apps.registered())}
+    given = {ld.group, (settings().orcaslicer_group or "").strip(), (settings().owners_group or "").strip(), *(apps.group(a["id"]) for a in apps.registered())}
     for g in login.get("groups") or []:
         name = g.get("displayName") or ""
         if name in given or re.fullmatch(r"share-.+-(read|write)", name):

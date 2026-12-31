@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     lldap_user: str = "hub"
     lldap_password: str = ""
     lldap_group: str = "hub-users"
+    # The LLDAP group whose members may open the OpenPrintHQ installer besides admin_group. The hub keeps everyone whose
+    # role on People is Owner in it (services/owners.py). Empty = the installer opens for admin_group only.
+    owners_group: str = ""
     # OrcaSlicer in the browser, when the installation runs it behind Authelia: the LLDAP group whose members may
     # open it besides the hub's owners. The owner turns it on or off per person on People. Empty = not run here.
     orcaslicer_group: str = ""

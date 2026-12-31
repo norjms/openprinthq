@@ -188,6 +188,22 @@ def test_guessing_without_the_phone_is_limited(codes, james):  # noqa: F811
     assert c.post(LOST, data=data).status_code == 429
 
 
+def test_an_added_owner_helps_the_first_one_back_in(codes, service, james):  # noqa: F811
+    name = f"olive-{james.login}"
+    olive = person(name, "owner")
+    service.sign_in("cookie-o", name)
+    o = client()
+    o.cookies.set("ahub", session_cookie({"uid": olive, "login": name}))
+    o.cookies.set("artisanhub_session", "cookie-o")
+    turn_on(james)
+    assert list(o.get("/api/platform/two-factor").json()["on"]) == [str(james.uid)]
+    assert o.delete(f"/api/platform/users/{james.uid}/two-factor").json() == {"user_id": james.uid, "on": False}
+    # Signed in as themselves only: a key that reads as an owner gets nothing here.
+    from tests.test_teams import H, key_for
+    keyed = client().get("/api/platform/two-factor", headers=H(key_for(1, olive)))
+    assert keyed.status_code == 403
+
+
 def test_the_owner_sees_who_has_it_and_turns_it_off(codes, service, james):  # noqa: F811
     name = f"riley-{james.login}"
     riley = person(name, "member")
