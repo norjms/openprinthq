@@ -174,7 +174,8 @@
         </div>
       {/if}
     {/snippet}
-    {#if me?.team?.role === 'viewer'}
+    <!-- Not for a viewer whom an owner gave more, and not on Settings, which only has what you may change. -->
+    {#if me?.team?.role === 'viewer' && !me.perms?.some((p) => p !== 'view') && page.url.pathname !== '/settings'}
       <div class="ah-banner ah-banner--live" style="flex:none">You have view access to {me.team.name}. Ask an admin if you need to make changes.</div>
     {/if}
     {@render children()}

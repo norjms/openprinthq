@@ -188,6 +188,7 @@ test('someone who may not change a setting does not find it either', async ({ pa
   await page.goto('/settings');
   await page.getByRole('searchbox', { name: 'Find a setting' }).fill('breaker');
   await expect(page.getByTestId('found')).toContainText('No setting of yours');
+  await expect(page.getByText('You have view access')).toHaveCount(0);
 });
 
 test('old addresses lead to the right place', async ({ page }) => {
