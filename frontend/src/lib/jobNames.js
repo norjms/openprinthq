@@ -53,6 +53,8 @@ export const JOB_NAMES = {
   'farm.webhook': 'Let the farm report to the hub',
   'farm.event': 'Take in news from the farm',
   'farm.watch': 'Watch the running prints',
+  'farm.print_ended': 'Take in a print that ended',
+  'farm.print_over': 'Close a print that is over',
   'farm.check_opened': 'Check the open alerts',
   'farm.ready_check': 'Check which printers are ready',
   'farm.set_ready': 'Mark a printer ready',
