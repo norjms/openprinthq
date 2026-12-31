@@ -4,6 +4,7 @@
   import { api } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
+  import { farmPage } from '#lib/nav.svelte.js';
   import { ENGINE, MATERIALS } from '#lib/slicing.js';
 
   let st = $state(null);
@@ -152,8 +153,9 @@
 
 {#if st}
   {#if !st.configured}
-    <div class="panel p-5 text-sm">No slicer service is set up. The hub operator sets a shared one (HUB_SLICER_URL), or your team can
-      connect its own on <a class="underline" href="/connections">Connections</a>.</div>
+    <div class="panel p-5 text-sm">No slicer service is set up, so the hub cannot slice by itself yet.
+      {#if farmPage('/app/files')}The farm can: open <a class="underline" href={farmPage('/app/files')}>Loose files</a>, pick a file and press Slice.{/if}
+      To slice here, on a model's page and for quotes, connect a slicer service under <a class="underline" href="/connections">Connections</a>.</div>
   {:else}
     <div class="panel p-4 flex flex-wrap items-center gap-3 text-sm" style="flex:none">
       {#if st.health?.ok}
@@ -165,7 +167,8 @@
 
     {#if found.filter((f) => !known.has((f.name || '').toLowerCase())).length && can('slice')}
       <div class="panel p-4 text-sm" style="flex:none">
-        <div class="font-semibold mb-2">Printers your print farm reports</div>
+        <div class="font-semibold">Printers your print farm reports</div>
+        <p class="muted mb-2">They are in the farm already. The slicer needs to know each one too, once: its preset, tools and plate.</p>
         <div class="flex flex-wrap gap-2">
           {#each found.filter((f) => !known.has((f.name || '').toLowerCase())) as f}
             <button class="btn sm" onclick={() => start(null, f)}>Set up {f.name}{f.model ? ` (${f.model})` : ''}</button>

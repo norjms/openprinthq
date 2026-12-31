@@ -12,9 +12,10 @@ import ssl
 from datetime import datetime, timezone
 from urllib.parse import quote, unquote, urlsplit
 
+import httpx
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,34 @@ def oidc_verify():
     return ctx
 
 
+class Inside(httpx.AsyncBaseTransport):
+    """The hub's own calls to the OIDC provider (its addresses, the code for a token, its keys), sent to
+    HUB_OIDC_INTERNAL_URL instead of its public address. Behind a proxy the person already runs, that address can have a
+    certificate the hub does not know, or lead nowhere from inside. The browser keeps going to the public one, which the
+    provider is told, so its answers are the same."""
+
+    def __init__(self, issuer: str, inside: str, inner: httpx.AsyncBaseTransport):
+        self.issuer, self.inside, self.inner = issuer.rstrip("/"), inside.rstrip("/"), inner
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        url, public = str(request.url), urlsplit(self.issuer)
+        if url == self.issuer or url.startswith(self.issuer + "/"):
+            request.url = httpx.URL(self.inside + url[len(self.issuer):])
+            request.headers["Host"] = public.netloc
+            request.headers["X-Forwarded-Host"], request.headers["X-Forwarded-Proto"] = public.netloc, public.scheme
+        return await self.inner.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
+
+
+def _way() -> dict:
+    s = settings()
+    if not s.oidc_internal_url.strip():
+        return {"verify": oidc_verify()}
+    return {"transport": Inside(s.oidc_issuer, s.oidc_internal_url.strip(), httpx.AsyncHTTPTransport(verify=oidc_verify()))}
+
+
 def _client():
     global _registered
     s = settings()
@@ -48,9 +77,20 @@ def _client():
         oauth.register("authentik", client_id=s.oidc_client_id, client_secret=s.oidc_client_secret,
                        server_metadata_url=s.oidc_issuer.rstrip("/") + "/.well-known/openid-configuration",
                        client_kwargs={"scope": "openid email profile groups",
-                                      "code_challenge_method": "S256", "verify": oidc_verify()})
+                                      "code_challenge_method": "S256", **_way()})
         _registered = True
     return oauth.authentik
+
+
+NO_SIGNIN = ("This hub has no sign-in service yet. OpenPrintHQ keeps no passwords itself: people sign in through an "
+             "OpenID Connect provider, such as Authentik. Set HUB_OIDC_ISSUER, HUB_OIDC_CLIENT_ID and "
+             "HUB_OIDC_CLIENT_SECRET, then start the hub again.")
+GUIDE = "https://github.com/norjms/openprinthq/blob/main/docs/install-by-hand.md#give-people-a-way-to-sign-in"
+
+
+def signin_ready() -> bool:
+    s = settings()
+    return bool(s.oidc_issuer.strip() and s.oidc_client_id.strip())
 
 
 def allowed_groups() -> set[str]:
@@ -82,6 +122,12 @@ def _bring_back(nxt: str) -> str:
 @router.get("/auth/login")
 async def login(request: Request, next: str = "/", again: int = 0, retry: int = 0):
     """Go to sign in, and come back to next. again=1 asks for the password even when signed in, for a sensitive step."""
+    if not signin_ready():
+        return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width='
+                            'device-width"><title>No sign-in service yet</title><body style="font:16px/1.5 system-ui;'
+                            'max-width:36rem;margin:15vh auto;padding:0 1rem"><h1 style="font-size:1.4rem">No sign-in '
+                            f'service yet</h1><p>{NO_SIGNIN}</p><p><a href="{GUIDE}">How to do this, step by step</a></p>',
+                            status_code=503, headers={"Cache-Control": "no-store"})
     # Not prompt=login: Authelia follows that with a page asking to allow OpenPrintHQ to know who you are.
     extra = {"max_age": 1} if again else {}
     # Every open tab goes to sign in at once when the session ends, each with its own page to come back to, while the

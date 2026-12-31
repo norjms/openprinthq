@@ -16,6 +16,7 @@ Never commit a filled-in env file. Settings marked *secret* below hold credentia
 | Variable | Default | Meaning |
 |---|---|---|
 | `HUB_PUBLIC_URL` | `http://localhost:8080` | The address people and services use to reach the hub. Used in links, OAuth and webhooks. |
+| `HUB_INTERNAL_URL` | empty | The hub's address for a farm beside it on the same private network, such as `http://hub:8080`. The farm then reports there, where no certificate or outside name is in the way. Empty: the farm uses `HUB_PUBLIC_URL`. |
 | `HUB_DATABASE_URL` | `postgresql+psycopg://hub:hub@db:5432/hub` | SQLAlchemy database URL. PostgreSQL 16 is what the hub is tested with. |
 | `HUB_SESSION_SECRET` | `change-me` | *Secret.* Signs sign-in sessions. Set a long random value before first start. |
 | `HUB_CONNECTION_KEY` | empty | *Secret.* Encrypts stored connection secrets. Derived from `HUB_SESSION_SECRET` when empty. To change either, give the old key along once as `HUB_CONNECTION_KEY_OLD`. |
@@ -46,6 +47,7 @@ People sign in through an OpenID Connect provider such as Authentik. Without it,
 | `HUB_OIDC_ISSUER` | empty | Issuer URL of the provider. |
 | `HUB_OIDC_CLIENT_ID` | empty | Client id of the hub's application at the provider. |
 | `HUB_OIDC_CLIENT_SECRET` | empty | *Secret.* Client secret. |
+| `HUB_OIDC_INTERNAL_URL` | empty | Where the hub itself reaches the sign-in service, such as `http://authelia:9091/authelia`, when it can't use its public address: a certificate it doesn't know, or a router that doesn't lead back in. People's browsers still go to `HUB_OIDC_ISSUER` |
 | `HUB_OIDC_CA_PEM` | empty | A certificate authority in PEM to trust for the provider, besides the system's own. For a provider whose certificate comes from a private authority. |
 | `HUB_ADMIN_GROUP` | `hub-admins` | Group whose members are platform admins. |
 | `HUB_USER_GROUPS` | `hub-users` | Comma list of groups allowed to sign in, besides the admin group. |
@@ -60,7 +62,7 @@ People sign in through an OpenID Connect provider such as Authentik. Without it,
 | `HUB_LLDAP_PASSWORD` | empty | *Secret.* Its password. |
 | `HUB_LLDAP_GROUP` | `hub-users` | Group invited people join. |
 | `HUB_ORCASLICER_GROUP` | empty | When the installation runs OrcaSlicer in the browser behind Authelia: the LLDAP group whose members may open it, besides the hub's owners (`HUB_ADMIN_GROUP`), who always may. The owner turns it on or off per person on People (Whole hub). Needs `HUB_LLDAP_URL`. Empty means the hub shows no such switch. |
-| `HUB_ORCASLICER_OUTBOX` | empty | When the installation runs OrcaSlicer in the browser: the folder in the worker where the desktop's "Send to hub" folder is mounted. Every 30 seconds the worker takes each finished 3MF, STL, STEP, OBJ or G-code file (up to 500 MB) into the library as a new draft model with its licence unknown, credited to "OrcaSlicer in the browser" (`shared/`) or to the person whose desktop sent it (`people/<username>/`). Anything else moves to `Not sent` in the same folder with a note saying why. Empty means off. |
+| `HUB_ORCASLICER_OUTBOX` | empty | When the installation runs OrcaSlicer in the browser: the folder in the worker where the desktop's "Send to hub" folder is mounted. Every 30 seconds the worker takes each finished 3MF, STL, STEP, OBJ or G-code file (up to 500 MB) into the library as a new draft model with its license unknown, credited to "OrcaSlicer in the browser" (`shared/`) or to the person whose desktop sent it (`people/<username>/`). Anything else moves to `Not sent` in the same folder with a note saying why. Empty means off. |
 | `HUB_ORCASLICER_DESKTOPS` | empty | `per-person` when the installation gives each person an OrcaSlicer desktop of their own. People (Whole hub) then lists each desktop's files, from the installation at `/apps/orcaslicer/_desktop/homes`, for the owner to remove once its person has left. Empty means everyone shares one desktop and People lists none. With `per-person`, the shared folders the owner keeps on People (Whole hub) are opened in each person's desktop by the installation; with one shared desktop none is. |
 | `HUB_OIDC_LOGOUT_URL` | empty | Where signing out sends people, for a provider without an end-session page at the issuer. |
 | `HUB_SIGNIN_URL` | empty | Authelia as the hub reaches it, such as `http://authelia:9091/authelia`, when it signs people in to the whole installation. It then decides about every request with a sign-in, and signing out ends everything (`docs/sign-in.md`). |
@@ -111,7 +113,7 @@ checkout stays off.
 ## Print farm
 
 The print farm is the farm. First-run setup records it, and its connection is made in the UI
-(Settings, Connected services) with an OpenPrintHQ API key. See `docs/farm.md`.
+(Admin, Connections) with an OpenPrintHQ API key. See `docs/farm.md`.
 
 | Variable | Default | Meaning |
 |---|---|---|

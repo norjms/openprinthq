@@ -3,6 +3,7 @@
   // hub keeps the answers; the OpenPrintHQ installer reads them, does the work and says how it stands.
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import { commit } from '#lib/source.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   let u = $state(null);
   let lost = $state(false);      // the hub is away, as it is for a few minutes of an update
@@ -15,7 +16,7 @@
   const chosen = $derived(u?.trains.find((t) => t.id === u.train));
   const mine = $derived(st.trains?.[u?.train]);
   const label = (id) => u.trains.find((t) => t.id === id)?.label ?? id;
-  const version = $derived(st.running?.version || (st.running ? 'Built by hand' : 'Unknown'));
+  const version = $derived(st.running?.version || (commit ? `Build ${commit.slice(0, 7)}` : st.running ? 'Built by hand' : 'Unknown'));
   const printing = $derived(st.waiting?.code === 'UPDATE_PRINTING' ? st.waiting.detail : '');
   const stepAt = $derived(run ? Math.max(0, run.steps.findIndex((s) => s.status === 'running')) : 0);
   // The six steps share the bar evenly; installing says how far it is itself.

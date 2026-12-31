@@ -1,5 +1,6 @@
 """Idempotent one-time wiring of the external systems (safe to re-run)."""
 import secrets
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -19,10 +20,18 @@ def hook_url(db: Session, service: str) -> str:
     base = f"{settings().public_url}/hooks/{service}"
     return base if t.id == 1 else f"{base}/{t.slug}"
 
+
+def farm_hook_url(db: Session) -> str:
+    """Where the farm reports: the hub's address beside it when it has one (HUB_INTERNAL_URL), else its public one."""
+    inside = settings().internal_url.strip().rstrip("/")
+    return inside + urlsplit(hook_url(db, "openprinthq")).path if inside else hook_url(db, "openprinthq")
+
+
 WOO_TOPICS = ["order.created", "order.updated", "product.updated"]
 FARM_EVENTS = ["queue.job_submitted", "queue.job_assigned", "queue.job_printing", "queue.job_completed", "queue.job_failed",
              "queue.job_cancelled", "printer.online", "printer.offline", "alarm.raised", "alarm.cleared",
              "vision.failure_detected", "shop.order.fulfilled", "shop.order.status_changed", "shop.order.ready_to_ship"]
+FARM_HOOK = "OpenPrintHQ"      # the name the farm's webhook to the hub has there (clients/openprinthq_api.py)
 INV_CATEGORIES = ["Hardware", "Hardware/Magnets", "Hardware/Fasteners", "Hardware/Heat-set inserts", "Hardware/Bearings",
                   "Electronics", "Electronics/LEDs", "Packaging", "Packaging/Boxes", "Packaging/Bags", "Packaging/Labels",
                   "Packaging/Fill", "Finishing", "Finishing/Felt pads", "Finishing/Adhesives"]
@@ -92,30 +101,34 @@ def _woo(db: Session) -> dict:
     return out
 
 
+def farm_reports(db: Session) -> dict:
+    """The farm tells the hub about printers and jobs at once, from its first connection on: nobody has to press Set
+    up connected apps for it. Safe to repeat; it changes nothing once the farm has the hub's address and events."""
+    return _farm(db)
+
+
 def _farm(db: Session) -> dict:
-    """The farm's signed webhook to the hub."""
-    out = {}
-    secret_key = "ophq_webhook_secret"
-    wurl = hook_url(db, "openprinthq")
-    hooks = farm().webhooks()
-    mine = [h for h in hooks if h.get("url") == wurl]
-    secret = setting(db, secret_key)
-    if mine and secret and (set(mine[0].get("events") or []) != set(FARM_EVENTS) or not mine[0].get("active", True)):
-        # more events than when it was registered (or disabled after failures): register it again, same secret
-        for h in mine:
+    """The farm's signed webhook to the hub. The farm keeps a webhook's address to itself (it answers ********), so the
+    hub remembers which one is its own and where it sent it. A new address (another public name, HUB_INTERNAL_URL) or
+    more events than it was made with replaces it, with the same secret, so nothing arrives twice."""
+    secret_key, own_key = "ophq_webhook_secret", "ophq_webhook"
+    wurl, own, secret = farm_hook_url(db), setting(db, own_key) or {}, setting(db, secret_key)
+    hooks = [h for h in farm().webhooks() if h.get("name") == FARM_HOOK]
+    mine = next((h for h in hooks if h["id"] == own.get("id")), None)
+    if (mine and secret and own.get("url") == wurl and mine.get("active", True)
+            and set(mine.get("events") or []) == set(FARM_EVENTS)):
+        return {"farm_webhook": "exists"}
+    if not own:         # from before the hub remembered: all of them are its own, one for each time setup was run
+        for h in hooks:
             farm().delete_webhook(h["id"])
-        farm().add_webhook(wurl, FARM_EVENTS, secret)
-        out["farm_webhook"] = "updated"
-    elif not mine or not secret:
-        for h in mine:
-            farm().delete_webhook(h["id"])
+    elif mine:
+        farm().delete_webhook(mine["id"])
+    if not secret:
         secret = secrets.token_hex(24)
-        farm().add_webhook(wurl, FARM_EVENTS, secret)
         set_setting(db, secret_key, secret)
-        out["farm_webhook"] = "created"
-    else:
-        out["farm_webhook"] = "exists"
-    return out
+    made = farm().add_webhook(wurl, FARM_EVENTS, secret)
+    set_setting(db, own_key, {"id": made.get("id"), "url": wurl})
+    return {"farm_webhook": "updated" if mine or (hooks and not own) else "created"}
 
 
 def _inventree() -> dict:

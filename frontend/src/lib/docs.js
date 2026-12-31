@@ -11,7 +11,7 @@ const GROUPS = [
   ['User guide', ['guide', 'guide-install', 'guide-first-steps', 'guide-add-printer', 'guide-filament', 'guide-first-print', 'guide-backups']],
   ['Every day', ['farm', 'files', 'add-by-url', 'filament-mapping', 'alerts', 'printer-errors', 'stores', 'crafts']],
   ['Apps and phones', ['push', 'apps', 'desktop-app']],
-  ['Setting up', ['sign-in', 'updates', 'brand', 'configuration']],
+  ['Setting up', ['install-by-hand', 'sign-in', 'updates', 'brand', 'configuration']],
   ['For developers', ['mobile-api', 'nav-api', 'setup-api']]
 ];
 const titleOf = (id) => (text[id].match(/^#\s+(.+)$/m)?.[1] || id).replace(/`/g, '').replace(/^First-run setup API.*/, 'First-run setup API');

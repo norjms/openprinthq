@@ -129,7 +129,7 @@ def set_status(db: Session, o: Order, status: str, actor: str) -> dict:
     if stores.store_state(db, o) not in ("hub", "gone"):
         raise ValueError("this order's status comes from its store")
     if status not in ("on-hold", "processing", "completed", "cancelled"):
-        raise ValueError("a status is on-hold, processing, completed or cancelled")
+        raise ValueError("a status is on-hold, processing, completed or `cancelled`")
     prev, o.status = o.status, status
     if prev != status:
         event(db, f"order:{o.id}", f"Order #{o.number}: {prev} -> {status}", actor=actor)

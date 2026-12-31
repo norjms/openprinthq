@@ -26,7 +26,7 @@ Power, speed and kerf do not: outputs start from the target machine's default se
 
 - **Bambu `.lac`**: zip. `2D/2dmodel.json` holds objects with SVG-like `path_data`, but cubic curves
   are written end point first (`C ex ey c1x c1y c2x c2y`) and arcs use `AC`/`AA ex ey cx cy`
-  (clockwise / counterclockwise with the arc centre). Operations per object live in
+  (clockwise / counterclockwise with the arc center). Operations per object live in
   `Metadata2D/project_settings.json`; plates are `making_batch_list[].making_plate_list[]`.
 - **xTool `.xcs`**: one JSON document. `PATH` objects carry `dPath` plus an affine `transform`.
   Settings per object are duplicated under `device.data` (a serialised `Map`).
@@ -37,7 +37,7 @@ Power, speed and kerf do not: outputs start from the target machine's default se
 - **Falcon `.fds`**: sequence of `uint32 LE length` + Qt `qCompress` blobs (`uint32 BE size` + zlib)
   holding JSON: device library, 2D project, crystal engraving (OBJ embedded as base64).
 - **xTool 3D placement**: `matrix` is column-major, OBJ units to mm, Y up. `x`/`y` are the model's
-  centre on the bed (world X/Z), `z` its centre height (world Y); `sizeX/sizeY/sizeZ` are world
+  center on the bed (world X/Z), `z` its center height (world Y); `sizeX/sizeY/sizeZ` are world
   X/Z/Y extents.
 
 ## Development
@@ -79,4 +79,4 @@ it in `src/lib/registry.js`. The shared model is documented in `src/lib/model.js
 
 GNU Affero General Public License v3.0 (`LICENSE`). `web/vendor/openprinthq-ui` is MIT, JSZip is MIT or GPLv3,
 and the Manrope and Sora fonts are under the SIL Open Font License (copied into the image beside them).
-Contributions need the [contributor licence agreement](https://github.com/norjms/openprinthq/blob/main/CLA.md).
+Contributions need the [contributor license agreement](https://github.com/norjms/openprinthq/blob/main/CLA.md).

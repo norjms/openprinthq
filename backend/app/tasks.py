@@ -346,6 +346,12 @@ def _setup(db, job):
     return setup.run(db)
 
 
+@handler("farm.webhook")
+def _farm_webhook(db, job):
+    from .services import setup
+    return setup.farm_reports(db)
+
+
 @handler("farm.plate_scan")
 def _farm_plate_scan(db, job):
     """Pending farm jobs held only by the plate on an idle printer: reslice for that plate (services/plate_reslice)."""
@@ -1159,6 +1165,7 @@ every("shelf.check", 600, needs=_farm)
 every("push.live", 30, needs=_phones("push_live"))
 every("push.badge", 30, needs=_phones("push_badge", farm=False))
 every("farm.watch", 30, needs=_farm)
+every("farm.webhook", 600, needs=_ophq_farm)
 every("farm.error_texts", 6 * 3600, needs=_ophq_farm)
 every("farm.sync_locations", 300, needs=_ophq_farm)
 every("farm.plate_scan", 60, needs=_ophq_farm)

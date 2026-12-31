@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // The commit an image is built from, for the link to the source of what runs here (AGPL-3.0, section 13).
+  define: { __OPHQ_APP_COMMIT__: JSON.stringify(process.env.OPHQ_APP_COMMIT || '') },
   plugins: [
     tailwindcss(),
     sveltekit({ adapter: adapter({ pages: 'build', assets: 'build', fallback: 'index.html', strict: false }) })

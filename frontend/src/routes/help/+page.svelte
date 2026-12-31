@@ -54,7 +54,8 @@
         <a class="btn btn-sm" href="{board}/new?template=problem.yml" target="_blank" rel="noopener">Report a problem</a>
       </div>
       <a class="underline" href={wanted} target="_blank" rel="noopener">See and vote on what others asked for</a>
-      <span class="muted">This opens OpenPrintHQ's page on GitHub, which everyone can read. Leave out addresses, keys and customers' names.</span>
+      <span class="muted">This opens OpenPrintHQ's page on GitHub. It needs a GitHub account, and everyone can read it: leave out addresses, keys and customers' names.</span>
+      <span><a class="underline" href="https://openprinthq.com/support" target="_blank" rel="noopener">Ask by email</a> · <a class="underline" href="https://openprinthq.com/privacy" target="_blank" rel="noopener">Privacy policy</a></span>
     </div>
   </aside>
   <article class="panel doc" bind:this={reader} data-testid="guide">{@html html}</article>
