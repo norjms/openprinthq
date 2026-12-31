@@ -476,3 +476,4 @@ def test_a_printer_renamed_in_the_farm_keeps_what_the_hub_knows_of_it(env, farm_
         names["S4"] = "Third"
         farm.sync(db)
         assert db.query(PlateCheck).filter_by(job_name="renamed-1").one().printer_name == "Shelf"
+        db.rollback()  # the other tests count plans and profiles
