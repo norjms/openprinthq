@@ -1,4 +1,4 @@
-"""Client for a slicer service (the artisan-slicer container: OrcaSlicer and/or PrusaSlicer behind HTTP).
+"""Client for a slicer service (farm/slicer/hub: OrcaSlicer behind HTTP).
 
 The hub never links or bundles a slicer: it sends model files and preset names over HTTP and gets
 sliced files back, so the slicer can be swapped or turned off (no URL configured) without code changes.

@@ -65,7 +65,7 @@ KINDS = {
                   "read; that needs a paid-tier key (Google includes 5,000 searches a month, then $14 per 1,000)."),
     "slicer": ("Slicer service", ["url"], ["token"],
                "Optional. Leave unset to use the hub's shared slicer. Set it to send this team's slices to its own "
-               "slicer service (the artisan-slicer container, run by you) at this URL with its bearer token."),
+               "slicer service (the hub's slicer, run by you on another machine) at this URL with its bearer token."),
 }
 BOOL_FIELDS = {"verify_tls"}
 

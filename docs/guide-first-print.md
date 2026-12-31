@@ -22,7 +22,7 @@ So a sliced file belongs to one printer model. Never print it on another one: th
 | A file you sliced yourself, ending in `.gcode.3mf` or `.gcode` | [Way A](#way-a-you-already-have-a-sliced-file) |
 | A model, ending in `.stl`, `.obj` or `.3mf` | [Way B](#way-b-let-the-farm-slice-it) |
 
-Both ways use **Loose files**, the place for files that aren't part of a product yet. Leave the **Slicing** page for later: it needs a separate slicer service that a new installation doesn't have.
+Both ways use **Loose files**, the place for files that aren't part of a product yet. Leave the **Slicing** page for later: it is for the models in your products.
 
 ## Get the printer ready first
 

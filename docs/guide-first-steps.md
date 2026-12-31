@@ -29,7 +29,7 @@ The menu is on the left. **Search or jump to** at its top finds any page: type p
 
 Laser Crafting, Sublimation and Graphic Art have groups of their own, if you turned those crafts on.
 
-Slicing means turning a model into G-code, the instructions a printer follows. The **Slicing** page may say "No slicer service is set up". That is normal on a new hub, and you do not need that page for your first print. [Make your first print](guide-first-print.md) shows the way that works.
+Slicing means turning a model into G-code, the instructions a printer follows. The **Slicing** page does that for the models in your products. You do not need it for your first print. [Make your first print](guide-first-print.md) shows the way that works.
 
 Under **Admin** you find:
 
