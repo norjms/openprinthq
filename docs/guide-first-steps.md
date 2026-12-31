@@ -13,6 +13,8 @@ You should see **Models**, with "No models yet". That is right for a new hub.
 
 ![The hub's first page: the menu on the left and the models beside it](guide/hub-home.jpg)
 
+Use a browser that updates itself: Chrome, Edge, Firefox or Safari, on a computer, a tablet or a phone. The hub's pages are tried in the engines of all four.
+
 ## Find your way
 
 The menu is on the left. **Search or jump to** at its top finds any page: type part of its name.
