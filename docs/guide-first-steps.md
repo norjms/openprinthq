@@ -100,7 +100,7 @@ Everyone gets their own login, and one sign-in opens the hub, the printers, the 
 
 1. Open **Admin**, **People**.
 2. Under **Invite someone**, type their **Email**.
-3. Pick a **Role**. The card **Roles** on the same page says what each one can do.
+3. Pick a **Role**. The card **Roles** on the same page says what each one can do. An **Owner** can do everything you can, see below.
 4. Press **Send invite**. If a box asks you to sign in again, press **Sign in again** and type your password. What you filled in is still there: press **Send invite** once more.
 5. If you see **Send them this link**, press **Copy** and send the link yourself.
 
@@ -109,6 +109,8 @@ They open the link, press **Create login**, choose a password, go back to the fi
 They start with no printers. Once they have joined, press **None yet** on their row, pick what they may use, and press **Save printers**. Until then **Printers** and **Print queue** open, and are empty.
 
 To send an invite again, invite the same email once more. The new link takes the place of the old one.
+
+**Pick Owner only for someone you trust with everything.** An owner uses every printer, makes and removes other owners, and can change the installation itself: its settings, updates, backups and restoring one, the apps it runs, and restarting the machine. If you change their role or remove them, that ends at once. You installed the hub, so you are its first owner: nobody else can change your role or remove you.
 
 When someone leaves, press **Remove** on their row. Their open pages close within a minute, their phone and keys stop working, and their login opens nothing any more.
 
@@ -127,7 +129,7 @@ From now on you type your password, then the 6 digits. Phones and computers you 
 
 For a new phone, turn it off on the same page and turn it on again. If you lost the phone, press **Lost your phone?** where the code is asked for, and use one of the recovery codes.
 
-An owner sees who has it on under **Admin**, **People**, **Whole hub**, and can press **Turn off** for someone who lost both.
+An owner can turn it off for someone who lost both: under **Admin**, **People**, press **Turn off two-factor** on their row. Whoever installed the hub also sees who has it on under **Whole hub**.
 
 ## Find help
 
@@ -141,7 +143,7 @@ Press the question mark at the top of the hub's pages. The guides open there wit
 |---|---|
 | The browser says the connection is not private or not secure | On a home-only hub, this device still needs the hub's certificate. See "Open the hub" in [Install OpenPrintHQ](guide-install.md). |
 | You forgot your password | Press **Forgot your password?** on the sign-in page. The link comes by email, so this works only if you set up email. |
-| You lost your phone and your recovery codes | Ask an owner to turn off two-factor sign-in for you on **People**. If you are the only owner, open a terminal on the machine that runs OpenPrintHQ and type `docker exec $(docker ps -qf name=auth-authelia$) authelia storage user totp delete` followed by your username. |
+| You lost your phone and your recovery codes | Ask an owner to turn off two-factor sign-in for you on **People**. Any other owner can do it, also for the first one. If you are the only owner, open a terminal on the machine that runs OpenPrintHQ and type `docker exec $(docker ps -qf name=auth-authelia$) authelia storage user totp delete` followed by your username. |
 | "The hub is not answering" | It may be starting. Wait a moment and press **Try again**. |
 | "No printers yet" | Nothing is wrong. Press **Add a printer**, or see [Add your first printer](guide-add-printer.md). |
 | You are sent to the sign-in page while working | Your sign-in ended. Sign in and you come back to the same page. |

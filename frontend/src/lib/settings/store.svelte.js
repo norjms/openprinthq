@@ -36,7 +36,7 @@ async function loadFarm() {
 export async function loadAccess() {
   await Promise.all([
     api.get('/api/crafts/v1').then((c) => (access.change = !!c.can_change)).catch(() => (access.change = false)),
-    api.get('/api/updates/v1').then((u) => (access.installer = !!(u.installer && u.can_change))).catch(() => (access.installer = false)),
+    api.get('/api/updates/v1').then((u) => (access.installer = !!(u.installer && u.opens_installer))).catch(() => (access.installer = false)),
     loadFarm()
   ]);
   access.ready = true;

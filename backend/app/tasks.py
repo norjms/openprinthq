@@ -278,6 +278,12 @@ def _push_printer_access(db, job):
     return printer_access.push(db, job.team_id)
 
 
+@handler("people.owners_group")
+def _owners_group(db, job):
+    from .services import owners
+    return owners.follow(db)
+
+
 @handler("alert.out_of_supplies")
 def _alert(db, job):
     p = db.get(Product, job.payload["product_id"])
@@ -1091,6 +1097,12 @@ def _has_dir(key):
     return check
 
 
+def _owners_group_here(team):
+    """The installation keeps a group for the hub's owners, and this is its team."""
+    from .services import owners
+    return team.id == owners.TEAM and bool(owners.group())
+
+
 def _orcaslicer_outbox_here(team):
     """The installation runs OrcaSlicer in the browser, and this is its team (one per installation)."""
     from .db import SessionLocal
@@ -1161,6 +1173,7 @@ every("library.scan_deltaprints", 900, needs=_has_dir("deltaprints"))
 every("library.scan_inbox", 120, needs=_has_dir("inbox"))
 every("library.orcaslicer_outbox", 30, needs=_orcaslicer_outbox_here)
 every("farm.push_printer_access", 300, needs="openprinthq")
+every("people.owners_group", 300, needs=_owners_group_here)
 every("manyfold.link", 900, needs="manyfold")
 every("license.recheck", 86400, needs=_has_models)
 every("license.grants_check", 6 * 3600, needs=_has_models)

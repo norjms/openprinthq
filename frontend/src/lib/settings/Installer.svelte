@@ -5,5 +5,5 @@
 
 <Card id="installer" title="Backups and the installer">
   {#snippet side()}<a class="btn sm" href="/manage/" data-sveltekit-reload>Open the installer</a>{/snippet}
-  <p class="ah-muted" style="margin-top:-6px">Backups and restoring one, the apps that are installed, the hub's name and address, and this machine's own updates. It asks for a sign-in of its own.</p>
+  <p class="ah-muted" style="margin-top:-6px">Backups and restoring one, the apps that are installed, the hub's name and address, and this machine's own updates. It opens for the hub's owners.</p>
 </Card>

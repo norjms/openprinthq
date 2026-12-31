@@ -71,6 +71,10 @@ settings when it is no longer needed.
 
 For a hub whose logins are in LLDAP (`HUB_LLDAP_URL`). Body `{"email": "..."}`; answers `{"link": ..., "expires_in_minutes": 30, "user": ...}`: a one-time link to the hub's page where the person with that login chooses its password. Only the API key that `initialize` minted may ask (403 otherwise), since the link sets the password of any login; 404 when no login has that email, 409 without LLDAP. The installer uses it for the owner's login, which it makes but whose password it never sees.
 
+## `GET /api/setup/v1/installer-access?login=...`
+
+Answers `{"allowed": true}` when that login is an owner of the hub now: the first owner, or someone whose role on People is Owner. The installer asks before it opens for an added owner. Only the API key that `initialize` minted may ask (403 otherwise).
+
 ## `POST /api/setup/v1/updates`
 
 The installer says a part of the installation has a new version waiting on its update page (the OrcaSlicer
