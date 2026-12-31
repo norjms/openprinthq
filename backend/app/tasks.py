@@ -1024,6 +1024,9 @@ def _lic_recheck(db, job):
 
 
 def _has_maint(team):
+    """The team has maintenance to check: plans of its own, or a farm, whose items the check brings in as plans."""
+    if _farm(team):
+        return True
     from .db import SessionLocal
     from .tenant import bind_session
     from .models import MaintPlan

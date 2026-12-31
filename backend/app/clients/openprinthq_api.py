@@ -42,7 +42,8 @@ STATUS = {"printing": "printing", "completed": "completed", "failed": "failed", 
 EVENT_FLAGS = ("on_print_start", "on_print_complete", "on_print_failed", "on_print_stopped", "on_printer_offline",
                "on_printer_error", "on_ai_failure_detection", "on_plate_not_empty", "on_filament_low",
                "on_maintenance_due", "on_queue_job_added", "on_queue_job_assigned", "on_queue_job_started",
-               "on_queue_job_waiting", "on_queue_job_skipped", "on_queue_job_failed", "on_queue_completed")
+               "on_queue_job_waiting", "on_queue_job_skipped", "on_queue_job_failed", "on_queue_completed",
+               "on_ha_sensor_alert", "on_location_ha_sensor_alert")
 COMMANDS = {"set_ready": "clear-plate", "clear_plate": "clear-plate", "pause": "print/pause",
             "resume": "print/resume", "stop": "print/stop", "cancel": "print/stop", "reconnect": "connect"}
 # Commands that take query parameters on the engine: command -> (route, params from args)
@@ -740,6 +741,24 @@ class OpenPrintHQClient(BaseClient, FarmBackend):
                             "last_completed_by": None, "category": None, "description": None,
                             "wiki_url": m.get("maintenance_type_wiki_url")})
         return out
+
+    def prints(self, since=None) -> list | None:
+        """Every print the farm has seen since then, whoever started it, as {printer, ended, hours}."""
+        from datetime import datetime, timezone
+        names = {p["id"]: p.get("name") for p in self.e("GET", "/printers/") or []}
+        out, page = [], 10000
+        while True:
+            q = {"limit": page, "offset": len(out), "tz": "UTC", **({"date_from": since.astimezone(timezone.utc).date().isoformat()} if since else {})}
+            rows = self.e("GET", "/archives/slim", params=q) or []
+            for x in rows:
+                try:
+                    t = datetime.fromisoformat(str(x.get("completed_at") or x.get("created_at")).replace("Z", "+00:00"))
+                except ValueError:
+                    t = None
+                out.append({"printer": names.get(x.get("printer_id")), "hours": (x.get("actual_time_seconds") or 0) / 3600,
+                            "ended": t.replace(tzinfo=timezone.utc) if t and t.tzinfo is None else t})
+            if len(rows) < page:
+                return out
 
     def maint_complete(self, schedule_id: int, performed_by: str, notes: str = "", minutes: int | None = None):
         text = "; ".join(x for x in [notes, f"by {performed_by}" if performed_by else None,

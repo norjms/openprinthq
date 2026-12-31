@@ -499,9 +499,8 @@ def _maint_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[st
             except Exception:  # noqa: BLE001
                 pass
         return "Done", "maintenance done"
-    t.state, t.done_at, t.done_by = "dismissed", maintenance.now(), actor
-    maintenance._release(db, t)
-    return "Skipped", "not needed this time"
+    maintenance.skip(db, t, actor)
+    return "Skipped. The plan counts from now.", "not needed this time"
 
 
 # ---------------------------------------------------------------- orders

@@ -970,7 +970,8 @@ def ship_order(order_id: int, body: ShipIn, db: Session = Depends(get_db), p: Pr
 OPHQ_PRINTS = {"print_complete": "queue.job_completed", "print_failed": "queue.job_failed",
                "print_stopped": "queue.job_cancelled"}
 OPHQ_OUTCOMES = {"print_complete": "completed", "print_failed": "failed", "print_stopped": "cancelled"}
-OPHQ_ALERTS = {"printer_offline": "printer.offline", "printer_error": "alarm.raised", "ai_failure_detection": "vision.failure_detected"}
+OPHQ_ALERTS = {"printer_offline": "printer.offline", "printer_error": "alarm.raised", "ai_failure_detection": "vision.failure_detected",
+               "ha_sensor_alert": "sensor.alert", "location_ha_sensor_alert": "sensor.alert"}
 
 
 def ophq_event_text(name: str, body: dict) -> str:
@@ -1026,7 +1027,8 @@ async def ophq_hook(request: Request, team_slug: str | None = None, db: Session 
         detail = body.get("error_detail")
         data = {"printer_name": body.get("printer_name") or body.get("printer"), "message": body.get("message"),
                 "detail": None if detail in (None, "", "No details available") else detail,
-                "code": body.get("error_code") or body.get("code"), "confidence": body.get("confidence")}
+                "code": body.get("error_code") or body.get("code"), "confidence": body.get("confidence"),
+                **{k: body[k] for k in ("sensor", "state", "location") if body.get(k)}}
         enqueue(db, "farm.event", payload={"event": OPHQ_ALERTS[name], "data": data}, max_attempts=3)
     else:
         enqueue(db, "farm.sync", ref="farm:sync", delay=3)

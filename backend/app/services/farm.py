@@ -291,6 +291,15 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
                                "the printer cleared the alarm")
     if name == "alarm.raised" and _quiet_alarm(db, data):
         return {"event": name, "quiet": True}
+    if name == "sensor.alert":
+        from .alerts import notify
+        who, where = data.get("printer_name"), data.get("printer_name") or data.get("location") or "The farm"
+        line = f"{where}: {data.get('sensor') or 'a sensor'} reads {data.get('state') or 'past its limit'}"
+        event(db, "farm", line, level="warn")
+        notify(db, "sensor_alert", line, "It went past the limit set for it. Its tile in the farm's settings, under Sensors, shows "
+               "what it reads now.", link=_link("/apps/farm/app/settings?tab=sensors"),
+               ref=f"alert:sensor:{where}:{data.get('sensor') or ''}"[:200], subject={"printer": who, "sensor": data.get("sensor")})
+        return {"event": name}
     if name in ("printer.offline", "alarm.raised", "vision.failure_detected"):
         from . import power_loss
         from .alerts import notify

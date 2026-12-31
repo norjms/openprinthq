@@ -169,6 +169,8 @@ MIGRATIONS: list[tuple[int, str]] = [
     (37, "ALTER TABLE shop_order_line ADD COLUMN IF NOT EXISTS made_file_id integer REFERENCES model_file(id) ON DELETE SET NULL"),
     # a tag or code of your own on a shelf or a printer's slot
     (38, "ALTER TABLE own_code ADD COLUMN IF NOT EXISTS location_code varchar(20)"),
+    # a maintenance task skipped this time: its plan counts from then
+    (39, "ALTER TABLE maint_plan ADD COLUMN IF NOT EXISTS skipped_at timestamptz, ADD COLUMN IF NOT EXISTS skipped_hours float"),
 ]
 
 # Data migrations written in Python, so they run the same on Postgres and in the tests' SQLite. Numbered from 1001

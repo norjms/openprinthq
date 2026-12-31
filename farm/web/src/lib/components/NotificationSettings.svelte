@@ -22,7 +22,8 @@
     ['on_printer_error', 'Printer error'], ['on_ai_failure_detection', 'AI failure detected'],
     ['on_filament_low', 'Filament low'], ['on_maintenance_due', 'Maintenance due'],
     ['on_plate_not_empty', 'Something on the plate before a print'], ['on_plate_clear_required', 'Plate waits to be cleared'],
-    ['on_ams_humidity_high', 'AMS humidity high'], ['on_ams_drying_suspended', 'AMS drying gave up']
+    ['on_ams_humidity_high', 'AMS humidity high'], ['on_ams_drying_suspended', 'AMS drying gave up'],
+    ['on_ha_sensor_alert', "A printer's sensor past its limit"], ['on_location_ha_sensor_alert', "A storage place's sensor past its limit"]
   ];
   // Kinds that no box here names and that the engine turns on by itself.
   const UNSEEN = ['on_billing_charge_failed', 'on_print_confirm_request'];
