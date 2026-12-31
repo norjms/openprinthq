@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, changes, emptyForm, findSpools, formOf, fromCsv, isEmpty, priceGroups, SPOOL_SORTS, spoolRows, toCsv, usualPrice, weighed } from '../src/lib/spools.js';
+import { added, ago, changes, emptyForm, findSpools, formOf, fromCsv, isEmpty, priceGroups, SPOOL_SORTS, spoolRows, toCsv, usualPrice, weighed, whyNot } from '../src/lib/spools.js';
 import { sortRows } from '../src/lib/queueTable.js';
 
 const RAW = [
@@ -38,6 +38,28 @@ test('only what changed is sent; several spools keep what was left empty', () =>
   assert.deepEqual(changes({ ...emptyForm(), storage_location: 'Garage', cost_per_kg: 0 }), { cost_per_kg: 0, storage_location: 'Garage' });
 });
 
+test('an emptied price and maker go off the spool', () => {
+  const was = formOf(rows[0]);
+  assert.deepEqual(changes({ ...was, cost_per_kg: '', brand: '' }, was), { cost_per_kg: null, brand: '' });
+  assert.deepEqual(changes({ ...was, cost_per_kg: null }, was), { cost_per_kg: null });
+  assert.deepEqual(changes({ ...emptyForm(), cost_per_kg: null }), {});
+});
+
+test('when only some spools could be added, it says how many', () => {
+  const s = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1 }));
+  assert.deepEqual([added(s(1)[0], 1).text, added(s(3), 3).text, added(s(3), 3).bad], ['Added the spool.', 'Added 3 spools.', false]);
+  const few = added({ created: s(8), requested_count: 10, failed_count: 2, failures: ['x', 'y'] }, 10);
+  assert.deepEqual([few.spools.length, few.text, few.bad], [8, 'Added 8 of 10 spools. Add the other 2 again.', true]);
+});
+
+test('an error is a sentence, also when it comes as an object', () => {
+  assert.equal(whyNot('Spool not found in Spoolman'), 'Spool not found in Spoolman');
+  assert.equal(whyNot({ message: 'Spoolman rejected the request', upstream_status: 400, upstream_body: '{"message":"Weight must be positive."}' }), 'Spoolman rejected the request: Weight must be positive');
+  assert.equal(whyNot({ message: 'Spoolman rejected the request', upstream_body: '<html>' }), 'Spoolman rejected the request');
+  assert.equal(whyNot([{ msg: 'too long' }]), 'too long');
+  assert.deepEqual([whyNot(null), whyNot({})], ['', '']);
+});
+
 test('prices by maker and material, and what a new one most likely costs', () => {
   const g = priceGroups(rows);
   assert.deepEqual(g.map((x) => [x.brand, x.material, x.ids, x.price, x.mixed]), [['Bambu', 'PLA', [1, 2], null, true], ['Prusament', 'PETG', [3], null, false]]);
@@ -52,6 +74,10 @@ test('a file made here reads in again, and a formula stays text', () => {
   assert.deepEqual(back.rows.map((r) => r.error), ['', '', '']);
   assert.deepEqual(back.rows[0].spool, { material: 'PLA', brand: 'Bambu', subtype: 'Matte', color_name: 'Black', storage_location: 'Shelf 2', rgba: '1F1F1FFF', label_weight: 1000, core_weight: 250, cost_per_kg: 20, weight_used: 280 });
   assert.equal(back.rows[1].spool.note, '=1+1');
+  assert.deepEqual(back.rows.map((r) => r.dried), ['2026-12-01T10:00:00', undefined, undefined]);
+  const own = fromCsv('material,last_dried_at\nPLA,2026-12-31\nPLA,2026-12-31 08:00\nPLA,last week\n').rows;
+  assert.deepEqual(own.map((r) => r.dried), ['2026-12-31T12:00:00', '2026-12-31T08:00', undefined]);
+  assert.match(own[2].error, /^last dried "last week" isn't a date/);
 });
 
 test("another program's file: its own names for columns, and rows that can't be used say why", () => {

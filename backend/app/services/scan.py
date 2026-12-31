@@ -6,6 +6,7 @@ printer, AMS unit, AMS slot, external holder), P<product id>, O<order id>. A ful
 lookup (kind "barcode").
 """
 import re
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -98,7 +99,7 @@ def learn(db: Session, code: str, spool_id: int | None, filament_id: int | None,
         row = OwnCode(code=c[:500])
         db.add(row)
     row.spool_id, row.filament_id, row.location_code = spool_id, filament_id, location_code
-    row.title, row.created_by = title[:300], actor
+    row.title, row.created_by, row.created_at = title[:300], actor, datetime.now(timezone.utc)
     db.flush()
     return row
 
@@ -139,7 +140,19 @@ def resolve(db: Session, code: str) -> dict:
                     "lookup": r, "actions": ["new_spool", "learn"] if not m else ["new_spool"]})
         return out
     if kind == "spool":
-        s = lib.get_spool(db, int(u[1:]))
+        try:
+            s = lib.get_spool(db, int(u[1:]))
+            gone = mine and lib.older_than_spool(mine.created_at, s)
+        except lib.LibraryError as e:
+            if e.status != 404 or not mine:
+                raise
+            gone = True
+        if gone:
+            held = tagged_spool(db, code)
+            if held is not None:
+                return resolve(db, f"S{held}")
+            return {"kind": "unknown", "code": mine.code, "title": "Unknown code", "actions": ["link"],
+                    "subtitle": "It stood for a spool that was deleted"}
         out.update({"title": " ".join(x for x in [s.get("material"), s.get("name")] if x) or f"Spool {u}",
                     "subtitle": " - ".join(x for x in [s.get("vendor"), f"{round(s.get('remaining_g') or 0)} g left",
                                                        (s.get("assigned") or {}).get("slot_label") and

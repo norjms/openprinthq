@@ -40,6 +40,8 @@ Filament > Spools is the farm's own table of the filament library, whichever one
 - **Refill** puts new filament on the reel you have. The spool keeps its number, so its label stays good.
 - **Export** writes a CSV file and **Import** reads one, from here or from another program that names its columns alike. The rows
   are shown before anything is added, and a row that can't be read says why.
+- **What a print used** is taken off the spool in the printer's slot. A print started on a Prusa itself or sent from PrusaSlicer isn't:
+  PrusaLink doesn't say what it uses. While Spoolman is away, what prints used is kept and taken off once it is back.
 - **Archive** takes a spool out of the lists; it can be put back from the Archive view. **Delete** can't be undone.
 - **Prices** sets one price for each maker and material. Prints that are already counted keep the cost they had.
 - **Same material** holds the material names that count as another when a job looks for its filament. It is the engine's

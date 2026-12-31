@@ -93,9 +93,9 @@
 
 {:else if view === 'filament'}
   <ColorUse colors={pr.colors} {days} />
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+  <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
     {#each [['Measured prints', fu.measured_jobs], ['Measured vs estimate', fu.measured_vs_estimate != null ? `${Math.round(fu.measured_vs_estimate * 100)}%` : 'n/a'],
-            ['Printers that report use', fu.klipper_printers.length ? fu.klipper_printers.join(', ') : 'none'], ['Weigh-ins', fu.weigh_ins.length]] as [l, v]}
+            ['Printers that report use', fu.klipper_printers.length ? fu.klipper_printers.join(', ') : 'none']] as [l, v]}
       <div class="panel p-3"><div class="text-xs muted uppercase tracking-wide">{l}</div><div class="text-xl font-semibold">{v}</div></div>
     {/each}
   </div>
@@ -111,9 +111,9 @@
         {:else}<tr><td colspan="4" class="muted text-center py-4">No finished prints in this period.</td></tr>{/each}
       </tbody>
     </table>
-    <p class="text-xs muted mt-2">Klipper printers report what they really extruded; other prints are corrected when their spool is weighed in Spoolman (the difference is spread over the prints on that spool since the last weigh-in). Failed and canceled prints count the estimate times how far they got. Costs in Profit use the measured figures once a model has any.</p>
+    <p class="text-xs muted mt-2">Klipper printers report what they really extruded; other prints count what the slicer worked out. Weighing a spool corrects what is left on it, not the prints made from it. Failed and canceled prints count the estimate times how far they got. Costs in Profit use the measured figures once a model has any.</p>
   </div>
-  <div class="panel p-4 scroll-x">
+  {#if fu.weigh_ins.length}<div class="panel p-4 scroll-x">
     <h2 class="font-semibold mb-3">Recent weigh-ins</h2>
     <table class="grid">
       <thead><tr><th>Spoolman spool</th><th>When</th><th class="text-right">Recorded</th><th class="text-right">Scale says</th><th>Applied</th></tr></thead>
@@ -122,10 +122,10 @@
           <tr><td>#{w.spool}</td><td class="text-sm">{new Date(w.at).toLocaleString()}</td><td class="text-right">{kg(w.tracked_g)}</td>
             <td class="text-right">{kg(w.measured_g)}</td>
             <td class="text-sm">{w.factor != null ? `x${num(w.factor, 3)} on ${w.jobs} prints` : w.note}</td></tr>
-        {:else}<tr><td colspan="5" class="muted text-center py-4">None yet. Weigh a spool and update its weight in Spoolman.</td></tr>{/each}
+        {/each}
       </tbody>
     </table>
-  </div>
+  </div>{/if}
 
 {:else if view === 'printers'}
   <div class="panel p-4 scroll-x">

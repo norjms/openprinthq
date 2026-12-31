@@ -376,12 +376,12 @@ The farm's ids once. When every spool made it, the hub's `spoolman` connection i
 | `POST /spools/{id}/move` | `{"location_code": "L..."}` |
 | `POST /spools/{id}/assign` | `{"target_code": "L..."}` (a slot's code) or `{"printer", "ams_id", "tray_id"}`, plus optional `extruder_index`. 409 `{"detail", "allowed": [..]}` when that extruder is not on the slot's path. Answers the spool plus `extruder_index`, `slot_location_id`. |
 | `POST /spools/{id}/unassign` | Take it out of its slot (its location stays). |
-| `GET /filaments?q=&material=&catalog=true` | Library filaments (`source` farm or spoolman), then SpoolmanDB catalog hits (`source: "catalog"`, `id: null`, `catalog_id`). |
+| `GET /filaments?q=&material=&catalog=true` | Library filaments (`source` farm or spoolman), then SpoolmanDB catalog hits (`source: "catalog"`, `id: null`, `catalog_id`). `catalog_ok` false: the SpoolmanDB list could not be read, so no hits from it says nothing. |
 | `GET /filaments/lookup?barcode=` | `{"barcode", "match", "source": "learned" \| "upc" \| "none", "candidates", "product": {"title", "brand", "weight_g", "material", "color_name", "images"} \| null}` |
 | `POST /filaments/barcodes` | `{"barcode", "filament_id"}`: learn. |
 | `POST /filaments/identify` | multipart `photo` (JPEG), `text` (OCR) and `hints` (JSON), or JSON `{"text", "hints"}` -> `{"guess": {vendor, name, material, color_name, color_hex, weight_g, diameter_mm, barcode}, "candidates", "engine": "ollama:<model>" \| "rules", "note"?}` |
 
-A spool: `{id, code: "S<id>", filament_id, vendor, name, material, subtype, color_hex, color_name, remaining_g,
+A spool: `{id, code: "S<id>", created_at, filament_id, vendor, name, material, subtype, color_hex, color_name, remaining_g,
 label_weight_g, location, location_id, location_code, assigned: {printer, printer_id, ams_id, tray_id,
 extruder_index, slot_label} | null, barcode, archived, sealed, opened_at, note, slicer_preset, source}`. Slot labels follow the
 engine: `AMS A slot 2`, `HT 1`, `External left` / `External right` (dual nozzle; ams 255 tray 0 is left, extruder 1),
@@ -409,7 +409,7 @@ answers alone (`engine: "rules"`, `note` says why). It never fails because of th
 | `POST /locations/sync-printers` | One location per printer, AMS unit, slot and external holder (idempotent). The hub also runs it itself (job `farm.sync_locations`, checked every 5 minutes): when a printer has come online since the last check (its AMS is only known while it reports), and at least every 30 minutes. |
 | `GET /scan/{code}` | What a code is (below). |
 | `POST /spools/{id}/open` | `{"opened": true}`: a sealed roll was opened; `false`: it is sealed after all. Answers the spool. |
-| `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | QR codes and NFC tags of one's own: `{"code", "spool_id" \| "filament_id"}`. An NFC tag without a label link is `NFC:` and its number in hex. A known code moves to the new spool or filament. `/scan` answers a spool's code as that spool, and a filament's as a learned barcode with its `spools`. |
+| `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | QR codes and NFC tags of one's own: `{"code", "spool_id" \| "filament_id"}`. An NFC tag without a label link is `NFC:` and its number in hex. A known code moves to the new spool or filament. `/scan` answers a spool's code as that spool, and a filament's as a learned barcode with its `spools`. A code of a spool that was deleted is `unknown` with the action `link`, also when a new spool got its number. |
 
 `GET /scan/{code}` takes `S12`, `L7K2QX`, `P5`, `O9` (any case) or a whole label link (`https://<hub>/l/S12`), and
 any UPC/EAN. It answers `{"kind": "spool" | "location" | "printer" | "ams" | "ams_slot" | "external" | "product" |
