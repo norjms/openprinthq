@@ -126,7 +126,7 @@
   .find .input:focus-visible { outline-offset: -2px; }
   .body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .about { margin: 8px 0 0; }
-  .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; align-items: start; }
+  .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
   .part { min-width: 0; border-radius: var(--ah-radius-card); scroll-margin-top: 8px; }
   .part.wide { grid-column: 1 / -1; }
   /* A card can have nothing to show: no old keys, or a print engine without that setting. */

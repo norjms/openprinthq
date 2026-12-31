@@ -127,7 +127,9 @@ test("the hub's settings are saved to the hub, one at a time, and stay", async (
   const kg = page.getByLabel('Filament price per kg'), before = await kg.inputValue();
   await kg.fill('24.5'); await kg.blur();
   await expect.poll(() => sent.at(-1)?.[2]).toEqual({ default_material_price: 24.5 });
+  // Put back, and waited for, so that the next run finds it as this one did.
   await kg.fill(before); await kg.blur();
+  await expect.poll(() => sent.at(-1)?.[2]).toEqual({ default_material_price: Number(before) });
 });
 
 test('a change the hub refuses goes back to how it was', async ({ page }) => {

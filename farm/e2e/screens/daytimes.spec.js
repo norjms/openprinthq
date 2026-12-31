@@ -32,12 +32,12 @@ test('a night price and quiet hours are saved with the browser\'s time zone', as
   await prices.getByLabel('Price per kWh').fill('0.09');
   await prices.getByRole('button', { name: 'Save' }).click();
   await expect(prices).toContainText('Saved.');
+  if (SHOTS) { await prices.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/day-times.png` }); }
   await page.goto(at('/app/settings?tab=printing'));
   await quiet.getByRole('checkbox').check();
   await quiet.getByLabel('No new jobs from').fill('21:30');
   await quiet.getByRole('button', { name: 'Save' }).click();
   await expect(quiet).toContainText('Saved.');
-  if (SHOTS) { await prices.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/day-times.png` }); }
   const tz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   expect(put[0].energy_price_source).toBe('times');
   expect(JSON.parse(put[0].energy_price_times)).toEqual({ tz, slots: [{ from: '23:00', to: '07:00', price: 0.09 }] });

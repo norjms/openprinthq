@@ -237,7 +237,11 @@ export function createSim(data) {
     }
     if (path === `${M}/queue`) return json({ jobs: farmQueue(raw(key).jobs, w, now) });
     if (path === '/api/farm/jobs') { const d = raw('/api/farm/jobs?limit=200'), list = Array.isArray(d) ? d : d.jobs || d.items, s = (q.get('q') || '').toLowerCase(), hit = farmQueue(list.filter((x) => JSON.stringify(x).toLowerCase().includes(s)), w, now); return json(Array.isArray(d) ? hit : { ...d, [d.jobs ? 'jobs' : 'items']: hit }); }
-    if (path === '/api/farm/settings') return json({ spool_archive: false, spool_archive_g: 5, ...raw(path) });
+    if (path === '/api/farm/settings') return json({ spool_archive: false, spool_archive_g: 5, filament_low_g: 150, door_minutes: 5, door_materials: ['ABS', 'ASA', 'PA', 'PC', 'PPA', 'PPS'], ...raw(path) });
+    // Settings the recorded engine did not have yet, and the Discord bot, which is off.
+    if (path === `${E}/settings`) return json({ energy_price_times: '', queue_no_new_jobs: '', finish_photo_moment: 'best', finish_photo_delay_seconds: 10, ...raw(path) });
+    if (path === `${E}/chat-agent/config`) return json({ enabled: false, discord_enabled: false, allow_dms: false, discord_allowed_channels: [], discord_allowed_guilds: [], discord_bot_token_set: false, discord_bot_token_from_env: false, status: { discord: { running: false, error: null } } });
+    if (path === `${E}/chat-agent/links`) return json([]);
     if (path === '/api/farm/timeline') return json(timeline(w, now));
     if (path === `${M}/printers`) return json({ printers: raw(key).printers.map((p) => mobilePrinter(p, w, now)) });
     if ((m = path.match(new RegExp(`^${M}/printers/[^/]+(/loaded)?$`))) && raw(key)) return json(m[1] ? loaded(raw(key), w) : mobilePrinter(raw(key), w, now));
