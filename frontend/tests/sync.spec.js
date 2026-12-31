@@ -25,5 +25,5 @@ test('nothing is wider than a phone', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/sync');
   await expect(page.getByRole('button', { name: /Set up connected apps/ })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
 });
