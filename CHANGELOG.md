@@ -4,6 +4,18 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Add a model and the Files tab: a new version of a file with the same name and size is the one that is kept and printed; before, the old
+  contents stayed. Two different files with one name are both kept, the second as "part (2).stl".
+- Add a model and the Files tab: a ZIP is unpacked, its photos included, and every file that is left out is named, with the reason.
+- Files added by hand, by a script or through the inbox get the filament estimate, slicing by itself and the copy to the farm, as an import does.
+- Photos you add show at once, and so does the new main photo.
+- A script that sends a price that is not a number, or broken JSON, gets a clear answer (400).
+- Model library: models added after the start show in the library app by themselves, also without Manyfold.
+- A model's License tab shows the new warning and credit line after a save. Designer, category, size, links and notes can be emptied again.
+- Models, Out of supplies: the list and its count hold every live product that is out, not only those on the first page.
+- Pressing the star no longer hides a model's Supplies and History until the page is loaded again.
+- Pages name Manyfold, ResourceSpace, InvenTree and DeltaPrints only where the hub has them. The Licenses page says what happens to live
+  products when a license ends.
 - People: someone you invite opens the farm's pages (Printers, Print queue, Filament, Projects and the rest) with the same sign-in, and sees
   the printers you pick for them. Before, only the first owner could. Needs the installer's update of the same time.
 - People: inviting someone again who never chose a password works, and gives them a new link to do it. The new invite takes the place of the
