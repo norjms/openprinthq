@@ -95,7 +95,10 @@ A **location** is a place you keep filament in: a shelf, a cabinet or a dry box.
 4. If it stands in another location, such as a dry box in a cabinet, pick that one under **Inside**.
 5. Press **Add**.
 
-Press **Label** in its row to print a label with a code. To put a spool away, scan the spool and then the location with the
+To put a spool there, open the tab **Spools**, press the button with the dots in its row and choose **Put in a storage location**.
+For several at once, tick them and press **Put in storage**.
+
+Press **Label** in its row to print a label with a code. To put a spool away with the phone, scan the spool and then the location with the
 phone app. A tag works too: scan an empty one with the app and link it to the location.
 
 The same page has the labels for your printers' slots. Scan a spool and then a slot to install the spool there.

@@ -18,6 +18,7 @@
   import { loadHubNav } from '#lib/hubnav.js';
   import { branding } from '#lib/stores/appearance.js';
   import { can } from '#lib/rights.js';
+  import { ownPlaces } from '#lib/places.js';
   import { moneySign } from '#lib/money.js';
   import { spoolSlotLabel, spoolSlotOptions } from '#lib/spoolSlots.js';
   import { fmtWeight, nextOrder, readOrder, sortRows } from '#lib/queueTable.js';
@@ -96,7 +97,7 @@
   const slots = (id) => spoolSlotOptions(printer(Number(id)));
   function openLoad(s) { const p = printers[0]; box = { is: 'load', s, printer: p ? String(p.id) : '', slot: p ? slots(p.id)[0]?.v : '' }; }
 
-  // ---- windows: { is: 'form' | 'import' | 'weigh' | 'load' | 'preset' | 'refill' | 'delete', ... } ----
+  // ---- windows: { is: 'form' | 'import' | 'weigh' | 'load' | 'preset' | 'store' | 'refill' | 'delete', ... } ----
   let box = $state(null), busy = $state(false), wrong = $state('');
   const close = () => { box = null; wrong = ''; };
   async function doBox(fn, done) {
@@ -115,6 +116,22 @@
   const refill = () => doBox(() => api.updateSpool(box.s.id, { label_weight: Math.max(1, Math.round(Number(box.grams) || 1000)), weight_used: 0, ...(box.price !== '' ? { cost_per_kg: Number(box.price) } : {}), ...(box.dry ? {} : { last_dried_at: null }) }), `${box.s.name} is full again. Its label stays good.`);
   const load1 = () => { const [ams, tray] = box.slot.split(':').map(Number); return doBox(() => api.assignSpool(box.s.id, Number(box.printer), ams, tray), `${box.s.name} feeds ${printer(Number(box.printer))?.name} now.`); };
   const setPreset = (p) => doBox(() => api.updateSpool(box.s.id, { slicer_filament: p?.filament_id || '', slicer_filament_name: p?.name || '' }), p ? `${box.s.name} uses the preset ${p.name}.` : 'The preset link is gone.');
+
+  // ---- put away: into one of your storage locations, and out of the printer when it was in one ----
+  let places = $state(null);
+  async function openStore(list) {
+    box = { is: 'store', list, to: null, out: true };
+    try { places = ownPlaces(await api.spoolLocations()); } catch (e) { places = []; wrong = e.message || 'The locations could not be read.'; }
+  }
+  const store = () => {
+    const { list, to, out } = box, slots = list.flatMap(bindings);
+    return doBox(async () => {
+      const { errors } = await api.spoolsBulk('update', list.map((s) => s.id), { storage_location: to });
+      if (errors.length) throw new Error(`${errors.length} of ${list.length} could not be moved. ${errors[0].detail || ''}`);
+      if (out) for (const a of slots) await api.unassignSpool(a);
+      picked = [];
+    }, to ? `${names(list)} ${list.length === 1 ? 'is' : 'are'} in ${to}.` : `${names(list)}: no storage location.`);
+  };
 
   const names = (list) => (list.length === 1 ? list[0].name : `${list.length} spools`);
   async function many(action, list, update, done) {
@@ -186,6 +203,7 @@
       <b>{chosen.length} selected</b>
       {#if !archived}
         <button data-needs="spools" class="btn btn-sm btn-primary" onclick={() => (box = { is: 'form', mode: chosen.length === 1 ? 'edit' : 'several', spools: chosen })}>Change</button>
+        <button data-needs="spools" class="btn btn-sm" onclick={() => openStore(chosen)}>Put in storage</button>
         <button data-needs="spools" class="btn btn-sm" onclick={() => dried(chosen)}>Dried today</button>
         <button class="btn btn-sm" onclick={() => label(chosen)}>Labels</button>
         <button data-needs="spools" class="btn btn-sm" onclick={() => archive(chosen)}>Archive</button>
@@ -237,6 +255,7 @@
               <button data-needs="spools" role="menuitem" onclick={() => dried([s])}>Dried today</button>
               <button data-needs="spools" role="menuitem" onclick={() => (box = { is: 'refill', s, grams: s.total ?? 1000, price: s.costPerKg ?? '', dry: false })}>Put a refill on this reel</button>
               {#if printers.length}<button data-needs="spools" role="menuitem" onclick={() => openLoad(s)}>Say where it is loaded</button>{/if}
+              <button data-needs="spools" role="menuitem" onclick={() => openStore([s])}>Put in a storage location</button>
               {#if gfBase}<button data-needs="spools" role="menuitem" onclick={() => (box = { is: 'preset', s })}>Slicer preset</button>{/if}
             {/if}
             {#if sealed.includes(s.id)}<button data-needs="spools" role="menuitem" onclick={() => opened(s)}>I opened this roll</button>{/if}
@@ -289,6 +308,16 @@
     <p class="muted">Prints from this slot are taken off this spool. Bambu spools with a tag are found by themselves. This doesn't move any filament.</p>
     {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
     {#snippet footer()}{@render foot('Save', load1, !box.slot)}{/snippet}
+  </ModalShell>
+{:else if box?.is === 'store'}
+  <ModalShell title="Put in a storage location" subtitle={box.list.length === 1 ? `${box.list[0].name} ${box.list[0].colorName}` : `${box.list.length} spools`} width="420px" {busy} onclose={close}>
+    {#if places && !places.length}<p>You have no storage locations yet. <a href="{basePath}/app/filament/locations">Add one</a></p>
+    {:else}
+      <div class="field"><label for="st-p">Location</label><select id="st-p" bind:value={box.to} disabled={!places}><option value={null} disabled>{places ? 'Choose one' : 'Loading'}</option>{#each places || [] as p (p.id)}<option value={p.name}>{'\u2003'.repeat(p.depth)}{p.name}</option>{/each}<option value="">None, clear it</option></select></div>
+    {/if}
+    {#if box.list.some((s) => bindings(s).length)}<label class="check"><input type="checkbox" bind:checked={box.out} /> Take {box.list.length === 1 ? 'it' : 'them'} out of {[...new Set(box.list.flatMap(bindings).map(slotName))].join('; ')}</label>{/if}
+    {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
+    {#snippet footer()}{@render foot('Save', store, box.to == null)}{/snippet}
   </ModalShell>
 {:else if box?.is === 'preset'}
   <ModalShell title="Slicer preset" subtitle="{box.s.name} {box.s.colorName}" width="480px" {busy} onclose={close}>

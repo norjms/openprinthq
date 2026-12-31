@@ -202,3 +202,24 @@ test('the labels of a printer\'s slots', async ({ page, context }) => {
   const [file] = await Promise.all([context.waitForEvent('page'), page.getByRole('dialog').getByRole('button', { name: 'Open the file' }).click()]);
   expect(file.url()).toContain('targets=location:61,location:62&');
 });
+
+test('spools are put in a storage location, and out of their printer', async ({ page }) => {
+  await page.route(/inventory\/assignments$/, (r) => r.fulfill({ json: [{ spool_id: 203, printer_id: 1, ams_id: 0, tray_id: 1 }] }));
+  const sent = await open(page);
+  await page.getByRole('button', { name: 'More for Prusament PLA Galaxy Orange' }).click();
+  await page.getByRole('menuitem', { name: 'Put in a storage location' }).click();
+  const box = page.getByRole('dialog');
+  await expect(box.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await box.getByLabel('Location').selectOption('Dry cabinet');
+  await expect(box.getByRole('checkbox')).toBeChecked();
+  await shot(page, 'put-away');
+  await box.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent.map(([m, to, b]) => [m, to, b])).toEqual([['POST', '/inventory/spools/bulk-update', { ids: [203], update: { storage_location: 'Dry cabinet' } }], ['DELETE', '/inventory/assignments/1/0/1', null]]);
+  await page.getByLabel('Select Bambu Lab PLA Basic Black').check();
+  await page.getByLabel('Select Bambu Lab PLA Basic White').check();
+  await page.getByTestId('picked').getByRole('button', { name: 'Put in storage' }).click();
+  await page.getByRole('dialog').getByLabel('Location').selectOption({ label: '\u2003Dry box 1' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent.at(-1)).toEqual(['POST', '/inventory/spools/bulk-update', { ids: [200, 201], update: { storage_location: 'Dry box 1' } }]);
+  await expect(page.getByTestId('picked')).toHaveCount(0);
+});
