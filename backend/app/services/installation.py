@@ -144,8 +144,8 @@ def warn_example_secret() -> None:
     (routers/setup.py); one already in use says it at every start."""
     if example_secret():
         log.error("HUB_SESSION_SECRET is an example value that everybody knows, so anyone who can open this hub can sign "
-                  "in as anyone. Set a long random value, give the old one along once as HUB_CONNECTION_KEY_OLD=%r, and "
-                  "start the hub again.", "hub-connections:" + settings().session_secret)
+                  "in as anyone. Set a long random value, give the old one along once as HUB_CONNECTION_KEY_OLD="
+                  "hub-connections:THE-OLD-VALUE, and start the hub again.")
 
 
 def record_farm(db: Session) -> None:

@@ -412,6 +412,29 @@ def test_upc_lookup_cached_and_never_fails(farm, key, monkeypatch):
     assert c.get("/api/mobile/v1/filaments/lookup?barcode=036000291452", headers=H(key)).json()["source"] == "learned"
     assert c.post("/api/mobile/v1/filaments/barcodes", headers=H(key),
                   json={"barcode": "1", "filament_id": 99999}).status_code == 404
+    # an iPhone reads the same UPC with a zero in front: known there too, and learning it again keeps one entry
+    assert c.get("/api/mobile/v1/filaments/lookup?barcode=0036000291452", headers=H(key)).json()["match"]["id"] == 10
+    assert c.post("/api/mobile/v1/filaments/barcodes", headers=H(key),
+                  json={"barcode": "0036000291452", "filament_id": 10}).json()["barcode"] == "036000291452"
+
+
+def test_a_barcode_an_iphone_taught_earlier_is_known_everywhere(farm, key):
+    from sqlalchemy import select
+
+    from app.db import session_scope
+    from app.models import FilamentBarcode
+    from app.services.barcodes import canonical
+    assert canonical(" 00036000291452 ") == "036000291452" and canonical("4006381333931") == "4006381333931"
+    assert canonical("96385074") == "96385074" and canonical("000") == "000"
+    with session_scope() as db:
+        db.add(FilamentBarcode(barcode="0036000291452", filament_id=10, vendor="Acme", name="PLA Red", material="PLA"))
+        db.commit()
+    c = _client()
+    assert c.get("/api/mobile/v1/filaments/lookup?barcode=036000291452", headers=H(key)).json()["source"] == "learned"
+    c.post("/api/mobile/v1/filaments/barcodes", headers=H(key), json={"barcode": "036000291452", "filament_id": 10})
+    with session_scope() as db:
+        rows = db.execute(select(FilamentBarcode).where(FilamentBarcode.barcode.like("%36000291452"))).scalars()
+        assert [x.barcode for x in rows] == ["036000291452"]
 
 
 def test_identify_falls_back_to_rules_and_uses_the_model(farm, key, monkeypatch):
@@ -538,6 +561,16 @@ def test_label_files_and_printers(farm, key, monkeypatch):
     assert r.json() == {"printed": 1} and sent[-1][2].startswith(b"^XA^PW400^LL200^FO0,0^GFA,")
     assert c.post("/api/mobile/v1/labels", headers=H(key), json={"targets": [{"kind": "spool", "id": 21}],
                                                                  "format": "printer", "printer_id": 77}).status_code == 404
+    # every Brother size the hub takes is one the print library can draw; 38x90 is what the box says for 39x90
+    for tape in [*labels.BROTHER_TAPES, "38x90"]:
+        r = c.post("/api/mobile/v1/labels/printers", headers=H(key),
+                   json={"id": ql, "name": "QL", "kind": "brother_ql", "host": "192.0.2.10", "model": "QL-820NWB", "tape": tape})
+        assert r.status_code == 200, r.text
+        r = c.post("/api/mobile/v1/labels", headers=H(key), json={"targets": [{"kind": "spool", "id": 21}], "format": "printer",
+                                                                  "printer_id": ql})
+        assert r.json() == {"printed": 1}, tape
+    many = ",".join(["spool:21"] * 301)
+    assert c.get(f"/api/mobile/v1/labels/file?targets={many}", headers=H(key)).status_code == 422
     monkeypatch.setattr(labels, "probe", lambda p: (False, "ConnectionRefusedError"))
     assert c.post(f"/api/mobile/v1/labels/printers/{zid}/test", headers=H(key)).json()["ok"] is False
     assert c.delete(f"/api/mobile/v1/labels/printers/{zid}", headers=H(key)).json() == {"ok": True}

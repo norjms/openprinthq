@@ -4,7 +4,7 @@ Every label carries a big QR code with https://<hub public host>/l/<code> (S<spo
 O<order id>), the name, what it is, and for spools the vendor, material, a colour swatch, the weight and the code.
 Codes never change, so a reprinted label still works.
 
-Outputs: PDF (Avery 5160 / L7160 sheets of 30, and 62x29 mm or 62x100 mm labels one per page), PNG (62x29 mm and
+Outputs: PDF (US Letter sheets of 30, Avery 5160, and 62x29 mm or 62x100 mm labels one per page), PNG (62x29 mm and
 40x30 mm, for the phone to send to a Bluetooth label maker), and straight to a network label printer: Brother QL
 raster (the brother_ql package) or ZPL, both over TCP 9100.
 
@@ -25,8 +25,9 @@ FORMATS = {
 }
 SIDE_MM = (12, 210)       # the smallest and largest side of a label with a size of its own
 # Brother QL tapes: brother_ql label id -> printable pixels at 300 dpi (width, height); None = continuous
+OLD_TAPES = {"38x90": "39x90"}     # the box says 38 x 90 mm, the print library calls it 39x90
 BROTHER_TAPES = {"62x29": ((696, 271), "62x29"), "62": ((696, 330), "62"), "62x100": ((696, 1109), "62x100"),
-                 "29x90": ((991, 306), "29x90"), "29": ((306, 600), "29"), "38x90": ((991, 413), "38x90")}
+                 "29x90": ((991, 306), "29x90"), "29": ((306, 600), "29"), "39x90": ((991, 413), "39x90")}
 PRINTER_KINDS = ("brother_ql", "zpl")
 
 
@@ -240,6 +241,11 @@ def png(items: list[dict], fmt: str, copies: int = 1) -> tuple[bytes, str]:
 
 # ---------------------------------------------------------------- label printers
 
+def _tape(p: dict, kind: str) -> str:
+    t = str(p.get("tape") or ("62x29" if kind == "brother_ql" else "50x25"))
+    return OLD_TAPES.get(t, t) if kind == "brother_ql" else t
+
+
 def printers(team_id: int | None = None) -> list[dict]:
     from .connections import get
     c = get("labelprinter", team_id, required=False) or {}
@@ -249,7 +255,7 @@ def printers(team_id: int | None = None) -> list[dict]:
             out.append({"id": int(p.get("id") or i), "name": p.get("name") or f"Printer {i}",
                         "kind": p.get("kind") or "brother_ql", "host": p.get("host"), "port": int(p.get("port") or 9100),
                         "model": p.get("model") or ("QL-820NWB" if (p.get("kind") or "brother_ql") == "brother_ql" else None),
-                        "tape": str(p.get("tape") or ("62x29" if (p.get("kind") or "brother_ql") == "brother_ql" else "50x25")),
+                        "tape": _tape(p, p.get("kind") or "brother_ql"),
                         "dpi": int(p.get("dpi") or (300 if (p.get("kind") or "brother_ql") == "brother_ql" else 203))})
     return out
 
@@ -264,7 +270,7 @@ def validate_printer(p: dict) -> dict:
     port = int(p.get("port") or 9100)
     if not 1 <= port <= 65535:
         raise LabelError("port is 1 to 65535")
-    tape = str(p.get("tape") or ("62x29" if kind == "brother_ql" else "50x25"))
+    tape = _tape(p, kind)
     if kind == "brother_ql" and tape not in BROTHER_TAPES:
         raise LabelError(f"Brother tape is one of {', '.join(BROTHER_TAPES)}")
     if kind == "zpl" and not re.fullmatch(r"\d{2,3}x\d{2,3}", tape):

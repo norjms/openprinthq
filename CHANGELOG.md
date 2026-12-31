@@ -9,6 +9,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   Saving a paused connection no longer tests it and calls it broken. Sync health names its background jobs in plain words
   and shows only the buttons this hub can use. Texts about teams, themes and features that do not exist are gone.
 - Signing in works behind your own reverse proxy with a certificate of its own, too. Before, the hub answered with an error page there.
+- A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
+  gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C.
+- Labels: with more than 300 ticked spools you get one file for each 300. Before, the rest was left out without a word.
+- Label printers: Brother's 38 x 90 mm labels print. Before, that size always failed. Settings no longer says that the phone app adds label
+  printers: it prints on the ones you add in the hub.
+- A UPC barcode learned on an Android phone is known on an iPhone too, and the other way round.
 - Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
   beside a loaded one.
 - The P3C's seven slots can be chosen for a spool, and the H3C's and P3C's slots have their names everywhere: AMS 3H slot 5, AMS-B slot 2,

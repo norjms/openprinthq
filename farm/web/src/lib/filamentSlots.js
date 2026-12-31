@@ -108,7 +108,10 @@ export function filamentUnits(st) {
         const trayId = globalTrayId(id, slot, kind);
         return {
           n: slot + 1,
-          code: ht ? `HT-${letter}` : `${letter}${slot + 1}`,
+          code: ht ? `HT-${letter}` : isRackType(kind) ? String(slot + 1) : `${letter}${slot + 1}`,
+          name: ht ? `HT-${letter}` : isRackType(kind) ? `${unitLabel(ht, kind, letter)} slot ${slot + 1}` : `${letter}${slot + 1}`,
+          // An AMS-B holds and reads its spools; the filament is pushed in by hand.
+          byHand: kind === 7,
           amsId: id,
           trayIdx: slot,
           trayId,
@@ -143,6 +146,7 @@ export function filamentExternals(st) {
       out.push({
         n: out.length + 1,
         code: `Ext H${255 - id + 1}`,
+        byHand: true,
         amsId: 255,
         trayIdx: externalSlotIndex(id),
         raw: t,
@@ -268,6 +272,7 @@ export function filamentRack(st) {
       remain: (t?.remain != null && t.remain >= 0) ? t.remain : null,
       empty: !t?.tray_type,
       ext: true,
+      byHand: true,
       raw: t || {}
     });
   }
