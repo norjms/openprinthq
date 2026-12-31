@@ -305,7 +305,9 @@ def plan_dict(db: Session, p: MaintPlan) -> dict:
             **status}
 
 
-def overview(db: Session) -> dict:
+def overview(db: Session, hours: bool = True) -> dict:
+    """The maintenance page. hours=False leaves out the last 30 days' print hours, for a page that only counts tasks: they
+    ask the farm for every print."""
     open_ = list(db.execute(select(MaintTask).where(MaintTask.state == "open").order_by(MaintTask.due_at.asc().nulls_last(),
                                                                                          MaintTask.id)).scalars())
     done = list(db.execute(select(MaintTask).where(MaintTask.state != "open").order_by(MaintTask.done_at.desc().nulls_last())
@@ -315,7 +317,7 @@ def overview(db: Session) -> dict:
                       {n for (n,) in db.execute(select(FarmJob.printer_name).where(FarmJob.printer_name.is_not(None)).distinct())})
     return {"open": [task_dict(t) for t in open_], "recent": [task_dict(t) for t in done],
             "plans": [plan_dict(db, p) for p in plans],
-            "hours": merged_hours(db, printers, {p.printer_name for p in plans}),
+            "hours": merged_hours(db, printers, {p.printer_name for p in plans}) if hours else {},
             "down": down_printers(), "linked": _farm_on()}
 
 

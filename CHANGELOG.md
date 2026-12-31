@@ -21,6 +21,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   on maintenance, firmware, power and sensors.
 - A sensor that goes past its limit is an alert in the hub, and reaches the phones and channels you picked. Before, its notification went nowhere.
 - Turn off on a printer's plug says so when a print is on it or the nozzle is hot, and the farm refuses it until you say yes to that.
+- Switching off the plug of a Klipper, Prusa or other printer that isn't a Bambu Lab works. Before, the plug went off and the page said there was an error.
 - Settings, Updates leads to the installer's page for system updates and the restart.
 - **Help, licenses and keys.** The API reference opens without the internet. The account menu leads to the license and the
   source of the version that runs, and Help to support by email and the privacy policy. Farm settings no longer hands
