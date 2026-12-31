@@ -116,7 +116,7 @@ You can also watch from your desk:
 
 If the printer refuses, the page says so. Then use the printer's own screen.
 
-**Stop** on the **Print queue** page asks first too. **Emergency stop** at the top of the printer's page stops at once and asks nothing.
+**Stop** on the **Print queue** page asks first too. **Emergency stop** at the top of the printer's page stops at once and asks nothing. It is open while something prints.
 
 ## When it is finished
 
