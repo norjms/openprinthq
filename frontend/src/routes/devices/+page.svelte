@@ -166,8 +166,8 @@
 
     <section class="ah-glass ah-card" id="tv">
       <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="tv" /></div>
-        <div style="flex:1;min-width:0"><h2 class="ah-card-title">Connect a TV</h2><div class="ah-muted">Apple TV and Android TV</div></div></div>
-      <p class="ah-secondary">Open OpenPrintHQ on the TV. It shows a code; type it here. The TV gets its own view-only key: printers, alerts, the queue and today's orders. It cannot change anything.</p>
+        <div style="flex:1;min-width:0"><h2 class="ah-card-title">Connect a TV</h2><div class="ah-muted">Apple TV</div></div></div>
+      <p class="ah-secondary">Open OpenPrintHQ on the Apple TV and type this hub's address. It shows a code; type that here. The TV gets its own view-only key: printers, alerts, the queue and today's orders. It cannot change anything.</p>
       {#if tvDone}<div class="ah-banner ah-banner--live">Connected <b>{tvDone.name || tvDone.device}</b>. The TV shows the wall in a few seconds.</div>{/if}
       {#if can('api_keys')}
         <form class="flex gap-3 items-end" onsubmit={(e) => { e.preventDefault(); approveTv(); }}>

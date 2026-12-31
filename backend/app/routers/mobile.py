@@ -738,7 +738,7 @@ def look(request: Request, skin: str | None = None, all: bool = False, db: Sessi
     return Response(content=json.dumps(doc), media_type="application/json", headers=hdr)
 
 
-# ---------------------------------------------------------------- TVs (Apple TV, Android TV wall displays)
+# ---------------------------------------------------------------- TVs (the Apple TV app)
 
 TV_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"        # no 0/O, 1/I/L: read off a TV across the room
 
@@ -801,7 +801,15 @@ def tv_poll(body: TvPollIn, db: Session = Depends(get_db)):
         raise HTTPException(404, "unknown TV code")
     now_ = datetime.now(timezone.utc)
     if t.claimed_at:
-        raise HTTPException(410, "this code was already used")
+        # The answer with the key can get lost on its way. The same TV then asks again, and gets a new key for the one
+        # nobody ever used.
+        lost = db.get(ApiKey, t.key_id) if t.key_id else None
+        claimed = t.claimed_at if t.claimed_at.tzinfo else t.claimed_at.replace(tzinfo=timezone.utc)
+        if not lost or lost.revoked or lost.last_used_at or now_ - claimed > timedelta(minutes=2):
+            raise HTTPException(410, "this code was already used")
+        t.key_id = None
+        db.flush()
+        db.delete(lost)
     if not t.approved_at:
         exp = t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc)
         if exp < now_:
@@ -813,6 +821,20 @@ def tv_poll(body: TvPollIn, db: Session = Depends(get_db)):
     team = db.get(Team, t.team_id)
     db.commit()
     return {"state": "ready", "key": raw, "hub": _hub(), "team": team.name if team else None, "name": t.name}
+
+
+@router.post("/tv/leave")
+def tv_leave(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Disconnect this TV, chosen on the TV itself: its key ends, and it is gone from the hub's Devices page. Only a
+    TV's own key can be ended this way."""
+    from ..models import TvLink
+    k = db.get(ApiKey, p["key_id"]) if p.get("key_id") else None
+    if not k or not db.execute(select(TvLink.id).where(TvLink.key_id == k.id)).first():
+        raise HTTPException(403, "only a TV ends its own key; end others on the hub's Devices page")
+    k.revoked = True
+    event(db, "api", f"{k.name} was disconnected on the TV", actor=_actor(p))
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/admin")

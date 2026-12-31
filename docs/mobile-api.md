@@ -363,7 +363,7 @@ Spoolman extra fields, so `hub_migrated_from` is kept there, and each farm spool
 the engine and is listed in `filaments_without_spools`. Product variant and materials-list filament ids are moved to
 The farm's ids once. When every spool made it, the hub's `spoolman` connection is turned off (kept, not deleted).
 
-### Spools and filaments [inventory; `GET /spools` needs view]
+### Spools and filaments [inventory; `GET /spools` and `GET /spools/{id}` need view]
 
 | Call | What |
 |---|---|
@@ -399,7 +399,7 @@ answers alone (`engine: "rules"`, `note` says why). It never fails because of th
 `GET/PUT /settings/identify` `{vision_url, vision_model}` [settings] (team settings; defaults from `HUB_VISION_URL`,
 `HUB_VISION_MODEL`, `HUB_VISION_TIMEOUT`).
 
-### Locations and scanning [inventory]
+### Locations and scanning [reading: view; changes: inventory]
 
 | Call | What |
 |---|---|
@@ -407,7 +407,7 @@ answers alone (`engine: "rules"`, `note` says why). It never fails because of th
 | `POST /locations` | `{name, kind (storage, drybox, printer, ams, ams_slot, external, other), parent_id, printer_id, ams_id, tray_id, code?, note}`; the code is made when left out. |
 | `PATCH /locations/{id}`, `DELETE /locations/{id}` | Only fields sent change (`{"parent_id": null}` clears it). |
 | `POST /locations/sync-printers` | One location per printer, AMS unit, slot and external holder (idempotent). The hub also runs it itself (job `farm.sync_locations`, checked every 5 minutes): when a printer has come online since the last check (its AMS is only known while it reports), and at least every 30 minutes. |
-| `GET /scan/{code}` | What a code is (below). |
+| `GET /scan/{code}` | What a code is (below). Needs view, and answers no `actions` without inventory; a barcode from a shop needs inventory. |
 | `POST /spools/{id}/open` | `{"opened": true}`: a sealed roll was opened; `false`: it is sealed after all. Answers the spool. |
 | `GET /codes`, `POST /codes`, `DELETE /codes/{id}` | QR codes and NFC tags of one's own: `{"code", "spool_id" \| "filament_id"}`. An NFC tag without a label link is `NFC:` and its number in hex. A known code moves to the new spool or filament. `/scan` answers a spool's code as that spool, and a filament's as a learned barcode with its `spools`. A code of a spool that was deleted is `unknown` with the action `link`, also when a new spool got its number. |
 

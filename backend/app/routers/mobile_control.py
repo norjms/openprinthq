@@ -63,7 +63,7 @@ def spools(q: str | None = None, location: str | None = None, material: str | No
 
 
 @router.get("/spools/{spool_id}")
-def spool(spool_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
+def spool(spool_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     from ..services import print_defaults
     try:
         out = lib.get_spool(db, spool_id)
@@ -512,7 +512,7 @@ def _tree(rows: list[dict]) -> list[dict]:
 
 @router.get("/locations")
 def locations(kind: str | None = None, flat: bool = False, db: Session = Depends(get_db),
-              p: Principal = Depends(need("inventory"))):
+              p: Principal = Depends(need("view"))):
     """Locations from the farm, as a tree (children) or flat (?flat=true); ?kind= filters (flat)."""
     try:
         rows = _farm().locations(kind=kind)
@@ -584,9 +584,13 @@ def locations_sync(db: Session = Depends(get_db), p: Principal = Depends(need("i
 
 
 @router.get("/scan/{code:path}")
-def scan(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
-    """What a scanned code is and what can be done with it (see services/scan.py)."""
+def scan(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """What a scanned code is and what can be done with it (see services/scan.py). Someone who may only look opens the
+    hub's own labels with it. A barcode from a shop is looked up online to add a spool, so that takes inventory."""
     from ..services import scan as sc
+    may = "inventory" in (p.get("perms") or [])
+    if not may and sc.kind_of(code) == "barcode" and not sc.own_code(db, code):
+        raise HTTPException(403, "a barcode from a shop is for adding spools, and this key may not do that")
     try:
         out = sc.resolve(db, code)
     except lib.LibraryError as e:
@@ -597,6 +601,8 @@ def scan(code: str, db: Session = Depends(get_db), p: Principal = Depends(need("
     except Exception as e:  # noqa: BLE001
         return _lib_error(e)
     db.commit()
+    if not may:
+        out["actions"] = []
     return out
 
 

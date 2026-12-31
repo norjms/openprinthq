@@ -15,11 +15,18 @@ def test_a_tv_signs_in_with_a_code_and_gets_a_view_only_key_once():
     assert a.status_code == 200, a.text
     r = poll().json()
     assert r["state"] == "ready" and r["key"] and r["name"] == "Print room"
-    assert poll().status_code == 410                                   # collected once
+    lost, r = r, poll().json()                                         # the answer got lost: nobody used its key
+    assert r["state"] == "ready" and r["key"] != lost["key"]
+    assert c.get("/api/mobile/v1/wall", headers={"Authorization": f"Bearer {lost['key']}"}).status_code == 401
     tv = {"Authorization": f"Bearer {r['key']}"}
     w = c.get("/api/mobile/v1/wall", headers=tv)
     assert w.status_code == 200 and "tiles" in w.json() and "printers" in w.json()
     assert c.patch("/api/mobile/v1/spools/1", headers=tv, json={"comment": "x"}).status_code == 403   # view only
+    assert poll().status_code == 410                                   # collected once
+    # Disconnected on the TV: its key ends. Nobody else's does that way.
+    assert c.post("/api/mobile/v1/tv/leave", headers=H(key)).status_code == 403
+    assert c.post("/api/mobile/v1/tv/leave", headers=tv).json() == {"ok": True}
+    assert c.get("/api/mobile/v1/wall", headers=tv).status_code == 401
 
 
 def test_poll_needs_a_real_code():

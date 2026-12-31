@@ -1108,7 +1108,7 @@ class TvLink(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     device_hash: Mapped[str] = mapped_column(String(64), unique=True)
     user_code: Mapped[str] = mapped_column(String(9), index=True)          # XXXX-XXXX, shown on the TV
-    device: Mapped[str] = mapped_column(String(60), default="TV")         # Apple TV, Android TV
+    device: Mapped[str] = mapped_column(String(60), default="TV")         # Apple TV
     name: Mapped[str | None] = mapped_column(String(120))                 # "Print room TV"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # 10 minutes to approve
