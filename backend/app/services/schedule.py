@@ -43,10 +43,10 @@ def default_due(db, o: Order) -> datetime | None:
 
 
 def _printers_for_models(db: Session, model_ids: set) -> dict:
-    """model id -> names of hub printers with an approved slice (the hub printer name is the farm's name)."""
+    """model id -> names of hub printers with an approved slice, by the name each has on the farm."""
     if not model_ids:
         return {}
-    names = {p.id: p.name for p in db.execute(select(PrinterProfile)).scalars()}
+    names = {p.id: p.farm_printer or p.name for p in db.execute(select(PrinterProfile)).scalars()}
     out = {}
     for r in db.execute(select(SliceResult).where(SliceResult.model_id.in_(model_ids))).scalars():
         if r.approved_file_ids:
@@ -108,7 +108,12 @@ def build(db: Session, printers: list[dict] | None = None, at: datetime | None =
         ends[fj.external_id] = en
     fits = _printers_for_models(db, {j.model_id for j in jobs if j.model_id})
     todo = [j for j in jobs if j.status in ("queued", "assigned")]
-    todo.sort(key=lambda j: (-(j.priority or 50), farm._aware(j.created_ext) if j.created_ext else t0, j.id))
+    try:
+        place = {jid: i for i, jid in enumerate(farm._client().waiting_order())}
+    except Exception:  # noqa: BLE001  a farm that can't say, or doesn't answer: by priority and age
+        place = {}
+    todo.sort(key=lambda j: (place.get(j.external_id, len(place)), -(j.priority or 50),
+                             farm._aware(j.created_ext) if j.created_ext else t0, j.id))
     for fj in todo:
         dur = timedelta(seconds=fj.est_time_s) if fj.est_time_s else DEFAULT_JOB
         if fj.printer_name in free:

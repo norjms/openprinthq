@@ -157,6 +157,15 @@ The shared OrcaSlicer desktop sends with one key whoever is at it, so only peopl
 The queue is the farm's page (`/app/queue`). The hub's own `/farm?view=queue` opens it, and only shows its short list on an
 install without the farm's pages.
 
+- **The plate.** After a print the next job on that printer waits until the plate is marked as cleared. Queue settings has the
+  switch, "Wait for a cleared plate". It is on for a new installation; one that had printers before keeps what it had, which is off
+  unless someone turned it on.
+- **The right printer.** A job starts only on a printer its file was sliced for. The farm says so when a job is queued, moved or
+  about to start.
+- **The order.** What prints is on top, then what waits, higher priorities first. A job moved among jobs of another priority takes
+  theirs. Print puts a waiting job first. The jobs that ended are at the bottom until someone presses Clear finished.
+- **Several plates.** The hub sends a file with several plates as one job for each plate: Print on a model, orders, stock and quotes.
+
 ## Used-up spools
 
 On the Filament page, "Archive a spool by itself when this much or less is left" puts used-up spools in the archive. It is off

@@ -539,7 +539,7 @@ def fail_check(db: Session, c: PlateCheck, actor: str, reason: str, note: str | 
             c.ready_error = "Reprint not sent: the farm's file for this job isn't known"
         else:
             try:
-                out = _client().submit_job(file_ref=fj.file_ref, quantity=1, job_name=fj.name, priority=fj.priority)
+                out = _client().submit_job(file_ref=fj.file_ref, quantity=1, job_name=fj.name, priority=fj.priority, again=fj.external_id)
                 ids = (out or {}).get("job_ids") or (out or {}).get("jobs") or []
                 c.reprint_job_id = str(ids[0] if ids and not isinstance(ids[0], dict) else (ids[0] or {}).get("id")) if ids else "sent"
                 if ids:
@@ -592,9 +592,28 @@ def can_pin() -> bool:
         return False
 
 
-def print_now(db: Session, model, prof, actor: str, quantity: int = 1, start: bool = False) -> dict:
-    """Send the printer's approved slice of a model to that printer now: one farm job per plate file, pinned to it
-    (it waits for the printer if it is busy). Raises ValueError for what the person can fix."""
+def _start_now(db: Session, c, printer: str, may_clear: bool) -> tuple[bool, str | None]:
+    """Whether the first job starts on the printer now, for somebody who says its bed is clear, and what it waits for when not.
+    The farm starts a job by itself as soon as its printer is free and its plate counts as cleared, so that is what is set."""
+    p = next((x for x in (c.printers() or {}).get("printers") or [] if x.get("name") == printer), None) or {}
+    if not p.get("online"):
+        return False, f"{printer} is offline: it starts when the printer is back"
+    if p.get("busy"):
+        return False, f"{printer} is printing: it starts when that print is done and the plate is clear"
+    if p.get("ready"):
+        return True, None
+    if db.scalar(select(PlateCheck.id).where(PlateCheck.printer_name == printer, PlateCheck.state == "waiting")):
+        return False, f"The last print on {printer} still waits for its plate check: answer it on the Print farm page, then this one starts"
+    if not may_clear:
+        return False, f"It starts when somebody who may control {printer} marks its plate as cleared"
+    c.command(printer, "set_ready")
+    return True, None
+
+
+def print_now(db: Session, model, prof, actor: str, quantity: int = 1, start: bool = False, may_clear: bool = False) -> dict:
+    """Send the printer's approved slice of a model to that printer now: one farm job per plate, pinned to it and
+    ahead of the jobs that wait. start: the person says the bed is clear, which only somebody who may control the
+    printer (may_clear) can say for the farm. Raises ValueError for what the person can fix."""
     from . import shop, slicing
     from ..models import ModelFile
     r = slicing.result_for(db, model.id, prof.id, create=False)
@@ -610,13 +629,17 @@ def print_now(db: Session, model, prof, actor: str, quantity: int = 1, start: bo
         raise ValueError("an approved file is missing from the hub's library: slice it again")
     qty = max(1, min(50, int(quantity or 1)))
     out, started, notes = [], [], []
-    for i, f in enumerate(files):
-        ref = shop.ensure_farm_file(f)
+    refs = [shop.ensure_farm_file(f) for f in files]      # everything is there before the first job goes out
+    for i, f in reversed(list(enumerate(files))):         # each goes in ahead of the one before
         name = f"{model.code} {model.name}" + (f" (plate {i + 1} of {len(files)})" if len(files) > 1 else "")
-        res = c.submit_job(file_ref=ref, quantity=qty, job_name=name, printer=printer, start=start and i == 0) or {}
-        out += [str(x) for x in (res.get("job_ids") or res.get("jobs") or [])]
-        started += [str(x) for x in (res.get("started") or [])]
-        notes += [n for n in (res.get("notes") or []) if n not in notes]
+        res = c.submit_job(file_ref=refs[i], quantity=qty, job_name=name, printer=printer, start=True) or {}
+        out = [str(x) for x in (res.get("job_ids") or res.get("jobs") or [])] + out
+    if start and out:
+        try:
+            goes, why = _start_now(db, c, printer, may_clear)
+        except Exception as e:  # noqa: BLE001  the jobs are in the queue all the same
+            goes, why = False, f"The plate could not be marked as cleared: {(getattr(e, 'message', None) or str(e))[:200]}"
+        started, notes = out[:1] if goes else [], [why] if why else []
     event(db, f"model:{model.id}", f"Sent to {prof.name}: {len(out)} job(s)" + (", started" if started else ""), actor=actor)
     from ..jobs import enqueue
     enqueue(db, "farm.sync", ref="farm:sync", delay=5)

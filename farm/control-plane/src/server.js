@@ -1469,7 +1469,7 @@ app.get('/api/instance/stats', async (req, reply) => {
       printersTotal: parr.length,
       printersOnline: online,
       activeJobs: active,
-      queued: qarr.length,
+      queued: qarr.filter(q => q.status === 'pending').length,   // the ones that wait; the list also holds what prints and what ended
       totalPrints: total,
       successRate: total > 0 ? Math.round((pstats.successful_prints / total) * 100) : null
     };

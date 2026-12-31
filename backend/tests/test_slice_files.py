@@ -202,10 +202,11 @@ def test_print_on_a_chosen_file_with_start_now(rig, monkeypatch):
     class StartFarm(PinFarm):
         def submit_job(self, file_ref=None, quantity=1, job_name=None, printer=None, start=False, **kw):
             seen.append((printer, start))
-            return {**super().submit_job(file_ref=file_ref, quantity=quantity, job_name=job_name, printer=printer),
-                    "started": [1] if start else []}
+            return super().submit_job(file_ref=file_ref, quantity=quantity, job_name=job_name, printer=printer)
 
-    _use(monkeypatch, StartFarm())
+    f = StartFarm()
+    f.now = {"name": "SF Print", "online": True, "busy": False, "ready": True}
+    _use(monkeypatch, f)
     mid = _setup_model(c, "Print Chosen", "sf6")
     pid = _prof(c, "SF Print")
     fid = _sliced(mid, "chosen.gcode.3mf", "sf6-sliced")

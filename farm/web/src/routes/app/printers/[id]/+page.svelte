@@ -102,7 +102,9 @@
   onMount(() => { api.me().then((m) => { me = m; }).catch(() => {}); });
   const chamberHeaterOn = $derived(!!meta?.chamber_heater);
   const showFilamentPanel = $derived(meta?.show_filament_panel !== false);
-  const showBedEjection = $derived(!!meta?.show_bed_ejection);
+  // PrusaLink takes files, not G-code lines, so nothing could push a part off there.
+  const canEject = $derived(!/^prusa/i.test(meta?.connection_type || ''));
+  const showBedEjection = $derived(!!meta?.show_bed_ejection && canEject);
 
   // ---- offline relocate ---------------------------------------------------
   const isOffline = $derived(!!st && !online);
@@ -619,7 +621,7 @@
     isKlipper={isKlipper}
     chamberHeater={!!meta?.chamber_heater}
     showFilamentPanel={meta?.show_filament_panel !== false}
-    showBedEjection={!!meta?.show_bed_ejection}
+    showBedEjection={!!meta?.show_bed_ejection} {canEject}
     klipperControls={st?.klipper_controls || null}
     klipperOverrides={meta?.klipper_overrides || null}
     notes={meta?.notes || ''}

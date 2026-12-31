@@ -313,7 +313,7 @@ export const api = {
   archiveTimelapseUrl: (id) => base + '/engine/api/v1/archives/' + id + '/timelapse',
   // ---- Obico AI failure detection ----
   obicoStatus: () => req('/engine/api/v1/obico/status'),
-  obicoTest: () => req('/engine/api/v1/obico/test-connection', { method: 'POST' }),
+  obicoTest: (body) => req('/engine/api/v1/obico/test-connection', { method: 'POST', body: JSON.stringify(body) }),
   // ---- maintenance ----
   maintenancePrinter: (pid) => req('/engine/api/v1/maintenance/printers/' + pid),
   maintenanceOverview: () => req('/engine/api/v1/maintenance/overview'),
@@ -490,6 +490,8 @@ export const api = {
   queueAdd: (body) => req('/engine/api/v1/queue/', { method: 'POST', body: JSON.stringify(body) }),
   queueCancel: (id) => req('/engine/api/v1/queue/' + id + '/cancel', { method: 'POST' }),
   queueStop: (id) => req('/engine/api/v1/queue/' + id + '/stop', { method: 'POST' }),
+  // Takes the jobs that ended off the list. Their prints stay in the history.
+  queueClearHistory: () => req('/engine/api/v1/queue/history/clear', { method: 'POST' }),
   queueReorder: (items) =>
     req('/engine/api/v1/queue/reorder', { method: 'POST', body: JSON.stringify({ items }) }),
   // Several waiting jobs under one name.

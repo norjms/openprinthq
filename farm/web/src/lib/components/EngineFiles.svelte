@@ -206,7 +206,7 @@
   async function openBatch(f) {
     batchFile = f; batchErr = null; batchLoading = true; batchPrinters = [];
     try {
-      const [pl, circ] = await Promise.all([api.printers().catch(() => []), api.circuits().catch(() => ({}))]);
+      const [pl, circ, checks] = await Promise.all([api.printers().catch(() => []), api.circuits().catch(() => ({})), api.queueCheck({ library_file_id: f.id }).catch(() => null)]);
       const arr = Array.isArray(pl) ? pl : (pl?.printers || pl?.items || []);
       const withState = await Promise.all(arr.map(async (p) => {
         const id = p.id ?? p.printer_id;
@@ -214,8 +214,10 @@
         const connected = !!st?.connected;
         const state = (st?.state || (connected ? 'idle' : 'offline')).toString().toLowerCase();
         const busy = /print|run|pause/.test(state);
-        return { id, name: p.name || p.model || ('Printer ' + id), connected, state, busy,
-                 circuit: circ[id] || '', sel: connected && !busy };
+        // What only another file or another part of the printer would change: such a printer can't be picked.
+        const no = (checks?.printers?.find((c) => c.printer_id === id)?.reasons || []).find((x) => !/^(busy|plate not cleared|offline|missing filament)/i.test(x)) || '';
+        return { id, name: p.name || p.model || ('Printer ' + id), connected, state, busy, no,
+                 circuit: circ[id] || '', sel: connected && !busy && !no };
       }));
       batchPrinters = withState;
     } catch (e) { batchErr = e.message || 'could not load printers'; }
@@ -229,12 +231,18 @@
     if (chosen.length === 0) { batchErr = 'Select at least one printer.'; return; }
     batchBusy = true; batchErr = null;
     try {
-      await api.batchStart({
+      const run = await api.batchStart({
         file_id: batchFile.id, file_name: batchFile.name,
         printers: chosen.map((p) => ({ id: p.id, name: p.name })),
         staggered: batchStagger,
         max_preheat: Math.max(1, Number(batchMaxPreheat) || 1)
       });
+      const failed = (run?.steps || []).filter((s) => s.queueItemId == null);
+      if (failed.length) {
+        batchPrinters = batchPrinters.map((p) => ({ ...p, sel: false }));
+        batchErr = `${chosen.length - failed.length} of ${chosen.length} printers got the job. ${failed.map((s) => `${s.printerName}: ${s.error || 'it was not taken'}`).join('. ')}`;
+        return;
+      }
       showToast('ok', batchStagger
         ? `Batch started on ${chosen.length} printer${chosen.length > 1 ? 's' : ''}, heat-up is staggered per circuit.`
         : `Batch sent to ${chosen.length} printer${chosen.length > 1 ? 's' : ''}.`);
@@ -260,7 +268,7 @@
 <PageHead {title} {description}>
   {#snippet actions()}
     <button class="btn" onclick={load}><Icon name="refresh" size={16} />Refresh</button>
-    <input type="file" bind:this={fileInput} onchange={onUpload} multiple hidden accept=".3mf,.stl,.gcode,.gco,.obj" />
+    <input type="file" bind:this={fileInput} onchange={onUpload} multiple hidden accept=".3mf,.stl,.gcode,.bgcode,.gco,.g,.obj" />
     <button data-needs="queue" class="btn btn-primary" onclick={() => fileInput.click()} disabled={uploading}>
       <Icon name="upload" size={16} />{uploading ? (upPct > 0 && upPct < 100 ? `Uploading ${upPct}%` : 'Uploading') : hub ? 'Upload files' : 'Upload'}
     </button>
@@ -502,9 +510,9 @@
       {:else}
         <div class="plist">
           {#each batchPrinters as p (p.id)}
-            <label class={['prow', { off: !p.connected }]}>
-              <input type="checkbox" bind:checked={p.sel} disabled={!p.connected || p.busy} />
-              <span class="pn">{p.name}</span>
+            <label class={['prow', { off: !p.connected || p.no }]}>
+              <input type="checkbox" bind:checked={p.sel} disabled={!p.connected || p.busy || !!p.no} />
+              <span class="pn">{p.name}{#if p.no}<span class="muted no">{p.no}</span>{/if}</span>
               {#if p.circuit}<span class="cchip mono">{p.circuit}</span>{:else}<span class="cchip none mono">no circuit</span>{/if}
               <span class="pst mono {p.busy ? 'busy' : p.connected ? 'ok' : 'off'}">{p.busy ? p.state : p.connected ? 'idle' : 'offline'}</span>
             </label>
@@ -623,6 +631,7 @@
   .prow.off { opacity: 0.55; cursor: default; }
   .prow input { width: auto; accent-color: var(--ophq-primary); }
   .prow .pn { flex: 1; font-size: 0.9rem; }
+  .prow .no { display: block; font-size: 0.8rem; }
   .cchip { font-size: 0.72rem; padding: 0.1rem 0.4rem; border-radius: 999px; border: 1px solid var(--ophq-border); color: var(--ophq-text-2); background: var(--ophq-bg-2); }
   .cchip.none { opacity: 0.6; }
   .pst { font-size: 0.72rem; }
