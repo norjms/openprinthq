@@ -45,7 +45,9 @@ At the top right are three round buttons. The question mark opens **Help**. The 
 
 A printer error, or a printer that drops off the network, becomes an alert under the bell. The hub sets this up with the farm by itself, within ten minutes after the install.
 
-Only prints that go through the hub's print queue make an alert when they finish. A print you start at the printer, or send from a slicer on your computer, does not.
+An error that is gone on the printer closes in the hub too, a few minutes later.
+
+Every print that ends makes an alert, also one you start at the printer or send from a slicer on your computer. If you print again on the printer's own screen, the alert of the last print closes by itself.
 
 ## Set your time zone for alerts
 

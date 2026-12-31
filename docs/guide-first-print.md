@@ -32,7 +32,7 @@ Do this before you queue anything. The queue is the list of prints waiting for a
 2. Check that the printer has the material you want to print, and enough of it.
 3. In the sidebar, open **Print** > **Printers**. Check that your printer shows **Ready**. If it shows **Clear plate** and the plate is empty, press **Clear plate**.
 
-**Queue one print at a time for each printer.** The farm doesn't wait for you to empty the plate. If a second print is in line, it starts on top of the first one.
+**Check that the queue waits for you.** Open **Print** > **Print queue**, press **Settings** and look at **Wait for a cleared plate**. A new hub has it on: the next print waits until you say that the plate is empty. Switched off, it starts on top of the last one.
 
 ## Upload your file
 
@@ -138,6 +138,21 @@ Your printer shows **Ready** again. Your first print is done.
 3. Press **Reprint**. For a print that failed or was stopped, the button says **Requeue**.
 4. If you are asked **Is the plate clear?**, look at it, then press **The plate is clear, queue it**. To start it later, press **Queue it, but hold it until I release it**. A held job waits in the box **Held** until you press **Release**.
 
+### On the printer's own screen
+
+You can also start a print again at the printer. The hub notices by itself, so there is nothing to press in the hub first.
+
+1. Empty the plate. The hub can't see whether you did.
+2. If you put in another spool, set it in the hub too: see [Say which printer a spool is in](guide-filament.md#say-which-printer-a-spool-is-in). You have until the print ends.
+3. Start the print on the printer's screen.
+4. Look at the printer under **Print** > **Printers**. It shows the new print. The plate check and the alert of the last print close by themselves within a few minutes.
+
+When it ends you get an alert and a plate check, as for any other print. With **Wait for a cleared plate** on, the queue then waits until you have marked the plate as clear.
+
+**Which filament is counted:** the spool that is set for the slot the printer feeds from. If you pick another slot on the screen, the hub follows it. See [When you change filament at the printer](guide-filament.md#when-you-change-filament-at-the-printer).
+
+This plate check has no **Reprint**, because the print was no job of the queue. To print it once more, use the printer's screen again, or **Reprint** beside the first job in the queue.
+
 ## If something goes wrong
 
 The reason is under your job on the **Print queue** page.
@@ -153,6 +168,7 @@ The reason is under your job on the **Print queue** page.
 | "Which file prints on ...?" | The file was sliced for another printer. Close the window and slice the model for this one. |
 | "... is printing." or "... is offline." | The job waits and then starts by itself. If you can't empty the plate in time, open the job's menu (three dots), press **Remove** and queue it again later. |
 | "Filament doesn't match on ..." | Load the material and color the file was sliced for. Or press **Map filament**, choose a loaded spool of the same material and press **Start**. |
+| "... prints from ... and no spool is set there" | Set the spool in that slot before the print ends, then its filament is counted. |
 | The job is in the box **Held** | Press **Release** and read what is missing. If it is filament, load a fuller spool, then release it. |
 | "Raw .gcode files can't be printed on Bambu printers in network mode" | Export it as `.gcode.3mf`. |
 | "... can only print plain .gcode files" | Export it as `.gcode`. |

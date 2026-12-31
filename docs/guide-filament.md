@@ -136,6 +136,21 @@ Good to know:
 - If a Snapmaker U1 offers only **Extruder**, it was added without its model. Remove the printer and
   [add it again](guide-add-printer.md) with the model Snapmaker U1.
 
+### When you change filament at the printer
+
+The printer tells the hub which slots a print feeds from, also for a print you started or repeated on its own screen. The hub takes
+the filament off the spool that is set for that slot **when the print ends**. It can't see that you put in another reel, unless the
+reel has a Bambu Lab tag. So:
+
+1. Change the spool.
+2. Set the new one in the hub, as above. The old one leaves the slot by itself.
+
+If you forget, the grams come off the old spool. Press **Edit** on both spools and correct **Filament left (g)**.
+
+If a print feeds from a slot with no spool set, the hub makes a yellow alert: "... prints from ... and no spool is set there". Set the
+spool before the print ends and all of it is counted. If the print ended first, a second alert says that its filament was not counted.
+Then take the grams off by hand. The holder outside an AMS is a slot too, and easy to forget.
+
 ### Move a spool to another slot
 
 Take it out of the old slot first. If you skip this, it counts as being in both.
@@ -148,22 +163,19 @@ change **Location**.
 
 ## Which printers count filament by themselves
 
-When a print ends, the hub can take what it used off the spool. This works only for some printers, and only when the
-spool is linked to its slot.
+When a print ends, the hub takes what it used off the spool. This works only when the spool is linked to its slot.
 
-| Printer | Taken off by itself? |
-|---|---|
-| Bambu Lab | Yes |
-| Klipper, print with one toolhead | Yes |
-| Klipper, print with several toolheads (such as a multicolor print on a Snapmaker U1) | No |
-| Prusa, OctoPrint, Duet | No |
-| FlashForge, MKS, older Snapmaker | No |
+| Printer | From the hub's queue | Started at the printer or from a slicer |
+|---|---|---|
+| Bambu Lab | Yes | Yes, when the hub finds the print's file. A print it has seen before is found by itself. |
+| Klipper, such as a Voron or a Snapmaker U1 | Yes, each toolhead | Yes, each toolhead when the file says what each one takes |
+| Prusa, OctoPrint, Duet | Yes | Yes, from what the file says it needs |
+| FlashForge, MKS, older Snapmaker | Yes, from what the file says it needs | No |
 
-The Filament page says that what a print uses is taken off by itself. For the printers with a "No", it is not. Weigh the
-spool after a large print, or press **Edit** and type what is left in **Filament left (g)**.
+After a print with a "No", press **Edit** and type what is left in **Filament left (g)**, or weigh the spool.
 
-Weigh Bambu Lab and Klipper spools now and then too. The count is an estimate, and a print can be missed, for example when
-Spoolman was not running as it ended.
+Weigh the other spools now and then too. The count is an estimate, and a print can be missed, for example one that started and ended
+while the hub was off.
 
 ## Print a label
 
@@ -218,6 +230,7 @@ stays good.
 | "The spool held 1000 g. Check the reel's weight." | The scale shows more than a full spool. Correct **Empty reel (g)**. |
 | **Say where it is loaded** is missing | There is no printer in the farm yet, or the spool is in the archive. |
 | A spool stays full after prints | Check that it is linked to the right slot, then look at the table of printers above. |
+| "... a print's filament was not counted" | No spool was set in the slot when the print ended. Set one for the next print, and take the grams of this one off by hand. |
 
 ## Next
 
