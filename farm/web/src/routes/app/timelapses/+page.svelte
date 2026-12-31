@@ -1,5 +1,5 @@
 <script>
-  // Timelapses: recorded prints from every camera, newest first.
+  // Timelapses: videos of finished prints, newest first.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import PageTitle from '#lib/components/PageTitle.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
@@ -11,7 +11,7 @@
 
 <PageTitle page="Timelapses" />
 
-<PageHead title="Timelapses" description="Recorded prints from every camera, newest first.">
+<PageHead title="Timelapses" description="Videos of finished prints, newest first.">
   {#snippet actions()}
     <button class="btn" onclick={() => reload?.()}><Icon name="refresh" size={16} />Refresh</button>
   {/snippet}

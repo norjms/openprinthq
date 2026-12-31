@@ -51,6 +51,13 @@ export function stillsFrom(cam) {
   return 'stream';
 }
 
+/** The file name of a saved still: the printer, its camera when it has several, and when it was taken. */
+export function stillName(printer, camera = '', at = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  const when = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}.${two(at.getMinutes())}.${two(at.getSeconds())}`;
+  return `${[printer, camera, when].filter(Boolean).join(' ').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')}.jpg`;
+}
+
 /**
  * Whether the live view plays the engine's own MJPEG stream of this camera when video does not play: a Bambu
  * printer's own camera, which the engine reaches by RTSP, the port 6000 preview or the cloud camera, and any camera

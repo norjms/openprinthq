@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: one you add to a printer without its own is used for the photo at the end of a print, the plate check, timelapses, failure
+  detection and the Discord bot. Before, only its live picture worked. The box Cameras says which camera of a printer they use.
+- Cameras: "Save a still frame" saves the camera you are looking at. Before, it asked for the printer's own, whichever was shown.
+- Cameras: a Bambu Lab printer whose video hangs still gives a picture to the camera wall. A webcam set up on an OctoPrint or Klipper
+  printer later is found for photos and plate checks too.
+- Guide: See your printers with a camera.
 - Slice, on the farm's files: it works for Prusa, Voron and Snapmaker printers. Before, every slice for them was refused, and most single
   models for a Bambu Lab printer failed on the wrong build plate. The window asks which plate is on a Bambu Lab printer, and OBJ files work.
 - Slice knows the Prusa MINI, XL and CORE One L, the Voron 0.1, 0.2, Trident and Switchwire, and the Snapmaker J1 and Artisan. For a printer it

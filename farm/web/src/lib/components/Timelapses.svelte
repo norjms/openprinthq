@@ -98,7 +98,8 @@
       <div class="empty">
         <span class="empty-ic"><Icon name="film" size={26} /></span>
         <h3>No timelapses yet</h3>
-        <p class="muted">Turn on <b>Record on new prints</b> and finished prints appear here as timelapses.</p>
+        <p class="muted">A Bambu Lab printer records its own when <b>Record on new prints</b> is on. For other printers the farm takes a picture
+          of each layer with the camera on the printer's page. A Prusa and OctoPrint don't say when a layer is done, so they get none.</p>
       </div>
     {:else}
       <div class="tls">

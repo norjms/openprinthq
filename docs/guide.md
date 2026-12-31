@@ -33,7 +33,7 @@ Read these first five in order. At the end your printer has made something.
 | Add a printer | [Add your first printer](guide-add-printer.md) |
 | Control a Bambu Lab, Klipper, Prusa or other printer | [The print farm](farm.md). A chapter for each brand is still to come |
 | Understand an error on a printer | [Printer errors in plain words](printer-errors.md) |
-| Add a camera | Still to come |
+| See a camera, or add one | [See your printers with a camera](guide-cameras.md) |
 | Look after a printer: maintenance, firmware, power | Still to come |
 | Add a sensor | [The print farm](farm.md#sensors) |
 

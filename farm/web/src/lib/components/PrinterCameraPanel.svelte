@@ -10,7 +10,7 @@
   import { api } from '#lib/api.js';
   import CameraStream from '#lib/components/CameraStream.svelte';
   import { printerCameras } from '#lib/printerCameras.svelte.js';
-  import { sourceLabel as labelFor } from '#lib/cameraChoice.js';
+  import { sourceLabel as labelFor, stillsFrom, stillName } from '#lib/cameraChoice.js';
 
   let {
     printerId, printerName = 'printer', status = null, connected = false,
@@ -73,10 +73,23 @@
     } finally { busy = null; }
   }
 
-  function snapshot() {
-    // Straight to the engine's snapshot route in a new tab; the browser handles
-    // saving it. Nothing to build here.
-    window.open(`${basePath}/api/engine/api/v1/printers/${printerId}/camera/snapshot?t=${Date.now()}`, '_blank');
+  // The picture of the camera on show, saved as a file. Which place it comes from is the live view's own rule.
+  async function snapshot() {
+    busy = 'still'; msg = null;
+    try {
+      const url = stillsFrom(shown) === 'engine'
+        ? `${basePath}/api/engine/api/v1/printers/${printerId}/camera/snapshot?t=${Date.now()}`
+        : api.cameraFrameUrl(shown.stream_name);
+      const r = await fetch(url, { credentials: 'same-origin' });
+      if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) throw new Error('no picture');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = stillName(printerName, cams.enabled.length > 1 ? shown?.camera_name : '');
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch {
+      msg = { ok: false, text: `${shown?.camera_name || 'The camera'} gave no picture just now. Try again in a moment.` };
+    } finally { busy = null; }
   }
 
   // What the camera on show plays as, from the same list as the Cameras panel. Until the list is in, what the
@@ -105,7 +118,7 @@
     <span class="sp"></span>
 
     {#if !none}
-    <button class="ic" type="button" onclick={snapshot}
+    <button class="ic" type="button" onclick={snapshot} disabled={busy === 'still'}
             data-tip="Save a still frame" aria-label="Save a still frame">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round">
