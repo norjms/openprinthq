@@ -126,7 +126,7 @@
         <ul class="pl-4 mt-1 muted">{#each pv.files as f}<li class="truncate">{f.name} {f.size ? `· ${fmtBytes(f.size)}` : ''}</li>{/each}</ul></details>
     {/if}
     {#if pv.supplies.length}
-      <div class="mt-3 text-sm"><div class="lbl">Hardware found (added to Materials and InvenTree)</div>
+      <div class="mt-3 text-sm"><div class="lbl">Hardware found ({pv.supplies_in_notes ? "kept in the model's private notes, because InvenTree is not connected" : 'added to Materials and InvenTree'})</div>
         <ul class="list-disc pl-5">{#each pv.supplies as s}<li>{#if s.qty_known === false}{s.title} <span class="muted">({s.packs ? `designer lists ${s.packs} pack${s.packs > 1 ? 's' : ''}; ` : ''}you set the count per print)</span>{:else}{s.qty} × {s.title}{/if}</li>{/each}</ul></div>
     {/if}
     {#if pv.files_in_browser && !pv.by_hand}
@@ -146,7 +146,7 @@
         </div>
         {#if plan.source_category}<p class="text-xs muted mt-1">On {pv.platform_label}: {plan.source_category}. Your choice is remembered for next time.</p>{/if}
         {#if plan.not_english?.length || plan.files_not_english}
-          <p class="text-xs mt-2" style="color:var(--warn)">Not in English ({[...(plan.not_english || []), plan.files_not_english ? `${plan.files_not_english} file name(s)` : null].filter(Boolean).join(', ')}): {plan.options?.translate ? 'the hub puts it into English with your AI connection after the import' : 'translation is off in Connected services'}. The original wording is kept in the model's notes.</p>
+          <p class="text-xs mt-2" style="color:var(--warn)">Not in English ({[...(plan.not_english || []), plan.files_not_english ? `${plan.files_not_english} file name(s)` : null].filter(Boolean).join(', ')}): {!plan.options?.translate ? 'putting imports into English is off under Connections, so it stays as it is' : plan.options.ai === false ? 'no AI is connected under Connections to translate it, so it stays as it is' : "the hub puts it into English with your AI connection after the import and keeps the original wording in the model's notes"}.</p>
         {/if}
       </div>
     {/if}

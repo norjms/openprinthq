@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from ..clients.base import ApiError
 from ..models import Model, Designer, Setting, BomFilament, BomPart
 from ..kv import setting_row, set_setting  # noqa: F401
+from ..services.connections import is_connected
 
 log = logging.getLogger("hub.sources")
 
@@ -227,7 +228,7 @@ def preview_dict(db: Session, n: dict, logged_in: bool, needs_login_for_files: b
             "pictures": [x for x in (n.get("pictures") or n.get("photos") or []) if x][:12],
             "license": code, "license_label": li["label"], "license_raw": n.get("license_raw"), "sellable": li["sell"],
             "needs_credit": li["credit"], "license_text": n.get("license_text"), "photos": len(n.get("photos") or []),
-            "supplies": supplies, "summary": html_text(n.get("description_html"))[:600],
+            "supplies": supplies, "supplies_in_notes": bool(supplies) and not is_connected("inventree"), "summary": html_text(n.get("description_html"))[:600],
             "description": html_text(n.get("description_html"))[:6000], "tags": [t for t in n.get("tags") or [] if t][:20],
             "source_category": n.get("category"),
             "profiles": [{"id": p["id"], "title": p.get("title"), "printer": p.get("printer"), "time_s": p.get("time_s"),
@@ -272,6 +273,8 @@ def store_files(db: Session, model: Model, paths: list[Path], td: str, say_exist
         mf = importer.add_model_file(db, model, p, have)
         if mf is not None and len(have) > before:
             added.append(mf)
+            if mf.filename != p.name:
+                notes.append(f"{p.name[:60]} is kept as {mf.filename[:60]}, because the model has another file with that name")
         elif mf is not None and say_existing:
             notes.append(f"{p.name[:60]} is already in this model")
 
@@ -444,7 +447,15 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
     report["filament"] = fils
     report["supplies"] = []
     have = {b.name.lower() for b in prod.parts}
-    for s in n.get("supplies") or []:
+    hardware = n.get("supplies") or []
+    if hardware and not is_connected("inventree"):       # parts are InvenTree's, so the list is kept as text
+        line = f"Hardware listed on {PLATFORM_LABEL[platform]}: " + ", ".join(
+            (f"{s.get('qty') or 1} x " if s.get("qty_known", True) else "") + s["title"] for s in hardware)
+        if line not in (model.notes or ""):
+            model.notes = f"{model.notes or ''}\n\n{line}".strip()
+        report["hardware_in_notes"] = len(hardware)
+        hardware = []
+    for s in hardware:
         if s["title"].lower() in have:
             continue
         try:

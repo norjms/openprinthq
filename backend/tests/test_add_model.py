@@ -110,10 +110,11 @@ def test_a_zip_is_unpacked_wherever_it_is_dropped(c):
     assert set(rows(c, m["id"])) == {"body.stl", "body (2).stl"}
     d = c.get(f"/api/models/{m['id']}").json()
     assert len(d["images_all"]) == 1 and d["images_all"][0]["role"] == "hero"
-    assert len(m["notes"]) == 1 and "README.txt" in m["notes"][0] and "license.pdf" in m["notes"][0]
+    renamed, left = m["notes"]
+    assert "README.txt" in left and "license.pdf" in left and "body.stl is kept as body (2).stl" in renamed
     other = make(c, "Completed later")
     r = add(c, other["id"], ("all-files.zip", z))
-    assert len(r["added"]) == 2 and r["photos"] == 1 and "license.pdf" in r["notes"][0]
+    assert len(r["added"]) == 2 and r["photos"] == 1 and "license.pdf" in r["notes"][1]
     assert set(rows(c, other["id"])) == {"body.stl", "body (2).stl"}
     bad = add(c, other["id"], ("broken.zip", b"not a zip"))
     assert bad["added"] == [] and "not a readable ZIP" in bad["notes"][0]

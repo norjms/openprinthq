@@ -254,7 +254,8 @@
           <div class="ah-kv"><div class="ah-muted">A MakerWorld sign-in{mw.account ? ` (${mw.account})` : ''} from before is still saved. The hub doesn't use it anymore.</div>
             <button class="btn sm danger" onclick={mwLogout}>Remove</button></div>
         {/if}
-        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse, Creality Cloud, Thangs and MyMiniFactory) still carry the license you recorded.</div></div>
+        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse, Creality Cloud, Thangs and MyMiniFactory) still carry the license you recorded.</div>
+          {#each Object.values(srcs || {}).filter((x) => x.license_unread) as x}<div class="ah-field-error">{x.label} could not be read last time, so {x.license_unread.models} model{x.license_unread.models === 1 ? ' was' : 's were'} not checked: {x.license_unread.why}</div>{/each}</div>
           <button class="btn sm" onclick={recheck}>Check now</button></div>
         {#if bl?.codes?.length}
           <div class="panel flex flex-col gap-2" style="padding:12px 16px">

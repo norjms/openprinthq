@@ -904,35 +904,57 @@ def _lic_snapshot(db, job):
 
 @handler("license.recheck")
 def _lic_recheck(db, job):
-    """Weekly: compare each model's license on its site with what we recorded. Not for the sites only a person
-    reads (sources.BY_HAND)."""
+    """Weekly: compare each model's license on its site with what we recorded, for the sites in sources.RECHECKED. A
+    change, or a model that is gone, is told once: extra["license_told"] keeps what was said about it. A site that
+    could not be read is told once too, until it can be read again, and Settings shows it."""
     from datetime import datetime, timezone
+    from . import sources
+    from .clients.base import ApiError
     from .services import licensing
     last = setting_value(db, "license_recheck_at")
     if last and not job.created_by and time.time() - float(last) < 6 * 86400:
         return {"skipped": "ran recently"}
     set_setting(db, "license_recheck_at", time.time())
-    changed, checked = [], 0
-    from . import sources
-    for m in db.execute(select(Model).where(Model.source_platform.in_(["thingiverse", "creality", "thangs", "myminifactory"]),
+    changed, checked, unread = [], 0, {}
+
+    def told(m, what: str | None) -> bool:
+        """Remember what is said about this model; was it said before?"""
+        before = (m.extra or {}).get("license_told")
+        if what != before:
+            m.extra = {**{k: v for k, v in (m.extra or {}).items() if k != "license_told"}, **({"license_told": what} if what else {})}
+        return what == before
+
+    for m in db.execute(select(Model).where(Model.source_platform.in_(sources.RECHECKED), Model.status != "archived",
                                             Model.source_ext_id.is_not(None))).scalars():
         label = sources.PLATFORM_LABEL[m.source_platform]
         try:
             raw = sources.current_license(db, m.source_platform, m.source_ext_id)
-        except Exception:  # noqa: BLE001
-            continue
-        if raw is None:
-            changed.append((m, f"removed from {label}"))
+        except Exception as e:  # noqa: BLE001
+            log.info("license of %s on %s: %s", m.code, label, e)
+            row = unread.setdefault(m.source_platform, {"label": label, "models": 0, "why": ""})
+            row["models"] += 1
+            row["why"] = (e.message if isinstance(e, ApiError) else "the site gave no usable answer")[:200]
             continue
         checked += 1
+        if raw is None:
+            if not told(m, "removed"):
+                changed.append((m, f"removed from {label}"))
+                event(db, f"model:{m.id}", f"No longer on {label}. Your license record from when you got it is kept.", level="warn")
+            continue
         now_code = licensing.normalize(raw, m.source_platform)
         m.license_checked_at = datetime.now(timezone.utc)
-        if m.license_code in ("COMMERCIAL", "OWN") or now_code == m.license_code:
+        if not raw or m.license_code in ("COMMERCIAL", "OWN") or now_code == m.license_code:
+            told(m, None)
+            continue
+        if told(m, now_code):
             continue
         changed.append((m, f"{m.license_code} -> {now_code}"))
         event(db, f"model:{m.id}", f"License on {label} changed: {m.license_code} -> {now_code}. "
                                    "Your recorded license at download time is kept.", level="warn")
-    if changed:
+    was = setting_value(db, "license_unread") or {}
+    news = [v for k, v in unread.items() if k not in was]
+    set_setting(db, "license_unread", unread)
+    if changed or news:
         lines = []
         for m, what in changed:
             live = bool(m.product and m.product.live)
@@ -940,11 +962,11 @@ def _lic_recheck(db, job):
                           f"{settings().public_url}/models/{m.id}"))
         try:
             from .services import emails
-            mail = emails.license_changes(lines, settings().public_url)
+            mail = emails.license_changes(lines, settings().public_url, news)
             send_mail(mail.subject, mail.text(), html=mail.html())
         except Exception:  # noqa: BLE001
             log.exception("license alert mail failed")
-    return {"checked": checked, "changed": len(changed)}
+    return {"checked": checked, "changed": len(changed), "unread": sum(v["models"] for v in unread.values())}
 
 
 def _has_maint(team):

@@ -88,6 +88,11 @@ def _ai(db: Session, connection: str):
     return None
 
 
+def can_translate(db: Session) -> bool:
+    """Is there an AI connection that would put an import into English?"""
+    return _ai(db, options(db)["connection"]) is not None
+
+
 def translate(db: Session, items: dict[str, str], what: str = "3D printing model text") -> tuple[dict, str | None]:
     """{key: English} for the items that need it (others are left out), and a note when nothing could translate."""
     want = {k: v for k, v in items.items() if v and needs_english(v)}

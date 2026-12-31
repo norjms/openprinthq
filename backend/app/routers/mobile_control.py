@@ -1030,7 +1030,7 @@ def sources_plan(url: str, db: Session = Depends(get_db), p: Principal = Depends
             "source_category": pv.get("source_category"),
             "suggested_category": il.suggest_category(db, pv.get("platform") or "", pv.get("source_category")),
             "categories": sorted(c.name for c in db.execute(select(Category)).scalars()),
-            "existing_model_id": pv.get("existing_model_id"), "options": il.options(db)}
+            "existing_model_id": pv.get("existing_model_id"), "options": {**il.options(db), "ai": il.can_translate(db)}}
 
 
 @router.post("/sources/import")
