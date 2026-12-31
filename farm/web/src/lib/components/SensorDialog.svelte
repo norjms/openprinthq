@@ -111,6 +111,7 @@
     {/if}
     {#if alerts}
       <label class="check"><input type="checkbox" bind:checked={f.notify_on_alert} /> Send a notification when it begins</label>
+      {#if f.notify_on_alert}<p class="muted">The hub shows it under Alerts and sends it to the phones and channels picked there. A farm channel of your own gets it when "sensor past its limit" is ticked on it.</p>{/if}
       {#if onPrinter}<label class="check"><input type="checkbox" bind:checked={f.block_print} /> Hold this printer's jobs until it is over</label>{/if}
     {/if}
     {#if err}<p class="err" role="alert">{err}</p>{/if}

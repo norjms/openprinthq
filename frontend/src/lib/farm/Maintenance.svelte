@@ -57,8 +57,8 @@
     toast(r.parts_error ? `Done. Parts: ${r.parts_error}` : 'Done', r.parts_error ? 'bad' : 'ok', 7000); load();
   }
   async function dismiss(t) {
-    if (!confirm('Dismiss this task without doing it? No parts are taken.')) return;
-    await attempt(() => api.post(`/api/maintenance/tasks/${t.id}/dismiss`)); load();
+    if (!confirm(t.plan_id ? 'Skip this task this time? No parts are taken, and its plan counts from now.' : 'Close this task without doing it? No parts are taken.')) return;
+    await attempt(() => api.post(`/api/maintenance/tasks/${t.id}/dismiss`), t.plan_id ? 'Skipped. It comes back when its interval is up again.' : 'Closed'); load();
   }
   const srcCls = { alarm: 'bad', plan: 'warn', manual: '' };
 </script>
@@ -106,7 +106,7 @@
         {#if t.notes}<div class="text-xs muted">{t.notes}</div>{/if}
         <div class="text-xs muted">opened {ago(t.created_at)}</div>
         {#if t.farm_note}<div class="text-xs text-amber-600">{t.farm_note}</div>{/if}
-        {#if can('farm_control')}<div class="flex flex-wrap gap-2"><button class="btn primary sm" onclick={() => done(t)}>Done</button><button class="btn sm" onclick={() => dismiss(t)}>Dismiss</button>
+        {#if can('farm_control')}<div class="flex flex-wrap gap-2"><button class="btn primary sm" onclick={() => done(t)}>Done</button><button class="btn sm" onclick={() => dismiss(t)}>{t.plan_id ? 'Skip' : 'Dismiss'}</button>
           {#if m.linked}<button class="btn sm" onclick={() => service(t, !t.out_of_service)}>{t.out_of_service ? 'Back in service' : 'Out of service'}</button>{/if}</div>{/if}
       </div>
     {:else}<div class="panel p-6 muted text-center" style="grid-column: 1 / -1">Nothing waiting.</div>{/each}
@@ -125,7 +125,7 @@
       <div class="flex flex-wrap gap-3 text-sm items-center">
         <label>Every <input class="input inline-block" style="width: 6rem" type="number" min="0" disabled={plan.linked} bind:value={plan.every_hours} /> print hours</label>
         <label>and/or every <input class="input inline-block" style="width: 6rem" type="number" min="0" disabled={plan.linked} bind:value={plan.every_days} /> days</label>
-        {#if plan.linked}<span class="text-xs muted">From the farm's maintenance: change the task and interval there. Spare parts, notes and on/off are kept here.</span>{/if}
+        {#if plan.linked}<span class="text-xs muted">A standard task: its name and interval can't be changed. For another interval, untick Active and add a plan of your own. Spare parts and notes are kept here.</span>{/if}
         <label class="flex items-center gap-2"><input type="checkbox" bind:checked={plan.active} /> Active</label>
       </div>
       {@render partEditor(plan)}
@@ -141,14 +141,14 @@
           <tr class={p.active ? '' : 'muted'}>
             <td>{p.printer}</td><td>{p.title}{#if p.linked} <span class="chip" title="Linked with the farm's maintenance">Farm</span>{/if}</td>
             <td class="text-sm">{[p.every_hours && `${p.every_hours} print h`, p.every_days && `${p.every_days} days`].filter(Boolean).join(' or ')}</td>
-            <td class="text-sm">{[p.hours_since != null && `${p.hours_since} h`, p.days_since != null && `${p.days_since} days`].filter(Boolean).join(', ') || 'never done'} {#if p.due}<span class="chip warn">due</span>{/if}</td>
+            <td class="text-sm">{[p.hours_since != null && `${p.hours_since} h`, p.days_since != null && `${p.days_since} days`].filter(Boolean).join(', ') || 'never done'}{#if p.skipped_at}, skipped {ago(p.skipped_at)}{/if} {#if p.due}<span class="chip warn">due</span>{/if}</td>
             <td class="text-xs">{p.parts.map((x) => `${x.qty} x ${x.name || x.part_id}`).join(', ')}</td>
             <td>{#if can('farm_control')}<button class="btn sm" onclick={() => openPlan(p)}>Edit</button> {#if !p.linked}<button class="btn sm danger" onclick={() => delPlan(p)}>Remove</button>{/if}{/if}</td>
           </tr>
         {:else}<tr><td colspan="6" class="muted text-center py-4">No plans yet. A plan opens a task every so many print hours or days.</td></tr>{/each}
       </tbody>
     </table>
-    <p class="text-xs muted mt-2">Plans marked Farm are the farm's maintenance items: finishing one here marks it done there, and one done there closes the task here. Other tasks go into the farm's maintenance log. Print hours are the farm's count when it has one, else the jobs the hub has seen the farm finish. Last 30 days: {Object.entries(m.hours).map(([k, v]) => `${k} ${v} h`).join(', ') || 'none yet'}.</p>
+    <p class="text-xs muted mt-2">Plans marked Farm are the farm's maintenance items: finishing one here marks it done there, and one done there closes the task here. Other tasks go into the farm's maintenance log. Print hours count every print the farm has seen, from the queue, a slicer or the printer itself. Last 30 days: {Object.entries(m.hours).map(([k, v]) => `${k} ${v} h`).join(', ') || 'none yet'}.</p>
   </div>
 
   {#if m.recent.length}

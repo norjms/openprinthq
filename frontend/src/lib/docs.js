@@ -8,7 +8,7 @@ const PICTURES = Object.fromEntries(Object.entries(import.meta.glob('../../../do
 const text = Object.fromEntries(Object.entries(FILES).map(([p, t]) => [p.split('/').pop().replace(/\.md$/, ''), t]));
 
 const GROUPS = [
-  ['User guide', ['guide', 'guide-install', 'guide-first-steps', 'guide-add-printer', 'guide-filament', 'guide-first-print', 'guide-backups']],
+  ['User guide', ['guide', 'guide-install', 'guide-first-steps', 'guide-add-printer', 'guide-filament', 'guide-first-print', 'guide-printer-care', 'guide-backups']],
   ['Every day', ['farm', 'files', 'add-by-url', 'filament-mapping', 'alerts', 'printer-errors', 'stores', 'crafts']],
   ['Apps and phones', ['push', 'apps', 'desktop-app']],
   ['Setting up', ['install-by-hand', 'sign-in', 'updates', 'brand', 'configuration']],

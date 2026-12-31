@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Looking after printers.** A maintenance task you skip stays away until its interval is up again; before, it was back within the hour.
+  A new hub gets each printer's tasks by itself. Hours count every print the farm has seen, not only the queue's. The guide has a chapter
+  on maintenance, firmware, power and sensors.
+- A sensor that goes past its limit is an alert in the hub, and reaches the phones and channels you picked. Before, its notification went nowhere.
+- Turn off on a printer's plug says so when a print is on it or the nozzle is hot, and the farm refuses it until you say yes to that.
+- Settings, Updates leads to the installer's page for system updates and the restart.
 - **Help, licenses and keys.** The API reference opens without the internet. The account menu leads to the license and the
   source of the version that runs, and Help to support by email and the privacy policy. Farm settings no longer hands
   out engine keys that worked nowhere: integration keys do that job, and old ones can still be revoked there. The rest

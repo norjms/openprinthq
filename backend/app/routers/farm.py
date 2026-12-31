@@ -491,12 +491,10 @@ def maint_task_dismiss(tid: int, db: Session = Depends(get_db), p: Principal = D
     from ..models import MaintTask
     from ..services import maintenance
     t = _maint(db, p, MaintTask, tid)
-    if t.state != "open":
-        raise HTTPException(400, f"this task is already {t.state}")
-    t.state, t.done_at, t.done_by = "dismissed", maintenance.now(), _actor(p)
-    maintenance._release(db, t)
-    from ..services.alert_inbox import resolve
-    resolve(db, f"alert:maint:{t.id}", "task dismissed")
+    try:
+        maintenance.skip(db, t, _actor(p))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     db.commit()
     return maintenance.task_dict(t)
 
@@ -560,6 +558,7 @@ def maint_plan_edit(pid: int, body: PlanIn, db: Session = Depends(get_db), who: 
         printer_access.require(db, who, body.printer.strip())
         for k, v in _plan_fields(body).items():
             setattr(p, k, v)
+        maintenance.count_hours(db)
     db.commit()
     return maintenance.plan_dict(db, p)
 

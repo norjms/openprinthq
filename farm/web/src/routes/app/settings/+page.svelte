@@ -1,6 +1,7 @@
 <script>
   import { base as basePath } from '#lib/base.js';
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import { api } from '#lib/api.js';
   import DayTimes from '#lib/components/DayTimes.svelte';
   import { canChangePrinters } from '#lib/removePrinter.js';
@@ -25,7 +26,7 @@
   import PageHead from '#lib/components/PageHead.svelte';
 
   // Top-level settings tab (General account/instance settings vs Look & Feel).
-  let tab = $state('general');
+  let tab = $state(['printers', 'sensors', 'system'].includes(page.url.searchParams.get('tab')) ? page.url.searchParams.get('tab') : 'general');
 
   // Under the hub's name, signing out is the hub's: one sign-out for everything.
   const signOut = basePath.startsWith('/apps/') ? '/auth/logout' : basePath + '/logout';

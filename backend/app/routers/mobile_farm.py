@@ -459,7 +459,7 @@ def power(name: str, body: PowerIn, db: Session = Depends(get_db), p: Principal 
         raise HTTPException(400, f"{g['name']} only reports, it does not switch")
     if not body.on and g["warning"] and not body.confirm:
         raise HTTPException(409, g["warning"])
-    _e("POST", f"/smart-plugs/{int(g['id'])}/control", json={"action": "on" if body.on else "off"})
+    _e("POST", f"/smart-plugs/{int(g['id'])}/control", json={"action": "on" if body.on else "off", **({"force": True} if body.confirm and not body.on else {})})
     _did(db, p, "farm", f"{pr['name']}: {g['name']} switched {'on' if body.on else 'off'}")
     return {"ok": True}
 

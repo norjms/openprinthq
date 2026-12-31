@@ -77,10 +77,22 @@
   const noMetering = $derived(Boolean(status?.reachable) && status?.energy == null);
 
   let confirmOff = $state(false);
+  let warn = $state('');        // what switching off now would do to the printer
+  // The same words as the phone app's (backend mobile_farm.py). The engine refuses it too, until somebody said yes to this.
+  async function askOff() {
+    acting = true; warn = '';
+    try {
+      const s = plug.controls_printer_power === false ? null : await api.printerStatus(printerId);
+      const hot = s?.connected ? Math.round(Math.max(s.temperatures?.nozzle ?? 0, s.temperatures?.nozzle_2 ?? 0)) : 0;
+      if (s?.connected && ['RUNNING', 'PAUSE', 'PREPARE', 'SLICING'].includes(s.state)) warn = 'This printer has a print on it. Switching it off ends that print, and it cannot be resumed.';
+      else if (hot >= 50) warn = `The nozzle is still at ${hot}°C, and its fan stops with the power. Let it cool down first.`;
+    } catch { warn = 'The farm could not see what this printer is doing. Look at it before you switch it off.'; }
+    finally { acting = false; confirmOff = true; }
+  }
   async function control(action) {
     acting = true; msg = null;
     try {
-      await api.plugControl(plug.id, action);
+      await api.plugControl(plug.id, action, action === 'off' && !!warn);
       await refreshStatus();
     } catch (e) { msg = { kind: 'err', text: e.message || 'control failed' }; }
     finally { acting = false; confirmOff = false; }
@@ -125,7 +137,7 @@
   const autoOffLabel = $derived(!plug ? '' :
     !plug.auto_off ? 'Auto power-off is off'
     : plug.off_delay_mode === 'temperature'
-      ? `Auto power-off when bed cools below ${plug.off_temp_threshold}°C after a print`
+      ? `Auto power-off after a print, when the nozzle is below ${plug.off_temp_threshold}°C`
       : `Auto power-off ${plug.off_delay_minutes} min after a print`);
 </script>
 
@@ -158,16 +170,17 @@
         {#if isOn}
           {#if confirmOff}
             <span class="muted tiny">Cut power?</span>
-            <button class="btn btn-danger btn-sm" onclick={() => control('off')} disabled={acting}>Confirm</button>
+            <button class="btn btn-danger btn-sm" onclick={() => control('off')} disabled={acting}>{warn ? 'Switch off anyway' : 'Confirm'}</button>
             <button class="btn btn-ghost btn-sm" onclick={() => (confirmOff = false)}>Keep on</button>
           {:else}
-            <button data-needs="control" class="btn btn-ghost btn-sm" onclick={() => (confirmOff = true)} disabled={acting}>Turn off</button>
+            <button data-needs="control" class="btn btn-ghost btn-sm" onclick={askOff} disabled={acting}>Turn off</button>
           {/if}
         {:else}
           <button data-needs="control" class="btn btn-primary btn-sm" onclick={() => control('on')} disabled={acting}>Turn on</button>
         {/if}
       </div>
     </div>
+    {#if confirmOff && warn}<p class="err" role="alert">{warn}</p>{/if}
     <label class="opt" data-needs="control">
       <input type="checkbox" checked={plug.auto_off} onchange={toggleAutoOff} disabled={acting} />
       <span>{autoOffLabel}</span>

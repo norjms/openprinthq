@@ -947,6 +947,8 @@ class MaintPlan(TenantMixin, Base):
     farm_schedule_id: Mapped[int | None] = mapped_column(Integer)          # the linked farm maintenance item
     farm_status: Mapped[str | None] = mapped_column(String(20))            # ok | due_soon | overdue | no_data
     farm_hours_since: Mapped[float | None] = mapped_column(Float)
+    skipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # not needed that time: counts from then
+    skipped_hours: Mapped[float | None] = mapped_column(Float)              # the count of print hours when it was skipped
     category: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
