@@ -338,19 +338,18 @@ const DESKTOP_URL = (process.env.OPHQ_ORCASLICER_DESKTOP_URL || '').replace(/\/+
 // certificate the desktop does not trust never matters. Computers use the public address.
 const DESKTOP_PRINTHOST = (process.env.OPHQ_ORCASLICER_PRINTHOST_URL || '').replace(/\/+$/, '');
 
-async function slicerVersion() {
+async function slicerHealth() {
   try {
     const r = await fetch(SLICER_URL + '/health', { signal: AbortSignal.timeout(3000) });
-    if (!r.ok) return null;
-    const d = await r.json();
-    return d?.checks?.orcaslicer?.version || null;
-  } catch { return null; }
+    const d = r.ok ? await r.json() : null;
+    return { reachable: r.ok, version: d?.checks?.orcaslicer?.version || null };
+  } catch { return { reachable: false, version: null }; }
 }
 
 app.get('/api/slicer/info', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
   return {
-    version: await slicerVersion(),
+    ...await slicerHealth(),
     desktop_url: DESKTOP_URL ? DESKTOP_URL + '/' : null,
     print_host: PUBLIC_URL ? PUBLIC_URL + '/printhost' : null,
     desktop_print_host: DESKTOP_URL ? (DESKTOP_PRINTHOST || null) : null,
@@ -702,6 +701,13 @@ const printHostDownload = async (req, reply) => {
 app.get('/printhost/files/:id/download', printHostDownload);
 app.get('/printhost/p/:pid/files/:id/download', printHostDownload);
 
+// The plate arrived, but the queue said no. Slicers only show an error for an error status, and then its text: with a
+// success here a refused job was gone without a word (OPHQ-365). The file itself stays, so the text says where.
+const notQueued = (reply, name, printerId, fileId, why) => reply.code(409).send({
+  error: `${name} is not in the print queue: ${why}. The file is in Loose files.`,
+  openprinthq: { file_id: fileId, queued: false, queue_error: why, printer_id: printerId }
+});
+
 const printHostUpload = async (req, reply) => {
   const who = await printHostUser(req, reply); if (!who) return;
   const inst = await getInstanceForUser(who.userId);
@@ -765,7 +771,10 @@ const printHostUpload = async (req, reply) => {
       else queueError = qj?.errors?.[0]?.error || ('queue rejected (' + qr.status + ')');
     } catch (e) { queueError = e.message; }
   }
-  if (queueError) req.log.warn({ fileId, printerId, queueError }, 'print-host queue failed');
+  if (queueError) {
+    req.log.warn({ fileId, printerId, queueError }, 'print-host queue failed');
+    return notQueued(reply, name, printerId, fileId, queueError);
+  }
 
   // OctoPrint's documented 201 response shape. Slicers parse `done`.
   reply.code(201);
@@ -867,7 +876,10 @@ const printHostUploadMoonraker = async (req, reply) => {
       else queueError = qj?.errors?.[0]?.error || ('queue rejected (' + qr.status + ')');
     } catch (e) { queueError = e.message; }
   }
-  if (queueError) req.log.warn({ fileId, printerId, queueError }, 'moonraker print-host queue failed');
+  if (queueError) {
+    req.log.warn({ fileId, printerId, queueError }, 'moonraker print-host queue failed');
+    return notQueued(reply, name, printerId, fileId, queueError);
+  }
 
   // Moonraker's documented response shape. Clients parse item.path and, when
   // they asked to print, print_started. Reporting print_started for a QUEUED job

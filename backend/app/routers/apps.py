@@ -25,6 +25,7 @@ class AppOut(BaseModel):
     craft: str
     path: str
     experimental: bool
+    shared: bool | None = None
     craft_on: bool
 
 
@@ -39,6 +40,7 @@ class AppIn(BaseModel):
     craft: str = Field(max_length=40)
     path: str = Field(default="", max_length=80)
     experimental: bool = False
+    shared: bool | None = None
 
 
 class AppsIn(BaseModel):

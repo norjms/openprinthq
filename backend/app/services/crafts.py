@@ -7,6 +7,10 @@ separate app, OpenPrintHQ Laser at /apps/laser, which the installer adds when La
 and Graphic Art have no tools yet. Documented in docs/crafts.md.
 """
 
+import time
+
+import httpx
+
 CRAFTS = {
     "3d_printing": {
         "label": "3D Printing", "always_on": True, "slug": None,
@@ -14,7 +18,7 @@ CRAFTS = {
     },
     "laser": {
         "label": "Laser Crafting", "always_on": False, "slug": "laser",
-        "summary": "Convert laser projects between Bambu Suite, xTool Studio, Falcon Design Space and SVG. "
+        "summary": "Convert laser projects between Bambu Suite, xTool Studio, Falcon Design Space (crystal projects) and SVG. "
                    "The tools are the OpenPrintHQ Laser app, which the installer adds.",
     },
     "sublimation": {
@@ -56,3 +60,27 @@ def chosen() -> list[str]:
 def describe(on: list[str]) -> list[dict]:
     return [{"id": k, "label": v["label"], "summary": v["summary"], "always_on": v["always_on"], "enabled": k in on}
             for k, v in CRAFTS.items()]
+
+
+# Where OpenPrintHQ Laser answers beside the hub in an installation, and how long an answer holds.
+LASER_HEALTH = "http://laser/apps/laser/healthz"
+LASER_HOLDS = 60
+_laser = {"at": None, "there": True}
+
+
+def laser_tools() -> bool:
+    """Whether OpenPrintHQ Laser runs beside this hub, so that Convert files leads somewhere (OPHQ-367): the craft can
+    be turned on in the hub alone, which installs nothing. No such name, or something else answering, is a no. An app
+    that is only slow or starting keeps the answer from before."""
+    now = time.monotonic()
+    if _laser["at"] is None or now - _laser["at"] > LASER_HOLDS:
+        try:
+            r = httpx.get(LASER_HEALTH, timeout=1.5)
+            _laser["there"] = r.status_code == 200 and r.json().get("app") == "openprinthq-laser"
+        except httpx.ConnectError as e:
+            if "refused" not in str(e).lower():
+                _laser["there"] = False
+        except (httpx.HTTPError, ValueError, AttributeError):
+            pass
+        _laser["at"] = now
+    return _laser["there"]

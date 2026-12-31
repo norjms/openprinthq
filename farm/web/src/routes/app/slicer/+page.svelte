@@ -12,6 +12,7 @@
   let error = $state(null);
   let models = $state([]);
   let presetCats = $state([]);
+  // What the slicing service itself says (its /health). The list of printer models is the farm's own and is there either way.
   let connected = $state(false);
 
   // OpenPrintHQ Farm has one slicer, OrcaSlicer, run headless: the slicing
@@ -29,17 +30,15 @@
     try {
       const m = await api.slicerModels();
       models = m && typeof m === 'object' && !Array.isArray(m) ? Object.keys(m) : (Array.isArray(m) ? m : []);
-      connected = models.length > 0;
       try {
         const p = await api.slicerPresets();
         presetCats = p && typeof p === 'object' ? Object.keys(p).filter((k) => !k.endsWith('_status')) : [];
       } catch { presetCats = []; }
     } catch (e) {
       error = e.status === 409 ? 'no-instance' : (e.message || 'slicer unreachable');
-    } finally {
-      loading = false;
     }
-    try { info = await api.slicerInfo(); } catch { /* the page works without it */ }
+    try { info = await api.slicerInfo(); connected = info.reachable ?? Boolean(info.version); } catch { connected = false; }
+    loading = false;
   }
 
   // Shown once: the farm keeps only the key itself to check it, and making a new
@@ -120,7 +119,7 @@
         <span class="dot" class:on={connected}></span>
         <div>
           <h3>OrcaSlicer {connected ? 'connected' : 'not reachable'}</h3>
-          <p class="muted">Server-side slicing engine{connected ? ', ready to slice STL and 3MF' : ''}.</p>
+          <p class="muted">{connected ? 'Server-side slicing engine, ready to slice STL and 3MF.' : "The slicing service isn't answering. Nothing can be sliced on the server until it is back."}</p>
         </div>
       </div>
       <span class="chip {connected ? 'ok' : 'accent'}">{connected ? 'Ready' : 'Offline'}</span>
@@ -199,14 +198,9 @@
 
   <details class="card card-pad send other">
     <summary><span class="eyebrow">Other slicers: PrusaSlicer, SuperSlicer and more</span></summary>
-    <p class="muted">Slicers that upload to OctoPrint or to a Prusa printer (PrusaLink) can send to the queue too:
+    <p class="muted">Slicers on your computer that upload to OctoPrint or to a Prusa printer (PrusaLink) can send to the queue too:
       under <b>Physical printer</b> or <b>Connection</b>, choose OctoPrint or PrusaLink with an API key, enter the address below as the host, and
       paste the key. Upload and Print adds the plate to the queue; Upload only adds it to {slicing ? 'the loose files' : 'Files'}.</p>
-    {#if info.desktop_print_host}
-      <p class="muted small">From the desktop in the browser:</p>
-      <p><code>{info.desktop_print_host}</code></p>
-      {#if info.print_host}<p class="muted small">From a computer:</p>{/if}
-    {/if}
     {#if info.print_host}<p><code>{info.print_host}</code></p>{/if}
     {#if newKey}
       <p class="muted small">Your key, shown only now:</p>
@@ -216,6 +210,11 @@
     <button data-needs="queue" class="btn btn-sm" onclick={makeKey} disabled={keyBusy || !info.print_host}>
       <Icon name="key" size={15} />{keyBusy ? 'Making' : (info.print_host_keys > 0 ? 'Make a new key' : 'Make a key')}
     </button>
+    {#if slicing}
+      <p class="muted small" data-testid="browser-slicers">Of the slicers in the browser, only OrcaSlicer sends to the queue. In PrusaSlicer, Bambu
+        Studio or Creality Print in the browser, export the sliced plate to <b>Files, Send to hub</b>: within a minute it is a draft under
+        Models, and you print it from there.</p>
+    {/if}
   </details>
 
   <div class="grid two">

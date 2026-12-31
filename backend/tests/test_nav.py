@@ -98,3 +98,13 @@ def test_moved_pages_redirect():
                      ("/tv?code=ABCD-EFGH", "/devices?code=ABCD-EFGH"), ("/printers", "/slicing?tab=printers")):
         r = c.get(old)
         assert r.status_code == 301 and r.headers["location"] == new, old
+
+
+def test_the_desktop_apps_project_links_open_the_farms_projects():
+    """OPHQ-365: the app opens /projects/<id> of the hub, and projects are the farm's."""
+    c = _client()
+    for old, new in (("/projects/12", "/apps/farm/app/projects?project=12"), ("/projects", "/apps/farm/app/projects")):
+        r = c.get(old)
+        assert r.status_code == 302 and r.headers["location"] == new, old
+    assert c.get("/projects/12/../../etc").headers.get("location") is None
+    assert c.get("/projects/new").headers.get("location") is None

@@ -75,7 +75,9 @@ def _directory_error(e: Exception) -> str:
 
 
 def _per_person() -> bool:
-    return (settings().orcaslicer_desktops or "").strip() == "per-person"
+    """Whether any desktop app gives each person a desktop of their own: only those open the shared folders."""
+    from ..services import apps
+    return (settings().orcaslicer_desktops or "").strip() == "per-person" or any(a["shared"] is False for a in apps.registered())
 
 
 def clean_name(raw: str | None) -> str:

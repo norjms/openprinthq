@@ -37,7 +37,9 @@ def normalise(values) -> list[dict]:
         if str(v.get("path") or path).rstrip("/") != path:
             raise ValueError(f"{app_id}: its path is {path}")
         out.append({"id": app_id, "title": title, "craft": craft, "path": path,
-                    "experimental": bool(v.get("experimental"))})
+                    "experimental": bool(v.get("experimental")),
+                    # Whether everyone who may open it uses one desktop. None: the installer didn't say.
+                    "shared": v["shared"] if isinstance(v.get("shared"), bool) else None})
     if len(out) > MAX_APPS:
         raise ValueError(f"at most {MAX_APPS} apps")
     return out

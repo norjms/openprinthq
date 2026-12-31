@@ -52,6 +52,21 @@ test('a file sent from the farm is named while the desktop opens it', async ({ p
   await expect(page.getByTestId('app-sent')).toContainText('benchy.3mf');
 });
 
+test('a desktop everyone shares says so, and one of your own does not', async ({ page }) => {
+  await page.goto('/open/bambustudio', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('app-frame')).toBeVisible();
+  await expect(page.getByTestId('app-shared')).toHaveCount(0);
+  await page.route('**/api/nav/v1', async (route) => {
+    const doc = await (await route.fetch()).json();
+    doc.groups[0].items.push({ ...APP, shared: true });
+    await route.fulfill({ json: doc });
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByTestId('app-shared')).toContainText('Everyone who opens Bambu Studio here shares this one desktop');
+  const fits = await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1);
+  expect(fits).toBe(true);
+});
+
 test('an app this hub does not run says so', async ({ page }) => {
   await page.goto('/open/nothing', { waitUntil: 'networkidle' });
   await expect(page.getByText('This hub has no app called nothing')).toBeVisible({ timeout: 6000 });

@@ -419,8 +419,8 @@
     {#if shares?.available}
       <section class="ah-glass ah-card" style="flex:none" data-testid="shared-folders">
         <h2 class="ah-card-title">Shared folders</h2>
-        <p class="ah-muted" style="margin-top:-6px">Folders each person's own OrcaSlicer desktop opens under Files, Shared. Choose who reads or writes each one in the Shared folders column below; hub owners can always write. A change takes effect the next time that person's desktop starts.</p>
-        {#if shares.desktops !== 'per-person'}<div class="ah-banner" role="status">Everyone shares one OrcaSlicer desktop now, so it opens no shared folders. They appear once each person has a desktop of their own, which you turn on in the installer's summary.</div>{/if}
+        <p class="ah-muted" style="margin-top:-6px">Folders that the apps in the browser (OrcaSlicer, Bambu Studio and the others) open under Files, Shared, when each person has a desktop of their own. Choose who reads or writes each one in the Shared folders column below; hub owners can always write. A change takes effect the next time that person's desktop starts.</p>
+        {#if shares.desktops !== 'per-person'}<div class="ah-banner" role="status">Everyone shares the same desktops now, so they open no shared folders. The folders appear once each person has a desktop of their own, which you choose for each app in the installer's settings, Apps and crafts.</div>{/if}
         {#if shares.error}<div class="ah-banner ah-banner--bad" role="alert">{shares.error}</div>{/if}
         <form class="flex gap-3" onsubmit={(e) => { e.preventDefault(); addShare(); }}>
           <input class="input" maxlength="60" placeholder="Folder name, such as Production" bind:value={shareName} aria-label="New shared folder's name" />

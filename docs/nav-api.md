@@ -53,6 +53,6 @@ while the installation has that craft on. Laser Crafting's Convert files item ha
 `"app": "laser"` and `href` `/apps/laser/`, the OpenPrintHQ Laser app the installer adds with Laser Crafting.
 Each desktop app the installer runs (`docs/apps.md`) is an item in its craft's group, after the group's own items,
 with `href` `/open/<id>` (the hub's page showing it, `"app": "hub"`), `frame` `/apps/<id>/`, the icon `tv`, and
-`"experimental": true` when the installer says so.
+`"experimental": true` when the installer says so, and `"shared": true` when everyone uses one desktop of it.
 
 The groups and items only change with a new `version` when a field changes meaning; new items may appear at any time.

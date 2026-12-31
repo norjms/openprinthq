@@ -57,17 +57,19 @@ def _app_items(apps: list[dict], craft: str) -> list[dict]:
     /open/<id>, which shows the desktop at "frame" (the app's own address) inside the hub, with Pop out, Open in a
     new tab and Full screen."""
     return [{"id": f"app-{a['id']}", "label": a["title"], "href": f"/open/{a['id']}", "icon": "tv", "app": "hub",
-             "frame": f"{a['path']}/", **({"experimental": True} if a.get("experimental") else {})}
+             "frame": f"{a['path']}/", **({"experimental": True} if a.get("experimental") else {}),
+             **({"shared": True} if a.get("shared") else {})}
             for a in apps if a["craft"] == craft]
 
 
 def resolve(nav: dict, farm: dict, crafts: list[str] | tuple[str, ...] = ("3d_printing",),
-            apps: list[dict] | tuple[dict, ...] = ()) -> dict:
+            apps: list[dict] | tuple[dict, ...] = (), laser: bool = True) -> dict:
     """Every item gets its "app": "hub", "farm", or the app the list names (laser), and farm items the farm's own
     link when there is one. Items the list marks "app": "farm" are pages only the farm has (the Farm group): without
     a link to the farm's own pages they are left out, and so is a group left with no items. A group with "craft"
     is left out unless that craft is in crafts. Each desktop app in apps is added to its craft's group (the group
-    with that craft, or for 3D printing the first group with none), after the group's own items."""
+    with that craft, or for 3D printing the first group with none), after the group's own items. Without the
+    OpenPrintHQ Laser app (laser false) its page is left out."""
     out = copy.deepcopy(nav)
     out.pop("notes", None)
     groups = []
@@ -82,6 +84,8 @@ def resolve(nav: dict, farm: dict, crafts: list[str] | tuple[str, ...] = ("3d_pr
         items = []
         for it in g["items"]:
             farm_only = it.get("app") == "farm"
+            if it.get("app") == "laser" and not laser:
+                continue
             if it.get("farm_path") and farm.get("app"):
                 it["href"] = farm["app"] + it["farm_path"]
                 it["app"] = "farm"
@@ -119,7 +123,8 @@ def nav(request: Request, all: bool = False, db: Session = Depends(get_db)):
                 "farm": {"kind": None, "label": "The farm", "app": None}}
     farm = farm_info()
     from ..services import apps, crafts
-    doc = resolve(load(), farm, crafts.chosen(), apps.registered())
+    on = crafts.chosen()
+    doc = resolve(load(), farm, on, apps.registered(), laser="laser" not in on or crafts.laser_tools())
     doc["installation"] = p.get("team_name")
     doc["farm"] = farm
     # What this person took out of their sidebar; with ?all=true the groups have those pages too, for choosing.
