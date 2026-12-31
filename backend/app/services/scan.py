@@ -201,7 +201,7 @@ def resolve(db: Session, code: str) -> dict:
                     c = lib._ophq()
                     pr = next((x for x in c._printers_raw() if x.get("id") == loc.get("printer_id")), {})
                     slot["label"] = slot["label"] or lib.slot_label(loc.get("ams_id"), loc.get("tray_id"), int(pr.get("nozzle_count") or 1),
-                                                                    lib.toolheads(pr))
+                                                                    lib.toolheads(pr), lib.has_rack(pr))
                     if slot["loaded"] is None:
                         a = next((x for x in c.lib_assignments() if x.get("printer_id") == loc.get("printer_id")
                                   and x.get("ams_id") == loc.get("ams_id")

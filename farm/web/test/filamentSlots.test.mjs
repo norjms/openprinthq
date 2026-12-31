@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filamentUnits, filamentExternals, globalTrayId, isRackPrinter } from '../src/lib/filamentSlots.js';
+import { dryMax, drySuggest } from '../src/lib/drying.js';
 
 // What an H3C (one AMS 3H as unit 32, nine per-hotend inputs 247-255) reported.
 const h3c = JSON.parse(readFileSync(new URL('./fixtures/h3c-status.json', import.meta.url), 'utf8'));
@@ -43,9 +44,32 @@ test('a regular AMS and two external spools keep their old ids', () => {
   const [a, ht] = filamentUnits(st);
   assert.deepEqual(a.slots.map((s) => s.trayId), [0, 1, 2, 3]);
   assert.equal(a.slots[2].active, true);
-  assert.equal(ht.label, 'HT-B');
+  assert.equal(ht.label, 'HT-A');
+  assert.equal(ht.slots[0].code, 'HT-A');
   assert.deepEqual(ht.slots.map((s) => s.trayId), [128]);
   assert.deepEqual(filamentExternals(st).map((e) => [e.code, e.trayId, e.empty]), [['Ext-L', 254, false], ['Ext-R', 255, true]]);
+});
+
+test('a unit has the letter the printer gives it, not its place in the list', () => {
+  const [a, c, ht] = filamentUnits({ ams: [{ id: 0, tray: [{ id: 0 }] }, { id: 2, tray: [{ id: 1 }] }, { id: 128, tray: [{ id: 0 }] }] });
+  assert.deepEqual([a, c, ht].map((u) => [u.label, u.slots[0].code]), [['AMS-A', 'A1'], ['AMS-C', 'C2'], ['HT-A', 'HT-A']]);
+});
+
+test("the P3C's own unit is an AMS-B, and every holder can be described", () => {
+  const p3c = { ams: [{ id: 33, tray: Array.from({ length: 7 }, (_, id) => ({ id })) }], vt_tray: [{ id: 255, tray_type: 'TPU' }, { id: 254 }, { id: 249, tray_type: 'PLA' }] };
+  const [u] = filamentUnits(p3c);
+  assert.deepEqual([u.label, u.kind, u.slots.map((s) => s.trayId)], ['AMS-B', 7, [37, 38, 39, 40, 41, 42, 43]]);
+  assert.deepEqual(filamentExternals(p3c).map((e) => [e.code, e.amsId, e.trayIdx]), [['Ext H1', 255, 1], ['Ext H7', 255, 4]]);
+  assert.deepEqual(filamentExternals({ vt_tray: [{ id: 254 }, { id: 255 }], nozzles: [{}, {}] }).map((e) => [e.code, e.amsId, e.trayIdx, e.empty]), [['Ext-L', 255, 0, true], ['Ext-R', 255, 1, true]]);
+});
+
+test('drying starts on what the coolest filament in the unit takes, and no hotter than the unit gets', () => {
+  const unit = (ht, ...types) => ({ ht, slots: types.map((type) => ({ type, empty: !type })) });
+  assert.deepEqual(drySuggest(unit(false, 'PETG', 'PLA', '')), { filament: 'PLA', temp: 45, hours: 12 });
+  assert.deepEqual(drySuggest(unit(true, 'PA-CF')), { filament: 'PA', temp: 85, hours: 12 });
+  assert.deepEqual(drySuggest(unit(false, 'ABS')), { filament: 'ABS', temp: 65, hours: 12 });
+  assert.deepEqual(drySuggest(unit(false)), { filament: 'PLA', temp: 45, hours: 12 });
+  assert.deepEqual([dryMax(unit(true)), dryMax(unit(false))], [85, 65]);
 });
 
 test('global tray ids match the engine numbering', () => {

@@ -7,6 +7,7 @@
 //
 //   AMS / AMS 2 Pro          ams_id 0-7, tray_id 0-3
 //   AMS 3H (the H3C's)       ams_id 32, tray_id 0-8
+//   AMS-B (the P3C's)        ams_id 33, tray_id 0-6
 //   AMS-HT                   ams_id 128-135, tray_id 0
 //   external input           ams_id 255, tray_id = slot index: firmware input
 //                            254 is 0, 255 is 1, and a rack printer's 247-253
@@ -18,7 +19,11 @@
 // printer's inputs Ext-L (254) and Ext-R (255); these names match it.
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-const AMS3H_UNIT_ID = 32;
+// The printers with a hotend rack: their own unit, and one external input per hotend.
+const RACKS = [
+  { model: /^(n10|h3c)$/i, unit: 32, name: 'AMS 3H', slots: 9 },
+  { model: /^(n11|p3c)$/i, unit: 33, name: 'AMS-B', slots: 7 }
+];
 
 const num = (v) => {
   const n = Number(v);
@@ -27,8 +32,9 @@ const num = (v) => {
 
 export const isBambu = (p) => String(p?.connection_type || 'bambu').toLowerCase() === 'bambu';
 
-/** A rack printer (the H3C, model code N10): one external input per hotend. */
-export const isRackPrinter = (p) => isBambu(p) && /^(n10|h3c)$/i.test(String(p?.model || '').trim());
+const rackOf = (p) => (isBambu(p) ? RACKS.find((r) => r.model.test(String(p?.model || '').trim())) : undefined);
+/** A rack printer (the H3C, model code N10, and the P3C, N11): one external input per hotend. */
+export const isRackPrinter = (p) => !!rackOf(p);
 
 /** How many toolheads a non-Bambu printer feeds separately (the Snapmaker U1 has four). */
 export function toolheadCount(p) {
@@ -53,7 +59,8 @@ export function spoolSlotLabel(printer, amsId, trayId) {
     if (num(printer?.nozzle_count) > 1) return vt === 254 ? 'Ext-L' : 'Ext-R';
     return 'external spool';
   }
-  if (a === AMS3H_UNIT_ID) return `AMS 3H slot ${t + 1}`;
+  const rack = RACKS.find((r) => r.unit === a);
+  if (rack) return `${rack.name} slot ${t + 1}`;
   if (a >= 128) return `AMS HT ${a - 127}`;
   return `AMS ${LETTERS[a] || a + 1}${t + 1}`;
 }
@@ -68,9 +75,10 @@ export function spoolSlotOptions(printer) {
     return Array.from({ length: n }, (_, i) => ({ v: `255:${i}`, l: `Toolhead ${i + 1}` }));
   }
   const out = [];
-  if (isRackPrinter(printer)) {
-    for (let t = 0; t < 9; t++) out.push(opt(AMS3H_UNIT_ID, t));
-    for (let vt = 255; vt >= 247; vt--) out.push(opt(255, externalSlotIndex(vt)));
+  const rack = rackOf(printer);
+  if (rack) {
+    for (let t = 0; t < rack.slots; t++) out.push(opt(rack.unit, t));
+    for (let vt = 255; vt > 255 - rack.slots; vt--) out.push(opt(255, externalSlotIndex(vt)));
     return out;
   }
   for (let a = 0; a < 4; a++) for (let t = 0; t < 4; t++) out.push({ v: `${a}:${t}`, l: `AMS ${LETTERS[a]} slot ${t + 1}` });

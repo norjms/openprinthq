@@ -265,11 +265,12 @@ export const api = {
     const sm = (await inv('')) && invCache.spoolman;
     return req(sm ? '/engine/api/v1/spoolman/inventory/slot-assignments/all' : '/engine/api/v1/inventory/assignments');
   },
+  // move: a spool is in one place only, so it leaves the slot it was in.
   assignSpool: async (spoolId, printerId, amsId, trayId) => {
     const sm = (await inv('')) && invCache.spoolman;
     return sm
-      ? req('/engine/api/v1/spoolman/inventory/slot-assignments', { method: 'POST', body: JSON.stringify({ spoolman_spool_id: spoolId, printer_id: printerId, ams_id: amsId, tray_id: trayId }) })
-      : req('/engine/api/v1/inventory/assignments', { method: 'POST', body: JSON.stringify({ spool_id: spoolId, printer_id: printerId, ams_id: amsId, tray_id: trayId }) });
+      ? req('/engine/api/v1/spoolman/inventory/slot-assignments', { method: 'POST', body: JSON.stringify({ spoolman_spool_id: spoolId, printer_id: printerId, ams_id: amsId, tray_id: trayId, move: true }) })
+      : req('/engine/api/v1/inventory/assignments', { method: 'POST', body: JSON.stringify({ spool_id: spoolId, printer_id: printerId, ams_id: amsId, tray_id: trayId, move: true }) });
   },
   unassignSpool: async (a) => {
     const sm = (await inv('')) && invCache.spoolman;

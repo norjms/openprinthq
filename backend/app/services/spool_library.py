@@ -88,20 +88,31 @@ def toolheads(printer: dict | None) -> int:
     return max(1, int(p.get("nozzle_count") or 1))
 
 
-def slot_label(ams_id, tray_id, nozzle_count: int = 1, heads: int = 0) -> str | None:
-    """The engine's slot names: AMS A slot 2, HT 1, External left/right (or External on one nozzle), Toolhead 2."""
+RACK_UNITS = {32: "AMS 3H", 33: "AMS-B"}         # the H3C's and the P3C's own unit
+
+
+def has_rack(printer: dict | None) -> bool:
+    """An H3C or P3C (model codes N10 and N11): one spool holder per hotend outside its AMS."""
+    return str((printer or {}).get("model") or "").strip().upper() in ("N10", "H3C", "N11", "P3C")
+
+
+def slot_label(ams_id, tray_id, nozzle_count: int = 1, heads: int = 0, rack: bool = False) -> str | None:
+    """The engine's slot names: AMS A slot 2, AMS 3H slot 5, HT 1, External left/right (or External on one nozzle, External H8
+    for the hotend it feeds), Toolhead 2."""
     if ams_id is None:
         return None
     a, t = int(ams_id), int(tray_id or 0)
     if a == 255:
         if heads > 1:
             return f"Toolhead {t + 1}"
+        if rack:
+            return f"External H{2 - t if t < 2 else 11 - t}"
         if int(nozzle_count or 1) > 1:
             return "External left" if t == 0 else "External right"
         return "External"
     if a >= 128:
         return f"HT {a - 127}"
-    return f"AMS {chr(65 + a)} slot {t + 1}"
+    return f"{RACK_UNITS.get(a) or f'AMS {chr(65 + a)}'} slot {t + 1}"
 
 
 def filament_key(vendor, material, name, color) -> tuple:
@@ -189,7 +200,8 @@ def _context(db: Session, c, want=("filaments", "assigned", "locs", "barcodes"))
                 ctx["assigned"][int(x["spoolman_spool_id"])] = {
                     "printer": x.get("printer_name"), "printer_id": x.get("printer_id"), "ams_id": x.get("ams_id"),
                     "tray_id": x.get("tray_id"), "extruder_index": x.get("extruder_index"),
-                    "slot_label": slot_label(x.get("ams_id"), x.get("tray_id"), int(pr.get("nozzle_count") or 1), toolheads(pr))}
+                    "slot_label": slot_label(x.get("ams_id"), x.get("tray_id"), int(pr.get("nozzle_count") or 1), toolheads(pr),
+                                             has_rack(pr))}
         except ApiError as e:
             log.warning("farm slot assignments: %s", e)
     if "locs" in want:
