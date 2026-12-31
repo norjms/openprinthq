@@ -99,7 +99,8 @@ To put a spool there, open the tab **Spools**, press the button with the dots in
 For several at once, tick them and press **Put in storage**.
 
 Press **Label** in its row to print a label with a code. To put a spool away with the phone, scan the spool and then the location with the
-phone app. A tag works too: scan an empty one with the app and link it to the location.
+phone app. A tag works too: scan an empty one with the app and link it to the location. Buy NTAG213, NTAG215 or NTAG216
+stickers: Android phones and iPhones both read and write those.
 
 The same page has the labels for your printers' slots. Scan a spool and then a slot to install the spool there.
 
@@ -177,6 +178,8 @@ files.
    **Use this address**.
 5. Press **Open the file**. The PDF opens in a new tab.
 6. Print it at 100 percent, not "fit to page".
+
+One file holds 300 labels. With more ticked spools the window gives you one link for each 300.
 
 Print one label first and scan it with your phone before you print the rest.
 
