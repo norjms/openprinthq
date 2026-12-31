@@ -47,12 +47,19 @@ def now():
 
 def config(db: Session) -> dict:
     c = {**DEFAULTS, **(setting(db, "quote_settings") or {})}
-    c["currency"] = setting(db, "shop_currency") or c["currency"]
+    store = setting(db, "shop_currency")
+    c["currency"], c["currency_from_store"] = store or c["currency"], bool(store)
     return c
 
 
 def save_config(db: Session, body: dict) -> dict:
     c = config(db)
+    if c.pop("currency_from_store") or not body.get("currency"):
+        body = {k: v for k, v in body.items() if k != "currency"}
+    elif not re.fullmatch(r"[A-Z]{3}", str(body["currency"]).strip().upper()):
+        raise ValueError("a currency is three letters, such as USD or EUR")
+    else:
+        body = {**body, "currency": str(body["currency"]).strip().upper()}
     for k in ("enabled", "markup", "setup_fee", "minimum", "max_mb", "valid_days", "max_per_hour", "printer_profile_id",
               "max_quantity", "currency", "woo_product_id"):
         if k in body:
@@ -77,7 +84,7 @@ def save_config(db: Session, body: dict) -> dict:
         if c[k] < 0 or (k == "markup" and c[k] < 1):
             raise ValueError("markup is at least 1; fees can't be negative")
     set_setting(db, "quote_settings", c)
-    return c
+    return config(db)
 
 
 def qdir(token: str) -> Path:
@@ -359,12 +366,49 @@ def public(db: Session, q: Quote) -> dict:
 
 # ---------- orders and review ----------
 
-def attach_order(db: Session, order, line, token: str):
+PAYING = timedelta(days=30)       # how long an order may wait for its payment before the customer's file goes
+
+
+def _bought(db: Session, q: Quote, li: dict) -> None:
+    """The quote becomes what was paid for. A quote can still be changed in another tab while it is in the cart; what counts is
+    what the store wrote on the order when it was bought."""
+    import json
+    meta = {m.get("key"): m.get("value") for m in li.get("meta_data") or []}
+    said = meta.get("_artisan_quote_choice")
+    try:
+        said = json.loads(said) if isinstance(said, str) else said or {}
+    except ValueError:
+        said = {}
+    n = said.get("quantity") or meta.get("Pieces")          # Pieces: from a form of before this
+    m = next((x for x in config(db)["materials"] if x["key"] == (said.get("material") or q.material_key)), None)
+    if str(n or "").isdigit() and int(n) > 0 and m and q.grams is not None:
+        colour = said.get("colour") if "material" in said else q.colour
+        b = breakdown(db, q, m, int(n))
+        q.material_key, q.colour, q.quantity, q.unit_price = m["key"], colour, int(n), b["unit"]
+        q.total = float(said.get("total") or b["total"])
+        q.breakdown = {**b, "total": q.total, "material": m["label"], "colour": colour}
+    try:
+        paid = round(float(li.get("total")), 2)
+    except (TypeError, ValueError):
+        paid = None
+    q.breakdown = {**(q.breakdown or {}), "paid": paid}
+
+
+def attach_order(db: Session, order, line, token: str, li: dict | None = None):
     q = db.execute(select(Quote).where(Quote.token == token)).scalar()
-    if not q or q.order_id:
+    if not q or (q.order_id and q.order_id != order.id):
         return
+    if order.status not in ("processing", "completed", "on-hold"):
+        if order.status == "pending" and q.status in ("ready", "expired") and not q.order_id:
+            q.expires_at = now() + PAYING       # it is being paid: the file must still be there then
+        return
+    if q.order_id:
+        return
+    _bought(db, q, li or {})
     q.order_id, q.order_line_id, q.status = order.id, line.id, "ordered"
-    q.expires_at = None
+    q.expires_at, q.error = None, None
+    if not (Path(settings().data_dir) / "quotes" / q.stored).exists():
+        q.error = "The customer's file is gone: the quote had expired when it was paid. Ask them for the file, or refuse it and refund."
     event(db, f"order:{order.id}", f"Order #{order.number} includes custom print quote {q.id} ({q.filename}); review it on the Quotes page")
     from .alerts import notify
     notify(db, "quote_ordered", f"Custom print ordered: {q.filename}",
@@ -373,9 +417,28 @@ def attach_order(db: Session, order, line, token: str):
            ref=f"alert:quote:{q.id}", subject={"quote": q.id, "order": order.id})
 
 
+def follow_order(db: Session, order) -> None:
+    """A quote goes the way of its order: canceled, refunded, or its item paid back. What went to the farm is pulled with the
+    order's other prints. An order that is taken up again brings its quote back."""
+    lines = {ln.id for ln in order.lines}
+    from .alert_inbox import resolve
+    for q in db.execute(select(Quote).where(Quote.order_id == order.id)).scalars():
+        gone = order.status in ("cancelled", "refunded", "failed") or q.order_line_id not in lines
+        if gone and q.status in ("ordered", "approved"):
+            q.status, q.review_note = "canceled", f"Order #{order.number} is {order.status}" if q.order_line_id in lines else \
+                f"It was taken off order #{order.number}"
+            resolve(db, f"alert:quote:{q.id}", "the order is canceled")
+            event(db, f"order:{order.id}", f"Custom print quote {q.id} is canceled with the order")
+        elif not gone and q.status == "canceled" and order.status in ("processing", "on-hold") and not q.farm_job_ids:
+            q.status, q.review_note = "ordered", None
+
+
 def approve(db: Session, q: Quote, actor: str) -> Quote:
     if q.status != "ordered":
         raise ValueError(f"this quote is {q.status}, not waiting for review")
+    if not (Path(settings().data_dir) / "quotes" / q.stored).exists():
+        raise ValueError("the customer's file is gone, so it can't be printed: refuse it and refund the order")
+    q.error = None
     q.status, q.reviewed_by, q.reviewed_at = "approved", actor, now()
     from .alert_inbox import resolve
     resolve(db, f"alert:quote:{q.id}", "approved")
@@ -400,12 +463,27 @@ def refuse(db: Session, q: Quote, actor: str, reason: str) -> Quote:
     return q
 
 
+def not_sent(db: Session, quote_id: int, why: str) -> None:
+    """Approved, but it did not get to the farm: back to the review, with the reason."""
+    q = db.get(Quote, quote_id)
+    if not q or q.status != "approved" or q.farm_job_ids:
+        return
+    q.status, q.error = "ordered", f"It was approved, but it did not get to the print queue: {why}"[:1000]
+    from .alerts import notify
+    notify(db, "order_problem", f"Custom print {q.filename} didn't go to the farm", f"{why}\nApprove it again on the Quotes page.",
+           link=settings().public_url.rstrip("/") + f"/quotes?quote={q.id}", ref=f"alert:quote-sent:{q.id}",
+           subject={"quote": q.id, "order": q.order_id})
+
+
 def refuse_note(db: Session, quote_id: int, woo_order_id: int) -> dict:
     from ..clients import woo
+    from ..models import Order
     q = db.get(Quote, quote_id)
+    o = db.get(Order, q.order_id) if q.order_id else None
     woo().add_order_note(woo_order_id, f"We can't print your custom model {q.filename}: {q.review_note} "
                                        "We'll refund this part of your order.", customer_note=True)
-    woo().update_order(woo_order_id, {"status": "on-hold"})
+    if not o or len(o.lines) <= 1:          # the other items of an order are still wanted
+        woo().update_order(woo_order_id, {"status": "on-hold"})
     return {"noted": True}
 
 
@@ -414,7 +492,7 @@ def produce(db: Session, quote_id: int) -> dict:
     from ..models import OrderLine
     from .farm import _client, upsert
     q = db.get(Quote, quote_id)
-    if not q or q.status != "approved":
+    if not q or q.status != "approved" or q.farm_job_ids:
         return {"skipped": True}
     c = config(db)
     m = next((x for x in c["materials"] if x["key"] == q.material_key), None) or {"material": q.sliced_material or "PLA"}
@@ -428,11 +506,20 @@ def produce(db: Session, quote_id: int) -> dict:
         raise ValueError("the slicer produced no printable file")
     w = _client()
     ids = []
-    for f in out["files"]:
+    name = f"Quote {q.id} {q.filename} {m.get('label', m['material'])} {q.colour or ''}".strip()
+    refs = []
+    for f in out["files"]:          # every plate is there before the first one is queued
         up = w.upload_file(str(out_dir / f), f"Q{q.id}-{file_name(Path(q.filename).stem, 40)}-{f}")
-        q.farm_file_ref = up.get("uuid") or (up.get("file") or {}).get("uuid")
-        name = f"Quote {q.id} {q.filename} {m.get('label', m['material'])} {q.colour or ''}".strip()
-        r = w.submit_job(file_ref=q.farm_file_ref, quantity=q.quantity, job_name=name)
+        refs.append(up.get("uuid") or (up.get("file") or {}).get("uuid"))
+    for ref in refs:
+        q.farm_file_ref = ref
+        try:
+            r = w.submit_job(file_ref=ref, quantity=q.quantity, job_name=name)
+        except Exception as e:  # noqa: BLE001
+            if not ids:
+                raise
+            q.error = f"Only {len(ids)} print job(s) went to the queue: {getattr(e, 'message', None) or e}. Queue the rest by hand."[:1000]
+            break
         ids += [i for i in (r or {}).get("job_ids") or []]
     q.farm_job_ids = ids
     if q.order_line_id:

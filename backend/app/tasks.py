@@ -793,7 +793,16 @@ def _quote_slice(db, job):
 @handler("quote.produce")
 def _quote_produce(db, job):
     from .services import quotes
-    return quotes.produce(db, job.payload["quote_id"])
+    from .clients.base import said
+    from .jobs import PermanentError
+    try:
+        return quotes.produce(db, job.payload["quote_id"])
+    except Exception as e:
+        if job.attempts >= job.max_attempts or isinstance(e, (PermanentError, ValueError)):
+            db.rollback()
+            quotes.not_sent(db, job.payload["quote_id"], said(e))
+            db.commit()
+        raise
 
 
 @handler("quote.refuse_note")

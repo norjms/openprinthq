@@ -204,6 +204,17 @@ def store_status(db: Session = Depends(get_db), _: Principal = Depends(need("vie
         return {"product": None, "error": (getattr(e, "message", None) or str(e))[:300]}
 
 
+@router.post("/api/quotes/form")
+def store_form(p: Principal = Depends(need("connections")), db: Session = Depends(get_db)):
+    """The quote form for a WordPress somebody runs themselves. It works together with the WordPress add-on."""
+    here = Path(__file__).resolve()
+    name = "artisan-hub-quotes.php"
+    php = next((q for q in (d / "woocommerce" / name for d in here.parents[2:4]) if q.exists()), None)
+    if not php:
+        raise HTTPException(404, "This hub was built without the quote form")
+    return {"filename": name, "content": php.read_text()}
+
+
 class StoreIn(BaseModel):
     open: bool
 
@@ -222,7 +233,8 @@ def store_setup(body: StoreIn, db: Session = Depends(get_db), p: Principal = Dep
         except Exception:  # noqa: BLE001
             pid = None
     if not pid:
-        prod = w.post("/products", json={
+        # A store that was connected before has it already.
+        prod = w.find_product_by_sku("AP-CUSTOM-PRINT") or w.post("/products", json={
             "name": "Custom 3D print", "type": "simple", "status": "draft", "catalog_visibility": "hidden",
             "regular_price": "0", "sku": "AP-CUSTOM-PRINT", "sold_individually": True, "virtual": False,
             "short_description": "Your own model, printed to order. Priced by the instant quote.",

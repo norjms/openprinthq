@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from .services.connections import NotConnected
 from .config import settings
 from .db import init_db
 from . import auth
@@ -67,6 +68,12 @@ app.include_router(brand.router)          # the shop's own logo (docs/brand.md)
 app.include_router(phone_pages.pages)   # /pair, /get-app, /.well-known app links (public)
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
+
+
+@app.exception_handler(NotConnected)
+async def _not_connected(request: Request, exc: NotConnected):
+    """A button for something that is not connected says so, instead of failing without a word."""
+    return JSONResponse({"detail": str(exc)}, status_code=409)
 
 
 @app.on_event("startup")

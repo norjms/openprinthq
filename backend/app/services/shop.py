@@ -444,17 +444,17 @@ def upsert_order(db: Session, o: dict) -> Order:
         seen.add(li["id"])
         qtok = next((m.get("value") for m in li.get("meta_data") or [] if m.get("key") == "_artisan_quote"), None)
         if qtok:
-            quote_lines.append((ln, str(qtok)))
+            quote_lines.append((ln, str(qtok), li))
     for ln in list(row.lines):
         if ln.woo_line_id not in seen:
             row.lines.remove(ln)
     db.flush()
     if prev_status != row.status:
         event(db, f"order:{row.id}", f"Order #{row.number} is {row.status}")
-    if quote_lines and row.status in ("processing", "completed", "on-hold"):
-        from .quotes import attach_order
-        for ln, tok in quote_lines:
-            attach_order(db, row, ln, tok)
+    from .quotes import attach_order, follow_order
+    for ln, tok, li in quote_lines:
+        attach_order(db, row, ln, tok, li)
+    follow_order(db, row)
     from .farm import on_order, order_changed
     from .stores import done_before_hub, older_than_hub
     if not new:

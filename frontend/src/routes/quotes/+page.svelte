@@ -27,7 +27,7 @@
   });
 
   async function approve(q) {
-    if (!confirm(`Approve and send ${q.quantity} x ${q.filename} to the farm?`)) return;
+    if (!confirm(`Approve and send ${q.quantity} x ${q.filename} to the farm?${q.order?.status === 'on-hold' ? '\n\nIts order is on hold: look in the store whether it is paid.' : ''}`)) return;
     await attempt(() => api.post(`/api/quotes/${q.id}/approve`), `Approved: slicing and sending to ${farmName()}`); load();
   }
   async function refuse(q) {
@@ -37,6 +37,11 @@
   async function save() {
     cfg = await attempt(() => api.put('/api/quotes/settings', cfg), 'Saved');
   }
+  async function form() {
+    const f = await attempt(() => api.post('/api/quotes/form'));
+    if (!f) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.content], { type: 'application/x-php' })); a.download = f.filename; a.click(); URL.revokeObjectURL(a.href);
+  }
   async function openStore(open) {
     const msg = open ? 'Open instant quotes on the store? This publishes the hidden "Custom 3D print" product so quoted prints can be bought. The quote page on the site still needs publishing in WordPress.'
                      : 'Close instant quotes? The product goes back to draft and new quotes are refused.';
@@ -45,7 +50,7 @@
     loadCfg();
   }
   const addMat = () => (cfg.materials = [...cfg.materials, { key: '', label: '', material: 'PLA', price_per_kg: 20, enabled: true, note: '', colours: [] }]);
-  const stCls = { ordered: 'warn', approved: 'ok', refused: 'bad', failed: 'bad', ready: '', slicing: '', expired: '' };
+  const stCls = { ordered: 'warn', canceled: '', approved: 'ok', refused: 'bad', failed: 'bad', ready: '', slicing: '', expired: '' };
 </script>
 
 <Page title="Instant quotes" description="Customers upload their own model on the store and get a price straight away. Paid quotes wait here for you before they print.">
@@ -69,7 +74,9 @@
         <div class="text-sm">Order <b>#{q.order?.number}</b> {q.order?.customer || ''}</div>
         <div class="text-sm">{q.quantity} x {q.material} {q.colour || ''} <span class="muted">on {q.printer}</span></div>
         <div class="text-xs muted">{q.size_mm ? `${q.size_mm.join(' x ')} mm, ` : ''}{q.breakdown.grams} g each, {fmtTime(q.time_s)} each, {fmtBytes(q.bytes)}</div>
-        <div class="text-sm">Charged <b>{fmtMoney(q.total)}</b> <span class="text-xs muted">(cost {fmtMoney((q.breakdown.material_cost || 0) + (q.breakdown.machine_cost || 0))} each)</span></div>
+        {#if q.error}<div class="text-sm" role="alert" style="color:var(--bad)">{q.error}</div>{/if}
+        {#if q.order?.status === 'on-hold'}<div class="text-sm"><span class="chip warn">on hold</span> Look in the store whether it is paid.</div>{/if}
+        <div class="text-sm">{q.breakdown.paid != null ? 'Paid' : 'Price'} <b>{fmtMoney(q.breakdown.paid ?? q.total)}</b>{#if q.breakdown.paid != null && Math.abs(q.breakdown.paid - q.total) > 0.01} <span class="chip warn">the quote was {fmtMoney(q.total)}</span>{/if} <span class="text-xs muted">(cost {fmtMoney((q.breakdown.material_cost || 0) + (q.breakdown.machine_cost || 0))} each)</span></div>
         <a class="text-xs underline" href={`/api/quotes/${q.id}/model`}>Download the customer's file</a>
         {#if can('farm_queue')}
           {#if refusing === q.id}
@@ -95,7 +102,7 @@
         {#each d.quotes as q}
           <tr class:asked={q.id === asked} data-quote={q.id}>
             <td>#{q.id}</td>
-            <td><span class="chip {stCls[q.status] || ''}">{q.status}</span>{#if q.error}<div class="text-xs muted">{q.error}</div>{/if}</td>
+            <td><span class="chip {stCls[q.status] || ''}">{q.status}</span>{#if q.error || q.review_note}<div class="text-xs muted">{q.error || q.review_note}</div>{/if}</td>
             <td class="text-sm break-all">{q.filename}<div class="text-xs muted">{q.size_mm ? q.size_mm.join(' x ') + ' mm' : ''} {q.printer || ''}</div></td>
             <td class="text-sm">{q.material ? `${q.quantity} x ${q.material} ${q.colour || ''}` : ''}</td>
             <td class="text-right">{fmtMoney(q.total)}</td>
@@ -120,6 +127,7 @@
         <label><span class="lbl">Largest file (MB)</span><input class="input" type="number" min="1" max="200" disabled={!edit} bind:value={cfg.max_mb} /></label>
         <label><span class="lbl">Quote valid (days)</span><input class="input" type="number" min="1" max="60" disabled={!edit} bind:value={cfg.valid_days} /></label>
         <label><span class="lbl">Most pieces</span><input class="input" type="number" min="1" max="500" disabled={!edit} bind:value={cfg.max_quantity} /></label>
+        <label title={cfg.currency_from_store ? 'Your store says which' : 'Until a store is connected'}><span class="lbl">Currency</span><input class="input" maxlength="3" disabled={!edit || cfg.currency_from_store} bind:value={cfg.currency} /></label>
       </div>
     </div>
     <div class="panel p-4 flex flex-col gap-3">
@@ -129,7 +137,8 @@
       {:else}
         <div class="text-sm muted">The hidden "Custom 3D print" product is created as a draft the first time you open quotes.{#if store?.error} {store.error}{/if}</div>
       {/if}
-      <p class="text-sm muted">The WordPress connector adds a draft page "Custom 3D prints" with the quote form ([artisan_quote] shortcode). Publish it in WordPress when you're ready.</p>
+      <p class="text-sm muted">Quotes are sold through WooCommerce only. The form customers use is an add-on for WordPress. It adds a draft page "Custom 3D prints", which you publish in WordPress when you're ready. For a WordPress you run yourself, put this file in <span class="ah-mono">wp-content/mu-plugins</span>, beside the WordPress add-on from <a class="underline" href="/connections">Connections</a>.</p>
+      {#if can('connections')}<div><button class="btn sm" onclick={form}>Quote form for WordPress</button></div>{/if}
       {#if can('store')}
         <div class="flex gap-2">
           <button class="btn primary" disabled={cfg.enabled && store?.product?.status === 'publish'} onclick={() => openStore(true)}>Open on the store</button>
@@ -162,7 +171,7 @@
       </div>
     {/each}
     {#if edit}<div class="mt-3"><button class="btn primary" onclick={save}>Save</button></div>{/if}
-    <p class="text-xs muted mt-2">The model is sliced once in the first offered material; other materials scale its grams by density. Colors tied to a Spoolman filament show as out of stock when there isn't enough left.</p>
+    <p class="text-xs muted mt-2">The model is sliced once in the first offered material; other materials scale its grams by density. Customers can pick every color you list here, so untick or remove what you have run out of.</p>
   </div>
 {/if}
 </Page>
