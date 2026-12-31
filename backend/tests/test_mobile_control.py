@@ -352,7 +352,13 @@ def test_inventory_permission_needed(farm):
     viewer = _key(["read"])
     assert c.get("/api/mobile/v1/spools", headers=H(viewer)).status_code == 200
     assert c.post("/api/mobile/v1/spools/21/use", headers=H(viewer), json={"grams": 1}).status_code == 403
-    assert c.get("/api/mobile/v1/scan/S21", headers=H(viewer)).status_code == 403
+    # Looking is not changing: the spool, the places and what a label opens are there, with nothing to do about them.
+    assert c.get("/api/mobile/v1/spools/21", headers=H(viewer)).json()["id"] == 21
+    assert c.get("/api/mobile/v1/locations", headers=H(viewer)).status_code == 200
+    seen = c.get("/api/mobile/v1/scan/S21", headers=H(viewer)).json()
+    assert seen["kind"] == "spool" and seen["actions"] == []
+    # A shop's barcode is looked up online to add a spool.
+    assert c.get("/api/mobile/v1/scan/6938936715436", headers=H(viewer)).status_code == 403
     assert c.post("/api/mobile/v1/labels/printers", headers=H(_key(["inventory"])),
                   json={"host": "192.0.2.9"}).status_code == 403
 

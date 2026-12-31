@@ -40,7 +40,7 @@ stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambu
   any store. Orders arrive by webhook and print on the farm the same way whichever store they came from. An instant
   quote form on WooCommerce lets customers upload their own model to be sliced and priced. See `docs/stores.md`.
 - **Print farm.** The farm runs the printers: print queue, plate checks,
-  timeline, maintenance, alarms and a wall display (`/tv`).
+  timeline, maintenance, alarms, and an Apple TV app that shows the farm on a wall.
 - **Slicing.** With a slicer service connected, the hub slices models for the farm's printers and re-slices
   plates.
 - **Filament and parts.** Spoolman holds filament spools and InvenTree holds parts. The hub reads spool labels

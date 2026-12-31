@@ -23,6 +23,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Turn off on a printer's plug says so when a print is on it or the nozzle is hot, and the farm refuses it until you say yes to that.
 - Switching off the plug of a Klipper, Prusa or other printer that isn't a Bambu Lab works. Before, the plug went off and the page said there was an error.
 - Settings, Updates leads to the installer's page for system updates and the restart.
+- A phone connected with View only sees a spool, the storage places and what a label opens, instead of a refusal, and can change none of it.
+- An Apple TV that is disconnected on the TV itself is gone from Devices too, and one missed answer no longer uses up its code.
+  README and Devices no longer promise an Android TV app or a wall page for a browser: there is an Apple TV app.
 - **Help, licenses and keys.** The API reference opens without the internet. The account menu leads to the license and the
   source of the version that runs, and Help to support by email and the privacy policy. Farm settings no longer hands
   out engine keys that worked nowhere: integration keys do that job, and old ones can still be revoked there. The rest
