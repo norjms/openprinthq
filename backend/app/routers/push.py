@@ -53,9 +53,11 @@ def _user(db: Session, p: Principal) -> User:
 
 def _state(db: Session, p: Principal) -> dict:
     u = db.get(User, p.get("user_id")) if p.get("user_id") else None
-    mine = db.execute(select(PushDevice).where(PushDevice.user_id == u.id)).scalars().all() if u else []
+    mine = [d for d in db.execute(select(PushDevice).where(PushDevice.user_id == u.id)).scalars().all()
+            if d.api_key_id == p.get("key_id") or push.connected(db, d)] if u else []
     url, mode = push.relay_url(db), push.mode(db)
     return {
+        "hub": settings().public_url.rstrip("/"),       # what the links in its alerts begin with
         "mode": mode, "relay_url": url, "available": mode == "on" and bool(url),
         "choice": push.choice(u),
         # Opted out: alerts by email, and filament mapping stays on the hub's web pages (the app sends you there).

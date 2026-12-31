@@ -223,7 +223,7 @@ def test_an_older_relay_gets_no_live_activity(relay, monkeypatch):
 
 def test_an_apple_tv_gets_the_number_of_open_alerts_and_nothing_else(relay):
     from app.db import session_scope
-    from app.models import Alert
+    from app.models import Alert, ApiKey, PushDevice
     from app.services import alert_inbox, push, push_badge
     raw = _key(_person()[0])
     c = _client()
@@ -256,3 +256,14 @@ def test_an_apple_tv_gets_the_number_of_open_alerts_and_nothing_else(relay):
     with session_scope() as db:
         push_badge.send(db)
     assert relay[-1]["badge"] == 0
+    with session_scope() as db:                                              # Devices, Disconnect
+        db.query(ApiKey).filter(ApiKey.prefix == raw.split("_")[1]).one().revoked = True
+    with session_scope() as db:
+        alert_inbox.record(db, "print_failed", "H2D failed", "", None, "tv-3", {"printer": "H2D"}, True)
+    n = len(relay)
+    with session_scope() as db:
+        push_badge.send(db)
+    assert len(relay) == n
+    with session_scope() as db:
+        alert_inbox.resolve_prefix(db, "tv-", "test")
+        assert db.query(PushDevice).filter(PushDevice.tv.is_(True)).count() == 0

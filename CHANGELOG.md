@@ -516,3 +516,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   still there afterwards.
 - Farm settings, Global Admin: no more invite codes that nobody could use. People are invited on the hub's People page.
 - Signing in with a login that is not in the hub shows a page that says so.
+- A phone or Apple TV you disconnect under Devices gets no more alerts, print names or numbers from that moment. A phone whose key has ended gets
+  none until it is connected again, and its person hears by email meanwhile if they have no other phone.
+- Connecting a phone again keeps its notifications on. Two hubs on one phone no longer replace each other's notifications.
+- The pages for connecting a phone and getting the app show the OpenPrintHQ mark, and name the menu that is there: Devices, Phone app, Show QR code.
+
