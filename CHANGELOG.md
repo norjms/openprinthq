@@ -17,6 +17,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - A tag or code of your own on a spool you deleted can be linked again. The next spool with that number starts as a new one.
 - Reports, Filament no longer says that weighing a spool changes the prints made from it: it never did.
 - Inventory, Filament: "Open Spoolman" is there only when Spoolman has an address your browser can open.
+- Stores: missed WooCommerce orders are found on a store in any time zone. The first check of a store takes in its open orders and the last 14
+  days, not every order it ever had, and orders that were finished before the hub came take no parts from your stock.
+- Stores: connect another store in place of the first, such as the real one after a test store, and products are made there afresh with their
+  photos. Before, the hub used the old store's numbers there. Open orders of a store that is gone can be marked shipped or canceled in the hub.
+- Connections: the WooCommerce test says when its key may only read. The card says how to get orders at once, and has the WordPress add-on
+  ready to download with your hub's address in it. Etsy categories are picked by name.
 - Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
   night is sent when quiet hours end, and the next good backup closes it.
 - Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is

@@ -393,7 +393,8 @@ def refuse(db: Session, q: Quote, actor: str, reason: str) -> Quote:
     resolve(db, f"alert:quote:{q.id}", "refused")
     o = db.get(Order, q.order_id) if q.order_id else None
     if o:
-        enqueue(db, "quote.refuse_note", ref=f"quote:{q.id}", payload={"quote_id": q.id, "woo_order_id": o.woo_order_id})
+        if o.woo_order_id:
+            enqueue(db, "quote.refuse_note", ref=f"quote:{q.id}", payload={"quote_id": q.id, "woo_order_id": o.woo_order_id})
         event(db, f"order:{o.id}", f"Custom print refused by {actor}: {reason[:200]}. Refund the order in WooCommerce.", level="warn")
     return q
 

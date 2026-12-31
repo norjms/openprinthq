@@ -393,14 +393,20 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
     steps = order_steps.named(db)
     from ..services import quotes
     quoted = quotes.on_lines(db, rows)
+    away = {c for c in {o.channel or "woo" for o in rows} - {stores.HUB}
+            if stores.store_state(db, Order(channel=c, raw={})) == "gone"}
+
+    def gone(o):
+        """Its store was disconnected or replaced: it is finished here alone."""
+        return o.channel in away or (o.raw or {}).get("old_store") is not None
     return [{"id": o.id, "steps": order_steps.on(steps, o), "problem": o.problem, "print": order_print_state(db, o) if hub or o.routed_at else None, "woo_order_id": o.woo_order_id,
              "channel": o.channel or "woo", "store": stores.LABEL.get(o.channel or "woo", "Made here"), "ext_id": o.ext_id,
              "number": o.number, "status": o.status, "customer": o.customer,
              "total": o.total, "currency": o.currency, "is_test": o.is_test, "consumed": o.consumed,
              "placed_at": o.placed_at.isoformat() if o.placed_at else None,
-             **stores.order_links(o),
+             **stores.order_links(o), "store_gone": gone(o),
              "woo_url": f"{_pub('woo', 'url')}/wp-admin/post.php?post={o.woo_order_id}&action=edit"
-                        if _pub('woo', 'url') and (o.channel or "woo") == "woo" else None,
+                        if _pub('woo', 'url') and o.woo_order_id else None,
              "note": (o.raw or {}).get("customer_note") or (o.raw or {}).get("note") or (o.raw or {}).get("message_from_buyer"),
              "lines": [{"id": ln.id, "options": ln.options or [], "make": order_make.on_line(db, made, ln), "quote": quoted.get(ln.id), "file_id": int(ln.file_ref) if (ln.file_ref or "").isdigit() else None,
                         "parts": [{"sku": (v or p).sku, "title": p.title, "color": v.color_name if v else None, "qty": n, "model_id": p.model_id}
@@ -828,9 +834,10 @@ def etsy_status(db: Session = Depends(get_db), _: Principal = Depends(need("sett
     """The Etsy sign-in state, the callback address to register, and the shop's listing defaults to pick from."""
     from ..services import stores
     from ..services.connections import get
+    from ..services.setup import hook_url
     out = {"configured": bool(get("etsy", required=False)), "connected": stores.connected("etsy"),
            "shop": setting(db, stores.ETSY_SHOP), "redirect_uri": stores.etsy_redirect_uri(),
-           "webhook_url": f"{settings().public_url.rstrip('/')}/hooks/etsy"}
+           "webhook_url": hook_url(db, "etsy")}
     if out["connected"]:
         try:
             out["options"] = stores.etsy_options()
@@ -848,10 +855,29 @@ def etsy_signout(db: Session = Depends(get_db), _: Principal = Depends(need("set
 
 
 @router.get("/api/stores")
-def stores_connected(_: Principal = Depends(need("read"))):
+def stores_connected(db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
     """The stores this team sells on (woo, shopify, etsy)."""
     from ..services import stores
-    return {"connected": stores.connected_channels(), "labels": stores.LABEL}
+    return {"connected": stores.connected_channels(), "labels": stores.LABEL, "notices": stores.notices(db)}
+
+
+@router.post("/api/stores/woo/connector")
+def woo_connector(db: Session = Depends(get_db), p: Principal = Depends(need("connections"))):
+    """The add-on for a WordPress somebody runs themselves, with this hub's address and a new key that may only read."""
+    from urllib.parse import urlsplit
+    from ..auth import new_api_key
+    name = "artisan-hub-connector.php"
+    here = Path(__file__).resolve()
+    php = next((q for q in (d / "woocommerce" / name for d in here.parents[2:4]) if q.exists()), None)
+    if not php:
+        raise HTTPException(404, "This hub was built without the add-on")
+    host = urlsplit(settings().public_url).hostname or ""
+    key = new_api_key(db, "WordPress add-on", ["view"], team_id=p.team_id, user_id=p.get("user_id"))
+    text = php.read_text().replace("define('ARTISAN_HUB_HOST', '');", f"define('ARTISAN_HUB_HOST', '{host}');") \
+        .replace("define('OPENPRINTHQ_KEY', '');", f"define('OPENPRINTHQ_KEY', '{key}');")
+    event(db, "team", "Downloaded the WordPress add-on, with a new key for it", actor=p.actor)
+    db.commit()
+    return {"filename": name, "content": text}
 
 
 class ShipIn(BaseModel):
@@ -872,6 +898,8 @@ def ship_order(order_id: int, body: ShipIn, db: Session = Depends(get_db), p: Pr
         raise HTTPException(400, f"order #{o.number} is {o.status}")
     try:
         out = stores.mark_shipped(db, o, body.model_dump(), actor=p.actor)
+    except stores.StorePaused as e:
+        raise HTTPException(409, str(e))
     except ApiError as e:
         raise HTTPException(502, f"{stores.LABEL.get(o.channel, o.channel)}: {e.message[:300]}")
     db.commit()

@@ -4,7 +4,9 @@ import secrets
 from sqlalchemy.orm import Session
 
 from ..clients import woo, farm, inventree
+from ..clients.base import ApiError
 from ..config import settings
+from ..jobs import PermanentError
 from . import dam as damsvc, connections
 from .connections import NotConnected
 from .shop import setting, set_setting
@@ -28,11 +30,14 @@ INV_LOCATIONS = ["Workshop", "Workshop/Parts bins", "Workshop/Packaging shelf"]
 
 
 def run(db: Session) -> dict:
-    out = {}
+    out, refused = {}, []
     try:
         out.update(_woo(db))
     except NotConnected as e:
         out["woo"] = str(e)
+    except ApiError as e:
+        out["woo"] = str(e)[:300]
+        refused.append(f"WooCommerce: {e.message[:300]}")
     try:
         out.update(_farm(db))
     except NotConnected as e:
@@ -43,6 +48,7 @@ def run(db: Session) -> dict:
             out["shopify_webhooks"] = stores.shopify_webhooks(db)
         except Exception as e:  # noqa: BLE001  (the other apps still get set up)
             out["shopify"] = f"{type(e).__name__}: {getattr(e, 'message', e)}"[:300]
+            refused.append(f"Shopify: {getattr(e, 'message', e)}"[:300])
     if stores.connected("etsy"):
         out["etsy_webhooks"] = ("add the order webhooks in Etsy's Webhook portal: "
                                 f"{hook_url(db, 'etsy')} for order.paid, order.canceled and order.shipped")
@@ -55,6 +61,9 @@ def run(db: Session) -> dict:
     except NotConnected as e:
         out["inventree"] = str(e)
     set_setting(db, "setup_done", True)
+    if refused:         # said, instead of a job that is done with the refusal inside it; what was set up stays
+        db.commit()
+        raise PermanentError("the order notices were not turned on. " + ". ".join(refused))
     return out
 
 
@@ -62,21 +71,24 @@ def _woo(db: Session) -> dict:
     out = {}
     cfg = connections.get("woo")
     secret = cfg.get("webhook_secret")
-    if not secret:
+    fresh = not secret
+    if fresh:
         secret = secrets.token_hex(24)
         connections.save(db, "woo", None, {"webhook_secret": secret})
+        db.commit()         # kept whatever the store says next: its notices are signed with it from now on
     url = hook_url(db, "woo")
     have = {(w["topic"], w["delivery_url"]): w for w in woo().list_webhooks()}
     made = []
     for t in WOO_TOPICS:
         w = have.get((t, url))
         if w:
-            if w.get("status") != "active":
+            if fresh or w.get("status") != "active":
                 woo().update_webhook(w["id"], {"status": "active", "secret": secret})
             continue
         woo().create_webhook(f"OpenPrintHQ {t}", t, url, secret)
         made.append(t)
     out["woo_webhooks_created"] = made
+    set_setting(db, "woo_notices", True)
     return out
 
 

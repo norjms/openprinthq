@@ -24,6 +24,30 @@ Order statuses are shown in the hub's terms:
 | cancelled | cancelled | canceled |
 | refunded | refunded or voided | fully refunded |
 
+## Pausing, disconnecting and changing a store
+
+- **Pause:** Connections, Edit, untick "Sync with this service". Nothing goes to the store, and its orders can't be marked
+  shipped, until you turn it on again. Orders placed meanwhile arrive then.
+- **Disconnect:** the store stays as it is. Its open orders stay in the hub, where Orders lets you mark them shipped or
+  cancel them. Only the hub changes: neither the store nor the customer is told.
+- **Another store:** connect it with its own address. The hub sees that it is another store, forgets the old one's product,
+  photo and category numbers, and the next push makes the products there afresh. Orders of the old store are kept as above.
+
+The first time the hub checks a store, it takes in the open orders and what changed in the last 14 days (Shopify and Etsy:
+the last 14 days). Orders that were finished before that take no parts from your stock.
+
+## WooCommerce
+
+1. In WooCommerce, open Settings, Advanced, REST API and add a key with **Read/Write** permissions. The test in the hub says
+   so when a key may only read.
+2. In the hub, open Connections, WooCommerce store, and fill in the address, the key and the secret.
+3. On Sync health, run "Set up connected apps". WooCommerce then tells the hub of an order at once. Without it, orders come
+   in with the check every ten minutes.
+4. Optional, for a WordPress you run yourself: press **WordPress add-on** on the WooCommerce card and put the file in
+   `wp-content/mu-plugins`. The store then refuses a cart that can't be made from the supplies on hand, shows a link to the
+   hub on each product, and may fetch photos from a hub on a private network. The file holds a key to the hub that may only
+   read, so keep it private. A store that the installer set up has it already.
+
 ## Shopify
 
 1. In the [Shopify Dev Dashboard](https://dev.shopify.com/dashboard), create an app for your store. Give it these
@@ -58,13 +82,15 @@ Stock goes to the store's main location, or to the location id you enter.
 4. Click Connect Etsy and approve the hub in the shop owner's Etsy account. The hub keeps itself signed in after
    that. If it is ever signed out (Etsy ends a sign-in that goes unused for 90 days), click Connect Etsy again.
 5. Edit the Etsy connection again and pick the listing defaults that Etsy requires. Once the shop is connected,
-   the shipping profile, return policy and processing time are lists to choose from.
-   - Etsy category (taxonomy id)
+   the category, shipping profile, return policy and processing time are lists to choose from.
+   - Etsy category: type a word, such as vase, and pick one from Etsy's own list. The field then holds its number
+     (taxonomy id)
    - shipping profile
    - processing time (readiness state)
    - who made it and when
    - return policy (optional)
-6. In the Webhook portal for your app, add the endpoint `https://<hub>/hooks/etsy` for `order.paid`,
+6. In the Webhook portal for your app, add the webhook address that the Etsy connection shows (`https://<hub>/hooks/etsy`,
+   with the team's name behind it for a second team) for `order.paid`,
    `order.canceled` and `order.shipped`. Copy its signing secret (`whsec_...`) into the Etsy connection's webhook
    secret.
 
