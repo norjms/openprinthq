@@ -132,7 +132,7 @@ test('a saved token is never shown or sent', async ({ page }) => {
 
 test('the machine', async ({ page }) => {
   await settings(page, 'farm');
-  await expect(page.getByText('54.5°C')).toBeVisible();
+  await expect(page.getByText('55°C')).toBeVisible();
   await expect(page.getByText('1.8 MB/s in')).toBeVisible();
   await expect(page.getByRole('meter', { name: 'Disk' })).toHaveAttribute('aria-valuenow', '92');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/system.png` });
