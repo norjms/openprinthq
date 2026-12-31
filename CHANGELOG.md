@@ -5,7 +5,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 ## Unreleased: first public release
 
 - Filament, Locations: add the shelves, cabinets and dry boxes you keep spools in, one inside another if you like, and rename or delete them.
-  Put one spool or several there from the list of spools. Remove, beside the printer slot a spool is in, asks which of them it goes to. Print a label for each, and for every slot of a printer. Slots of printers you removed can be cleared.
+  Put one spool or several there from the list of spools. Remove, beside the printer slot a spool is in, asks which of them it goes to,
+  and so do Unlink on the hub's own list of loaded spools and Taken out in the phone app. Print a label for each, and for every slot of a printer. Slots of printers you removed can be cleared.
 - A spool in a Snapmaker U1 says which toolhead it is in. A tag on a location you deleted can be linked to something else.
 - A tag or code of your own can stand for a place: a shelf, a dry box or a printer's slot. It goes by the tag's own number, so a blank MIFARE
   or NTAG tag works without writing on it. A tag on a spool is known as soon as a printer or reader linked it, on either side of the spool.
