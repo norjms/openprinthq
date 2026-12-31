@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
+  night is sent when quiet hours end, and the next good backup closes it.
+- Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is
+  a first Stable one, so it is never left without updates.
+- Settings, General: a link to the installer's settings, where backups, apps and the machine's own updates are.
 - Filament, Locations: add the shelves, cabinets and dry boxes you keep spools in, one inside another if you like, and rename or delete them.
   Put one spool or several there from the list of spools. Remove, beside the printer slot a spool is in, asks which of them it goes to. Print a label for each, and for every slot of a printer. Slots of printers you removed can be cleared.
 - A spool in a Snapmaker U1 says which toolhead it is in. A tag on a location you deleted can be linked to something else.

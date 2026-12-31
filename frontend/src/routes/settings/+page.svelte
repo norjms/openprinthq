@@ -76,13 +76,16 @@
   let cu = $state({ email: '', token: '' });
   async function cuSave() { await attempt(() => api.post('/api/sources/cults3d/login', cu), 'Cults3D connected'); cu = { email: '', token: '' }; loadSrcs(); }
   async function srcOut(p) { if (confirm('Disconnect?')) { await api.del(`/api/sources/${p}/login`); loadSrcs(); } }
+  // The OpenPrintHQ installer's own pages, when one looks after this hub (docs/updates.md).
+  let installer = $state(false);
+  async function loadInstaller() { try { const u = await api.get('/api/updates/v1'); installer = u.installer && u.can_change; } catch { installer = false; } }
   let mp = $state({ mat: '', price: '' });
   const tzs = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['UTC', 'America/Chicago', 'America/New_York', 'America/Denver', 'America/Los_Angeles', 'Europe/London']; } })();
   let bl = $state(null);
   async function loadBl() { bl = await api.get('/api/import-blocklist'); }
   async function unblock(code) { bl = await attempt(() => api.post('/api/import-blocklist/remove', { code }), `${code} can be imported again`); }
   async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking the license of every model from a site the hub may read; you get an email if any changed'); }
-  onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); });
+  onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); loadInstaller(); });
   async function matchAll() { await attempt(() => api.post('/api/filaments/match-all'), 'Matching every model in the background'); }
   async function save() { s = await attempt(() => api.put('/api/settings', s), 'Saved'); }
   async function mk() { const r = await attempt(() => api.post('/api/keys', { name: newKey || 'client' })); created = r.key; createdNote = ''; newKey = ''; load(); }
@@ -153,6 +156,14 @@
   {/if}
 
   {#if tab === 'general'}
+    {#if installer}
+      <section class="ah-glass ah-card" id="installer">
+        <h2 class="ah-card-title">Backups and this installation</h2>
+        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">The installer's settings</div>
+            <div class="ah-muted">Backups and restoring one, the apps that are installed, the hub's name and this machine's own updates. It asks for a sign-in of its own.</div></div>
+          <a class="btn sm" href="/manage/" data-sveltekit-reload>Open</a></div>
+      </section>
+    {/if}
     <section class="ah-glass ah-card" id="appearance">
       <h2 class="ah-card-title">Appearance</h2>
       <p class="ah-muted" style="margin-top:-6px">Just for you, on every device you sign in on.</p>

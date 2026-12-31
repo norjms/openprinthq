@@ -10,9 +10,13 @@ was installed.
 
 | Train | What it has |
 |---|---|
-| Stable | Betas that were called stable. Changes least often. A new hub is on it. |
-| Beta | Each new version, released when one is asked for. |
-| Nightly | The newest work, built overnight, and published only when every build and test passes. |
+| Stable | Versions that ran on Beta for a while first. Changes least often. A new hub is on it. |
+| Beta | Each new version as soon as it is out. |
+| Nightly | The newest work, made every night, and published only when every build and test passes. Nobody has used it yet. |
+
+While nothing has been published on Stable at all, a hub whose owner has not chosen a train is offered Beta, so that it
+gets updates and security fixes from the first day. Once Stable has a version, such a hub is on Stable. A train the
+owner chose is never changed.
 
 Changing the train installs nothing by itself. A version older than the hub's own is never installed, because the
 database only migrates forward: on a train that is older, or that has no version yet, the hub stays as it is until

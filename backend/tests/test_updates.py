@@ -40,6 +40,23 @@ def test_updates_01_a_new_hub_is_on_stable_with_automatic_updates_off(client):
     assert body["installer"] is False and body["status"] is None and body["requested"] is None
 
 
+def test_updates_01b_until_stable_has_a_version_a_hub_nobody_chose_for_is_on_beta(client, installer):  # noqa: F811
+    beta, stable = {"number": 7, "version": "2026.12.31-7"}, {"number": 6, "version": "2026.12.30-6"}
+
+    def on():
+        return client.get("/api/setup/v1/release", headers=installer).json()["train"]
+
+    assert on() == "stable"                                     # nothing read yet
+    _says(client, installer, {**STATUS, "trains": {"stable": None, "beta": beta, "nightly": None}})
+    assert on() == "beta"
+    _says(client, installer, {**STATUS, "trains": {"stable": stable, "beta": beta, "nightly": None}})
+    assert on() == "stable"
+    # A train the owner chose stays, whatever is on it.
+    client.put("/api/updates/v1", headers=_key(), json={"train": "stable"})
+    _says(client, installer, {**STATUS, "trains": {"stable": None, "beta": beta, "nightly": None}})
+    assert on() == "stable"
+
+
 def test_updates_02_the_installer_reads_the_answers_and_the_page_shows_what_it_said(client, installer):  # noqa: F811
     r = client.put("/api/updates/v1", headers=_key(), json={"train": "beta"})
     assert r.status_code == 200 and r.json()["train"] == "beta" and r.json()["automatic"] is False
