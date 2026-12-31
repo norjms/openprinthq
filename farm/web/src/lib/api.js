@@ -341,6 +341,8 @@ export const api = {
   sensors: () => req('/engine/api/v1/ha-sensors/overview'),
   sensorEntities: (q) => req('/engine/api/v1/ha-sensors/entities?search=' + encodeURIComponent(q || '')),
   sensorTopic: (topic) => req('/engine/api/v1/ha-sensors/mqtt-topic?topic=' + encodeURIComponent(topic)),
+  testHomeAssistant: (body) => req('/engine/api/v1/smart-plugs/ha/test-connection', { method: 'POST', body: JSON.stringify(body) }),
+  mqttStatus: () => req('/engine/api/v1/settings/mqtt/status'),
   // The bot that answers on Discord
   chatBot: () => req('/engine/api/v1/chat-agent/config'),
   saveChatBot: (body) => req('/engine/api/v1/chat-agent/config', { method: 'PUT', body: JSON.stringify(body) }),

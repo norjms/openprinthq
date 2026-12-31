@@ -34,6 +34,8 @@ async function settings(page) {
   });
   await page.route(`${E}/location-ha-sensors/**`, (r) => note(r, { id: 6 }));
   await page.route(`${E}/settings`, (r) => (r.request().method() === 'PATCH' ? note(r, {}) : r.fulfill({ json: { ha_enabled: true, ha_url: 'http://ha.example:8123', ha_token: '********', mqtt_enabled: false } })));
+  await page.route(`${E}/settings/mqtt/status`, (r) => r.fulfill({ json: { connected: true } }));
+  await page.route(`${E}/smart-plugs/ha/test-connection`, (r) => r.fulfill({ json: { success: false, error: 'Invalid access token' } }));
   await page.route(`${E}/system/live`, (r) => r.fulfill({ json: { cpu: { percent: 23.4, count: 8, load: 1.21, temperature_c: 54.5 }, memory: { total_bytes: 16e9, used_bytes: 6.4e9, percent_used: 41 }, disk: { total_bytes: 5e11, used_bytes: 4.6e11, free_bytes: 4e10, percent_used: 92 }, network: { scope: 'container', received_per_second: 1843200, sent_per_second: 20480 } } }));
   await page.route(`${E}/system/info`, (r) => r.fulfill({ json: { app: { version: '2.0' }, system: { platform: 'Linux', platform_release: '6.8', architecture: 'x86_64', uptime_formatted: '3d 4h' }, database: { version: 'PostgreSQL 16.9' }, storage: { database_size_formatted: '120.0 MB', archive_size_formatted: '3.4 GB' }, printers: { connected: 7, total: 8 } } }));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -122,9 +124,12 @@ test('a saved token is never shown or sent', async ({ page }) => {
   await page.getByRole('button', { name: 'Connections' }).click();
   await expect(page.getByLabel('Long-lived access token')).toHaveValue('');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sensor-connections.png` });
-  await page.getByRole('button', { name: 'Save Home Assistant' }).click();
-  await expect(page.getByText('Home Assistant is saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save and test Home Assistant' }).click();
+  await expect(page.getByRole('alert')).toContainText('is saved, but it doesn\'t answer as it should: Invalid access token');
   expect(asked.at(-1)[2]).toEqual({ ha_enabled: true, ha_url: 'http://ha.example:8123' });
+  await page.getByLabel('Address').nth(1).fill('mqtt.example');
+  await page.getByRole('button', { name: 'Save and test the broker' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'the farm is connected to it' })).toBeVisible();
 });
 
 test('the machine', async ({ page }) => {
