@@ -447,6 +447,10 @@
     </div>
     {#if noLinkYet(pickedCatalog)}<p class="probemiss" role="note" data-testid="no-link-yet">{noLinkYet(pickedCatalog)}</p>{/if}
 
+    {#if selected.ct === 'bambu'}
+      <p class="muted tiny" role="note" data-testid="developer-mode-first">First turn on <b>LAN Only Mode</b> and <b>Developer Mode</b> in the printer's own network settings, then restart it.
+        Without them the farm shows the printer, but the printer ignores what the hub sends: prints, Pause, Stop, heat and moves. They turn off Bambu's cloud for that printer.</p>
+    {/if}
     {#if selected.ct === 'bambu' || selected.ct === 'klipper'}
       <div class="discover">
         <div class="dtitle"><b>Find printers on your network</b></div>

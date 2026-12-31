@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { klipperPickOptions, klipperConsoleMacros, klipperToolRows } from '../src/lib/klipperControls.js';
+import { homeStillNeeded, klipperPickOptions, klipperConsoleMacros, klipperToolRows } from '../src/lib/klipperControls.js';
 
 const num = (v) => (v != null && v !== '' ? Number(v) : null);
 
@@ -36,4 +36,11 @@ test('settings picks: discovery default, every candidate, and none', () => {
   const opts = klipperPickOptions([{ key: 'led a', label: 'a (led)' }, { key: 'neopixel b', label: 'b (neopixel)' }], 'light');
   assert.deepEqual(opts.map((o) => o.value), ['', 'led a', 'neopixel b', 'none']);
   assert.deepEqual(klipperPickOptions(['temperature_sensor cavity'], 'chamber').map((o) => o.value), ['', 'temperature_sensor cavity', 'none']);
+});
+
+test('every axis counts as homed on its own', () => {
+  assert.equal(homeStillNeeded('xyz'), '');
+  assert.equal(homeStillNeeded('xy'), 'Z');
+  assert.equal(homeStillNeeded(''), 'XYZ');
+  assert.equal(homeStillNeeded(null), '');  // it has not said
 });

@@ -28,8 +28,8 @@ test('the note says why and what to do', () => {
   assert.match(UNSIGNED_CONTROL_NOTE, /LAN Only Mode and Developer Mode/);
 });
 
-test('the control card uses it', () => {
-  const panel = src('lib/components/PrinterControlPanel.svelte');
+test("the printer's page uses it", () => {
+  const panel = src('routes/app/printers/[id]/+page.svelte');
   assert.match(panel, /bambuIgnoresControl\(st, isBambu\)/);
   assert.match(panel, /\{UNSIGNED_CONTROL_NOTE\}/);
   assert.doesNotMatch(panel, /st\.developer_mode === false/);

@@ -35,6 +35,7 @@
   import PlateCheckPanel from '#lib/components/PlateCheckPanel.svelte';
   import PrinterSettingsModal from '#lib/components/PrinterSettingsModal.svelte';
   import RemovePrinterDialog from '#lib/components/RemovePrinterDialog.svelte';
+  import { bambuIgnoresControl, UNSIGNED_CONTROL_NOTE } from '#lib/bambuControl.js';
   import { canRemovePrinters, canChangePrinters } from '#lib/removePrinter.js';
   import { can } from '#lib/rights.js';
   import Locked from '#lib/components/Locked.svelte';
@@ -102,7 +103,6 @@
   let removeOpen = $state(false);
   let me = $state(null);
   onMount(() => { api.me().then((m) => { me = m; }).catch(() => {}); });
-  const chamberHeaterOn = $derived(!!meta?.chamber_heater);
   const showFilamentPanel = $derived(meta?.show_filament_panel !== false);
   // PrusaLink takes files, not G-code lines, so nothing could push a part off there.
   const canEject = $derived(!/^prusa/i.test(meta?.connection_type || ''));
@@ -278,8 +278,9 @@
 
   // Emergency stop, immediate, NO confirmation (the regular Stop is gated).
   // Klipper gets a true firmware halt; others get an immediate print-stop.
+  const nothingToStop = $derived(!isKlipper && !isPrinting && !isPaused);
   async function emergencyStop() {
-    if (acting) return;
+    if (acting || nothingToStop) return;
     acting = 'estop';
     try {
       if (isKlipper) await api.klipperEmergencyStop(id);
@@ -315,7 +316,7 @@
     // Panels that only send commands are no use to someone who watches.
     if (showBedEjection && $can.control) a.add('eject');
     if ($can.owner && meta && 'plate_check_ignore' in meta) a.add('plate-check');
-    if (!isKlipper && $can.control) a.add('gcode');
+    if (!isKlipper && $can.control && meta?.controls?.gcode !== false) a.add('gcode');
     return a;
   }
   const potentialKeys = $derived(availableKeys(false));
@@ -435,7 +436,7 @@
   {:else if s.key === 'control'}
     <Locked needs="control">
       <PrinterControlPanel printerId={id} status={st} meta={meta} printing={isPrinting || isPaused}
-                           isBambu={isBambu} isKlipper={isKlipper} chamberHeater={chamberHeaterOn}
+                           isBambu={isBambu} isKlipper={isKlipper}
                            homedAxes={klipperHomed} online={online} refresh={() => loadStatus(false)} />
     </Locked>
   {:else if s.key === 'filament'}
@@ -449,7 +450,7 @@
   {:else if s.key === 'maintenance'}
     <MaintenancePanel printerId={id} />
   {:else if s.key === 'klipper-tuning'}
-    <KlipperTuning printerId={id} connected={online} printing={isPrinting} controls={st?.klipper_controls || null} />
+    <KlipperTuning printerId={id} connected={online} printing={isPrinting || isPaused} controls={st?.klipper_controls || null} />
   {:else if s.key === 'eject'}
     <EjectPanel printerId={id} connected={online} kind={meta?.connection_type} status={st} />
   {:else if s.key === 'plate-check'}
@@ -530,6 +531,8 @@
   {/if}
   {#if error}<div class="ah-banner ah-banner--bad" role="alert">{error}</div>{/if}
   {#if notice}<div class="ah-banner ah-banner--bad" role="alert" data-testid="action-error"><span class="atext">{notice}</span><button class="btn btn-sm" onclick={() => (notice = '')}>Dismiss</button></div>{/if}
+  <!-- At the top: Pause and Stop are not on the Control panel, and this printer ignores them too. -->
+  {#if online && bambuIgnoresControl(st, isBambu)}<div class="ah-banner" data-testid="developer-mode"><Icon name="alert" size={18} /><span class="atext">{UNSIGNED_CONTROL_NOTE}</span></div>{/if}
   {#if meta?.out_of_service}<div class="ah-banner" data-testid="out-of-service"><Icon name="wrench" size={18} /><span class="atext"><b>Out of service</b><span class="amore">{meta.out_of_service_reason ? `${meta.out_of_service_reason}. ` : ''}It gets no new jobs until someone presses Back in service on the hub's Farm page.</span></span></div>{/if}
 
   {#if askClear}
@@ -566,8 +569,8 @@
       <button class="tb" onclick={() => control('refresh-status', 'refresh')} disabled={!!acting}
               aria-label="Refresh live status"><Icon name="refresh" size={16} />{acting === 'refresh' ? 'Refreshing' : 'Refresh'}</button>
       <button data-needs="control" class="tb estop" type="button" onclick={emergencyStop}
-              disabled={!online || acting === 'estop'}
-              data-tip={!online ? 'The printer is offline' : isKlipper ? 'Halts the printer at once, without asking. It needs a firmware restart after' : 'Stops the print at once, without asking. In danger, use the power switch'} data-tip-pos="below">
+              disabled={!online || nothingToStop || acting === 'estop'}
+              data-tip={!online ? 'The printer is offline' : nothingToStop ? 'Only a running print can be stopped from here. In danger, use the power switch' : isKlipper ? 'Halts the printer at once, without asking. It needs a firmware restart after' : 'Stops the print at once, without asking. In danger, use the power switch'} data-tip-pos="below">
         <Icon name="stop" size={16} />{acting === 'estop' ? 'Stopping' : 'Emergency stop'}
       </button>
     </div>
@@ -635,7 +638,6 @@
     printerId={id}
     name={st?.name || meta?.name || 'Printer'}
     isKlipper={isKlipper} printer={meta}
-    chamberHeater={!!meta?.chamber_heater}
     showFilamentPanel={meta?.show_filament_panel !== false}
     showBedEjection={!!meta?.show_bed_ejection} {canEject}
     klipperControls={st?.klipper_controls || null}

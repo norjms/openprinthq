@@ -125,7 +125,7 @@ the other fields yourself.
 
 For a Bambu Lab printer, also check that it obeys:
 
-5. Read the text at the top of **Control**. If it starts with "This printer is not in Developer Mode", go back to
+5. Look for a message at the top of the page. If it starts with "This printer is not in Developer Mode", go back to
    [Bambu Lab](#bambu-lab) above.
 6. Point at the numbers after a slash until the hint says "Set the bed target". Press that number, type `40` and press
    Enter. The printer's own screen should show 40 as the bed's target.

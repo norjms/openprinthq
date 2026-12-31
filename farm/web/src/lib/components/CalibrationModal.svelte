@@ -7,8 +7,8 @@
   import ModalShell from '#lib/components/ModalShell.svelte';
 
   let {
-    printerId, isBambu = true, connected = false, printing = false,
-    supportsChamber = false, onclose = () => {}
+    printerId, connected = false, printing = false,
+    supportsChamber = false, dualNozzle = false, onclose = () => {}
   } = $props();
 
   // Engine flags, in the order you'd sensibly run them.
@@ -20,7 +20,7 @@
     { key: 'motor_noise', label: 'Motor noise cancellation',
       hint: 'Profiles the steppers to run quieter.', mins: '2–3 min' },
     { key: 'nozzle_offset', label: 'Nozzle offset',
-      hint: 'Calibrates the offset between nozzles. Dual-nozzle machines only.', mins: '3–6 min' },
+      hint: 'Calibrates the offset between nozzles. Dual-nozzle machines only.', mins: '3–6 min', needsTwo: true },
     { key: 'high_temp_heatbed', label: 'High-temperature bed',
       hint: 'Extra bed calibration for high-temperature plates.', mins: '4–8 min', needsChamber: true }
   ];
@@ -31,7 +31,7 @@
   let msg = $state(null);
 
   const chosen = $derived(ROUTINES.filter((r) => picked[r.key]));
-  const canRun = $derived(chosen.length > 0 && connected && !printing && isBambu);
+  const canRun = $derived(chosen.length > 0 && connected && !printing);
 
   function toggle(key) { picked = { ...picked, [key]: !picked[key] }; }
 
@@ -50,13 +50,6 @@
 
 <ModalShell title="Calibration" subtitle="Runs on the printer, unattended" width="560px"
             busy={running} {onclose}>
-  {#if !isBambu}
-    <p class="muted">
-      These routines are Bambu-specific. For this printer, use the Klipper tuning
-      panel on the printer page, homing, bed mesh, PID, input shaper and pressure
-      advance all live there.
-    </p>
-  {:else}
     <p class="muted tiny lead">
       Pick what to run, then confirm. The printer heats, homes and moves by itself;
       keep the lid closed and don't send other commands until it finishes.
@@ -64,7 +57,7 @@
 
     <ul class="routines">
       {#each ROUTINES as r (r.key)}
-        {@const blocked = r.needsChamber && !supportsChamber}
+        {@const blocked = (r.needsChamber && !supportsChamber) || (r.needsTwo && !dualNozzle)}
         <li class="rt" class:on={picked[r.key]} class:off={blocked}>
           <label class="row">
             <input type="checkbox" checked={!!picked[r.key]} disabled={blocked || running}
@@ -92,23 +85,20 @@
         The printer will move for roughly {chosen.length === 1 ? chosen[0].mins : 'ten minutes or more'}.
       </p>
     {/if}
-  {/if}
 
   {#if msg}<p class={msg.ok ? 'ok-msg' : 'err'}>{msg.text}</p>{/if}
 
   {#snippet footer()}
-    {#if isBambu && confirming}
+    {#if confirming}
       <button class="btn btn-ghost btn-sm" onclick={() => (confirming = false)} disabled={running}>Cancel</button>
       <button class="btn btn-primary btn-sm" onclick={run} disabled={running}>
         {running ? 'Starting' : 'Start calibration'}
       </button>
     {:else}
       <button class="btn btn-ghost btn-sm" onclick={() => onclose()}>Close</button>
-      {#if isBambu}
-        <button class="btn btn-primary btn-sm" onclick={() => (confirming = true)} disabled={!canRun}>
-          Run selected
-        </button>
-      {/if}
+      <button class="btn btn-primary btn-sm" onclick={() => (confirming = true)} disabled={!canRun}>
+        Run selected
+      </button>
     {/if}
   {/snippet}
 </ModalShell>
