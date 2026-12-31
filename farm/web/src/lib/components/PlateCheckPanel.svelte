@@ -70,7 +70,7 @@
   {#if off}
     <p class="muted">The print engine on this farm can't compare pictures.</p>
   {:else}
-    <p class="muted intro">Before a print starts, the camera looks whether the plate is empty. If something is on it, the print is paused and waits for you. The light in the printer goes on for the picture.</p>
+    <p class="muted intro">Before a print starts, the camera looks whether the plate is empty. If something is on it, the print is paused and waits for you. The light in the printer goes on for the picture. When the camera gives no picture, the print goes on and you get an alert.</p>
     <label class="opt"><input type="checkbox" checked={on} onchange={(e) => set({ plate_detection_enabled: e.currentTarget.checked })} disabled={!!busy} /><span>Look before every print</span></label>
     {#if external}
       <label class="opt"><input type="checkbox" checked={both} onchange={(e) => set({ plate_check_both_cameras: e.currentTarget.checked })} disabled={!!busy} />
