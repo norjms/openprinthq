@@ -4,6 +4,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Adding a printer profile with a name that is taken says so. Before, it only failed.
 - **Release all looks before it releases**, as Release does. A job that no printer can take, or that would start on a plate nobody marked
   as cleared, stays held with the reason under it. Before, all of them went out.
 - Orders: an item made for each buyer can be given its own file when the buyer typed nothing. Before, the button was missing and the order

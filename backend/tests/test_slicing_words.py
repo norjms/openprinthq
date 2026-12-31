@@ -135,3 +135,18 @@ def test_the_phone_slices_for_the_plate_on_the_printer():
     assert orca_printer({"name": "MINI", "family": "prusalink"}) == "Prusa MINI 0.4 nozzle"
     assert orca_printer({"name": "x", "model": "Prusa CORE One L", "family": "prusalink"}) == "Prusa CORE One L 0.4 nozzle"
     assert orca_printer({"name": "x", "model": "Voron Trident 250", "family": "klipper"}) == "Voron Trident 250 0.4 nozzle"
+
+
+def test_a_printer_profile_name_that_is_taken_says_so(c):
+    mine = {"engine": "orca", "machine_preset": "Bambu Lab H2D 0.4 nozzle"}
+    one, two = (c.post("/api/printer-profiles", json={"name": n, **mine}).json()["id"] for n in ("Name A", "Name B"))
+    try:
+        said = "there is already a printer profile named Name A"
+        r = c.post("/api/printer-profiles", json={"name": " Name A ", **mine})
+        assert (r.status_code, r.json()["detail"]) == (409, said)
+        r = c.patch(f"/api/printer-profiles/{two}", json={"name": "Name A"})
+        assert (r.status_code, r.json()["detail"]) == (409, said)
+        assert c.patch(f"/api/printer-profiles/{one}", json={"name": "Name A"}).status_code == 200
+    finally:
+        for pid in (one, two):
+            c.delete(f"/api/printer-profiles/{pid}")
