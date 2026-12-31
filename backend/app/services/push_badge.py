@@ -33,7 +33,7 @@ def send(db: Session) -> dict:
     url = push.relay_url(db)
     if push.mode(db) != "on" or not url or not wanted(db) or not push.relay_can(url, "badge"):
         return {"skipped": "no Apple TV to tell"}
-    team, people, sent = require_team(db), {u.id: u for u in push._members(db)}, 0
+    team, people, sent = require_team(db), {u.id: u for u in push.members(db)}, 0
     for d in db.execute(select(PushDevice).where(PushDevice.tv.is_(True))).scalars().all():
         key, user = db.get(ApiKey, d.api_key_id) if d.api_key_id else None, people.get(d.user_id)
         if user is None or (key is not None and key.revoked):

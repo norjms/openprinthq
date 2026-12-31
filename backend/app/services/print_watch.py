@@ -72,7 +72,7 @@ def see(db: Session, printers: list[dict]) -> dict:
     """Takes in how these printers are now and answers {printer: its print}. A printer that can't be reached keeps what
     was known about it: its print goes on without the network."""
     from ..routers.mobile import _job_label
-    from .alert_inbox import resolve
+    from .alert_inbox import resolve, resolve_prefix
     from .alerts import notify
     was = dict(setting(db, KEPT) or {})
     is_ = dict(was)
@@ -91,6 +91,10 @@ def see(db: Session, printers: list[dict]) -> dict:
         same = old is not None and (old.get("job") == job or not job or not old.get("job"))
         row = {"job": job or (old or {}).get("job"), "since": old["since"] if same else now().isoformat(), "paused": paused(x)}
         is_[name] = row
+        if not same:
+            from .farm import skip_waiting
+            skip_waiting(db, name, "The plate was cleared and another print started", now() - timedelta(minutes=2))
+            resolve_prefix(db, f"alert:over:{name}:", "another print started")
         _door(db, name, x, row, old, rule)
         if row["paused"] and old is not None and not (same and old.get("paused")):
             notify(db, "print_paused", f"{name} paused {row['job'] or 'a print'}", x.get("error_message") or x.get("error") or "",

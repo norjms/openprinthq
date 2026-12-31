@@ -8,7 +8,7 @@ from ..auth import need, need_to_stop, Principal
 from ..db import get_db
 from ..clients.base import ApiError
 from ..services import printer_access
-from ..kv import set_setting
+from ..kv import set_setting, setting
 from ..models import FarmJob, PlateCheck
 from ..services import farm
 from ..services.connections import NotConnected
@@ -227,7 +227,7 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
             event(db, "team", f"Order routing set to {body.order_routing}", actor=_actor(p))
     if body.alert_rules is not None:
         try:
-            set_setting(db, "alert_rules", {**(alerts.rules(db)), **alerts.clean_rules(body.alert_rules)})
+            set_setting(db, "alert_rules", {**(setting(db, "alert_rules") or {}), **alerts.clean_rules(body.alert_rules)})
         except ValueError as e:
             raise HTTPException(400, str(e))
     db.commit()
@@ -235,9 +235,9 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
 
 
 @router.post("/api/farm/alerts/test")
-def alerts_test(db: Session = Depends(get_db), _: Principal = Depends(need("farm_control"))):
+def alerts_test(p: Principal = Depends(need("farm_control"))):
     from ..services import alerts
-    ok, msg = alerts.send_test()
+    ok, msg = alerts.send_test(user_id=p.get("user_id"))
     return {"ok": ok, "message": msg}
 
 

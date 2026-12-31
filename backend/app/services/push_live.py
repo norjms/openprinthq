@@ -163,7 +163,7 @@ def send(db: Session, printers: list[dict] | None = None) -> dict:
         printers = printer_status.annotate(db, (farm().printers() or {}).get("printers") or [])
     from ..routers.mobile import _job_label
     team = require_team(db)
-    people = {u.id: u for u in push._members(db)}
+    people = {u.id: u for u in push.members(db)}
     sent = failed = 0
     for d in db.execute(select(PushDevice).where(PushDevice.live.is_(True))).scalars().all():
         key = db.get(ApiKey, d.api_key_id) if d.api_key_id else None

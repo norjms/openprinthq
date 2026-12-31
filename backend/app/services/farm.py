@@ -16,7 +16,9 @@ approved print files), cancelled orders pull their jobs that haven't started, an
 order once every job has printed.
 """
 import logging
+import zlib
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -153,11 +155,7 @@ def transition(db: Session, fj: FarmJob, prev: str | None, live: bool):
         return
     if fj.status == "printing" and fj.printer_name:
         since = fj.started_at or now()
-        for c in db.execute(select(PlateCheck).where(PlateCheck.printer_name == fj.printer_name,
-                                                     PlateCheck.state == "waiting")).scalars():
-            if c.external_job_id != fj.external_id and _aware(c.created_at) <= since:
-                c.state, c.note = "skipped", "The plate was cleared in the farm and another print started"
-                c.checked_at, c.checked_by = now(), "farm"
+        skip_waiting(db, fj.printer_name, "The plate was cleared in the farm and another print started", _aware(since))
     # A print that pauses is seen at the printer (print_watch): no farm's queue says it.
     if fj.status == "printing" and prev is not None and prev not in ("paused", "resuming") and (live or prev in ACTIVE):
         from .alerts import notify
@@ -185,9 +183,7 @@ def transition(db: Session, fj: FarmJob, prev: str | None, live: bool):
         fresh = live or prev is not None or (fj.completed_at and now() - fj.completed_at < RECENT)
         started = fj.status != "cancelled" or fj.started_at is not None or prev in ("printing", "paused", "resuming")
         if fresh and started and fj.printer_name:
-            c = open_check(db, fj)
-            if c:
-                enqueue(db, "farm.check_opened", ref=f"check:{c.id}", payload={"check_id": c.id}, delay=2)
+            print_over(db, fj.printer_name, fj.external_id, fj.name, fj.model_id, fj.status, fj.id)
         order_progress(db, fj)
         if fj.restock:
             enqueue(db, "shelf.check", ref="shelf:check", delay=5)
@@ -202,20 +198,63 @@ def _aware(d: datetime | None) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def open_check(db: Session, fj: FarmJob) -> PlateCheck | None:
+def print_over(db: Session, printer: str, ext: str, name: str | None, model_id: int | None, outcome: str,
+               job_id: int | None = None) -> PlateCheck | None:
+    """A print has ended: a plate check for it, the alert, and the sound in the browser when it finished. With plate
+    checks turned off the alert goes out all the same."""
+    if outcome == "completed":
+        set_setting(db, "farm_last_done", int(now().timestamp()))
     if not gate_on(db):
+        enqueue(db, "farm.print_over", ref=f"over:{ext}", delay=2,
+                payload={"printer": printer, "ext": ext, "name": name, "model_id": model_id, "outcome": outcome})
         return None
-    if db.execute(select(PlateCheck).where(PlateCheck.external_job_id == fj.external_id)).first():
+    c = open_check(db, printer, ext, name, model_id, outcome, job_id)
+    if c:
+        enqueue(db, "farm.check_opened", ref=f"check:{c.id}", payload={"check_id": c.id}, delay=2)
+    return c
+
+
+def open_check(db: Session, printer: str, ext: str, name: str | None, model_id: int | None, outcome: str,
+               job_id: int | None = None) -> PlateCheck | None:
+    if db.execute(select(PlateCheck).where(PlateCheck.external_job_id == ext)).first():
         return None
-    for c in db.execute(select(PlateCheck).where(PlateCheck.printer_name == fj.printer_name,
-                                                 PlateCheck.state == "waiting")).scalars():
-        c.state, c.note = "skipped", "A later print ended on this printer, so its plate was cleared in the farm"
-        c.checked_at, c.checked_by = now(), "farm"
-    c = PlateCheck(printer_name=fj.printer_name, farm_job_id=fj.id, external_job_id=fj.external_id,
-                   job_name=fj.name, model_id=fj.model_id, job_outcome=fj.status)
+    skip_waiting(db, printer, "A later print ended on this printer, so its plate was cleared in the farm")
+    c = PlateCheck(printer_name=printer, farm_job_id=job_id, external_job_id=ext, job_name=name, model_id=model_id,
+                   job_outcome=outcome)
     db.add(c)
     db.flush()
     return c
+
+
+def skip_waiting(db: Session, printer: str, why: str, before: datetime | None = None):
+    """Close this printer's open plate checks: what happened on it since shows that somebody cleared the plate."""
+    for c in db.execute(select(PlateCheck).where(PlateCheck.printer_name == printer, PlateCheck.state == "waiting")).scalars():
+        if before is None or _aware(c.created_at) <= before:
+            c.state, c.note, c.checked_at, c.checked_by = "skipped", why, now(), "farm"
+            _check_closed(db, c)
+
+
+# A print the queue's own job ended with is told by the queue. The two are the same when they end this close together.
+SAME_PRINT = timedelta(minutes=3)
+
+
+def other_print(db: Session, outcome: str, data: dict) -> dict:
+    """The farm says a print ended. When it was no job of the print queue (sent from a slicer, or started at the
+    printer) nobody else tells: it gets its plate check and its alert here."""
+    printer, t = data.get("printer_name"), ts(data.get("timestamp")) or now()
+    if not printer:
+        return {"skipped": "no printer named"}
+    sync(db)
+    for fj in db.execute(select(FarmJob).where(FarmJob.printer_name == printer,
+                                               FarmJob.status.in_(DONE + ("printing", "paused", "resuming")))
+                         .order_by(FarmJob.id.desc()).limit(30)).scalars():
+        ended = fj.completed_at and abs(_aware(fj.completed_at) - t) <= SAME_PRINT
+        still = fj.status not in DONE and fj.started_at and _aware(fj.started_at) < t
+        if ended or still:
+            return {"skipped": f"job {fj.external_id} of the print queue"}
+    name = data.get("job_name")
+    c = print_over(db, printer, f"print-{t:%Y%m%d%H%M%S}-{zlib.crc32(printer.encode()):08x}", name, _match_model(db, name, printer) if name else None, outcome)
+    return {"check": c.id if c else None, "alert": True}
 
 
 def ingest_event(db: Session, name: str, data: dict) -> dict:
@@ -260,7 +299,8 @@ def ingest_event(db: Session, name: str, data: dict) -> dict:
         line = f"{who}{what}" if what.startswith(":") else f"{who} {what}"
         event(db, "farm", line, level="warn")
         kind = {"printer.offline": "printer_offline", "alarm.raised": "alarm", "vision.failure_detected": "failure_detected"}[name]
-        busy = db.execute(select(FarmJob).where(FarmJob.printer_name == who, FarmJob.status == "printing")).first()
+        busy = db.execute(select(FarmJob).where(FarmJob.printer_name == who, FarmJob.status == "printing")).first() \
+            or (setting(db, "farm_prints") or {}).get(who)       # a print the queue knows nothing of (print_watch.py)
         if kind != "printer_offline" or busy:     # offline only matters mid-print
             code = data.get("code") or data.get("event_code")
             from .printer_status import norm
@@ -316,32 +356,51 @@ def _link(path: str = "/farm") -> str:
 
 def check_opened(db: Session, cid: int) -> dict:
     """A print just ended: take a finish photo from the printer's camera and send the alert with it."""
-    from pathlib import Path
-    from .alerts import notify
     c = db.get(PlateCheck, cid)
     if not c:
         return {"skipped": "gone"}
+    c.photo = _end_photo(c.printer_name, f"check-{c.team_id}-{c.id}.jpg") or c.photo
+    subj = {"printer": c.printer_name, "check": c.id, "job": c.external_job_id if c.farm_job_id else None, "job_name": c.job_name}
+    sent = _say_over(db, c.printer_name, c.job_name, c.model_id, c.job_outcome, c.photo, f"alert:check:{c.id}", subj,
+                     "Clear the plate and pass the check.")
+    return {"photo": bool(c.photo), "alerted": sent}
+
+
+def over_without_check(db: Session, p: dict) -> dict:
+    """The same alert with plate checks turned off. It closes when the next print starts there, or after a while."""
+    from ..tenant import require_team
+    from .alert_inbox import resolve_prefix
+    who = p["printer"]
+    resolve_prefix(db, f"alert:over:{who}:", "a later print ended")
+    photo = _end_photo(who, f"over-{require_team(db)}-{p['ext']}.jpg")
+    sent = _say_over(db, who, p.get("name"), p.get("model_id"), p["outcome"], photo, f"alert:over:{who}:{p['ext']}",
+                     {"printer": who, "job_name": p.get("name")}, "The plate may need clearing.")
+    return {"photo": bool(photo), "alerted": sent}
+
+
+def _end_photo(printer: str, name: str) -> str | None:
     try:
-        img = _client().snapshot(c.printer_name)
+        img = _client().snapshot(printer)
     except Exception as e:  # noqa: BLE001
-        log.info("no snapshot for %s: %s", c.printer_name, e)
-        img = None
-    if img:
-        d = Path(settings().data_dir) / "farm"
-        d.mkdir(parents=True, exist_ok=True)
-        name = f"check-{c.team_id}-{c.id}.jpg"
-        (d / name).write_bytes(img)
-        c.photo = name
-    m = db.get(Model, c.model_id) if c.model_id else None
-    what = f"{m.code} {m.name}" if m else (c.job_name or "a job")
-    subj = {"printer": c.printer_name, "check": c.id, "job": c.external_job_id, "job_name": c.job_name}
-    if c.job_outcome == "completed":
-        sent = notify(db, "print_done", f"{c.printer_name} finished {what}", "Clear the plate and pass the check.",
-                      link=_link(), photo=c.photo, ref=f"alert:check:{c.id}", subject=subj)
-    else:
-        sent = notify(db, "print_failed", f"{c.printer_name}: print {c.job_outcome}", f"{what}. Check the plate.",
-                      link=_link(), photo=c.photo, ref=f"alert:check:{c.id}", subject=subj)
-    return {"photo": bool(img), "alerted": sent}
+        log.info("no snapshot for %s: %s", printer, e)
+        return None
+    if not img:
+        return None
+    d = Path(settings().data_dir) / "farm"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_bytes(img)
+    return name
+
+
+def _say_over(db: Session, printer: str, name: str | None, model_id: int | None, outcome: str | None, photo: str | None,
+              ref: str, subject: dict, plate: str) -> list[str]:
+    from .alerts import notify
+    m = db.get(Model, model_id) if model_id else None
+    what = f"{m.code} {m.name}" if m else (name or "a print")
+    if outcome == "completed":
+        return notify(db, "print_done", f"{printer} finished {what}", plate, link=_link(), photo=photo, ref=ref, subject=subject)
+    return notify(db, "print_failed", f"{printer}: print {outcome}", f"{what}. Check the plate.", link=_link(), photo=photo,
+                  ref=ref, subject=subject)
 
 
 def sync(db: Session) -> dict:
@@ -664,7 +723,7 @@ def check_dict(c: PlateCheck, models: dict) -> dict:
     return {"id": c.id, "printer": c.printer_name, "job_id": c.external_job_id, "job_name": c.job_name,
             "job_outcome": c.job_outcome, "state": c.state, "reason": c.reason,
             "reason_label": FAIL_REASONS.get(c.reason) if c.reason else None, "note": c.note,
-            "reprint_job_id": c.reprint_job_id, "ready_set": c.ready_set, "ready_error": c.ready_error,
+            "can_reprint": bool(c.farm_job_id), "reprint_job_id": c.reprint_job_id, "ready_set": c.ready_set, "ready_error": c.ready_error,
             "ready_due": _iso(c.ready_due), "photo": f"/api/plate-checks/{c.id}/photo" if c.photo else None,
             "checked_by": c.checked_by, "checked_at": _iso(c.checked_at), "created_at": _iso(c.created_at),
             "model": {"id": m.id, "code": m.code, "name": m.name, "thumb": img_url(hero(m))} if m else None}
