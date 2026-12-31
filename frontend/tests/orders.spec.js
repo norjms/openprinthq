@@ -134,3 +134,12 @@ test('an order goes to the printers from here, a refund shows, and a paid order 
   await page.getByTestId('order-H-1002').getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => sent).toContainEqual(['/api/orders/3/status', { status: 'cancelled' }]);
 });
+
+test('an item made for each buyer takes its own file, also when the buyer typed nothing', async ({ page }) => {
+  await page.route('**/api/orders', (r) => r.fulfill({ json: [order({ id: 1, number: '5001', customer: 'Example Buyer', total: 9, lines: [line({ id: 11, name: 'Door sign', sku: 'SIGN', made_each: true }), line({ id: 12, name: 'Hook', sku: 'HOOK', made_each: false })] })] }));
+  await page.route('**/api/orders/print-files', (r) => r.fulfill({ json: [{ id: 78, name: 'sign-plain.bgcode' }] }));
+  await page.goto('/orders');
+  await expect(page.getByRole('button', { name: 'Give it its own file' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Give it its own file' }).click();
+  await expect(page.getByLabel('sign-plain.bgcode')).toBeVisible();
+});

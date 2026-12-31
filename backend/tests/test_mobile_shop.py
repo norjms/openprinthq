@@ -61,7 +61,7 @@ def test_a_new_order_says_what_is_missing(c):
 
 def test_a_lines_own_file(c, order, monkeypatch):
     from app import clients
-    files = [{"id": 5, "filename": "sign.gcode.3mf"}, {"id": 6, "filename": "sign.stl"}]
+    files = [{"id": 5, "filename": "sign.gcode.3mf"}, {"id": 6, "filename": "sign.stl"}, {"id": 7, "filename": "sign.bgcode"}]
 
     class Farm:
         kind = "openprinthq"
@@ -69,11 +69,12 @@ def test_a_lines_own_file(c, order, monkeypatch):
         def e(self, method, path, **kw):
             return files if path.startswith("/library/files?") else next(f for f in files if path.endswith(f"/{f['id']}"))
     monkeypatch.setattr(clients, "farm", lambda: Farm())
-    assert c.get(f"{M}/print-files").json() == {"files": [{"id": 5, "name": "sign.gcode.3mf"}]}
+    assert c.get(f"{M}/print-files").json() == {"files": [{"id": 7, "name": "sign.bgcode"}, {"id": 5, "name": "sign.gcode.3mf"}]}
     from app.services import farm
     monkeypatch.setattr(farm, "on_order", lambda *a, **k: None)
     url = f"{M}/orders/{order[0]}/lines/{order[1]}/file"
     assert c.put(url, json={"file_id": 6}).status_code == 400
+    assert c.put(url, json={"file_id": 7}).status_code == 200                 # PrusaSlicer's packed G-code
     assert c.put(url, json={"file_id": 5}).status_code == 200
     assert c.get(f"{M}/orders/{order[0]}").json()["lines"][0]["file_id"] == 5
 

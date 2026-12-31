@@ -48,7 +48,7 @@
 
 {#if ov}
   {#if ov.commercial_without_designer}
-    <div class="panel p-4 mb-4 text-sm" style="border-color:var(--warn)">{ov.commercial_without_designer} commercial model(s) have no designer set, so their license can't be tracked. Set the designer on each model's License tab.</div>
+    <div class="panel p-4 mb-4 text-sm" style="border-color:var(--warn)">{ov.commercial_without_designer} commercial model(s) have no designer set, so their license can't be tracked. Set the designer on each model's tab License and credit.</div>
   {/if}
   <div class="space-y-4">
     {#each ov.designers as d (d.designer_id)}

@@ -159,3 +159,37 @@ test('without the wait for a cleared plate, Print asks before it starts on the l
   await expect(page.getByTestId('cannot-start')).toContainText('would start on top of what is still there');
   expect(sent).toEqual([]);
 });
+
+// Three held jobs of one project: one can go, one no printer can take, and one whose printer still has the last print on it.
+const HELD = [[31, 'Left half'], [32, 'Right half'], [33, 'Lid']].map(([id, name]) => ({ id, position: id, status: 'pending', manual_start: true, project_id: 5, library_file_id: id, library_file_name: name, printer_id: 2, printer_name: 'MK4S-01', quantity: 1 }));
+const heldRow = (page, name) => page.locator('.hrow').filter({ hasText: name });
+
+test('Release all looks at each job as Release does: what must be asked about stays held', async ({ page }) => {
+  const takes = (reasons) => ({ printers: [{ printer_id: 2, name: 'MK4S-01', reasons }] });
+  const sent = await open(page, { '/queue/31/preflight': takes([]), '/queue/32/preflight': takes(['offline']), '/queue/33/preflight': takes(['plate not cleared']), '/queue/': [...F.queue, ...HELD] });
+  await page.route(/\/engine\/api\/v1\/settings/, (r) => r.fulfill({ json: { require_plate_clear: false } }));
+  await page.getByRole('button', { name: 'Release all' }).click();
+  await expect(page.getByRole('status').first()).toHaveText('Released 1 of 3. 2 stay held. The reason is under each.');
+  expect(sent.map((s) => s.to)).toEqual(['POST /engine/api/v1/queue/31/start']);
+  const asks = page.getByTestId('cannot-start');
+  await expect(asks).toHaveCount(2);
+  await expect(asks.nth(0)).toContainText('MK4S-01: offline');
+  await expect(asks.nth(1)).toContainText('would start on top of what is still there');
+  await shot(page, 'release-all');
+  // One is answered, the other question stays.
+  await asks.nth(0).getByRole('button', { name: 'Keep it held' }).click();
+  await expect(asks).toHaveCount(1);
+  await asks.getByRole('button', { name: 'Print it anyway' }).click();
+  await expect.poll(() => sent.map((s) => s.to)).toEqual(['POST /engine/api/v1/queue/31/start', 'POST /engine/api/v1/queue/33/start']);
+  await expect(asks).toHaveCount(0);
+  await expect(heldRow(page, 'Right half')).toBeVisible();
+});
+
+test('Release all with the wait for a cleared plate on lets a job wait for its plate', async ({ page }) => {
+  const takes = (reasons) => ({ printers: [{ printer_id: 2, name: 'MK4S-01', reasons }] });
+  const sent = await open(page, { '/preflight': takes(['plate not cleared']), '/queue/': [...F.queue, ...HELD] });
+  await page.route(/\/engine\/api\/v1\/settings/, (r) => r.fulfill({ json: { require_plate_clear: true } }));
+  await page.getByRole('button', { name: 'Release all' }).click();
+  await expect(page.getByRole('status').first()).toHaveText('Released all 3. Each starts when its printer is ready.');
+  expect(sent.map((s) => s.to)).toEqual([31, 32, 33].map((i) => `POST /engine/api/v1/queue/${i}/start`));
+});

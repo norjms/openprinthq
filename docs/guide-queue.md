@@ -68,9 +68,11 @@ To give several jobs one name, tick them and press **Group them**. It doesn't ch
 
 ## Release a held job
 
-Press **Release** in the box **Held**. **Release all** does it for a whole project. The job then starts when its printer is ready.
+Press **Release** in the box **Held**. The job then starts when its printer is ready. **Release all** does it for a whole project, job
+by job.
 
-If no printer can take it now, you see why. **Release anyway** puts it in line. **Keep it held** leaves it.
+If no printer can take a job now, you see why. **Release anyway** puts it in line. **Keep it held** leaves it. **Release all** releases
+the others and leaves such a job held, with the reason under it.
 
 The farm holds a job itself when too little filament is left on the spool, and says so. Load a fuller spool, then press **Release**.
 

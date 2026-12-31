@@ -185,7 +185,6 @@ farm's library; when you make a model of one, the hub takes a copy. A backup hol
 | **Print** is missing in the printer's box | Nothing is approved for that printer yet. Slice and approve it, or upload a sliced file. |
 | "Slicer offline" on **Printer profiles** | Wait a minute and open the page again. If it stays, tell whoever runs the hub. |
 | "This hub can't make adjustable models yet." | The part that makes them isn't running. Update OpenPrintHQ, then open it again. |
-| **Upload files** refuses a `.bgcode` file | Press **Upload files** on the tab **Loose files** instead. That one takes it. |
 
 ## Next
 

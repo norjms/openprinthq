@@ -566,6 +566,8 @@ def adjust_order_text(file_id: int, body: OrderTextIn, db: Session = Depends(get
 def adjust_keep(file_id: int, body: AdjustIn, db: Session = Depends(get_db), p: Principal = Depends(need("write"))):
     """The model with these values, kept as a new STL of the same model."""
     mf, new = keep_adjusted(db, _script(db, file_id), body, p.actor)
+    if not new and (mf.settings or {}).get("for_order"):      # made for one order before, and one of the model's own now
+        mf.settings = {k: v for k, v in mf.settings.items() if k != "for_order"}
     db.commit()
     return {"file": mfile(mf), "new": new}
 
@@ -763,7 +765,7 @@ def push(product_id: int, db: Session = Depends(get_db), p: Principal = Depends(
     from ..services import stores
     chans = stores.queue_push(db, prod, p.actor)
     if not chans:
-        raise HTTPException(400, "No store is connected for this product (Settings, Connections)")
+        raise HTTPException(400, "No store is connected for this product (Admin, Connections)")
     db.commit()
     return {"stores": chans}
 
@@ -785,7 +787,7 @@ def go_live(product_id: int, body: LiveIn, db: Session = Depends(get_db), p: Pri
     from ..services import stores
     chans = stores.queue_live(db, prod, body.live, p.actor)
     if not chans:
-        raise HTTPException(400, "No store is connected for this product (Settings, Connections)")
+        raise HTTPException(400, "No store is connected for this product (Admin, Connections)")
     db.commit()
     return {"stores": chans}
 

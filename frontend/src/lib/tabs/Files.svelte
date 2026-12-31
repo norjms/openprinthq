@@ -89,7 +89,7 @@
   }
 </script>
 
-<input type="file" class="hidden" bind:this={picker} accept=".3mf,.gcode,.stl,.step,.stp,.f3d,.obj,.scad" onchange={replace} />
+<input type="file" class="hidden" bind:this={picker} accept=".3mf,.gcode,.bgcode,.stl,.step,.stp,.f3d,.obj,.scad" onchange={replace} />
 
 <div class="panel p-5">
   <p class="text-sm muted mb-3">Slice and approve on the <b>Print</b> tab, or pick a sliced file here and choose which printer prints it: it is approved and locked to that printer at once (re-slicing won't replace it). The file the default printer prints is the production file.</p>

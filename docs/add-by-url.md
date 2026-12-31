@@ -55,7 +55,7 @@ What that means here:
 - **Find models** opens the site's own search in a new tab. `GET /api/sources/search` answers no items, with
   `by_hand`, `open_url` and a note.
 - **Add by link** takes the address and the name in it. The license starts as `UNKNOWN`, which can't be sold, until
-  you set it on the License tab.
+  you set it on the tab **License and credit**.
 - **The browser add-on** sends the title, designer, license, tags and description of the page you have open, and then
   the files you downloaded. It also finds hardware in the description. The hub doesn't fetch the page's pictures or ask the Internet Archive for a copy.
 - **License snapshot** and the **weekly license check** leave their models out. Upload a PDF of the page instead.

@@ -150,7 +150,7 @@
   <a href="/get-app" class="btn" data-sveltekit-reload title="Install the OpenPrintHQ app on an Android phone"><Icon name="download" size={16} />Get the app</a>
   <button class="btn" onclick={() => (byLink = true)} title="Paste a model link from Printables, Thingiverse, MakerWorld, Thangs, MyMiniFactory, Cults3D or any model file"><Glyph name="link" />Add by link</button>
   {#if looseHref && loose?.may?.upload}
-    <input type="file" multiple hidden bind:this={picker} accept=".3mf,.stl,.obj,.gcode,.gco" onchange={(e) => upload(e.currentTarget.files)} />
+    <input type="file" multiple hidden bind:this={picker} accept=".3mf,.stl,.obj,.gcode,.bgcode,.gco,.g" onchange={(e) => upload(e.currentTarget.files)} />
     <button class="btn" disabled={!!uploading} onclick={() => picker.click()} title="Add 3MF, STL, OBJ or G-code files without making a model yet"><Glyph name="upload" />{uploading || 'Upload files'}</button>
   {/if}
   <a href="/new" class="btn primary"><Icon name="plus" size={16} />Add model</a>

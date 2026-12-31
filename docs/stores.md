@@ -150,7 +150,7 @@ begin with `_`, are left out), Shopify custom attributes and Etsy variations wit
 The field where the buyer types is added in the store itself: Etsy has personalization on each listing, Shopify a custom
 text field in the theme's product page, and WooCommerce needs an add-on for product fields.
 
-Tick **Made for each buyer** on a product's Listing tab when every order needs a print file of its own. Its lines then wait
+Tick **Made for each buyer** on a product's tab **Edit details** when every order needs a print file of its own. Its lines then wait
 on the Orders page, and the usual file is never printed by itself.
 
 A program can do that work with a team API key:

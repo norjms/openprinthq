@@ -56,7 +56,7 @@
     keeping = true; problem = '';
     try {
       const r = order ? await api.post(`/api/orders/${order.id}/lines/${line.id}/make`, { values: sent() }) : await (await post('', { values: sent(), name: name.trim() || null })).json();
-      toast(order ? `${r.file.filename} is on the order. Slice it, then give the order its file.` : r.new ? `Saved as ${r.file.filename}` : `This model is already here as ${r.file.filename}`);
+      toast(order ? `${r.file.filename} is on the order. Download it there and slice it, then give the order its file.` : r.new ? `Saved as ${r.file.filename}` : `This model is already here as ${r.file.filename}`);
       onsaved();
     } catch (e) { problem = e.message; } finally { keeping = false; }
   }

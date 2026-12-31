@@ -293,6 +293,7 @@ def choose_sources(model: Model, file_id: int | None = None) -> list[ModelFile]:
         if not f:
             raise ValueError("file not found on this model")
         return [f]
+    files = [f for f in files if not (f.settings or {}).get("for_order")]        # one buyer's own piece (order_make.py)
     projects = [f for f in files if f.kind == "3mf_project" or (f.filename.lower().endswith(".3mf") and f.kind != "3mf_sliced")]
     if projects:
         def rank(f):

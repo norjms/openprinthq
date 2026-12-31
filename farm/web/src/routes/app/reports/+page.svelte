@@ -206,7 +206,7 @@
           </tbody>
         </table>
         {#if anyEstimated}
-          <p class="foot muted">* Cost estimated from filament weight × default filament cost ({money(settings.default_filament_cost)}/kg). Set spool costs and an electricity rate in Settings for exact figures.</p>
+          <p class="foot muted">* Estimated from the filament's weight at {money(settings.default_filament_cost)} per kg, the farm's own price for filament without one. For exact figures, give your spools a price under Filament, Prices, and set what electricity costs under Settings, Costs.</p>
         {/if}
         {#if unweighed}<p class="foot muted" data-testid="unweighed">{unweighed} finished {unweighed === 1 ? 'print has' : 'prints have'} no filament weight, so {unweighed === 1 ? 'its' : 'their'} filament is not in the cost. A Bambu Lab printer keeps a file sent straight from the slicer to itself; print from the hub's queue to have the weight.</p>{/if}
         {#if guessed}<p class="foot muted" data-testid="guessed">The energy of {guessed} {guessed === 1 ? 'print is' : 'prints are'} a guess of 100 watts for the time it took, not a reading of a plug.</p>{/if}

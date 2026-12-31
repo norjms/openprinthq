@@ -69,7 +69,7 @@ export const SECTIONS = [
 
   { id: 'phone-alerts', group: 'alerts', title: 'Phone app notifications', words: 'push relay phone iphone android email instead test', part: PhonePush, wide: true },
   { id: 'alert-ways', group: 'alerts', title: 'Which alerts go where', words: 'email ntfy telegram slack channels quiet hours urgent night', who: perm('settings'), part: AlertWays, wide: true },
-  { id: 'farm-alerts', group: 'alerts', title: 'Other ways to get alerts', words: 'discord webhook telegram email smtp pushover ntfy notification channel', who: control, farm: () => import('farm-web/components/NotificationSettings.svelte'), wide: true },
+  { id: 'farm-alerts', group: 'alerts', title: 'Print events to other services', words: 'other ways alerts discord webhook telegram email smtp pushover ntfy notification channel', who: control, farm: () => import('farm-web/components/NotificationSettings.svelte'), wide: true },
   { id: 'discord', group: 'alerts', title: 'Discord bot', words: 'chat bot token discord ask link code', who: owner, farm: () => import('farm-web/components/DiscordBot.svelte'), wide: true },
 
   { id: 'store-orders', group: 'shop', title: 'Store orders', words: 'woocommerce shopify etsy routing send to printers ship within days due retry failed test orders', who: perm('settings'), part: StoreOrders },

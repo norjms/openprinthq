@@ -14,7 +14,7 @@
   onMount(async () => {
     try {
       const e = await api.engineSettings();
-      s = { ha_enabled: yes(e.ha_enabled), ha_url: e.ha_url || '', has_token: !!e.ha_token, mqtt_enabled: yes(e.mqtt_enabled), mqtt_broker: e.mqtt_broker || '', mqtt_port: e.mqtt_port || 1883, mqtt_username: e.mqtt_username || '', mqtt_use_tls: yes(e.mqtt_use_tls), clears: yes(e.mqtt_plate_clear_commands), has_password: !!e.mqtt_password };
+      s = { ha_enabled: yes(e.ha_enabled), ha_url: e.ha_url || '', has_token: !!e.ha_token, mqtt_enabled: yes(e.mqtt_enabled), mqtt_broker: e.mqtt_broker || '', mqtt_port: e.mqtt_port || 1883, mqtt_username: e.mqtt_username || '', mqtt_use_tls: yes(e.mqtt_use_tls), clears: yes(e.mqtt_plate_clear_commands), has_password: !!e.mqtt_password, prefix: e.mqtt_topic_prefix || 'bambuddy' };
     } catch (e) { err = e.message || 'The settings could not be read. Try again.'; }
   });
   // Saved first, then asked: an address that is off right now can still be the right one.
@@ -44,7 +44,7 @@
     <EsphomeDevices />
     <form onsubmit={(e) => { e.preventDefault(); mqtt(); }}>
       <h4>MQTT broker</h4>
-      <p class="muted">The farm also tells this broker what its printers do, for Home Assistant and others.</p>
+      <p class="muted">The farm also tells this broker what its printers do, for Home Assistant and others. Its topics begin with <b>{s.prefix}/</b>, for example {s.prefix}/printers/, the serial number and /status.</p>
       <div class="two"><label>Address<input class="input" bind:value={s.mqtt_broker} placeholder="mqtt.local" /></label><label>Port<input class="input" type="number" min="1" max="65535" bind:value={s.mqtt_port} /></label></div>
       <div class="two even"><label>User name<input class="input" autocomplete="off" bind:value={s.mqtt_username} /></label><label>Password<input class="input" type="password" autocomplete="off" bind:value={password} placeholder={s.has_password ? 'One is saved' : ''} /></label></div>
       <label class="check"><input type="checkbox" bind:checked={s.mqtt_use_tls} /> Encrypted (TLS)</label>

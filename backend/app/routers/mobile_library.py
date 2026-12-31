@@ -35,7 +35,7 @@ from .loose_files import MAX_UPLOAD, _known, _title
 router = APIRouter(prefix="/api/mobile/v1/library", tags=["mobile"])
 log = logging.getLogger("hub.mobile_library")
 UPLOAD_EXT = (".3mf", ".stl")
-SLICED = re.compile(r"\.(gcode\.3mf|gcode|gco|bgcode)$", re.I)
+SLICED = re.compile(r"\.(gcode\.3mf|gcode|gco|g|bgcode)$", re.I)
 LISTING_AGE = 120.0        # seconds: thousands of presets, asked for again with every printer or plate picked
 _listing: dict = {"at": 0.0, "for": None, "presets": None}
 

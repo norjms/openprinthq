@@ -128,7 +128,7 @@
 
 <PageTitle page="Printer groups" />
 
-<PageHead title="Printer groups" description="A group is a queue target. Send a job to a group and it runs on whichever member frees up first, so a farm keeps working without anyone assigning machines by hand.">
+<PageHead title="Printer groups" description="A group is a set of printers that can do the same work. The print queue page can't send a job to one yet. OpenPrintHQ can send store orders and its other jobs to a group, and the first free printer in it takes each: type the group's name in Connections, on the farm's card.">
   {#snippet actions()}
     <a class="btn btn-ghost" href="{basePath}/app/printers"><Icon name="back" size={16} />Back to printers</a>
     <button data-needs="control" class="btn btn-primary" onclick={() => (showCreate = !showCreate)}>

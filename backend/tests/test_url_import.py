@@ -95,7 +95,7 @@ def test_sites_that_only_a_person_reads(env, no_network, platform, url, page):
         m, rep = srcs.run_import(db, platform, "903161", url=url)
         assert m.makerworld_id == (903161 if platform == "makerworld" else None)
         assert rep["created"] and rep["files_in_browser"] and m.license_code == "UNKNOWN" and not m.images
-        assert any("Send files" in w for w in rep["warnings"]) and any("License tab" in w for w in rep["warnings"])
+        assert any("Send files" in w for w in rep["warnings"]) and any("tab License and credit" in w for w in rep["warnings"])
 
         pv = srcs.preview(db, url, CAPTURE)           # from the add-on: the browser shows the picture, not the hub
         assert pv["cover"] == CAPTURE["images"][0] and pv["photos"] == 0 and pv["existing_model_id"] == m.id

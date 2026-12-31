@@ -106,6 +106,10 @@ def sku_list(db: Session = Depends(get_db), _: Principal = Depends(need("view"))
     return out
 
 
+# What the farm takes as sliced: the engine's file_fits.GCODE_ENDINGS, and a 3MF with its G-code.
+SLICED = (".gcode.3mf", ".gcode", ".bgcode", ".gco", ".g")
+
+
 @router.get("/orders/print-files")
 def print_file_list(_: Principal = Depends(need("store"))):
     """The farm's sliced files, newest first: one can be the file of a line made for its buyer."""
@@ -114,7 +118,7 @@ def print_file_list(_: Principal = Depends(need("store"))):
         rows = farm_client().e("GET", "/library/files?include_root=false") or []
     except ApiError as e:
         raise HTTPException(502, f"The farm said: {e.message}")
-    rows = [{"id": int(r["id"]), "name": r.get("filename") or ""} for r in rows if str(r.get("filename") or "").lower().endswith((".gcode", ".gcode.3mf"))]
+    rows = [{"id": int(r["id"]), "name": r.get("filename") or ""} for r in rows if str(r.get("filename") or "").lower().endswith(SLICED)]
     return sorted(rows, key=lambda r: -r["id"])[:500]
 
 
@@ -167,8 +171,8 @@ def line_file(order_id: int, line_id: int, body: LineFile, db: Session = Depends
             f = farm_client().e("GET", f"/library/files/{body.file_id}") or {}
         except ApiError as e:
             raise HTTPException(404 if e.status == 404 else 502, "The farm has no such file" if e.status == 404 else e.message)
-        if not str(f.get("filename") or "").lower().endswith((".gcode", ".gcode.3mf")):
-            raise HTTPException(400, "Give a sliced file (.gcode.3mf or .gcode)")
+        if not str(f.get("filename") or "").lower().endswith(SLICED):
+            raise HTTPException(400, "Give a sliced file (.gcode.3mf, .gcode or .bgcode)")
     ln.file_ref, ln.farm_error = str(body.file_id) if body.file_id is not None else None, None
     event(db, f"order:{o.id}", f"Order #{o.number}: {ln.name} {'has its own print file' if ln.file_ref else 'prints the usual file again'}", actor=_actor(who))
     db.flush()
@@ -197,6 +201,8 @@ def make_for_line(order_id: int, line_id: int, body: MakeIn, db: Session = Depen
         raise HTTPException(409, "This line's product has no adjustable model that takes the customer's text.")
     text = str(body.values.get(order_make.text_param(f)) or "")
     mf, new = keep_adjusted(db, f, AdjustIn(values=body.values, name=f"Order {o.number} {text}"[:100]), _actor(who))
+    if new:                             # one buyer's piece: slicing the product leaves it out (slicing.choose_sources)
+        mf.settings = {**(mf.settings or {}), "for_order": str(o.number)}
     ln.made_file_id = mf.id
     event(db, f"order:{o.id}", f"Order #{o.number}: made {mf.filename} for {ln.name}", actor=_actor(who))
     db.commit()

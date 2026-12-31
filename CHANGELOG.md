@@ -4,6 +4,14 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Release all looks before it releases**, as Release does. A job that no printer can take, or that would start on a plate nobody marked
+  as cleared, stays held with the reason under it. Before, all of them went out.
+- Orders: an item made for each buyer can be given its own file when the buyer typed nothing. Before, the button was missing and the order
+  couldn't print.
+- Orders, Make it: the customer's piece is left out when the product is sliced. Before, it could end up in the file that every buyer gets.
+- `.bgcode` and `.g` files are taken by Upload files on Models and as an order's own file, as Loose files takes them.
+- Pages that said more than they do say what they do: printer groups, print reports, instant quotes, the browser add-on, Graphic Art and the
+  message broker. The farm's own alert card is called Print events to other services, so that it isn't taken for the one on Connections.
 - The guide and openprinthq.com say what the installer is free for: your own hub, and helping a friend with theirs. Paid setup and
   hosting for others aren't included; for those, the hub and the farm can be installed by hand.
 - **An owner you add can change the installation too**: its settings, updates and backups. Before, only whoever installed the hub could.

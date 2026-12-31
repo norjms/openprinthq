@@ -75,7 +75,7 @@
   // ---- projects: held jobs (sent from OrcaSlicer with Send, or queued held), and queueing a project ----
   let queueProject = $state(null);       // { projectId } while the dialog is open
   let projectNames = $state({});         // project id -> name
-  let releasing = $state(null);          // { item, reasons: [..], code, text } while asking before release
+  let releasing = $state({});            // job id -> { item, first, reasons: [..], plate, filament } while asking before release
   const heldItems = $derived(items.filter((q) => q.held && isPending(q.status)));
   const heldGroups = $derived.by(() => {
     const by = new Map();
@@ -105,23 +105,25 @@
     if (priority != null) await api.queueUpdate(q.id, { priority });
     await api.queueReorder(order);
   }
+  // What is asked before a job is let go: { list: its printers now, ask: the question or null }.
+  async function beforeRelease(q, first = false) {
+    const pre = await api.queuePreflight(q.id).catch(() => null);
+    const list = pre?.printers || [];
+    const ready = list.some((p) => (p.reasons || []).every((r) => WAITING.test(r)));
+    if (list.length && !ready) return { list, ask: { item: q, first, reasons: list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`) } };
+    // Without the wait for a cleared plate the farm starts it on what is still there, so that is asked first.
+    const full = list.filter((p) => (p.reasons || []).some((r) => /plate/i.test(r)));
+    if (full.length && !list.some((p) => !(p.reasons || []).length) && !(await plateRule())) {
+      return { list, ask: { item: q, first, plate: true, reasons: full.map((p) => `The plate of ${p.name} isn't marked as cleared. The print would start on top of what is still there.`) } };
+    }
+    return { list, ask: null };
+  }
   async function release(q, first = false) {
     busyId = q.id;
     try {
-      const pre = await api.queuePreflight(q.id).catch(() => null);
-      const list = pre?.printers || [];
-      const ready = list.some((p) => (p.reasons || []).every((r) => WAITING.test(r)));
-      if (list.length && !ready) {
-        releasing = { item: q, first, reasons: list.map((p) => `${p.name}: ${(p.reasons || []).filter((r) => !WAITING.test(r)).join(', ')}`) };
-        return;
-      }
-      // Without the wait for a cleared plate the farm starts it on what is still there, so that is asked first.
-      const full = list.filter((p) => (p.reasons || []).some((r) => /plate/i.test(r)));
-      if (full.length && !list.some((p) => !(p.reasons || []).length) && !(await plateRule())) {
-        releasing = { item: q, first, plate: true, reasons: full.map((p) => `The plate of ${p.name} isn't marked as cleared. The print would start on top of what is still there.`) };
-        return;
-      }
-      await doRelease(q, false, first, list);
+      const { list, ask } = await beforeRelease(q, first);
+      if (ask) releasing[q.id] = ask;
+      else await doRelease(q, false, first, list);
     } finally { busyId = null; }
   }
   function filamentText(d) {
@@ -146,23 +148,35 @@
     try {
       await api.queueRelease(q.id, skipFilament);
       if (first) await putFirst(q);
-      releasing = null;
+      delete releasing[q.id];
       showToast('ok', `${first ? 'It is first in the queue now.' : 'Released.'} ${startsWhen(list)}`);
       await load(true);
     } catch (e) {
       const text = e.status === 409 ? filamentText(e.detail?.detail) : null;
-      if (text) releasing = { item: q, first, reasons: [text], filament: true };
-      else { releasing = null; showToast('err', e.message || 'could not release it'); }
+      if (text) releasing[q.id] = { item: q, first, reasons: [text], filament: true };
+      else { delete releasing[q.id]; showToast('err', e.message || 'could not release it'); }
     } finally { busyId = null; }
   }
+  // Each job is looked at as Release does. One that has to be asked about stays held, with the question under it.
   async function releaseGroup(g) {
-    for (const q of g.items) {
+    const jobs = [...g.items], failed = [];
+    let gone = 0, asked = 0;
+    for (const q of jobs) {
       busyId = q.id;
-      try { await api.queueRelease(q.id, false); }
-      catch (e) { showToast('err', `${q.name}: ${filamentText(e.detail?.detail) || e.message || 'not released'}`); }
+      const { ask } = await beforeRelease(q);
+      if (ask) { releasing[q.id] = ask; asked++; continue; }
+      try { await api.queueRelease(q.id, false); delete releasing[q.id]; gone++; }
+      catch (e) {
+        const text = e.status === 409 ? filamentText(e.detail?.detail) : null;
+        if (text) { releasing[q.id] = { item: q, first: false, reasons: [text], filament: true }; asked++; }
+        else failed.push(`${q.name}: ${e.message || 'not released'}`);
+      }
     }
     busyId = null;
-    await load();
+    const said = gone === jobs.length ? `Released all ${gone}. Each starts when its printer is ready.`
+      : [gone ? `Released ${gone} of ${jobs.length}.` : 'None was released.', asked && `${asked === 1 ? 'One stays' : `${asked} stay`} held. The reason is under ${asked === 1 ? 'it' : 'each'}.`, ...failed].filter(Boolean).join(' ');
+    showToast(gone === jobs.length ? 'ok' : 'err', said);
+    await load(true);
   }
   async function queuedProject(n) {
     queueProject = null;
@@ -665,13 +679,14 @@
 {/if}
 
 {#snippet cannot(q)}
-  {#if releasing?.item?.id === q.id}
+  {@const asks = releasing[q.id]}
+  {#if asks}
     <div class="rel" data-testid="cannot-start" use:intoView>
-      {#if !releasing.filament && !releasing.plate}<p>No printer can take it right now:</p>{/if}
-      <ul>{#each releasing.reasons as r}<li>{r}</li>{/each}</ul>
+      {#if !asks.filament && !asks.plate}<p>No printer can take it right now:</p>{/if}
+      <ul>{#each asks.reasons as r}<li>{r}</li>{/each}</ul>
       <div class="flex gap">
-        <button class="btn btn-sm" onclick={() => doRelease(q, !!releasing.filament, releasing.first)} disabled={busyId === q.id}>{releasing.filament || releasing.plate ? 'Print it anyway' : releasing.first ? 'Put it first anyway' : 'Release anyway'}</button>
-        <button class="btn btn-ghost btn-sm" onclick={() => (releasing = null)}>{q.held ? 'Keep it held' : 'Leave it as it is'}</button>
+        <button class="btn btn-sm" onclick={() => doRelease(q, !!asks.filament, asks.first)} disabled={busyId === q.id}>{asks.filament || asks.plate ? 'Print it anyway' : asks.first ? 'Put it first anyway' : 'Release anyway'}</button>
+        <button class="btn btn-ghost btn-sm" onclick={() => delete releasing[q.id]}>{q.held ? 'Keep it held' : 'Leave it as it is'}</button>
       </div>
     </div>
   {/if}

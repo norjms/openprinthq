@@ -70,5 +70,6 @@ test("a customer's text from an order", async ({ page }, info) => {
   await expect(box.getByTestId('letters')).toBeHidden();
   await box.getByRole('button', { name: 'Save it on the order' }).click();
   await expect(page.getByTestId('order-3301')).toContainText('Order 3301 The Millers.stl');
+  await expect(page.getByTestId('order-3301')).toContainText('Then give this line its own file.');
   expect(sent).toEqual([{ values: { name: 'The Millers' } }]);
 });

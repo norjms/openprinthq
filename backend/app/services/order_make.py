@@ -43,9 +43,19 @@ def words(ln: OrderLine) -> str:
     return " ".join(str(pick["value"]).split()) if pick else ""
 
 
+def products_of(ln: OrderLine) -> set[int]:
+    return {i for i in [ln.product_id, *(x.get("product_id") for x in ln.parts or [])] if i}
+
+
+def made_each(db: Session, orders: list[Order]) -> set[int]:
+    """The products on these orders that are made for each buyer: their lines wait for a print file of their own."""
+    ids = {i for o in orders for ln in o.lines for i in products_of(ln)}
+    return set(db.execute(select(Product.id).where(Product.id.in_(ids), Product.personalized.is_(True))).scalars()) if ids else set()
+
+
 def scripts(db: Session, orders: list[Order]) -> dict[int, ModelFile]:
     """{product id: the script that takes the customer's text}, for the products on these orders."""
-    ids = {i for o in orders for ln in o.lines for i in [ln.product_id, *(x.get("product_id") for x in ln.parts or [])] if i}
+    ids = {i for o in orders for ln in o.lines for i in products_of(ln)}
     if not ids:
         return {}
     rows = db.execute(select(Product.id, ModelFile).join(ModelFile, ModelFile.model_id == Product.model_id)

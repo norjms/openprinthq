@@ -25,7 +25,7 @@ from ..services.connections import NotConnected
 from ..sources.base import MODEL_EXT, duplicate_files, store_files
 
 router = APIRouter()
-UPLOAD_EXT = (".3mf", ".stl", ".obj", ".gcode", ".gco")
+UPLOAD_EXT = (".3mf", ".stl", ".obj", ".gcode", ".bgcode", ".gco", ".g")
 MAX_UPLOAD = 800 * 1024 * 1024
 
 
