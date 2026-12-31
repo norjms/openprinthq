@@ -47,7 +47,7 @@ def _pub(kind, field="public_url"):
 def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
     from ..clients import public_url
     from ..models import User
-    from ..services.teams import user_teams
+    from ..services.teams import team_dir, user_teams
     woo = public_url("woo", "url")
     dam = public_url("dam", "host")
     teams, prefs = [], {}
@@ -59,6 +59,8 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
             "prefs": prefs,
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
             "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
+            # Folders on the server this team imports from, for the pages that speak of them.
+            "folders": {k: bool(team_dir(db, k)) for k in ("inbox", "deltaprints")},
             "no_printers": bool(p.get("no_printers")),   # an owner has not picked any for them yet
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
                       "models": settings().models_url or None,
@@ -140,12 +142,7 @@ def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read")))
     open_orders = db.execute(select(func.count(Order.id)).where(Order.status.in_(availability.OPEN_STATUSES))).scalar()
     failed = unresolved_failures(db)
     queued = db.execute(select(func.count(Job.id)).where(Job.state.in_(("queued", "running")))).scalar()
-    snap = availability.load_snapshot(db)
-    blocked = []
-    for p in availability.all_products(db, live_only=True):
-        a = availability.product_availability(db, p, snap)
-        if (a.get("units") or 0) == 0 and a.get("has_bom", True):
-            blocked.append({"model_id": p.model_id, "sku": p.sku, "title": p.title})
+    blocked = [{"model_id": p.model_id, "sku": p.sku, "title": p.title} for p in availability.out_of_supplies(db)]
     return {"models": models, "live": live, "on_woo": on_woo, "open_orders": open_orders, "jobs_failed": failed,
             "jobs_pending": queued, "live_out_of_supplies": blocked,
             "licenses_attention": _license_attention(db),

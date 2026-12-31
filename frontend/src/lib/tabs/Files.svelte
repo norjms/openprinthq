@@ -92,7 +92,7 @@
 <input type="file" class="hidden" bind:this={picker} accept=".3mf,.gcode,.stl,.step,.stp,.f3d,.obj,.scad" onchange={replace} />
 
 <div class="panel p-5">
-  <p class="text-sm muted mb-3">Source files live in Manyfold. Slice and approve on the <b>Print</b> tab, or pick a sliced file here and choose which printer prints it: it is approved and locked to that printer at once (re-slicing won't replace it). The file the default printer prints is the production file.</p>
+  <p class="text-sm muted mb-3">Slice and approve on the <b>Print</b> tab, or pick a sliced file here and choose which printer prints it: it is approved and locked to that printer at once (re-slicing won't replace it). The file the default printer prints is the production file.</p>
   <div class="scroll-x">
     <table class="grid">
       <thead><tr><th>File</th><th>Type</th><th>Slicer / printer</th><th>Plates</th><th>Time</th><th>Filament</th><th>Size</th><th>Prints on</th><th>Production</th><th></th></tr></thead>

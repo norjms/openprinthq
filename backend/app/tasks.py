@@ -154,9 +154,14 @@ def _mf_link(db, job):
 
 @handler("manyfold.rescan")
 def _mf_rescan(db, job):
-    from .clients import manyfold
-    manyfold().request_rescan()
-    enqueue(db, "manyfold.link", ref="manyfold:link", delay=240)
+    """The model library app, and Manyfold's watcher where there is one, look at this file and read the folder again
+    when it changes."""
+    from .services.connections import is_connected
+    root = Path(settings().library_root)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / ".rescan").write_text("1")
+    if is_connected("manyfold"):
+        enqueue(db, "manyfold.link", ref="manyfold:link", delay=240)
     return {"requested": True}
 
 

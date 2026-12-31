@@ -3,10 +3,10 @@
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   let { m, onsaved } = $props();
-  const L = m.license;
-  let code = $state(L.code);
-  let note = $state(L.note || '');
-  let override = $state(L.credit_override || '');
+  const L = $derived(m.license);       // what is saved: the warnings and the credit line follow a save
+  let code = $state(m.license.code);
+  let note = $state(m.license.note || '');
+  let override = $state(m.license.credit_override || '');
   let designerId = $state(m.designer_id ?? '');
   let designers = $state([]);
   let ev = $state([]);

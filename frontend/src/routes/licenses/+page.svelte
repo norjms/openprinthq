@@ -44,7 +44,7 @@
   const others = $derived(designers.filter((d) => !ov?.designers.some((x) => x.designer_id === d.id)));
 </script>
 
-<Page title="Licenses" description="Commercial licenses you hold to sell prints: memberships (valid while you pay), one-time purchases, or written permission. Models marked Commercial license for a designer can be pushed and stay live only while one of that designer's licenses is in force. You get an email 14 days before a membership ends and again when it has ended.">
+<Page title="Licenses" description="Commercial licenses you hold to sell prints: memberships (valid while you pay), one-time purchases, or written permission. Models marked Commercial license for a designer can be pushed to a store only while one of that designer's licenses is in force. You get an email 14 days before a membership ends and again when it has ended. {ov?.hides_when_ended ? 'The hub then hides its live products on the store.' : 'Live products stay on the store until you hide them; Settings has a switch that does it for you.'}">
 
 {#if ov}
   {#if ov.commercial_without_designer}

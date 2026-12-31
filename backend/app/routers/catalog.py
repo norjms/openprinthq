@@ -19,6 +19,7 @@ from ..models import Model, Image, ModelFile, Product, Variant, BomFilament, Bom
 from ..serialize import model_card, model_detail, image as ser_image, mfile, product as ser_product
 from ..services import removal, licensing, availability, importer, order_make, shelf, shop
 from ..services import images as imgsvc
+from ..services.connections import is_connected
 
 router = APIRouter(prefix="/api")
 
@@ -55,6 +56,8 @@ def list_models(q: str = "", category: int | None = None, status: str | None = N
     if live is not None:
         stmt = stmt.join(Product, Product.model_id == Model.id) if not q else stmt
         stmt = stmt.where(Product.live.is_(live))
+    if attention == "supplies":      # worked out from the stock, so before the pages are cut, not after
+        stmt = stmt.where(Model.id.in_([p.model_id for p in availability.out_of_supplies(db)]))
     has_photo = select(Image.id).where(Image.model_id == Model.id, Image.role != "archive").exists()
     order = {"recent": Model.created_at.desc(), "name": Model.name.asc(), "code": Model.code.asc(),
              "published": Model.published_at.desc().nullslast()}.get(sort, Model.created_at.desc())
@@ -69,14 +72,16 @@ def list_models(q: str = "", category: int | None = None, status: str | None = N
             units = a.get("units") if a.get("has_bom", True) else None
         card = model_card(m, units)
         out.append(card)
-    if attention == "supplies":
-        out = [c for c in out if c["live"] and (c["units"] or 0) == 0]
     return {"total": total, "page": page, "per": per, "items": out}
 
 
 @router.get("/models/{model_id}")
 def get_model(model_id: int, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
-    m = load_model(db, model_id)
+    return _whole(db, load_model(db, model_id))
+
+
+def _whole(db: Session, m: Model) -> dict:
+    """Everything the model's page shows, for looking and after a change."""
     d = model_detail(m)
     if m.product:
         d["availability"] = availability.product_availability(db, m.product)
@@ -151,14 +156,17 @@ def update_model(model_id: int, body: ModelIn, db: Session = Depends(get_db), p:
     for k in ("favorite",):
         if k in o and o[k] is not None:
             setattr(m, k, o[k])
-    for k in ("summary", "description", "notes"):   # allow clearing
+    for k in ("summary", "description", "notes", "category", "designer", "model_dims", "print_dims", "source_url",
+              "patreon_url", "license_note"):        # sent and empty: cleared
         if k in o and o[k] is None:
             setattr(m, k, None)
+    if "designer_id" in o and o["designer_id"] is None and not o.get("designer"):
+        m.designer = None
     db.commit()
     if m.images and any(i.dam_ref for i in m.images):
         enqueue(db, "dam.refresh_metadata", ref=f"model:{m.id}:dammeta", payload={"model_id": m.id}, delay=10)
         db.commit()
-    return model_detail(load_model(db, m.id))
+    return _whole(db, load_model(db, m.id))
 
 
 @router.delete("/models/{model_id}")
@@ -192,7 +200,9 @@ def delete_check(model_id: int, db: Session = Depends(get_db), _: Principal = De
                             "dam_photos": sum(1 for i in m.images if i.dam_ref), "dam_collection": bool(m.dam_collection_ref),
                             "farm_files": sum(1 for f in m.files if shop.farm_ref(f)),
                             "store_listings": _store_listings(db, p),
-                            "library_folder": m.library_rel}}
+                            "library_folder": m.library_rel,
+                            "manyfold": bool(m.manyfold_model_id) and is_connected("manyfold")},
+            "designer_folder": m.source == "deltaprints"}      # its original files stay where they are
 
 
 def _store_listings(db: Session, p) -> list[str]:

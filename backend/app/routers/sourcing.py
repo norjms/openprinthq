@@ -15,7 +15,7 @@ from ..db import get_db
 from ..jobs import enqueue, event
 from ..models import Model, Designer, LicenseEvidence, Setting
 from ..services import licensing
-from ..kv import setting_row, set_setting  # noqa: F401
+from ..kv import setting, setting_row, set_setting  # noqa: F401
 
 router = APIRouter(prefix="/api")
 
@@ -359,7 +359,8 @@ def licenses_overview(db: Session = Depends(get_db), _: Principal = Depends(need
                                                      else "active" if active else "expired")})
     unassigned = counts.get(None)
     return {"designers": sorted(out, key=lambda x: (-x["models"], x["designer"])),
-            "commercial_without_designer": unassigned["models"] if unassigned else 0}
+            "commercial_without_designer": unassigned["models"] if unassigned else 0,
+            "hides_when_ended": bool(setting(db, "hide_on_license_expiry", False))}
 
 
 class GrantIn(BaseModel):

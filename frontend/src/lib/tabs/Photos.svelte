@@ -29,7 +29,7 @@
     onsaved?.();
   }
   async function remove(im) {
-    if (!confirm('Remove this photo from the hub? The DAM copy is kept.')) return;
+    if (!confirm(`Remove this photo from the hub?${im.dam_ref ? ' The copy in ResourceSpace is kept.' : ''}`)) return;
     await attempt(() => api.del(`/api/images/${im.id}`), 'Removed');
     list = list.filter((x) => x.id !== im.id);
     onsaved?.();
@@ -38,7 +38,7 @@
 
 <div class="panel p-5">
   <div class="mb-4"><Dropzone onfiles={upload} {busy} accept="image/*" label="Drop product photos (JPG, PNG, HEIC)" /></div>
-  <p class="text-sm muted mb-3">Hero is the store's main image. Gallery photos with "store" on go to WooCommerce (first 12). Archive photos stay in the hub and DAM only.</p>
+  <p class="text-sm muted mb-3">Hero is the store's main image. Gallery photos with "store" on go to your stores (the first 12). Archive photos stay in the hub.</p>
   <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(180px, 1fr))">
     {#each list as im, i (im.id)}
       <div class="border line rounded-xl overflow-hidden">
