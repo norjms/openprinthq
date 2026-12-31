@@ -16,6 +16,21 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   External H8. On an H2C with two AMS units the second one is called what its screen calls it, AMS C.
 - A printer's page, Filament: the pencil is on the external spools too, so you can say what is on them and then load it. Drying starts on what
   suits the filament, stops at what the unit can do (65 °C, an AMS HT 85 °C), and says where automatic drying is turned on.
+- Filament: emptying a spool's maker or price takes it off, and a CSV file brings the day a spool was dried along. When only some of several
+  new spools could be added it says how many, and an error says what was wrong instead of "[object Object]".
+- Filament: a print that ends while Spoolman is away is taken off its spool once it is back. The page says which prints aren't counted: those
+  started on a Prusa itself.
+- A tag or code of your own on a spool you deleted can be linked again. The next spool with that number starts as a new one.
+- Reports, Filament no longer says that weighing a spool changes the prints made from it: it never did.
+- Inventory, Filament: "Open Spoolman" is there only when Spoolman has an address your browser can open.
+- Stores: missed WooCommerce orders are found on a store in any time zone. The first check of a store takes in its open orders and the last 14
+  days, not every order it ever had, and orders that were finished before the hub came take no parts from your stock.
+- Stores: connect another store in place of the first, such as the real one after a test store, and products are made there afresh with their
+  photos. Before, the hub used the old store's numbers there. Open orders of a store that is gone can be marked shipped or canceled in the hub.
+- Connections: the WooCommerce test says when its key may only read. The card says how to get orders at once, and has the WordPress add-on
+  ready to download with your hub's address in it. Etsy categories are picked by name.
+- Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
+  night is sent when quiet hours end, and the next good backup closes it.
 - Alerts: a print sent from a slicer or started at the printer tells you how it ended, with a picture, and gets its plate check. Before, only
   jobs of the print queue did. The sound in the browser follows them too, and so does the alert for a printer that drops out in a print.
 - Alerts: turning plate checks off no longer silences finished and failed prints.
@@ -46,21 +61,6 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - Farm overview: the forecast follows the queue's own order. A plate check says when the printer is set Ready, if starts are spread out.
 - Farm settings, AI failure detection: Test and Save work, the address the Obico server needs has a field, and what goes wrong is shown.
 - Connections for sensors: messages on your MQTT broker can mark a plate as cleared, when you allow it. The ejection panel is not offered for Prusa printers.
-- Filament: emptying a spool's maker or price takes it off, and a CSV file brings the day a spool was dried along. When only some of several
-  new spools could be added it says how many, and an error says what was wrong instead of "[object Object]".
-- Filament: a print that ends while Spoolman is away is taken off its spool once it is back. The page says which prints aren't counted: those
-  started on a Prusa itself.
-- A tag or code of your own on a spool you deleted can be linked again. The next spool with that number starts as a new one.
-- Reports, Filament no longer says that weighing a spool changes the prints made from it: it never did.
-- Inventory, Filament: "Open Spoolman" is there only when Spoolman has an address your browser can open.
-- Stores: missed WooCommerce orders are found on a store in any time zone. The first check of a store takes in its open orders and the last 14
-  days, not every order it ever had, and orders that were finished before the hub came take no parts from your stock.
-- Stores: connect another store in place of the first, such as the real one after a test store, and products are made there afresh with their
-  photos. Before, the hub used the old store's numbers there. Open orders of a store that is gone can be marked shipped or canceled in the hub.
-- Connections: the WooCommerce test says when its key may only read. The card says how to get orders at once, and has the WordPress add-on
-  ready to download with your hub's address in it. Etsy categories are picked by name.
-- Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
-  night is sent when quiet hours end, and the next good backup closes it.
 - Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is
   a first Stable one, so it is never left without updates.
 - Settings, General: a link to the installer's settings, where backups, apps and the machine's own updates are.
