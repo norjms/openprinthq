@@ -23,7 +23,7 @@ export function ownPlaces(rows) {
 /** Where a place can go: any of your places but itself and what is inside it. */
 export function parentsFor(places, id) {
   const under = new Set([id]);
-  for (const p of places) if (under.has(p.parent_id)) under.add(p.id); // ownPlaces puts a place before what is in it
+  for (const p of places) if (p.parent_id != null && under.has(p.parent_id)) under.add(p.id); // ownPlaces puts a place before what is in it
   return places.filter((p) => !under.has(p.id));
 }
 
