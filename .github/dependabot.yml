@@ -93,6 +93,7 @@ updates:
     directories:
       - "/caddy"
       - "/outside/gosu"
+      - "/outside/restic"
     schedule:
       interval: weekly
       day: monday

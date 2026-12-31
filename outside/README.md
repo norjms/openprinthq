@@ -9,8 +9,10 @@ with, stay in them until the next one. The images here are those same images at 
 - **gosu**, the small program that three of them use at start to stop being root, compiled from its own source
   (`gosu/go.mod` names the commit) with the current Go.
 - **Python**, in Spoolman's: the newest 3.14, from Python's own image.
+- **restic**, one Go program, compiled from the source of the same version (`restic/go.mod`) with the current Go and network
+  libraries.
 
-The program itself (PostgreSQL, MariaDB, Spoolman, LLDAP, restic) is the file its makers published. Data, settings and start
+The program itself (PostgreSQL, MariaDB, Spoolman, LLDAP) is the file its makers published. Data, settings and start
 scripts are the same, so either image can take the other's place on the same volume.
 
 | Folder | Built on | Their license |
@@ -26,7 +28,7 @@ None is made or endorsed by those projects. gosu is under the Apache License 2.0
 ## Raise something
 
 - **The system's updates:** the date in the folder's `OS_UPDATES`.
-- **Go:** the `golang` image in the three Dockerfiles and `go` in `gosu/go.mod`.
+- **Go:** the `golang` image in the four Dockerfiles and `go` in `gosu/go.mod` and `restic/go.mod`.
 - **Python:** the `python` image and `PYTHON_VERSION` in `spoolman/Dockerfile`, within the same 3.x as Spoolman's own.
 - **A release:** its image in the Dockerfile, and its version in `upstream.env`, which is the image's tag. A PostgreSQL of another major
   version needs its data converted first, so it is never only a change here.
