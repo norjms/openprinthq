@@ -94,12 +94,14 @@ test('Klipper: speed and flow say what happened, and Z offset works in a print',
   await page.getByRole('button', { name: '+0.01' }).click();
   expect(sent).toEqual(['M220 S100', 'SET_GCODE_OFFSET Z_ADJUST=0.01 MOVE=1']);
   await expect(page.getByRole('button', { name: 'Home all', exact: true })).toBeDisabled();
+  for (const name of ['Save config', 'Firmware restart']) await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
   no = true;
   await page.getByRole('button', { name: 'Set', exact: true }).nth(1).click();
   await expect(page.getByText('The printer did not do it: Must home axis first')).toBeVisible();
   await shot(page, 'control-klipper');
   now.state = 'IDLE';
   await expect(page.getByText('Z not homed yet, so moves will be refused.')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('button', { name: 'Save config', exact: true })).toBeEnabled();
 });
 
 test('a Klipper printer is not promised an AMS panel or a chamber heater', async ({ page }) => {
