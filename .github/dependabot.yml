@@ -69,6 +69,7 @@ updates:
       - "/outside/mariadb"
       - "/outside/spoolman"
       - "/outside/lldap"
+      - "/outside/restic"
     schedule:
       interval: weekly
       day: monday
@@ -92,6 +93,7 @@ updates:
     directories:
       - "/caddy"
       - "/outside/gosu"
+      - "/outside/restic"
     schedule:
       interval: weekly
       day: monday

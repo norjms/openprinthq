@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# smoke.sh postgres|mariadb|spoolman|lldap IMAGE   The image takes the makers' own image's place on the same volume, with what was
+# smoke.sh postgres|mariadb|spoolman|lldap|restic IMAGE   The image takes the makers' own image's place on the same volume, with what was
 # written there, and has the program's release that upstream.env names.
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
-what="${1:?postgres, mariadb, spoolman or lldap}"
+what="${1:?postgres, mariadb, spoolman, lldap or restic}"
 image="${2:?image}"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
@@ -72,6 +72,17 @@ print(u.urlopen(r, timeout=5).read().decode())' "$@"; }
     signin | grep -q token || fail "the account is not the same"
     docker exec "$name" /app/lldap --version | grep -q "$LLDAP_VERSION" || fail "not LLDAP $LLDAP_VERSION"
     [ "$(docker exec "$name" id -un)" = lldap ] || fail "it runs as root"
+    ;;
+  restic)
+    r() { docker run --rm --network none -v "$name:/v" -e RESTIC_PASSWORD=smoke -e RESTIC_REPOSITORY=/v/copies --entrypoint sh "$1" -ec "$2"; }
+    r "$theirs" 'mkdir -p /v/library/a; head -c 9000000 /dev/urandom > /v/library/a/big.stl; echo kept > "/v/library/a name.3mf"
+                 cd /v/library && find . -type f -exec sha256sum {} + | sort > /v/before
+                 restic init > /dev/null; restic backup -q /v/library'
+    r "$image" 'restic version | grep -q "^restic '"$RESTIC_VERSION"' "' || fail "not restic $RESTIC_VERSION"
+    r "$image" 'restic check -q --read-data; restic restore -q latest --target /tmp/back; cd /tmp/back/v/library
+                find . -type f -exec sha256sum {} + | sort | cmp - /v/before' || fail "the files are not the same"
+    r "$image" 'echo new > /v/library/new.gcode; restic backup -q /v/library; restic forget -q --keep-last 1 --prune' || fail "no new copy"
+    r "$theirs" 'restic check -q --read-data; restic dump latest /v/library/new.gcode | grep -q new' || fail "the makers' own image cannot read it"
     ;;
   *) echo "no test for $what" >&2; exit 2 ;;
 esac
