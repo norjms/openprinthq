@@ -65,7 +65,9 @@
 {/if}
 <div class="farm-parts">
   {#if tab === 'printing'}
-    <Locked needs="control"><NoNewJobs /><PowerCircuits /><FinishPhoto /><ObicoSettings /></Locked>
+    <Locked needs="control"><NoNewJobs /></Locked>
+    {#if $can.owner}<PowerCircuits />{/if}
+    <Locked needs="control"><FinishPhoto /><ObicoSettings /></Locked>
     {#if $can.owner}<PrinterNames />{/if}
   {:else if tab === 'costs'}
     <Locked needs="control"><Electricity /></Locked>

@@ -59,7 +59,7 @@ All settings are on one page: open **Admin**, **Settings**. They are in groups o
 | **Updates and backups** | New versions, and the way to the installer's pages |
 | **This installation** | Your time zone, crafts, how the machine is doing, and logs |
 
-Not sure where something is? Type a word in **Find a setting**, such as "breaker" or "currency", and press the one you mean.
+Not sure where something is? Type a word in **Find a setting**, such as "breaker" or "currency", and press the one you mean. It also finds the few that stay on a page of their own, such as those of the queue or of one printer.
 
 You see only what you may change, so your list can be shorter than this one.
 

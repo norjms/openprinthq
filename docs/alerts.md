@@ -46,7 +46,7 @@ at the printer. Each gets a plate check too. A print that was no job of the queu
 no reprint. With **Open a plate check when a print ends** turned off the alert goes out all the same; it closes when the
 next print starts on that printer, a finished one after a day. The sound in the browser follows the same prints.
 
-This needs the farm's link to the hub (the signed webhook, `docs/farm.md`). It stands in the farm's settings under Other
+This needs the farm's link to the hub (the signed webhook, `docs/farm.md`). It stands in Settings, Alerts, under Other
 ways to get alerts as **This hub**, and can't be deleted there.
 
 ## A print started again at the printer
