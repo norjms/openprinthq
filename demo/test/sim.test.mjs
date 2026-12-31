@@ -159,6 +159,14 @@ test('spools can be changed, archived, put back, added and deleted', () => {
   assert.equal(send('POST', `${I}/bulk-delete`, { ids: [999999] }).status, 404);
   assert.equal(JSON.parse(send('PUT', `${E}/filament-matching/settings`, { material_groups: { 'PLA X': 'PLA' } }).body).material_groups['PLA X'], 'PLA');
 });
+test('a spool in a real printer stays there, whatever its place is set to', () => {
+  const feed = feedOf({ state: 'IDLE' }); feed.state.spools = [{ printer: 1, ams_id: 0, tray_id: 1, material: 'PLA', color_name: 'Black', rgba: '000000FF', brand: 'Test' }];
+  const { get, send } = fresh(), I = `${E}/inventory`, on = JSON.parse(get(`${I}/assignments`, { feed }).body)[0];
+  assert.equal(JSON.parse(get(`${I}/spools`, { feed }).body).find((x) => x.id === on.spool_id).storage_location, null);
+  assert.ok(JSON.parse(get(`${I}/locations`).body).length);
+  assert.equal(kind(send('POST', `${I}/spools/bulk-update`, { ids: [on.spool_id], update: { storage_location: 'Shelf A' } })), 'printer');
+  assert.equal(kind(send('DELETE', `${I}/assignments/1/0/1`)), 'printer');
+});
 test('files take a note and tags, and the list shows them', () => {
   const { get, send } = fresh(), F = `${E}/library/files`, list = () => JSON.parse(get(F + '?include_root=false').body), [a, b] = list();
   assert.ok(list().length > 1); assert.deepEqual(JSON.parse(get(`${E}/library/folders`).body), []);

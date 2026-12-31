@@ -223,3 +223,68 @@ test('spools are put in a storage location, and out of their printer', async ({ 
   await expect.poll(() => sent.at(-1)).toEqual(['POST', '/inventory/spools/bulk-update', { ids: [200, 201], update: { storage_location: 'Dry box 1' } }]);
   await expect(page.getByTestId('picked')).toHaveCount(0);
 });
+
+/** One spool that is in a slot of a printer. */
+async function loaded(page, spool_id, slots = [[1, 0, 1]]) {
+  await page.route(/inventory\/assignments$/, (r) => r.fulfill({ json: slots.map(([printer_id, ams_id, tray_id]) => ({ spool_id, printer_id, ams_id, tray_id })) }));
+}
+
+test('Remove asks where the spool goes, and Cancel changes nothing', async ({ page }) => {
+  await loaded(page, 205);
+  const sent = await open(page), box = page.getByRole('dialog'), out = page.getByRole('button', { name: /^Remove from H2D-01, / });
+  await expect(out).toHaveText('Remove');
+  await shot(page, 'remove-row');
+  await out.click();
+  await expect(box.getByLabel('Where does it go?')).toHaveValue('Shelf 2'); // where it is kept
+  await shot(page, 'remove-kept');
+  await box.getByRole('button', { name: 'Cancel' }).click();
+  await expect(box).toHaveCount(0);
+  expect(sent).toEqual([]);
+  await out.click();
+  await box.getByLabel('Where does it go?').selectOption({ label: '\u2003Dry box 1' });
+  await shot(page, 'remove');
+  await box.getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => sent).toEqual([['POST', '/inventory/spools/bulk-update', { ids: [205], update: { storage_location: 'Dry box 1' } }], ['DELETE', '/inventory/assignments/1/0/1', null]]);
+  await expect(page.getByRole('status')).toContainText('and in Dry box 1');
+});
+
+test('a spool that keeps its place only leaves the printer, every slot of it', async ({ page }) => {
+  await loaded(page, 205, [[1, 0, 1], [1, 0, 2]]);
+  const sent = await open(page), box = page.getByRole('dialog');
+  await page.getByRole('button', { name: /^Remove from H2D-01, AMS A2/ }).click();
+  await expect(box).toContainText('It is also listed in H2D-01, AMS A3');
+  await expect(box.getByLabel('Where does it go?')).toHaveValue('Shelf 2');
+  await box.getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => sent.map(([m, to]) => [m, to])).toEqual([['DELETE', '/inventory/assignments/1/0/1'], ['DELETE', '/inventory/assignments/1/0/2']]);
+});
+
+test('a Remove that stops halfway says what was done', async ({ page }) => {
+  await loaded(page, 205);
+  const sent = await open(page), box = page.getByRole('dialog');
+  let place = 500;
+  await page.route(/inventory\/spools\/bulk-update$/, (r) => (place === 200 ? r.fallback() : r.fulfill({ status: 500, json: { detail: 'Spoolman did not answer.' } })));
+  await page.route(/inventory\/assignments\/1\/0\/1$/, (r) => r.fulfill({ status: 500, json: { detail: 'The slot is busy.' } }));
+  await page.getByRole('button', { name: /^Remove from H2D-01, / }).click();
+  await box.getByLabel('Where does it go?').selectOption('Dry cabinet');
+  await box.getByRole('button', { name: 'Remove' }).click();
+  await expect(box.getByRole('alert')).toContainText('the spool was not removed');
+  expect(sent).toEqual([]);
+  place = 200;
+  await box.getByRole('button', { name: 'Remove' }).click();
+  await expect(box.getByRole('alert')).toContainText('The location is Dry cabinet now, but the spool is still listed in H2D-01');
+  await shot(page, 'remove-halfway');
+});
+
+test('a spool without a storage location: someone picks one, or none', async ({ page }) => {
+  await loaded(page, 205);
+  const sent = await open(page), box = page.getByRole('dialog');
+  await page.route(/inventory\/spools\?/, async (r) => { const a = await r.fetch(), d = await a.json(); return r.fulfill({ json: d.map((s) => (s.id === 205 ? { ...s, location: null, storage_location: null } : s)) }); });
+  await page.reload();
+  await page.getByRole('button', { name: /^Remove from H2D-01, / }).click();
+  await expect(box.getByLabel('Where does it go?')).toContainText('Choose one');
+  await expect(box.getByRole('button', { name: 'Remove' })).toBeDisabled();
+  await shot(page, 'remove-choose');
+  await box.getByLabel('Where does it go?').selectOption({ label: 'No storage location' });
+  await box.getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => sent.map(([m, to]) => [m, to])).toEqual([['DELETE', '/inventory/assignments/1/0/1']]);
+});
