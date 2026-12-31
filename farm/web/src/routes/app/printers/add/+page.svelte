@@ -9,7 +9,7 @@
   import { prettyModel } from '#lib/models.js';
   import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '#lib/subnet.js';
   import { SCANS, KIND_LABEL, countKinds, scanNetwork } from '#lib/networkScan.js';
-  import { KEY_HELP, VENDOR_PORT, bambuProblem, keyProblem, noLinkYet, vendorForRow, vendorForConnectionType, shouldProbe } from '#lib/addPrinter.js';
+  import { KEY_HELP, NOT_TESTED, VENDOR_PORT, bambuProblem, keyProblem, makersNotTested, noLinkYet, notTested, notTestedNote, rowNotTested, vendorForRow, vendorForConnectionType, shouldProbe } from '#lib/addPrinter.js';
 
   // Connection-type field sets (engine printer_capabilities.py is authoritative).
   const F = {
@@ -112,6 +112,7 @@
     return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
   });
 
+  const untried = $derived(makersNotTested(catalog, vname));
   const modelsForVendor = $derived.by(() => {
     if (!vendorSel) return [];
     return catalog
@@ -141,6 +142,7 @@
   let pickedCatalog = $state(null);
   let values = $state({});
   let busy = $state(false);
+  const untestedNote = $derived(selected && !noLinkYet(pickedCatalog) ? notTestedNote(selected.ct, pickedCatalog?.model || values.model || '', selected.name) : '');
   let err = $state(null);
   // The engine's answer when the printer didn't answer on the chosen connection:
   // { label, port, suggestions: [{ connection_type, port, label }] }.
@@ -363,7 +365,7 @@
           <select class="input" bind:value={vendorSel} onchange={onVendorChange} aria-label="Manufacturer">
             <option value="">Select a manufacturer</option>
             {#each makers as v}
-              <option value={v.label}>{v.label} ({v.count})</option>
+              <option value={v.label}>{v.label} ({v.count}){untried.has(v.label) ? ', ' + NOT_TESTED : ''}</option>
             {/each}
           </select>
         </label>
@@ -374,7 +376,7 @@
                   disabled={!vendorSel} aria-label="Model">
             <option value="">{vendorSel ? 'Select a model' : 'Choose a manufacturer first'}</option>
             {#each modelsForVendor as r}
-              <option value={r.model}>{r.model}{caps(r).length ? ', ' + caps(r).join(', ') : ''}</option>
+              <option value={r.model}>{r.model}{caps(r).length ? ', ' + caps(r).join(', ') : ''}{!untried.has(vendorSel) && rowNotTested(r) ? ', ' + NOT_TESTED : ''}</option>
             {/each}
           </select>
         </label>
@@ -384,13 +386,16 @@
         <div class="pop">
           <span class="muted tiny poplabel">Popular</span>
           {#each popular as r}
-            <button type="button" class="chip" onclick={() => pickCatalog(r)}>{r.model}</button>
+            <button type="button" class="chip" onclick={() => pickCatalog(r)}>{r.model}{rowNotTested(r) ? ', ' + NOT_TESTED : ''}</button>
           {/each}
         </div>
       {/if}
 
+      <p class="muted tiny nores" data-testid="tried-list">
+        Tried on real printers so far: Bambu Lab, Snapmaker U1 and Prusa MK4S. Brands marked "{NOT_TESTED}" are expected to connect, but nobody has checked it with a real one.
+      </p>
       <p class="muted tiny nores">
-        Can't see yours? Any printer with Moonraker (Klipper) works, also when its model isn't listed: pick Klipper under "Or browse by platform".
+        Can't see yours? A printer with Moonraker (Klipper) can be added also when its model isn't listed: pick Klipper under "Or browse by platform".
       </p>
     {/if}
 
@@ -413,7 +418,7 @@
           {#each wide.found as p (p.connection_type + p.ip_address + (p.serial || ''))}
             <button type="button" class="foundrow" onclick={() => pickFound(p)}>
               <span class="fn">{p.name || prettyModel(p.model) || 'Printer'}{#if p.model && prettyModel(p.model) !== p.name}<span class="muted">, {prettyModel(p.model)}</span>{/if}</span>
-              <span class="muted tiny"><span class="chip">{KIND_LABEL[p.connection_type] || p.connection_type}</span> <span class="mono">{p.ip_address}</span></span>
+              <span class="muted tiny"><span class="chip">{KIND_LABEL[p.connection_type] || p.connection_type}</span>{#if notTested(p.connection_type, `${p.name || ''} ${p.model || ''}`)} <span class="chip untried">{NOT_TESTED}</span>{/if} <span class="mono">{p.ip_address}</span></span>
             </button>
           {/each}
         </div>
@@ -432,6 +437,8 @@
         <button class="card card-pad vendor" type="button" onclick={() => pickVendor(v)}>
           <h3>{v.name}</h3>
           <span class="muted">{v.sub}</span>
+          {#if v.ct === 'klipper'}<span class="chip untried">Only the Snapmaker U1 is tested</span>
+          {:else if notTested(v.ct)}<span class="chip untried">{NOT_TESTED}</span>{/if}
         </button>
       {/each}
     </div>
@@ -446,6 +453,8 @@
       <button type="button" class="btn btn-ghost btn-sm" onclick={changeSel}>Change</button>
     </div>
     {#if noLinkYet(pickedCatalog)}<p class="probemiss" role="note" data-testid="no-link-yet">{noLinkYet(pickedCatalog)}</p>{/if}
+
+    {#if untestedNote}<p class="probemiss" role="note" data-testid="not-tested">{untestedNote}</p>{/if}
 
     {#if selected.ct === 'bambu'}
       <p class="muted tiny" role="note" data-testid="developer-mode-first">First turn on <b>LAN Only Mode</b> and <b>Developer Mode</b> in the printer's own network settings, then restart it.
@@ -590,6 +599,8 @@
   .poplabel { margin-right: 0.2rem; }
   .chip { font-size: 0.82rem; padding: 0.34rem 0.7rem; border: 1px solid var(--ophq-border);
     border-radius: 999px; background: var(--ophq-surface); color: var(--ophq-text); cursor: pointer; transition: border 0.12s; }
+  .untried { display: inline-block; font-size: 0.72rem; padding: 0.1rem 0.45rem; cursor: inherit; color: var(--ophq-text-2); border-color: var(--ophq-warning, var(--ophq-border)); }
+  .vendor .untried { margin-top: 0.5rem; }
   .chip:hover { border-color: var(--ophq-primary); }
   .scanrow2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem;
     padding-top: 0.9rem; border-top: 1px solid var(--ophq-border); }

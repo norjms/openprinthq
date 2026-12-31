@@ -35,7 +35,7 @@ stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambu
   DNS rebinding and size limits.
 - **Licenses.** Each model carries a license code and evidence, and the hub refuses to put a model on sale when
   its license is not confirmed.
-- **Stores (WooCommerce, Shopify, Etsy).** New products are created as drafts and only go live from the hub.
+- **Stores: WooCommerce, and Shopify and Etsy as a preview.** New products are created as drafts and only go live from the hub.
   Stock is one pool for every store: the units buildable from parts and filament on hand, minus open orders from
   any store. Orders arrive by webhook and print on the farm the same way whichever store they came from. An instant
   quote form on WooCommerce lets customers upload their own model to be sliced and priced. See `docs/stores.md`.
@@ -69,8 +69,8 @@ Services the hub connects to. All but the sign-in are optional:
 | Manyfold | Model library with 3D preview, sharing a folder with the hub. |
 | InvenTree | Parts such as screws, magnets, inserts and packaging; suppliers and purchase orders. |
 | WooCommerce | Web store. Plugins for WordPress are in `woocommerce/`. |
-| Shopify | Web store (an app from your Shopify Dev Dashboard). |
-| Etsy | Marketplace shop (an app from etsy.com/developers). |
+| Shopify (preview) | Web store (an app from your Shopify Dev Dashboard). Tried with pretend shops only so far. |
+| Etsy (preview) | Marketplace shop (an app from etsy.com/developers). Tried with pretend shops only so far. |
 | ResourceSpace | Digital asset management for product photos. |
 | An OpenID Connect provider, such as Authentik | Sign-in for people. Required; the installer brings its own. |
 | A slicer service | Runs OrcaSlicer for the hub. The installer sets it up (`farm/slicer`, folder `hub`). |

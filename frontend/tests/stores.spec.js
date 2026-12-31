@@ -22,6 +22,8 @@ async function hub(page, notices) {
 test('the WooCommerce card says how to get orders at once, and has the add-on', async ({ page }, info) => {
   const sent = await hub(page, { woo: false, shopify: false, etsy: false });
   await expect(page.getByText('Orders come in with a check every ten minutes.')).toHaveCount(1);
+  for (const name of ['Shopify store', 'Etsy shop']) await expect(page.locator('.panel', { hasText: name }).getByText('preview', { exact: true })).toBeVisible();
+  await expect(page.locator('.panel', { hasText: 'WooCommerce store' }).getByText('preview', { exact: true })).toHaveCount(0);
   await shot(page, 'connections-stores', info);
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'WordPress add-on' }).click();
@@ -77,6 +79,7 @@ test('a product says why a store refused it, in the currency of the shop, and as
   await expect(page.getByText('€19.50').first()).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'The SKU is already in use' })).toBeVisible();
   await expect(page.getByText('not in the shop')).toBeVisible();
+  await expect(page.getByText('preview', { exact: true })).toHaveCount(2);
   await shot(page, 'product-refused', info);
   let asked = '';
   page.once('dialog', (d) => { asked = d.message(); d.dismiss(); });

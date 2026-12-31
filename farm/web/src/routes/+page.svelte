@@ -8,13 +8,13 @@
   const printers = [
     { name: 'Bambu Lab', models: 'X1 · P1 · A1 · H2D', note: 'AMS, HMS, LAN & cloud' },
     { name: 'Prusa', models: 'MK4 · XL · CORE One', note: 'PrusaLink / Buddy' },
-    { name: 'Creality', models: 'K1 · K2 · Ender', note: 'Klipper & CFS' },
-    { name: 'Voron / Klipper', models: '2.4 · Trident · V0', note: 'Moonraker' },
-    { name: 'OctoPrint', models: 'any OctoPrint host', note: 'REST API' },
-    { name: 'Snapmaker', models: 'Artisan · J1 · U1', note: 'multi-function' },
-    { name: 'FlashForge', models: 'Adventurer · Creator', note: 'OrcaSlicer profiles' },
-    { name: 'MKS', models: 'Robin · Klipper boards', note: 'Moonraker' },
-    { name: 'Duet / RRF', models: 'Duet 2 · 3 · 6HC', note: 'RepRapFirmware' }
+    { name: 'Creality', models: 'K1 · K2 · Ender', note: 'not tested yet' },
+    { name: 'Voron / Klipper', models: '2.4 · Trident · V0', note: 'not tested yet' },
+    { name: 'OctoPrint', models: 'any OctoPrint host', note: 'not tested yet' },
+    { name: 'Snapmaker', models: 'U1 · Artisan · J1', note: 'U1 tested, others not yet' },
+    { name: 'FlashForge', models: 'Adventurer · Creator', note: 'not tested yet' },
+    { name: 'MKS', models: 'Robin · Klipper boards', note: 'not tested yet' },
+    { name: 'Duet / RRF', models: 'Duet 2 · 3 · 6HC', note: 'not tested yet' }
   ];
 
   const features = [
@@ -63,7 +63,7 @@
       <a href="/#how" class="btn btn-ghost">See how it works</a>
     </div>
     <div class="stat-row">
-      <div><b>9</b><span>printer brands supported &amp; in validation</span></div>
+      <div><b>9</b><span>kinds of printers, 3 of them tested</span></div>
       <div><b>1</b><span>isolated instance per user</span></div>
       <div><b>100%</b><span>open source</span></div>
     </div>
@@ -87,8 +87,8 @@
     <p class="small note-validating">
       OpenPrintHQ Farm targets every printer OrcaSlicer can talk to: Bambu Lab, Prusa, Creality,
       Voron/Klipper (Moonraker), OctoPrint, Snapmaker, FlashForge, MKS and Duet/RepRapFirmware.
-      Support beyond Bambu Lab is <strong>actively being tested and validated</strong>, so brands
-      roll out as they pass our hardware checks.
+      Tried on real printers so far: <strong>Bambu Lab, a Prusa MK4S and a Snapmaker U1</strong>. The
+      others are there to use and are marked until somebody has tried them.
     </p>
   </div>
 </section>

@@ -157,14 +157,23 @@ doesn't accept them. Set those on the printer's screen.
 Name, address, access code, password and model can be changed later: open the printer, press **Settings** and look under
 **Name and connection**. Leave the access code or password empty to keep the saved one.
 
-## Which printers have been tried
+## Which printers have been tested
 
-OpenPrintHQ has been used with real Bambu Lab printers, a Snapmaker U1 (Klipper) and a Prusa MK4S (PrusaLink). Other
-Klipper printers connect the same way as the U1, but have not been tried yet.
+The **Add printer** page writes **not tested yet** behind every brand that nobody has run with OpenPrintHQ on a real
+printer.
 
-The page also offers OctoPrint, Duet, FlashForge, MKS and older Snapmaker machines (A series, Artisan, J1). These
-connections are newer and have not been tried on real printers. Test them with care, and stay beside the printer for the
-first print. An older Snapmaker asks you to tap Allow on its screen, and asks again after the hub restarts.
+| Printer | Tested? |
+|---|---|
+| Bambu Lab | Yes, on real printers: H2C, H2D, H3C and P3C. Other models connect the same way. |
+| Snapmaker U1 (Klipper) | Yes, on a real one. |
+| Prusa | Yes, on a real MK4S, through PrusaLink. Other models with PrusaLink connect the same way. |
+| Other Klipper printers, such as Voron, RatRig and Creality | Not tested yet. They connect the same way as the U1. |
+| Anything through OctoPrint | Not tested yet. |
+| Duet, FlashForge and MKS | Not tested yet. |
+| Older Snapmaker: A series, Artisan and J1 | Not tested yet. It asks you to tap Allow on its screen, and asks again after the hub restarts. |
+
+You can add a printer that is marked. Compare its temperatures in the hub with the printer's own screen, try Pause and Stop on
+a small print, and stay beside it for the first one.
 
 Elegoo Centauri printers and Anycubic Kobra 2 Pro, 3, S1 and X printers are in the list of models, but the farm can't use
 their own network connection yet. The page says so when you pick one.

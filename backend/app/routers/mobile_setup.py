@@ -37,6 +37,11 @@ KINDS = [
      "note": "The first time, tap Allow on the printer's screen."},
 ]
 KIND = {k["key"]: k for k in KINDS}
+# Tried on real printers: Bambu Lab, a Prusa MK4S and a Snapmaker U1 (Klipper). The rest is marked where a printer is added,
+# as on the farm's page (farm/web/src/lib/addPrinter.js). The label is changed only in that list, for apps that know nothing of it.
+TRIED = {"bambu", "prusalink", "klipper"}
+NOT_TESTED = "Not tested yet: nobody has run OpenPrintHQ with a real one so far. Stay beside the printer for the first print."
+KLIPPER = "Only the Snapmaker U1 has been tried, other Klipper printers are not tested yet."
 SCANS = {"bambu": "", "klipper": "/klipper", "others": "/others"}
 
 
@@ -48,6 +53,12 @@ def owner(p: Principal = Depends(need("farm_control"))) -> Principal:
 
 # ---------------------------------------------------------------- finding and adding
 
+def marked(k: dict) -> dict:
+    if k["key"] in TRIED:
+        return {**k, "tested": True, "note": f"{k['note']} {KLIPPER}" if k["key"] == "klipper" else k["note"]}
+    return {**k, "tested": False, "label": f"{k['label']} (not tested yet)", "note": " ".join(x for x in (k["note"], NOT_TESTED) if x)}
+
+
 @router.get("/printer-kinds")
 def kinds(_: Principal = Depends(owner)):
     """What can be added, and the network to look on: that of the first printer that has an address."""
@@ -58,7 +69,7 @@ def kinds(_: Principal = Depends(owner)):
             break
         except ValueError:
             continue
-    return {"kinds": KINDS, "network": network or "192.168.1.0/24"}
+    return {"kinds": [marked(k) for k in KINDS], "network": network or "192.168.1.0/24"}
 
 
 class FindIn(BaseModel):

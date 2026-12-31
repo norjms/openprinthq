@@ -135,8 +135,11 @@ test('one scan for every kind fills in the printer picked', async ({ page }) => 
   await expect(box.getByLabel('Kind of printer to look for')).toHaveValue('all');
   await box.getByRole('button', { name: 'Scan' }).click();
   await expect(box.getByRole('status')).toContainText('1 Bambu Lab, 1 Klipper, 1 OctoPrint', { timeout: 10_000 });
+  await expect(box.getByRole('button', { name: /octopi/ })).toContainText('not tested yet');
+  await expect(box.getByRole('button', { name: /A1 mini/ })).not.toContainText('not tested yet');
   await shot(page, 'scan-all');
   await box.getByRole('button', { name: /octopi/ }).click();
+  await expect(page.getByTestId('not-tested')).toContainText('nobody has run OpenPrintHQ with a real OctoPrint printer');
   await expect(page.getByLabel('IP address or host name *')).toHaveValue('192.0.2.71');
   await page.getByLabel('API key *').fill('sample');
   let body;
@@ -144,6 +147,29 @@ test('one scan for every kind fills in the printer picked', async ({ page }) => 
   await page.route(`${E}/printers/`, (r) => { if (r.request().method() === 'POST') { body = r.request().postDataJSON(); return r.fulfill({ json: { id: 9 } }); } return r.fallback(); });
   await page.getByRole('button', { name: 'Add printer' }).click();
   await expect.poll(() => body?.moonraker_port).toBe(5000);
+});
+
+test('brands nobody has tried are marked where a printer is picked', async ({ page }) => {
+  const row = (vendor, model, mechanism_key, popularity_rank = 9) => ({ vendor, model, mechanism_key, popularity_rank, nozzle_count: 1 });
+  await page.route(`${E}/printers/catalog*`, (r) => r.fulfill({ json: { printers: [row('BBL', 'Bambu Lab X1 Carbon', 'bambu_mqtt', 1), row('Voron', 'Voron 2.4 350', 'moonraker', 1), row('Creality', 'Creality K1', 'moonraker'),
+    row('Prusa', 'Prusa MK4S', 'prusalink'), row('Snapmaker', 'Snapmaker U1', 'moonraker'), row('Snapmaker', 'Snapmaker J1', 'octoprint')] } }));
+  await page.goto(HUB + '/app/printers/add', { waitUntil: 'networkidle' });
+  const maker = page.getByLabel('Manufacturer');
+  await expect(maker.locator('option', { hasText: 'not tested yet' })).toHaveText(['Creality (1), not tested yet', 'Voron (1), not tested yet']);
+  await expect(page.getByRole('button', { name: 'Voron 2.4 350, not tested yet' })).toBeVisible();
+  await page.locator('details.browse summary').click();
+  await expect(page.locator('.vendor', { hasText: 'Duet' })).toContainText('not tested yet');
+  await expect(page.locator('.vendor', { hasText: 'Bambu Lab' })).not.toContainText('tested');
+  await shot(page, 'add-untested');
+  await maker.selectOption('Snapmaker');
+  await expect(page.getByLabel('Model').locator('option', { hasText: 'not tested yet' })).toHaveText(['Snapmaker J1, not tested yet']);
+  await page.getByLabel('Model').selectOption('Snapmaker U1');
+  await expect(page.getByTestId('not-tested')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Change' }).click();
+  await maker.selectOption('Voron');
+  await page.getByLabel('Model').selectOption('Voron 2.4 350');
+  await expect(page.getByTestId('not-tested')).toContainText('nobody has run OpenPrintHQ with a real Voron 2.4 350 printer');
+  await shot(page, 'add-untested-form');
 });
 
 test('a note, the nozzles fitted and the hours printed', async ({ page }) => {

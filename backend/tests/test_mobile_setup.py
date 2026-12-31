@@ -22,6 +22,16 @@ def test_kinds_and_the_network_to_look_on(c, setup):  # noqa: F811
     assert r["network"] == "192.168.7.0/24" and {k["key"] for k in r["kinds"]} >= {"bambu", "klipper", "prusalink"}
 
 
+def test_a_kind_nobody_has_tried_says_so(c, setup):  # noqa: F811
+    k = {x["key"]: x for x in c.get(f"{M}/printer-kinds").json()["kinds"]}
+    assert {n for n, x in k.items() if x["tested"]} == {"bambu", "klipper", "prusalink"}
+    assert k["duet"]["label"] == "Duet (not tested yet)" and k["duet"]["note"].startswith("Not tested yet")
+    assert k["octoprint"]["note"].startswith("The key is made in OctoPrint") and "Not tested yet" in k["octoprint"]["note"]
+    assert "Only the Snapmaker U1" in k["klipper"]["note"] and k["klipper"]["label"] == "Klipper"
+    setup.answers["POST /printers/probe"] = {"ok": False, "suggestions": [{"connection_type": "duet", "port": 80}]}
+    assert "Duet on port 80" in c.post(f"{M}/printers", json=NEW).json()["detail"]
+
+
 def test_looking_stays_on_a_network_of_your_own(c, setup):  # noqa: F811
     for bad in ("8.8.8.0/24", "127.0.0.0/24", "169.254.1.0/24", "10.0.0.0/8", "printers"):
         assert c.post(f"{M}/printer-finder", json={"network": bad}).status_code == 422, bad

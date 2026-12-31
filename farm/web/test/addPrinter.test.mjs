@@ -57,3 +57,20 @@ test('why a printer was not added is said, with the way to add it all the same w
   assert.match(keyProblem('prusalink', 'x'), /doesn't accept this password.*Settings, Network, PrusaLink/);
   assert.match(keyProblem('octoprint', ''), /asks for an API key/);
 });
+
+test('a printer nobody has tried on a real one is marked, and the tried ones are not', async () => {
+  const { makersNotTested, notTested, notTestedNote, rowNotTested } = await import('../src/lib/addPrinter.js');
+  const rows = [
+    { vendor: 'BBL', model: 'Bambu Lab X1 Carbon', mechanism_key: 'bambu_mqtt' }, { vendor: 'Prusa', model: 'Prusa MK4S', mechanism_key: 'prusalink' },
+    { vendor: 'Snapmaker', model: 'Snapmaker U1', mechanism_key: 'moonraker' }, { vendor: 'Snapmaker', model: 'Snapmaker J1', mechanism_key: 'octoprint' },
+    { vendor: 'Voron', model: 'Voron 2.4 350', mechanism_key: 'moonraker' }, { vendor: 'Creality', model: 'Creality K1', mechanism_key: 'moonraker' },
+    { vendor: 'Elegoo', model: 'Elegoo Centauri', mechanism_key: 'moonraker' }];
+  assert.deepEqual(rows.filter(rowNotTested).map((r) => r.model), ['Snapmaker J1', 'Voron 2.4 350', 'Creality K1', 'Elegoo Centauri']);
+  assert.deepEqual([...makersNotTested(rows)], ['Voron', 'Creality', 'Elegoo']);
+  for (const ct of ['octoprint', 'duet', 'flashforge', 'mks', 'snapmaker', 'klipper']) assert.equal(notTested(ct), true, ct);
+  assert.equal(notTested('klipper', 'my U1'), false);
+  assert.match(notTestedNote('klipper', '', 'Klipper'), /only the Snapmaker U1 has been tried/);
+  assert.match(notTestedNote('duet', '', 'Duet / RepRap'), /real Duet \/ RepRap printer/);
+  assert.equal(notTestedNote('klipper', 'Snapmaker U1', 'Klipper'), '');
+  assert.equal(notTestedNote('bambu', '', 'Bambu Lab'), '');
+});

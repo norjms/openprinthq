@@ -39,6 +39,34 @@ export const noLinkYet = (row) => (OWN_LINK.test(String(row?.model || ''))
   ? `The farm can't use the network connection of the ${row.model} yet. It can be added only if Moonraker runs on it, which takes firmware from somebody other than its maker.`
   : '');
 
+// What OpenPrintHQ has been used with on real printers: Bambu Lab, a Prusa MK4S through PrusaLink and a Snapmaker U1
+// through Klipper. Everything else was tried against stand-ins at most and is marked, also where the connection is the
+// same as the U1's. Take a brand off here once somebody has run a real printer of it. The guide has the same list
+// (docs/guide-add-printer.md), and so has the hub for the apps (backend/app/routers/mobile_setup.py).
+export const NOT_TESTED = 'not tested yet';
+const U1 = /\bU1\b/i;
+export function notTested(ct, words = '') {
+  if (ct === 'bambu' || ct === 'prusalink') return false;
+  return !(ct === 'klipper' && U1.test(words || ''));
+}
+export function rowNotTested(row) {
+  const v = vendorForRow(row);
+  return notTested(v === 'prusa' ? 'prusalink' : v, `${row?.vendor || ''} ${row?.model || ''}`);
+}
+// The manufacturers of a list of catalog rows of which no model was tried.
+export function makersNotTested(rows, label = (v) => v) {
+  const tried = new Set((rows || []).filter((r) => !rowNotTested(r)).map((r) => label(r.vendor)));
+  return new Set((rows || []).map((r) => label(r.vendor)).filter((m) => !tried.has(m)));
+}
+// The line on the form. `model` is what the person picked or typed.
+export function notTestedNote(ct, model, name) {
+  if (!notTested(ct, model)) return '';
+  const care = 'Compare the temperatures with the printer\'s own screen, and stay beside it for the first print.';
+  return ct === 'klipper' && !model
+    ? `Of the Klipper printers, only the Snapmaker U1 has been tried. The others are not tested yet. ${care}`
+    : `Not tested yet: nobody has run OpenPrintHQ with a real ${model || name} printer so far. ${care}`;
+}
+
 // Where the key or password for each connection is, said on the form.
 export const KEY_HELP = {
   prusalink: 'On the printer: Settings, Network, PrusaLink. The password there goes here.',

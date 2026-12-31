@@ -1,5 +1,9 @@
 # Stores: WooCommerce, Shopify and Etsy
 
+**Shopify and Etsy are a preview.** The hub was only tried with pretend Shopify and Etsy shops so far, not with real ones.
+WooCommerce is used with a real shop. If you connect a Shopify or Etsy shop, start with one product, look at it in the shop
+before it goes live, and compare the first orders and the stock with what the shop itself shows.
+
 The hub sells through any mix of WooCommerce, Shopify and Etsy, and does the same work for each:
 
 - **Products:** "Push to stores" lists the product on every connected store it sells on, as a draft until it goes
@@ -62,7 +66,9 @@ the last 14 days). Orders that were finished before that take no parts from your
    hub on each product, and may fetch photos from a hub on a private network. The file holds a key to the hub that may only
    read, so keep it private. A store that the installer set up has it already.
 
-## Shopify
+## Shopify (preview)
+
+Tried with a pretend shop only so far. Start with one product and check the first orders in Shopify too.
 
 1. In the [Shopify Dev Dashboard](https://dev.shopify.com/dashboard), create an app for your store. Give it these
    Admin API scopes:
@@ -89,7 +95,9 @@ with the app's API secret as the webhook secret, instead of a client ID and secr
 Stock goes to the store's main location, or to the location id you enter. Shopify fetches the photos from the hub, so the hub
 needs an address that the internet can reach.
 
-## Etsy
+## Etsy (preview)
+
+Tried with a pretend shop only so far. Start with one product and check the first orders on Etsy too.
 
 1. At [etsy.com/developers/your-apps](https://www.etsy.com/developers/your-apps), create an app. Note its keystring
    and shared secret.

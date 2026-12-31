@@ -107,7 +107,7 @@ You should see **License agreement**. If the page does not open, check that the 
 15. For **Email**, choose **Send with Resend**, **My own mail server** or **Not yet**. Without email, the hub cannot send you a link when you forget your password.
 16. Press **Continue**.
 
-**Choose the store and email now if you want them.** The installer cannot yet add either to a finished hub. A WooCommerce, Shopify or Etsy shop you already have can be connected at any time.
+**Choose the store and email now if you want them.** The installer cannot yet add either to a finished hub. A WooCommerce shop you already have can be connected at any time. So can a Shopify or Etsy shop, as a preview: both were only tried with pretend shops so far.
 
 ### Create these accounts first
 

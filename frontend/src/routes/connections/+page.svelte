@@ -3,6 +3,7 @@
   import Page from '#lib/Page.svelte';
   import { onMount } from 'svelte';
   import { api, ago } from '#lib/api.js';
+  import { isPreview, PREVIEW_HINT } from '#lib/preview.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { session, loadMe } from '#lib/session.svelte.js';
 
@@ -132,6 +133,7 @@
   <div class="panel p-4 flex flex-col gap-2">
     <div class="flex items-center gap-2">
       <h3 class="font-semibold flex-1">{c.label}</h3>
+      {#if isPreview(c.kind)}<span class="chip warn" title={PREVIEW_HINT}>preview</span>{/if}
       {#if c.missing}<span class="chip">not connected</span>
       {:else if !c.enabled}<span class="chip warn">paused</span>
       {:else if c.last_test_ok === true}<span class="chip ok">working</span>
@@ -142,6 +144,7 @@
     {#if !c.missing && c.config.model}<div class="text-sm muted truncate">Model: <span class="font-mono">{c.config.model}</span></div>{/if}
     {#if c.last_test_ok === false}<div class="text-xs" style="color:var(--bad)">{c.last_test_msg}</div>{/if}
     {#if c.last_test_at}<div class="text-xs muted">checked {ago(c.last_test_at)}</div>{/if}
+    {#if isPreview(c.kind)}<div class="text-sm muted">Tried with pretend shops only so far. Start with one product, and look at your first orders in the shop too.</div>{/if}
     {#if c.kind === 'etsy' && !c.missing && etsy}
       {#if etsy.connected}<div class="text-sm muted">Signed in to <b>{etsy.shop?.shop_name}</b></div>
       {:else}<div class="text-sm" style="color:var(--warn)">Saved. Now sign in to the shop with Connect Etsy.</div>{/if}
