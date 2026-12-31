@@ -411,17 +411,26 @@ def _purge(db, job):
 
 def after_new_files(db, m):
     """Files were added to a model outside a link import (Add model, the Files tab, a script, the inbox, the browser
-    add-on's Send files): library rescan, slicing,
-    filament estimate and the farm library copy, as an import does."""
-    if not m.files:
-        return
-    enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+    add-on's Send files): library rescan now, and the rest in a job, because matching the filaments can wait for other
+    sites."""
+    if m.files:
+        enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+        enqueue(db, "model.new_files", ref=f"model:{m.id}:new-files", payload={"model_id": m.id}, delay=2)
+
+
+@handler("model.new_files")
+def _new_files(db, job):
+    """Slicing, the filament estimate and the farm's library copy, as after a link import."""
+    m = db.get(Model, job.payload["model_id"])
+    if not m or not m.files:
+        return {"skipped": True}
     from .services import slicing as _sl
     _sl.after_import(db, m)
     if m.product and not sum(b.grams or 0 for b in m.product.filaments):
         enqueue(db, "model.estimate_filament", ref=f"model:{m.id}:estimate", payload={"model_id": m.id}, delay=5)
     if any(f.kind in shop.FARM_FILE_KINDS and not shop.farm_ref(f) for f in m.files):
         enqueue(db, "farm.mirror_model", ref=f"model:{m.id}:farm", payload={"model_id": m.id}, delay=30, priority=9)
+    return {"files": len(m.files)}
 
 
 @handler("source.import")

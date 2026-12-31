@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.db import session_scope
+from app.jobs import HANDLERS
 from app.main import app
 from app.models import Job, Model, ModelFile
 
@@ -135,10 +136,13 @@ def test_files_added_by_hand_get_what_an_import_gets(c):
     def queued(mid: int) -> set[str]:
         with session_scope() as db:
             return {j.kind for j in db.execute(select(Job).where(Job.ref.like(f"model:{mid}%"))).scalars()}
-    assert "model.estimate_filament" in queued(m["id"])
+    assert "model.new_files" in queued(m["id"])
     later = make(c, "Weigh me later")
-    assert "model.estimate_filament" not in queued(later["id"])
+    assert "model.new_files" not in queued(later["id"])
     add(c, later["id"], ("part.stl", stl(9)))
+    assert "model.new_files" in queued(later["id"])
+    with session_scope() as db:
+        assert HANDLERS["model.new_files"](db, Job(payload={"model_id": later["id"]})) == {"files": 1}
     assert "model.estimate_filament" in queued(later["id"])
 
 
