@@ -19,24 +19,27 @@ def test_farm_and_profit_reports(env, monkeypatch):
         m = Model(code="RP-1", name="Report Vase", slug="report-vase-rp-1")
         db.add(m)
         db.flush()
-        mk = lambda i, st, g, hrs, **kw: FarmJob(external_id=f"r{i}", name=f"job {i}", status=st, printer_name=kw.pop("p", "H2D"),  # noqa: E731
+        mk = lambda i, st, g, hrs, **kw: FarmJob(external_id=f"rep{i}", name=f"job {i}", status=st, printer_name=kw.pop("p", "H2D"),  # noqa: E731
                                                  model_id=m.id, filament_g=g, est_time_s=int(hrs * 3600), material="PLA",
                                                  started_at=now - timedelta(hours=hrs + 1), completed_at=now - timedelta(hours=1), **kw)
         db.add_all([mk(1, "completed", 100, 2), mk(2, "completed", 100, 2),
                     mk(3, "failed", 100, 2, progress=50, error="spaghetti"),
                     mk(4, "completed", 100, 2, p="MK4S"),
                     mk(5, "cancelled", 100, 2, progress=0, p="MK4S")])
-        db.add(PlateCheck(printer_name="MK4S", external_job_id="r4", state="failed", reason="adhesion", job_outcome="completed"))
+        db.add(PlateCheck(printer_name="MK4S", external_job_id="rep4", state="failed", reason="adhesion", job_outcome="completed"))
         db.flush()
     r = TestClient(app).get("/api/reports/farm?days=7").json()
     t = r["totals"]
-    # r5 cancelled with no progress but it ran 2 h: counts as failed (its share from run time = 1)
-    assert t["jobs"] == 5 and t["ok"] == 2 and t["failed"] == 3
+    # r5 cancelled with no progress but it ran 2 h: its filament is wasted, but a canceled print is not a failed one
+    assert t["jobs"] == 5 and t["ok"] == 2 and t["failed"] == 2 and t["cancelled"] == 1
+    assert t["success_rate"] == 50.0 and t["waste_g"] == 250.0
+    mk4s = next(p for p in r["printers"] if p["printer"] == "MK4S")
+    assert mk4s["failed"] == 1 and mk4s["cancelled"] == 1 and mk4s["success_rate"] == 0.0
     reasons = {x["reason"]: x["count"] for x in r["reasons"]}
     assert reasons["Lifted or warped"] == 1 and reasons["Failed in the farm: spaghetti"] == 1
     h2d = next(p for p in r["printers"] if p["printer"] == "H2D")
     assert h2d["jobs"] == 3 and h2d["ok"] == 2 and h2d["waste_g"] == 50.0       # half of the failed job's 100 g
-    assert r["models"][0]["code"] == "RP-1" and r["models"][0]["failed"] == 3
+    assert r["models"][0]["code"] == "RP-1" and r["models"][0]["failed"] == 2 and r["models"][0]["failure_rate"] == 50.0
 
     # profit: approved slice 40 g PLA, 2 h at 0.5/h; a part at 2.40 per pack of 4; price 12
     with session_scope() as db:

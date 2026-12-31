@@ -27,7 +27,7 @@
 {#if when}
   <div class="card card-pad" data-testid="finish-photo">
     <span class="eyebrow">Photo at the end of a print</span>
-    <p class="muted">The picture in the notification and in the print's history.</p>
+    <p class="muted">The picture in the notification, and with the print in the phone app.</p>
     {#each WHEN as [k, l, more] (k)}
       <label class="opt"><input type="radio" name="finish-photo" value={k} checked={when === k} onchange={() => { when = k; save({ finish_photo_moment: k }); }} />
         <span>{l}<span class="muted more">{more}</span></span></label>

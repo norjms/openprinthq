@@ -11,6 +11,7 @@
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
   import { statusText } from '#lib/statusText.js';
+  import { isCanceled, isDone, isFailed, pickedDays, successRate } from '#lib/history.js';
   import EngineError from '#lib/components/EngineError.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
@@ -42,16 +43,12 @@
     if (p === 'last_30') return [new Date(now.getTime() - 30 * 864e5), new Date(now.getTime() + 864e5)];
     if (p === 'last_90') return [new Date(now.getTime() - 90 * 864e5), new Date(now.getTime() + 864e5)];
     if (p === 'ytd') return [new Date(y, 0, 1), new Date(now.getTime() + 864e5)];
-    if (p === 'custom') {
-      const f = customFrom ? new Date(customFrom) : new Date(y, m, 1);
-      const t = customTo ? new Date(new Date(customTo).getTime() + 864e5) : new Date(now.getTime() + 864e5);
-      return [f, t];
-    }
+    if (p === 'custom') return pickedDays(customFrom, customTo, now);
     return [new Date(y, m, 1), new Date(y, m + 1, 1)];
   }
   const periodLabel = $derived.by(() => {
     const [f, t] = rangeFor(period);
-    const end = new Date(t.getTime() - 864e5);
+    const end = new Date(t.getTime() - 1);
     const opt = { year: 'numeric', month: 'short', day: 'numeric' };
     return f.toLocaleDateString(undefined, opt) + ' – ' + end.toLocaleDateString(undefined, opt);
   });
@@ -65,25 +62,13 @@
     return { filCost, energyCost, total: filCost + energyCost, grams, estimated: e.cost == null };
   }
 
-  async function fetchAll(params) {
-    const out = [];
-    const limit = 500;
-    for (let offset = 0; offset < 4000; offset += limit) {
-      const r = await api.printLogQuery({ ...params, limit, offset });
-      const items = Array.isArray(r) ? r : (r.entries || r.items || r.logs || []);
-      out.push(...items);
-      if (items.length < limit) break;
-    }
-    return out;
-  }
-
   async function run() {
     loading = true; error = null;
     try {
       const [from, to] = rangeFor(period);
-      const params = { date_from: from.toISOString(), date_to: to.toISOString() };
+      const params = { date_from: from.toISOString(), date_to: new Date(to.getTime() - 1).toISOString() };
       if (printerFilter) params.printer_id = printerFilter;
-      const items = await fetchAll(params);
+      const items = await api.printLogAll(params);
       rows = items.map((e) => ({ ...e, _c: jobCost(e) }));
       generatedAt = new Date().toLocaleString();
     } catch (e) {
@@ -100,17 +85,14 @@
     await run();
   });
 
-  const isDone = (s) => /complete|finish|success|done/i.test(String(s || ''));
-  const isFail = (s) => /fail|cancel|error|stop/i.test(String(s || ''));
-
   const summary = $derived.by(() => {
-    let total = rows.length, done = 0, fail = 0, grams = 0, fil = 0, energy = 0, kwh = 0, dur = 0;
+    let total = rows.length, done = 0, fail = 0, canceled = 0, grams = 0, fil = 0, energy = 0, kwh = 0, dur = 0;
     for (const r of rows) {
-      if (isDone(r.status)) done++; else if (isFail(r.status)) fail++;
+      if (isDone(r.status)) done++; else if (isCanceled(r.status)) canceled++; else if (isFailed(r.status)) fail++;
       grams += r._c.grams; fil += r._c.filCost; energy += r._c.energyCost;
       kwh += Number(r.energy_kwh) || 0; dur += Number(r.duration_seconds) || 0;
     }
-    return { total, done, fail, grams, fil, energy, kwh, dur, cost: fil + energy, rate: total ? (done / total) * 100 : 0 };
+    return { total, done, fail, canceled, grams, fil, energy, kwh, dur, cost: fil + energy, rate: successRate(done, fail) };
   });
 
   const byPrinter = $derived.by(() => {
@@ -126,7 +108,9 @@
 
   function fmtDur(s) { s = Number(s) || 0; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; }
   function fmtDate(v) { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
-  const anyEstimated = $derived(rows.some((r) => r._c.estimated));
+  const anyEstimated = $derived(rows.some((r) => r._c.estimated && r._c.grams));
+  const unweighed = $derived(rows.filter((r) => !r._c.grams && isDone(r.status)).length);
+  const guessed = $derived(rows.filter((r) => r.energy_estimated).length);
 </script>
 
 <PageTitle page="Reports" />
@@ -183,7 +167,7 @@
     {:else}
       <div class="cards">
         <div class="stat"><span class="k">Total prints</span><span class="v">{summary.total}</span></div>
-        <div class="stat"><span class="k">Success rate</span><span class="v">{summary.rate.toFixed(0)}%</span><span class="sub muted">{summary.done} ok · {summary.fail} failed</span></div>
+        <div class="stat"><span class="k">Success rate</span><span class="v">{summary.rate == null ? '' : summary.rate + '%'}</span><span class="sub muted">{summary.done} ok · {summary.fail} failed{#if summary.canceled}{' · '}{summary.canceled} canceled, not counted{/if}</span></div>
         <div class="stat"><span class="k">Filament used</span><span class="v">{(summary.grams / 1000).toFixed(2)} kg</span></div>
         <div class="stat hero"><span class="k">Total cost</span><span class="v">{money(summary.cost)}</span><span class="sub muted">{money(summary.fil)} filament · {money(summary.energy)} energy</span></div>
       </div>
@@ -213,10 +197,10 @@
                 <td class="nowrap">{fmtDate(r.created_at)}</td>
                 <td class="fn">{r.print_name || ''}</td>
                 <td>{r.printer_name || ''}</td>
-                <td><span class="badge {isDone(r.status) ? 'ok' : isFail(r.status) ? 'bad' : ''}">{statusText(r.status)}</span></td>
+                <td><span class="badge {isDone(r.status) ? 'ok' : isFailed(r.status) ? 'bad' : ''}">{statusText(r.status)}</span></td>
                 <td class="r nowrap">{fmtDur(r.duration_seconds)}</td>
                 <td class="r nowrap">{r._c.grams ? r._c.grams.toFixed(0) + ' g' : ''}</td>
-                <td class="r nowrap">{money(r._c.total)}{#if r._c.estimated}<span class="est" title="Estimated from filament weight">*</span>{/if}</td>
+                <td class="r nowrap">{#if r._c.grams || r._c.total}{money(r._c.total)}{/if}{#if r._c.estimated && r._c.grams}<span class="est" title="Estimated from filament weight">*</span>{/if}</td>
               </tr>
             {/each}
           </tbody>
@@ -224,6 +208,8 @@
         {#if anyEstimated}
           <p class="foot muted">* Cost estimated from filament weight × default filament cost ({money(settings.default_filament_cost)}/kg). Set spool costs and an electricity rate in Settings for exact figures.</p>
         {/if}
+        {#if unweighed}<p class="foot muted" data-testid="unweighed">{unweighed} finished {unweighed === 1 ? 'print has' : 'prints have'} no filament weight, so {unweighed === 1 ? 'its' : 'their'} filament is not in the cost. A Bambu Lab printer keeps a file sent straight from the slicer to itself; print from the hub's queue to have the weight.</p>{/if}
+        {#if guessed}<p class="foot muted" data-testid="guessed">The energy of {guessed} {guessed === 1 ? 'print is' : 'prints are'} a guess of 100 watts for the time it took, not a reading of a plug.</p>{/if}
       {/if}
     {/if}
   </div>

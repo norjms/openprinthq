@@ -505,6 +505,7 @@
       </form>
     {/if}
     {@const rows = view === 'queue' ? d.queue : view === 'history' ? d.history : found?.jobs || []}
+    {#if view === 'history'}<p class="text-sm muted mb-3">The last 30 jobs of the print queue. Prints sent straight from a slicer or started at a printer are not here{#if farmPage('/app/statistics')}: see <a class="hover:underline" href={farmPage('/app/statistics')}>Statistics</a>{/if}.</p>{/if}
     {#if view === 'history' && stats}
       <div class="panel p-4 mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <span class="font-semibold">Last {stats.days} days</span>

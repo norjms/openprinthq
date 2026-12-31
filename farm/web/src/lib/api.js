@@ -309,6 +309,16 @@ export const api = {
   // ---- archives / timelapses ----
   archive: (id) => req('/engine/api/v1/archives/' + id),
   archives: (limit = 60) => req('/engine/api/v1/archives/?limit=' + limit),
+  // Every print that has a video, however old.
+  timelapses: async () => {
+    const all = [];
+    for (let offset = 0; ; offset += 200) {
+      const d = await req(`/engine/api/v1/archives/?has_timelapse=true&limit=200&offset=${offset}`);
+      const rows = Array.isArray(d) ? d : (d?.items || d?.archives || []);
+      all.push(...rows);
+      if (rows.length < 200) return all;
+    }
+  },
   printCoverUrl: (status) => { const path = printCoverPath(status); return path && base + path; },
   archiveThumbUrl: (id) => base + '/engine/api/v1/archives/' + id + '/thumbnail',
   archiveTimelapseUrl: (id) => base + '/engine/api/v1/archives/' + id + '/timelapse',
@@ -537,6 +547,16 @@ export const api = {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, v);
     return req('/engine/api/v1/print-log/?' + q.toString());
+  },
+  // Every row of it, page by page.
+  printLogAll: async (params = {}) => {
+    const all = [];
+    for (let offset = 0; ; offset += 500) {
+      const d = await api.printLogQuery({ ...params, limit: 500, offset });
+      const rows = Array.isArray(d) ? d : (d?.items || d?.entries || []);
+      all.push(...rows);
+      if (rows.length < 500) return all;
+    }
   },
   engineSettings: () => req('/engine/api/v1/settings'),
   updateEngineSettings: (body) => req('/engine/api/v1/settings', { method: 'PATCH', body: JSON.stringify(body) }),
