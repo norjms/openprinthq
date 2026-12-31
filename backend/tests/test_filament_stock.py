@@ -173,6 +173,16 @@ def test_a_tag_on_a_place_and_a_tag_on_a_spool(farm, key, clean):  # noqa: F811
     for bad in ({"code": "NFC:04CE7A9EE42A81", "location_code": slot["code"]}, {"code": "x1", "location_code": "S21"},
                 {"code": "x1", "spool_id": 21, "location_code": slot["code"]}):
         assert learn(**bad).status_code == 422, bad
+    fake.locations.remove(slot)                                      # the place is deleted: its tag can be linked again
+    d = scan("NFC:30488C39")
+    assert (d["kind"], d["code"], d["actions"]) == ("unknown", "NFC:30488C39", ["link"])
+
+
+def test_a_toolhead_goes_by_its_number():
+    from app.services.spool_library import slot_label, toolheads
+    u1 = {"connection_type": "klipper", "model": "Snapmaker U1", "nozzle_count": 1}
+    assert slot_label(255, 1, 1, toolheads(u1)) == "Toolhead 2" and slot_label(255, 0, 1, toolheads({"connection_type": "klipper"})) == "External"
+    assert toolheads({"model": "H2D", "nozzle_count": 2}) == toolheads(None) == 0 and slot_label(255, 1, 2, 0) == "External right"
 
 
 def test_label_sizes_and_address(farm, key, clean):  # noqa: F811

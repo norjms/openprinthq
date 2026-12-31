@@ -164,3 +164,41 @@ test('a used-up spool goes to the archive by itself, when asked', async ({ page 
   await expect.poll(() => sent).toEqual([{ spool_archive: true }, { spool_archive_g: 12 }]);
   await shot(page, 'archive-rule');
 });
+
+test('storage locations are added, changed and deleted', async ({ page }) => {
+  const sent = await open(page, '/locations');
+  await expect(row(page, 'Dry box 1')).toContainText('LDRYBX1');
+  await shot(page, 'locations');
+  await page.getByRole('button', { name: 'Add location' }).first().click();
+  const box = page.getByRole('dialog');
+  await box.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(box).toContainText('Give it a name.');
+  await box.getByLabel('Name').fill('  Dry box 2 ');
+  await box.getByLabel('Kind').selectOption('drybox');
+  await box.getByLabel('Inside').selectOption('Dry cabinet');
+  await shot(page, 'location-add');
+  await box.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect.poll(() => sent.at(-1)).toEqual(['POST', '/inventory/locations', { name: 'Dry box 2', kind: 'drybox', parent_id: 50, note: null }]);
+  await page.getByRole('button', { name: 'Edit Dry box 1' }).click();
+  await page.getByRole('dialog').getByLabel('Inside').selectOption('');
+  await page.getByRole('dialog').getByLabel('Name').press('Enter');
+  await expect.poll(() => sent.at(-1)).toEqual(['PATCH', '/inventory/locations/51', { name: 'Dry box 1', kind: 'drybox', parent_id: null, note: null }]);
+  await page.getByRole('button', { name: 'Delete Dry cabinet' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Move them to another location first');
+  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('button', { name: 'Delete Dry box 1' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(() => sent.at(-1).slice(0, 2)).toEqual(['DELETE', '/inventory/locations/51']);
+  await page.getByRole('button', { name: 'Remove them' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(() => sent.at(-1).slice(0, 2)).toEqual(['DELETE', '/inventory/locations/70']);
+});
+
+test('the labels of a printer\'s slots', async ({ page, context }) => {
+  await hub(page);
+  await open(page, '/locations');
+  await page.getByRole('button', { name: 'Print the slot labels of H2D-01' }).click();
+  await context.route(/labels\/file/, (r) => r.fulfill({ body: 'ok', contentType: 'text/plain' }));
+  const [file] = await Promise.all([context.waitForEvent('page'), page.getByRole('dialog').getByRole('button', { name: 'Open the file' }).click()]);
+  expect(file.url()).toContain('targets=location:61,location:62&');
+});

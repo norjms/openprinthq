@@ -1,11 +1,11 @@
 <script>
-  // Labels for spools, drawn by the hub: any size, as a PDF with one label on each page or as pictures for a label
+  // Labels for spools or locations (kind), drawn by the hub: any size, as a PDF with one label on each page or as pictures for a label
   // maker, or straight to a label printer the hub knows.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import ModalShell from '#lib/components/ModalShell.svelte';
   import { LABEL_SIZES, labelFormat, labelUrl } from '#lib/labels.js';
-  let { spools, onclose = () => {}, ondone = () => {} } = $props();
+  let { spools, kind = 'spool', onclose = () => {}, ondone = () => {} } = $props();
   const M = '/api/mobile/v1/labels';
   const KEEP = 'ophq.labels';
   let kept = {};
@@ -14,7 +14,7 @@
   let printers = $state([]), printer = $state(''), address = $state(null), typed = $state(''), noPreview = $state(false), busy = $state(false), err = $state('');
   const ids = $derived(spools.map((s) => s.id));
   const format = $derived(labelFormat(size, w, h, as));
-  const preview = $derived(size === 'sheet' ? labelUrl(ids.slice(0, 1), 'png_62x29') : labelFormat(size, w, h, 'png') ? labelUrl(ids.slice(0, 1), labelFormat(size, w, h, 'png')) + '&v=' + encodeURIComponent(address?.address || '') : null);
+  const preview = $derived(size === 'sheet' ? labelUrl(ids.slice(0, 1), 'png_62x29', 1, kind) : labelFormat(size, w, h, 'png') ? labelUrl(ids.slice(0, 1), labelFormat(size, w, h, 'png'), 1, kind) + '&v=' + encodeURIComponent(address?.address || '') : null);
   $effect(() => { preview; noPreview = false; });
   async function hub(path, o = {}) {
     const r = await fetch(M + path, { credentials: 'include', headers: { accept: 'application/json', 'content-type': 'application/json' }, ...o });
@@ -34,10 +34,10 @@
   async function go() {
     err = '';
     try { localStorage.setItem(KEEP, JSON.stringify({ size, w, h, as })); } catch { /* private window */ }
-    if (!printer) { window.open(labelUrl(ids, format, copies), '_blank', 'noopener'); ondone(null); return; }
+    if (!printer) { window.open(labelUrl(ids, format, copies, kind), '_blank', 'noopener'); ondone(null); return; }
     busy = true;
     try {
-      const r = await hub('', { method: 'POST', body: JSON.stringify({ targets: ids.map((id) => ({ kind: 'spool', id })), format: 'printer', printer_id: Number(printer), copies }) });
+      const r = await hub('', { method: 'POST', body: JSON.stringify({ targets: ids.map((id) => ({ kind, id })), format: 'printer', printer_id: Number(printer), copies }) });
       ondone(`${r.printed} label${r.printed === 1 ? '' : 's'} sent to the label printer.`);
     } catch (e) { err = e.message; } finally { busy = false; }
   }
