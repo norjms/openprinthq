@@ -109,3 +109,31 @@ def test_hardware_goes_into_the_notes_without_inventree(db):
 def test_the_plan_says_whether_an_ai_can_translate(db):
     from app.services import import_language as il
     assert il.can_translate(db) is False
+
+
+def _photo(seed: int, fmt: str) -> bytes:
+    import io
+    import random
+    from PIL import Image, ImageDraw
+    r, im = random.Random(seed), Image.new("RGB", (640, 480), (240, 240, 240))
+    d = ImageDraw.Draw(im)
+    for _ in range(12):
+        x, y = r.randrange(600), r.randrange(440)
+        d.ellipse((x, y, x + r.randrange(30, 200), y + r.randrange(30, 200)), fill=tuple(r.randrange(256) for _ in "rgb"))
+    out = io.BytesIO()
+    im.save(out, fmt, quality=80)
+    return out.getvalue()
+
+
+def test_the_same_photo_in_another_format_is_not_added_again(db):
+    """Thingiverse answers a PNG the first time and a WebP later: importing again doubled the photos."""
+    from app.sources.base import import_normalized
+    n = {"platform": "thingiverse", "id": "990011", "url": "https://www.thingiverse.com/thing:990011", "title": "Photos twice",
+         "photos": ["https://x.example/1", "https://x.example/2", "https://x.example/3"], "license_raw": "Creative Commons - Attribution"}
+    first = {u: _photo(i, "PNG") for i, u in enumerate(n["photos"])}
+    first["https://x.example/3"] = _photo(0, "JPEG")            # the cover is listed twice
+    m, _ = import_normalized(db, n, fetch_bytes=first.get)
+    assert len(m.images) == 2
+    again = {u: _photo(i, "WEBP") for i, u in enumerate(n["photos"])}      # the third is a new one by now
+    m2, _ = import_normalized(db, n, fetch_bytes=again.get)
+    assert m2.id == m.id and len(m2.images) == 3

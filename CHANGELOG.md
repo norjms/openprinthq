@@ -9,6 +9,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - A model's License tab promises the weekly check only for the sites that have one.
 - Importing a model that lists hardware on a hub without InvenTree keeps the list in the model's private notes, instead of a red message for
   each part. The preview says so beforehand, and also when no AI is connected to put a model into English.
+- Importing a model again no longer adds its photos a second time when the site sends them in another format, as Thingiverse does. Thangs'
+  photo comes along.
 - A file that gets a new name because the model has one like it is named after the import or upload.
 - Devices: the browser add-on's button is called Save and test.
 - Add a model and the Files tab: a new version of a file with the same name and size is the one that is kept and printed; before, the old

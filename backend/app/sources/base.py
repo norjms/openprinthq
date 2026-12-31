@@ -317,6 +317,7 @@ def store_files(db: Session, model: Model, paths: list[Path], td: str, say_exist
 def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, page_html: str | None = None,
                       fetch_bytes=None, actor: str | None = None) -> tuple[Model, dict]:
     """n: normalized dict. fetch_files(profile) -> [(filename, bytes)]. fetch_bytes(url) -> bytes (photos)."""
+    from ..services import images as imgsvc
     from ..services import importer, licensing
     from ..services.import_text import ensure_part
     platform = n["platform"]
@@ -382,6 +383,8 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
     cover_bytes = None
     with tempfile.TemporaryDirectory() as td:
         seen = set()
+        # The same photo comes back in another format now and then, so what a file is made of doesn't settle it.
+        looks = [imgsvc.look(imgsvc.variant_path(i.sha256, "thumb")) for i in model.images]
         for u in [u for u in n.get("photos") or [] if u]:
             if u in seen:
                 continue
@@ -395,8 +398,12 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
             name = Path(u.split("?")[0]).name or f"photo-{len(seen)}.jpg"
             p = Path(td) / f"{len(seen):02d}_{name[-80:]}"
             p.write_bytes(b)
+            this = imgsvc.look(p)
+            if any(imgsvc.same_look(this, x) for x in looks):
+                continue
             sort += 10
             importer.add_image(db, model, p, "gallery", sort, None, existing)
+            looks.append(this)
         if model.images and not any(i.role == "hero" for i in model.images):
             first = sorted(model.images, key=lambda i: i.sort)[0]
             first.role, first.sort = "hero", 0

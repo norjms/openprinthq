@@ -34,6 +34,8 @@ UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Ch
       "OpenPrintHQ/1.0 (+model import)")
 MAX_HTML = 5 * 1024 * 1024
 MAX_IMAGE = 25 * 1024 * 1024
+# How a JPEG, PNG, GIF or WebP (and AVIF or HEIC) starts: some sites send their pictures as plain data.
+PICTURE = re.compile(rb"\xff\xd8\xff|\x89PNG\r\n|GIF8[79]a|RIFF....WEBP|....ftyp(?:avif|heic|mif1)", re.S)
 MAX_FILE = 500 * 1024 * 1024
 MAX_ANSWER = 20 * 1024 * 1024     # what `send` reads of an answer
 MAX_REDIRECTS = 5
@@ -269,7 +271,8 @@ def fetch(url: str, kind: str = "file", max_bytes: int | None = None, headers: d
                     raise FetchError(f"that link is a {ctype or 'file of unknown type'}, not a web page or a model file")
                 if kind == "html" and not is_html:
                     raise FetchError(f"expected a web page, got {ctype or 'unknown content'}")
-                if kind == "image" and not ctype.startswith("image/"):
+                unnamed = kind == "image" and ctype in ("", "application/octet-stream", "binary/octet-stream")
+                if kind == "image" and not (ctype.startswith("image/") or unnamed):
                     raise FetchError(f"expected an image, got {ctype or 'unknown content'}")
                 if kind == "file":
                     if is_html or not (ctype in FILE_TYPES or looks_like_model(name) or ctype.startswith("model/")):
@@ -282,6 +285,8 @@ def fetch(url: str, kind: str = "file", max_bytes: int | None = None, headers: d
                     buf += chunk
                     if len(buf) > limit:
                         raise FetchError(f"the download passed the {limit // 1048576} MB limit and was stopped", 413)
+                if unnamed and not PICTURE.match(buf):
+                    raise FetchError("expected an image, got a file of unknown type")
                 return Fetched(current, resp.status_code, ctype, bytes(buf), name, len(buf))
             finally:
                 resp.close()
