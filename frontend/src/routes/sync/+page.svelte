@@ -4,6 +4,7 @@
   import { api, ago } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
   import { jobName } from '#lib/jobNames.js';
+  import { jobReason } from '#lib/jobReason.js';
   import { session } from '#lib/session.svelte.js';
   import { Icon } from 'openprinthq-ui';
   let jobs = $state([]);
@@ -32,7 +33,7 @@
   <section class="ah-glass ah-card">
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="sync" /></div><div style="flex:1"><h3 class="ah-widget-title">Run now</h3><div class="ah-muted">Each one queues a job</div></div></div>
     <div class="flex flex-col gap-2">
-      {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start" onclick={() => run(k)}>{l}</button>{/each}
+      {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start;white-space:normal;text-align:left;height:auto" onclick={() => run(k)}>{l}</button>{/each}
       {#if has.deltaprints}<button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Import every folder again, changed or not">Import the designer library again</button>{/if}
     </div>
   </section>
@@ -49,7 +50,11 @@
           <td>{#if j.state === 'failed'}<button class="btn sm" onclick={(e) => { e.stopPropagation(); retry(j); }}>Retry</button>{/if}</td>
         </tr>
         {#if open === j.id}
-          <tr><td colspan="8"><pre class="text-xs whitespace-pre-wrap max-h-80 overflow-auto">{j.error || JSON.stringify(j.result, null, 2)}</pre></td></tr>
+          {@const why = jobReason(j)}
+          <tr><td colspan="8">
+            {#if why.text}<p style="margin:0">{why.text}</p>{/if}
+            {#if why.detail}<details open={!why.text}><summary class="text-xs muted">Details</summary><pre class="text-xs whitespace-pre-wrap max-h-80 overflow-auto">{why.detail}</pre></details>{/if}
+          </td></tr>
         {/if}
       {/each}
     </tbody>
