@@ -101,13 +101,13 @@ pip install pre-commit && pre-commit install
   stay `colour` or `cancelled`), so renaming them would break stored data and clients. A stored status shown as
   text goes through `statusText()` in `frontend/src/lib/statusText.js` or `farm/web/src/lib/statusText.js`.
 
-## The user guide
+## The user guide and the website
 
 The chapters are `docs/guide.md` and `docs/guide-*.md`, with their pictures in `docs/guide/`. They are the only copy:
-the hub shows them under Help, and [openprinthq.com/guide](https://openprinthq.com/guide/) is built from them. A change
-is on the website within about half an hour after it is merged, and in a hub with its next version. "Edit this page" on
-the website opens the file on GitHub. The website's own part is in
-[openprinthq-site](https://github.com/norjms/openprinthq-site), in `guide/`; a new chapter gets its place in the menu there.
+the hub shows them under Help, and [openprinthq.com/guide](https://openprinthq.com/guide/) is built from them. A change is
+on the website a few minutes after it is merged, and in a hub with its next version. "Edit this page" on the website opens
+the file on GitHub. The website itself is in `website/`; a new chapter gets its place in the menu in
+`website/guide/astro.config.mjs`.
 
 ## Commits and pull requests
 
