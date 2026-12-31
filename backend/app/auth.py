@@ -121,7 +121,7 @@ async def callback(request: Request):
     groups = info.get("groups") or []
     allowed = allowed_groups()
     if allowed and not (allowed & set(groups)) and not await run_in_threadpool(_has_invite, info.get("email")):
-        raise HTTPException(403, "Your account is not allowed to use OpenPrintHQ yet. Ask a team admin to invite you.")
+        return _not_invited()
     user_id = await run_in_threadpool(_login_user, dict(info), list(groups))
     request.session.clear()          # new session on sign-in
     request.session["uid"] = user_id
@@ -130,6 +130,15 @@ async def callback(request: Request):
     r = RedirectResponse(nxt)
     r.delete_cookie(_back_cookie(request.query_params.get("state") or ""), path="/auth/callback")
     return r
+
+
+def _not_invited():
+    """A login that works, for someone who is not in this hub (any more): said on a page, with a way to sign in as
+    somebody else."""
+    from .routers.account import _page
+    return _page("<h1>You are not in this hub</h1><p>Your sign-in works, but nobody has given it access to this hub, or"
+                 " the access was taken back. Ask the person who runs the hub to invite you.</p>"
+                 '<p class="back"><a href="/auth/logout">Sign in as someone else</a></p>', 403)
 
 
 def _has_invite(email: str | None) -> bool:

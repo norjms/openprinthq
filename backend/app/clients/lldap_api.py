@@ -104,11 +104,20 @@ class LldapClient:
                  {"u": {"id": uid, "email": email.strip().lower(), "displayName": (name or "").strip() or email}})
         return uid
 
+    def in_group(self, uid: str, group: str | None = None) -> bool:
+        name = group or self.group
+        return name in {g.get("displayName") for g in (self.user(uid) or {}).get("groups") or []}
+
     def add_to_group(self, uid: str, group: str | None = None) -> None:
+        """LLDAP answers an error for someone already in the group, so who is in it is asked first."""
+        if self.in_group(uid, group):
+            return
         self.gql("mutation($u: String!, $g: Int!) { addUserToGroup(userId: $u, groupId: $g) { ok } }",
                  {"u": uid, "g": self.group_id(group)})
 
     def remove_from_group(self, uid: str, group: str | None = None) -> None:
+        if not self.in_group(uid, group):
+            return
         self.gql("mutation($u: String!, $g: Int!) { removeUserFromGroup(userId: $u, groupId: $g) { ok } }",
                  {"u": uid, "g": self.group_id(group)})
 

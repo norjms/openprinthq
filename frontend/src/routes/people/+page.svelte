@@ -7,6 +7,7 @@
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { session, loadMe, can, ROLE_LABEL, ROLE_HELP } from '#lib/session.svelte.js';
+  import { withDraft, takeDraft } from '#lib/draft.js';
   import PermPicker from '#lib/PermPicker.svelte';
   import Page from '#lib/Page.svelte';
 
@@ -54,7 +55,8 @@
     printerBusy = true;
     const body = { printers: choosing.all ? 'all' : choosing.ids };
     try {
-      await attempt(() => api.put(`/api/team/members/${choosing.member.user_id}/printers`, body), 'Printers saved');
+      await kept({ printers: { user_id: choosing.member.user_id, all: choosing.all, ids: choosing.ids } }, () =>
+        attempt(() => api.put(`/api/team/members/${choosing.member.user_id}/printers`, body), 'Printers saved'));
       choosing = null;
       load();
     } catch { /* the toast said why */ } finally { printerBusy = false; }
@@ -65,7 +67,10 @@
   async function saveMember() {
     const e = editing;
     const body = { role: e.role, ...(e.custom ? { perms: e.perms } : { reset_perms: true }) };
-    await attempt(() => api.patch(`/api/team/members/${e.member.user_id}`, body), `Saved ${e.member.name}`);
+    try {
+      await kept({ role: { user_id: e.member.user_id, role: e.role, perms: e.perms, custom: e.custom } }, () =>
+        attempt(() => api.patch(`/api/team/members/${e.member.user_id}`, body), `Saved ${e.member.name}`));
+    } catch { return; /* the toast said why, or the password is asked first */ }
     editing = null; load();
   }
   async function remove(m) {
@@ -77,7 +82,8 @@
   function invRole() { inv.perms = [...t.role_perms[inv.role]]; }
   async function invite() {
     const body = { email: inv.email, name: inv.name || null, role: inv.role, ...(inv.custom && inv.role !== 'owner' ? { perms: inv.perms } : {}) };
-    sent = await attempt(() => api.post('/api/team/invites', body));
+    sent = null;
+    try { sent = await kept({ inv }, () => attempt(() => api.post('/api/team/invites', body))); } catch { return; }
     toast(sent.emailed ? `Invite emailed to ${inv.email}` : 'Invite ready: send them the link below');
     inv = { email: '', name: '', role: 'member', custom: false, perms: [] };
     load();
@@ -227,7 +233,8 @@
   async function addPerson() {
     const b = { email: add.email, name: add.name || null, role: add.role };
     if (add.custom && add.role !== 'owner') b.perms = add.perms;
-    hubSent = await attempt(() => api.post('/api/platform/people', b));
+    hubSent = null;
+    try { hubSent = await kept({ add }, () => attempt(() => api.post('/api/platform/people', b))); } catch { return; }
     toast(hubSent.emailed ? `Invite emailed to ${add.email}` : 'Invite ready: send them the link below');
     add = { email: '', name: '', role: 'member', custom: false, perms: [] };
     loadHub();
@@ -246,7 +253,21 @@
   const teamName = (id) => data?.teams.find((x) => x.id === id)?.name || `#${id}`;
   const canSubmit = $derived(!!add.email);
 
-  onMount(() => { load(); if (view === 'hub') loadHub(); });
+  // These steps ask for the password when it was typed a while ago. What was filled in is here again afterwards, to
+  // look over and send.
+  const kept = (what, step) => withDraft('people', meId, $state.snapshot(what), step);
+  function carryOn() {
+    const d = takeDraft('people', meId);
+    if (!d) return;
+    if (d.inv) inv = d.inv;
+    if (d.add) add = d.add;
+    const of = (x) => t.members.find((m) => m.user_id === x?.user_id);
+    if (of(d.role)) editing = { member: of(d.role), role: d.role.role, perms: d.role.perms, custom: d.role.custom };
+    if (of(d.printers)) choosing = { member: of(d.printers), all: d.printers.all, ids: d.printers.ids };
+    toast(d.inv || d.add ? 'What you typed is still here. Send it when you are ready.' : 'What you chose is still here. Save it when you are ready.');
+  }
+
+  onMount(async () => { if (view === 'hub') loadHub(); await load(); carryOn(); });
 </script>
 
 <Page title="People" description="Everyone who can sign in to this hub, and what they can do.">

@@ -1504,7 +1504,7 @@ app.post('/api/instance/claim', async (req, reply) => {
 // Every route is requireOwner-gated, so non-owners can't even enumerate the tab.
 app.get('/api/admin/summary', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
-  return { isOwner: true, ownerGroup: OWNER_GROUP, authentik: authentikConfigured() };
+  return { isOwner: true, ownerGroup: OWNER_GROUP, authentik: authentikConfigured(), team: teamMode() };
 });
 app.get('/api/admin/invites', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
@@ -1512,6 +1512,8 @@ app.get('/api/admin/invites', async (req, reply) => {
 });
 app.post('/api/admin/invites', async (req, reply) => {
   const owner = await requireOwner(req, reply); if (!owner) return;
+  // In team mode nobody can use a code: people are invited in the hub, and get an account here on their first visit.
+  if (teamMode()) return reply.code(409).send({ error: 'People are invited on the People page of the hub.' });
   const b = req.body || {};
   return await createInvite(owner.id, { email: b.email, note: b.note, ttlDays: 2 });
 });

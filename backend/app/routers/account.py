@@ -27,7 +27,7 @@ from ..clients.base import ApiError
 from ..config import settings
 from ..db import get_db
 from ..services import signin
-from ..services.teams import find_password_link, new_password_link
+from ..services.teams import expire_password_links, find_password_link, new_password_link
 from ..tenant import unscoped
 
 router = APIRouter()
@@ -295,10 +295,7 @@ def _client_allowed(ip: str) -> bool:
 
 def _fresh_link(db: Session, uid: str, email: str) -> str:
     """A new one-time link for this login; older unused ones stop working."""
-    from ..models import PasswordLink
-    now = datetime.now(timezone.utc)
-    for old in db.execute(select(PasswordLink).where(PasswordLink.uid == uid, PasswordLink.used_at.is_(None))).scalars():
-        old.used_at = now
+    expire_password_links(db, uid)
     return new_password_link(db, uid, email, RESET_TTL)
 
 

@@ -15,6 +15,8 @@ from tests.test_teams import as_user, people, real_auth  # noqa: F401  (fixtures
 
 
 class FakeLldap:
+    group = "hub-users"
+
     def __init__(self):
         self.users = {"existing": {"id": "existing", "email": "known@c.example", "groups": set()}}
         self.passwords = {}
@@ -23,7 +25,7 @@ class FakeLldap:
     def user_by_email(self, email):
         for u in self.users.values():
             if u["email"] == email.strip().lower():
-                return {"id": u["id"], "email": u["email"]}
+                return {"id": u["id"], "email": u["email"], "groups": [{"displayName": g} for g in sorted(u["groups"])]}
         return None
 
     def create_user(self, email, name):
@@ -91,6 +93,128 @@ def test_a_cancelled_invite_removes_the_login_nobody_finished(people, real_auth,
     assert lldap.deleted == ["never"]
     path = r.json()["signup_url"].split("://", 1)[1].split("/", 1)[1]
     assert owner.get("/" + path).status_code == 410
+
+
+def _page(body):
+    return "/" + body["signup_url"].split("://", 1)[1].split("/", 1)[1]
+
+
+def _choose(anyone, body, password="a-long-password"):
+    return anyone.post(_page(body), data={"password": password, "again": password}, follow_redirects=False).status_code
+
+
+def _invited(owner, email):
+    return [i for i in owner.get("/api/team").json()["invites"] if i["email"] == email]
+
+
+@pytest.mark.parametrize("path", ["/api/team/invites", "/api/platform/people"])
+def test_a_second_invite_lets_someone_who_never_finished_choose_a_password(people, real_auth, lldap, path):
+    from app.db import session_scope
+    from app.models import User
+    with session_scope() as db:
+        db.get(User, people["owner"]).platform_admin = True
+    owner = as_user(people["owner"])
+    anyone = TestClient(__import__("app.main", fromlist=["app"]).app)
+    email = f"twice-{path.count('platform')}@c.example"
+    first = owner.post(path, json={"email": email, "role": "viewer"}).json()
+    second = owner.post(path, json={"email": email.upper(), "role": "member"}).json()
+    assert second["account"] == "invited" and second["signup_url"] != first["signup_url"]
+    assert [u for u in lldap.users.values() if u["email"] == email] == [lldap.users[email.split("@")[0]]], "one login"
+    # One row, one working link: the older invite and its password link are over.
+    assert [(i["role"], i["needs_account"]) for i in _invited(owner, email)] == [("member", True)]
+    assert anyone.get("/api/invites/" + first["link"].rsplit("/", 1)[1]).status_code == 404
+    assert anyone.get(_page(first)).status_code == 410
+    token = second["link"].rsplit("/", 1)[1]
+    assert anyone.get(f"/api/invites/{token}").json()["signup_url"] == second["signup_url"]
+    assert _choose(anyone, second) == 303
+    # Finished: nobody is offered a second "Create login", and a third invite says they have a login.
+    assert anyone.get(f"/api/invites/{token}").json()["signup_url"] is None
+    assert [i["needs_account"] for i in _invited(owner, email)] == [False]
+    third = owner.post(path, json={"email": email, "role": "member"}).json()
+    assert (third["account"], third["signup_url"]) == ("existing", None)
+    assert owner.delete(f"/api/team/invites/{third['invite']['id']}").status_code == 200
+
+
+def test_an_invite_after_the_first_expired_lets_them_choose_a_password(people, real_auth, lldap):
+    from datetime import datetime, timedelta, timezone
+    from app.db import session_scope
+    from app.models import Invite, PasswordLink
+    from sqlalchemy import select
+    owner = as_user(people["owner"])
+    first = owner.post("/api/team/invites", json={"email": "late@c.example", "role": "member"}).json()
+    with session_scope() as db:
+        past = datetime.now(timezone.utc) - timedelta(days=1)
+        db.get(Invite, first["invite"]["id"]).expires_at = past
+        db.execute(select(PasswordLink).where(PasswordLink.uid == "late")).scalar().expires_at = past
+    second = owner.post("/api/team/invites", json={"email": "late@c.example", "role": "member"}).json()
+    assert second["account"] == "invited"
+    assert len(_invited(owner, "late@c.example")) == 1, "the expired one is gone from the list"
+    assert _choose(TestClient(__import__("app.main", fromlist=["app"]).app), second) == 303
+
+
+def test_a_password_link_from_the_owner_or_by_email_leaves_the_login_unfinished_until_used(people, real_auth, lldap):
+    from app.db import session_scope
+    from app.routers.account import _fresh_link
+    owner = as_user(people["owner"])
+    owner.post("/api/team/invites", json={"email": "slow@c.example", "role": "member"})
+    with session_scope() as db:
+        _fresh_link(db, "slow", "slow@c.example")
+    assert owner.post("/api/team/invites", json={"email": "slow@c.example", "role": "member"}).json()["account"] == "invited"
+
+
+def test_canceling_takes_back_the_way_in_of_someone_who_had_a_login(people, real_auth, lldap):
+    owner = as_user(people["owner"])
+    anyone = TestClient(__import__("app.main", fromlist=["app"]).app)
+    # A login of their own, in no team: they leave the group again, and keep the login.
+    r = owner.post("/api/team/invites", json={"email": "known@c.example", "role": "viewer"}).json()
+    assert lldap.users["existing"]["groups"] == {"hub-users"}
+    assert owner.delete(f"/api/team/invites/{r['invite']['id']}").status_code == 200
+    assert lldap.users["existing"]["groups"] == set()
+    # The same for one who chose the password and never accepted.
+    r = owner.post("/api/team/invites", json={"email": "chose@c.example", "role": "member"}).json()
+    assert _choose(anyone, r) == 303
+    assert owner.delete(f"/api/team/invites/{r['invite']['id']}").status_code == 200
+    assert "chose" not in lldap.deleted and lldap.users["chose"]["groups"] == set()
+
+
+def test_someone_removed_leaves_every_group_the_hub_gave_them(people, real_auth, lldap, monkeypatch):
+    from app.db import session_scope
+    from app.models import User
+    from app.services import apps
+    monkeypatch.setattr(apps, "registered", lambda: [{"id": "orcaslicer"}, {"id": "bambustudio"}])
+    with session_scope() as db:
+        db.get(User, people["owner"]).platform_admin = True
+        emails = {k: db.get(User, people[k]).email for k in ("member", "viewer")}
+    given = {"hub-users", "orcaslicer-users", "bambustudio-users", "share-production-write"}
+    owner = as_user(people["owner"])
+    for who, call in (("member", lambda: owner.delete(f"/api/team/members/{people['member']}")),
+                      ("viewer", lambda: owner.post(f"/api/platform/users/{people['viewer']}/remove"))):
+        lldap.users[who] = {"id": who, "email": emails[who], "groups": {*given, "my-own-group"}}
+        r = call()
+        assert r.status_code == 200 and r.json()["hub_access_removed"], r.text
+        assert lldap.users[who]["groups"] == {"my-own-group"}, "groups the hub does not give are not its to take"
+
+
+def test_the_directory_is_asked_before_someone_joins_or_leaves_a_group():
+    """LLDAP answers an error for someone who is already in, which made every second invite fail."""
+    from app.clients.lldap_api import LldapClient
+    ld = LldapClient("http://lldap", "ldap://lldap", "dc=x", "hub", "secret", "hub-users")
+    asked, groups = [], []
+
+    def gql(query, variables=None):
+        if "groups {" in query and "user(" in query:
+            return {"user": {"id": "ana", "groups": [{"displayName": g} for g in groups]}}
+        if query.startswith("{ groups"):
+            return {"groups": [{"id": 7, "displayName": "hub-users"}]}
+        asked.append(query.split("{")[1].split("(")[0].strip())
+        return {}
+    ld.gql = gql
+    ld.remove_from_group("ana")
+    ld.add_to_group("ana")
+    groups.append("hub-users")
+    ld.add_to_group("ana")
+    ld.remove_from_group("ana")
+    assert asked == ["addUserToGroup", "removeUserFromGroup"]
 
 
 def test_only_the_key_setup_minted_may_ask_for_the_owners_password_link(new_install, lldap):

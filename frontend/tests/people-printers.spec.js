@@ -166,3 +166,73 @@ test('what each person may do on the print farm is plain to see and to change', 
   expect(state.calls).toEqual(['PATCH 2 {"role":"member","perms":["view","models","inventory","farm_queue"]}']);
   expect(errors).toEqual([]);
 });
+
+// The hub asks for the password first when it was typed a while ago (403 with Sign-In-Again). "Sign in again" leaves
+// the page; coming back loads it afresh.
+async function asksOnce(page, url, method) {
+  let asked = false;
+  await page.route(url, async (r) => {
+    if (r.request().method() !== method || asked) return r.fallback();
+    asked = true;
+    return r.fulfill({ status: 403, headers: { 'Sign-In-Again': '1' }, json: { detail: 'Sign in again to go on.' } });
+  });
+  await page.route('**/auth/login?again=1**', (r) => r.fulfill({ status: 302, headers: { location: new URL(r.request().url()).searchParams.get('next') } }));
+}
+
+test('an invite is still filled in after the password was asked again', async ({ page }, info) => {
+  const state = { calls: [], members: [person(1, 'James Norman', 'owner', 'all'), person(2, 'Riley Chen', 'member', 'all')] };
+  await standIn(page, state);
+  const sent = [];
+  await page.route('**/api/team/invites', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: { link: 'https://hub.example/invite/abc', emailed: false, account: 'invited', signup_url: 'https://hub.example/account/password/x' } }); });
+  await asksOnce(page, '**/api/team/invites', 'POST');
+  await page.goto('/people', { waitUntil: 'networkidle' });
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
+  await page.getByLabel('Name (optional)').fill('Alex Reyes');
+  await page.getByLabel('Role', { exact: true }).selectOption('member');
+  await page.getByLabel("Choose permissions instead of the role's defaults").check();
+  await page.getByLabel(/Control:/).uncheck();
+  await page.getByRole('button', { name: 'Send invite' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign in again' }).click();
+  await expect(page.getByText('What you typed is still here.')).toBeVisible();
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('alex@example.com');
+  await expect(page.getByLabel('Name (optional)')).toHaveValue('Alex Reyes');
+  await expect(page.getByLabel(/Control:/)).not.toBeChecked();
+  expect(sent).toEqual([]);
+  await check(page, info, 'people_invite_still_here');
+  await page.getByRole('button', { name: 'Send invite' }).click();
+  await expect(page.getByText('Send them this link')).toBeVisible();
+  expect(sent).toEqual([{ email: 'alex@example.com', name: 'Alex Reyes', role: 'member', perms: ['view', 'models', 'farm_queue', 'inventory'] }]);
+  // Sent, so the next visit starts empty.
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
+});
+
+test('a role and the printers someone gets are still chosen after the password was asked again', async ({ page }) => {
+  const state = { calls: [], members: [person(1, 'James Norman', 'owner', 'all'), person(2, 'Riley Chen', 'member', [])] };
+  await standIn(page, state);
+  await asksOnce(page, /\/api\/team\/members\/2$/, 'PATCH');
+  await page.goto('/people', { waitUntil: 'networkidle' });
+  await page.getByRole('row', { name: /Riley Chen/ }).getByRole('button', { name: 'Change role' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Role and permissions' });
+  await dialog.getByLabel('Role').selectOption('viewer');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Sign in again' }).click();
+  await expect(dialog.getByLabel('Role')).toHaveValue('viewer');
+  expect(state.calls).toEqual([]);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.calls).toEqual(['PATCH 2 {"role":"viewer","reset_perms":true}']);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await standIn(page, state);
+  await asksOnce(page, '**/api/team/members/2/printers', 'PUT');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Choose printers for Riley Chen' }).click();
+  dialog = page.getByRole('dialog', { name: 'Printers for Riley Chen' });
+  await dialog.getByLabel('MK4S').check();
+  await dialog.getByRole('button', { name: 'Save printers' }).click();
+  await page.getByRole('button', { name: 'Sign in again' }).click();
+  await expect(dialog.getByLabel('MK4S')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Save printers' }).click();
+  await expect(page.getByRole('row', { name: /Riley Chen/ })).toContainText('1 of 4');
+  expect(state.calls.slice(1)).toEqual(['PUT 2 ["2"]']);
+});

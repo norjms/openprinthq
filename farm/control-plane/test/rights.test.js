@@ -206,6 +206,15 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.equal((await ask(OWNER, 'POST', `${E}/api-keys/`, {})).status, 200);
   });
 
+  test('a farm of a team makes no invite codes: nobody could use one', async () => {
+    const no = await ask(OWNER, 'POST', '/api/admin/invites', { email: 'new@x.test' });
+    assert.equal(no.status, 409);
+    assert.match((await no.json()).error, /People page/);
+    assert.equal((await (await ask(OWNER, 'GET', '/api/admin/summary')).json()).team, true);
+    assert.deepEqual((await (await ask(OWNER, 'GET', '/api/admin/invites')).json()).invites, []);
+    assert.equal((await ask(VIEWER, 'POST', '/api/admin/invites', {})).status, 403);
+  });
+
   test('a refusal says what is missing, and /api/me says what each person has', async () => {
     const no = await ask(VIEWER, 'POST', `${E}/printers/1/print/pause`);
     assert.deepEqual([no.status, (await no.json()).needs], [403, ['control']]);

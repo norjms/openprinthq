@@ -4,6 +4,8 @@
   import { onMount } from 'svelte';
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session } from '#lib/session.svelte.js';
+  import { withDraft, takeDraft } from '#lib/draft.js';
   import { page } from '$app/state';
   import { THEMES, REDUCE, look, setLook } from '#lib/theme.svelte.js';
   import Page from '#lib/Page.svelte';
@@ -85,10 +87,15 @@
   async function loadBl() { bl = await api.get('/api/import-blocklist'); }
   async function unblock(code) { bl = await attempt(() => api.post('/api/import-blocklist/remove', { code }), `${code} can be imported again`); }
   async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking the license of every model from a site the hub may read; you get an email if any changed'); }
-  onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); loadInstaller(); });
+  onMount(() => { newKey = takeDraft('settings', session.me?.user?.user_id)?.key || ''; load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); loadInstaller(); });
   async function matchAll() { await attempt(() => api.post('/api/filaments/match-all'), 'Matching every model in the background'); }
   async function save() { s = await attempt(() => api.put('/api/settings', s), 'Saved'); }
-  async function mk() { const r = await attempt(() => api.post('/api/keys', { name: newKey || 'client' })); created = r.key; createdNote = ''; newKey = ''; load(); }
+  // The hub may ask for the password first: the name is here again afterwards.
+  async function mk() {
+    let r;
+    try { r = await withDraft('settings', session.me?.user?.user_id, { key: newKey }, () => attempt(() => api.post('/api/keys', { name: newKey || 'client' }))); } catch { return; }
+    created = r.key; createdNote = ''; newKey = ''; load();
+  }
   async function copyKey() { try { await navigator.clipboard.writeText(created); toast('Key copied'); } catch { toast('Select the key and copy it'); } }
   async function disconnect(c) { if (confirm(`Disconnect ${c.app}? It will need to sign in again.`)) { await attempt(() => api.del(`/api/oauth/connections/${c.grant}`), 'Disconnected'); load(); } }
   async function revoke(k) { if (confirm(`Revoke ${k.name}?`)) { await api.del(`/api/keys/${k.id}`); load(); } }

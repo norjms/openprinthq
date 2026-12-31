@@ -4,6 +4,15 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- People: someone you invite opens the farm's pages (Printers, Print queue, Filament, Projects and the rest) with the same sign-in, and sees
+  the printers you pick for them. Before, only the first owner could. Needs the installer's update of the same time.
+- People: inviting someone again who never chose a password works, and gives them a new link to do it. The new invite takes the place of the
+  old one. An invite you cancel takes back the way in of someone who already had a login.
+- People: whoever you remove also loses the model library, Laser Crafting and any desktop app you gave them.
+- People and Settings: when the hub asks for your password first, the invite, the role, the printers or the key's name you had filled in is
+  still there afterwards.
+- Farm settings, Global Admin: no more invite codes that nobody could use. People are invited on the hub's People page.
+- Signing in with a login that is not in the hub shows a page that says so.
 - Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
   night is sent when quiet hours end, and the next good backup closes it.
 - Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is

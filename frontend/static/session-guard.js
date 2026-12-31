@@ -29,7 +29,7 @@
   var nobodyHere = false;      // no hub answers on this address (the public demo, a page on its own): do nothing
 
   // What pages keep in the browser about printers, pictures and rights. Choices of how things look stay.
-  var KEPT = /^(ahub_cam_|ophq_cam_(?!choice)|ophq_online_|ophq_relocate_at_|ophq-rights|pv_csrf_token$|pv_user$)/;
+  var KEPT = /^(ahub_cam_|ahub_draft_|ophq_cam_(?!choice)|ophq_online_|ophq_relocate_at_|ophq-rights|pv_csrf_token$|pv_user$)/;
   function forget() {
     [window.localStorage, window.sessionStorage].forEach(function (s) {
       try {
