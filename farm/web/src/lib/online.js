@@ -19,6 +19,11 @@ export function markSeen(id, connected) {
   }
 }
 
+// Someone disconnected it: the grace for a blip would call it online for another 90 seconds.
+export function forgetSeen(id) {
+  try { localStorage.removeItem(KEY(id)); } catch { /* */ }
+}
+
 export function lastOnline(id) {
   try { return Number(localStorage.getItem(KEY(id))) || 0; } catch { return 0; }
 }

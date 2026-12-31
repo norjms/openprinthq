@@ -21,7 +21,8 @@ export function removeQuestion(name) {
 /** What removing does and does not do, said under the question. */
 export const REMOVE_EXPLAINER =
   'It leaves your dashboard, printer groups and the print queue. Its print history and stats are kept, ' +
-  'and any jobs queued for it go back to the unassigned pool. Nothing on the printer itself changes, ' +
+  'and any jobs queued for it go back to the unassigned pool. Its maintenance log and its smart plug in the farm go ' +
+  'with it. Nothing on the printer itself changes, ' +
   'and you can add it again later with Add printer.';
 
 export function printerName(name) {

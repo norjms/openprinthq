@@ -49,7 +49,7 @@ test('the buttons that touch a printer are marked', () => {
     assert.match(s.slice(s.lastIndexOf('<button', i), i), new RegExp(`data-needs="${need}"`), `${f}: ${handler}`);
   };
   for (const h of ['onclick={emergencyStop}', 'onclick={toggleLight}', 'onclick={toggleConnection}', 'onclick={clearOrAsk}']) marked('routes/app/printers/[id]/+page.svelte', h, 'control');
-  for (const h of ['startPrint(p)}', 'pausePrint(p)}', 'askStop(p)}', 'clearPlate(p, e)}']) marked('routes/app/printers/+page.svelte', h, 'control');
+  for (const h of ['resumePrint(p)}', 'pausePrint(p)}', 'askStop(p)}', 'clearPlate(p, e)}']) marked('routes/app/printers/+page.svelte', h, 'control');
   marked('routes/app/queue/+page.svelte', 'api.queueStop(q.id)', 'control');
   for (const h of ['printNow(q)}', 'requeue(q)}', 'elsewhereFor(q)}', "answered('go')}", "answered('hold')}", 'release(q)}', 'onclick={smartRoute}', 'move(q, 1)}']) marked('routes/app/queue/+page.svelte', h, 'queue');
   assert.match(read('routes/app/printers/[id]/+page.svelte'), /<Locked needs="control">\s*<PrinterControlPanel/);

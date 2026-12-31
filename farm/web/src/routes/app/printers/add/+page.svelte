@@ -9,7 +9,7 @@
   import { prettyModel } from '#lib/models.js';
   import { FIRST_INSTALL_SUBNET, defaultSubnet, exampleIp, printerList } from '#lib/subnet.js';
   import { SCANS, KIND_LABEL, countKinds, scanNetwork } from '#lib/networkScan.js';
-  import { VENDOR_PORT, vendorForRow, vendorForConnectionType, shouldProbe } from '#lib/addPrinter.js';
+  import { KEY_HELP, VENDOR_PORT, bambuProblem, keyProblem, noLinkYet, vendorForRow, vendorForConnectionType, shouldProbe } from '#lib/addPrinter.js';
 
   // Connection-type field sets (engine printer_capabilities.py is authoritative).
   const F = {
@@ -21,17 +21,20 @@
     port: { key: 'moonraker_port', label: 'Moonraker port', type: 'number', def: 7125 },
     apikey: { key: 'moonraker_api_key', label: 'API key', type: 'text', ph: 'optional' },
     apikeyReq: { key: 'moonraker_api_key', label: 'API key', type: 'text', required: true },
-    model: { key: 'model', label: 'Model (optional)', type: 'text', ph: 'e.g. Voron 2.4 / X1C / MK4' }
+    plink: { key: 'moonraker_api_key', label: 'PrusaLink password', type: 'text', required: true },
+    dpass: { key: 'moonraker_api_key', label: 'Password', type: 'text', ph: 'only if it has one' },
+    model: { key: 'model', label: 'Model (optional)', type: 'text', ph: 'Voron 2.4' },
+    bmodel: { key: 'model', label: 'Model (optional)', type: 'text', ph: 'X1C' }
   };
 
   const vendors = [
-    { key: 'bambu', ct: 'bambu', name: 'Bambu Lab', sub: 'X1 · P1 · A1 · H2D', ex: 'X1 Carbon #1', fields: [F.name, F.ip, F.serial, F.access, F.model] },
+    { key: 'bambu', ct: 'bambu', name: 'Bambu Lab', sub: 'X1 · P1 · A1 · H2D', ex: 'X1 Carbon #1', fields: [F.name, F.ip, F.serial, F.access, F.bmodel] },
     { key: 'klipper', ct: 'klipper', name: 'Klipper · Mainsail / Fluidd', sub: 'Voron · RatRig · Creality · Snapmaker U1', ex: 'Voron 2.4 #1',
       note: 'Any Klipper printer exposed through Moonraker (Mainsail or Fluidd). Enter the IP and Moonraker port (default 7125). An API key is only needed if your Moonraker requires one.',
       fields: [F.name, F.ip, F.port, F.apikey, F.model] },
-    { key: 'prusa', ct: 'prusalink', name: 'Prusa (PrusaLink)', sub: 'MK4 · XL · CORE One', ex: 'MK4 #1', fields: [F.name, F.ip, F.apikeyReq, F.model] },
+    { key: 'prusa', ct: 'prusalink', name: 'Prusa (PrusaLink)', sub: 'MK4 · XL · CORE One', ex: 'MK4 #1', fields: [F.name, F.ip, F.plink, F.model] },
     { key: 'octoprint', ct: 'octoprint', name: 'OctoPrint', sub: 'REST API', ex: 'Ender 3 #1', fields: [F.name, F.ip, F.apikeyReq, F.model] },
-    { key: 'duet', ct: 'duet', name: 'Duet / RepRap', sub: 'DWC', ex: 'RatRig V-Core #1', fields: [F.name, F.ip, F.model] },
+    { key: 'duet', ct: 'duet', name: 'Duet / RepRap', sub: 'DWC', ex: 'RatRig V-Core #1', fields: [F.name, F.ip, F.dpass, F.model] },
     { key: 'flashforge', ct: 'flashforge', name: 'FlashForge', sub: 'LAN', ex: 'Adventurer 5M #1', fields: [F.name, F.ip, F.model] },
     { key: 'mks', ct: 'mks', name: 'MKS', sub: 'WiFi module', ex: 'Sidewinder X2 #1', fields: [F.name, F.ip, F.model] },
     { key: 'snapmaker', ct: 'snapmaker', name: 'Snapmaker', sub: 'Artisan · J1 · 2.0', ex: 'Artisan #1',
@@ -143,6 +146,8 @@
   // { label, port, suggestions: [{ connection_type, port, label }] }.
   let probeMiss = $state(null);
   let checking = $state(false);
+  // Found, but not let in or not telling anything: { text, anyway }.
+  let refused = $state(null);
 
   // ---- network discovery ----
   // First install: 192.168.1.0/24. Once printers exist, the first listed printer's /24 (set in onMount).
@@ -201,7 +206,7 @@
 
   function pick(v) {
     loadLink();
-    selected = v; err = null; values = {}; probeMiss = null;
+    selected = v; err = null; values = {}; probeMiss = null; refused = null;
     discovered = []; scanned = false; scanErr = null; pickedIp = null;
     scanProgress = { scanned: 0, total: 0 };
     for (const f of v.fields) if (f.def !== undefined) values[f.key] = f.def;
@@ -210,7 +215,8 @@
   function pickCatalog(r) {
     pickedCatalog = r;
     pick(vendorByKey[vendorForRow(r)] || vendorByKey.octoprint);
-    values.model = r.model;
+    // A Bambu Lab printer's controls go by the short name (X1C), which is also what a scan fills in.
+    values.model = selected.ct === 'bambu' ? prettyModel(r.model) : r.model;
   }
   function pickVendor(v) { pickedCatalog = null; pick(v); }
   // Switch to the connection the printer does answer on, keeping what was typed.
@@ -290,7 +296,7 @@
 
   async function submit(e, skipProbe = false) {
     e?.preventDefault?.();
-    busy = true; err = null; probeMiss = null;
+    busy = true; err = null; probeMiss = null; refused = null;
     const body = { connection_type: selected.ct };
     for (const f of selected.fields) {
       const val = values[f.key];
@@ -310,12 +316,14 @@
       checking = true;
       try {
         const p = await api.engine('/api/v1/printers/probe', { method: 'POST', body: JSON.stringify({
-          ip_address: body.ip_address, connection_type: body.connection_type, port: body.moonraker_port
+          ip_address: body.ip_address, connection_type: body.connection_type, port: body.moonraker_port, api_key: body.moonraker_api_key
         }) });
         if (p && p.ok === false) { probeMiss = p; busy = false; checking = false; return; }
+        if (p?.key_ok === false) { refused = { text: keyProblem(selected.ct, body.moonraker_api_key), anyway: true }; busy = false; checking = false; return; }
       } catch { /* no check on this engine; add as before */ }
       checking = false;
     }
+    if (skipProbe && selected.ct === 'bambu') body.defer_connection_test = true;
     try {
       await api.engine('/api/v1/printers/', { method: 'POST', body: JSON.stringify(body) });
       // Teach the platform this vendor+code -> friendly-name mapping (fill-when-empty;
@@ -325,7 +333,8 @@
       }
       goto(basePath + '/app/printers');
     } catch (e2) {
-      err = e2.message || 'failed to add printer';
+      refused = bambuProblem(e2.detail);
+      if (!refused) err = e2.message || 'The printer could not be added.';
     } finally {
       busy = false;
     }
@@ -381,7 +390,7 @@
       {/if}
 
       <p class="muted tiny nores">
-        Can't see yours? Any Klipper or Moonraker machine works even if the exact model isn't listed, the model only selects the slicing profile.
+        Can't see yours? Any printer with Moonraker (Klipper) works, also when its model isn't listed: pick Klipper under "Or browse by platform".
       </p>
     {/if}
 
@@ -436,6 +445,7 @@
       </div>
       <button type="button" class="btn btn-ghost btn-sm" onclick={changeSel}>Change</button>
     </div>
+    {#if noLinkYet(pickedCatalog)}<p class="probemiss" role="note" data-testid="no-link-yet">{noLinkYet(pickedCatalog)}</p>{/if}
 
     {#if selected.ct === 'bambu' || selected.ct === 'klipper'}
       <div class="discover">
@@ -502,6 +512,10 @@
         {#if f.key === 'ip_address'}
           <p class="muted fhint">A name your router knows, such as my-voron, works too and keeps working when the address changes. Names ending in .local often don't, because the farm runs in a container.</p>
         {/if}
+        {#if f.key === 'moonraker_api_key' && KEY_HELP[selected.ct]}<p class="muted fhint">{KEY_HELP[selected.ct]}</p>{/if}
+        {#if f.key === 'model' && selected.ct === 'bambu'}
+          <p class="muted fhint">The farm's controls for this printer go by its model: camera, chamber, nozzles. Leave it empty and the farm asks the printer.</p>
+        {/if}
         {#if isAccessField(f)}
           {#if accountCodes}
             <p class="muted fhint">Leave empty and the code comes from your Bambu account{bambuAccount?.email ? ` (${bambuAccount.email})` : ''}. The printer must be bound to that account.</p>
@@ -512,7 +526,13 @@
       </div>
     {/each}
     {#if selected.note}<p class="muted note">{selected.note}</p>{/if}
-    {#if err}<p class="err">{err}</p>{/if}
+    {#if err}<p class="err" role="alert">{err}</p>{/if}
+    {#if refused}
+      <div class="probemiss" role="alert" data-testid="printer-refused">
+        <p>{refused.text}</p>
+        {#if refused.anyway}<div><button type="button" class="btn btn-ghost btn-sm" onclick={() => submit(null, true)} disabled={busy}>Add anyway</button></div>{/if}
+      </div>
+    {/if}
     {#if probeMiss}
       <div class="probemiss" data-testid="probe-miss">
         {#if probeMiss.suggestions?.length}

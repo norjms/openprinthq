@@ -32,6 +32,42 @@ export function vendorForRow(r) {
   return viaMech || 'octoprint';
 }
 
+// These have a network connection of their own that the farm cannot use yet. They are in the list because OrcaSlicer
+// has them; without Klipper's Moonraker on them, which their makers don't ship, they would sit there as Offline.
+const OWN_LINK = /\b(elegoo centauri|anycubic kobra (2 (plus|pro|max)|3|s1|x)\b)/i;
+export const noLinkYet = (row) => (OWN_LINK.test(String(row?.model || ''))
+  ? `The farm can't use the network connection of the ${row.model} yet. It can be added only if Moonraker runs on it, which takes firmware from somebody other than its maker.`
+  : '');
+
+// Where the key or password for each connection is, said on the form.
+export const KEY_HELP = {
+  prusalink: 'On the printer: Settings, Network, PrusaLink. The password there goes here.',
+  octoprint: 'In OctoPrint: Settings, Application Keys, or your own key under your name, User Settings.',
+  klipper: 'Only if Moonraker asks for one: it is in Mainsail or Fluidd under Settings, or in moonraker.conf.',
+  duet: 'Only if the Duet has one (M551 in its config.g). Without it leave this empty.',
+  snapmaker: 'Leave this empty and tap Allow on the printer\'s screen when it asks.'
+};
+
+// The check found the printer, and it turned the key away (or asks for one).
+export function keyProblem(ct, typed) {
+  const word = ct === 'prusalink' || ct === 'duet' ? 'password' : 'API key';
+  return typed
+    ? `The printer answers, but it doesn't accept this ${word}. ${KEY_HELP[ct] || ''}`.trim()
+    : `The printer answers, but it asks for ${word === 'password' ? 'a password' : 'an API key'}. ${KEY_HELP[ct] || ''}`.trim();
+}
+
+// Why a Bambu Lab printer was not added, and whether adding it all the same makes sense.
+export function bambuProblem(detail) {
+  const d = detail?.detail || {};
+  if (d.code === 'printer_says_nothing') {
+    return { text: 'The printer takes the access code, but sends nothing for this serial number. Compare it with the one on the printer: Settings, Device info.', anyway: true };
+  }
+  if (d.code !== 'printer_connection_failed') return null;
+  return d.reason === 'auth_rejected'
+    ? { text: 'The printer turned the access code away. It is on the printer under Settings, Network (or LAN only), and changes when someone makes a new one there.', anyway: false }
+    : { text: 'The printer didn\'t answer. Check that it is on, that the address is right, and that nothing keeps this farm from its network.', anyway: true };
+}
+
 // The vendor (form) for a connection type the engine's probe suggests.
 // Vendor keys and connection types differ only for PrusaLink.
 export function vendorForConnectionType(vendors, ct) {

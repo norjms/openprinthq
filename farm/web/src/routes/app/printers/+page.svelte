@@ -42,10 +42,13 @@
     if (member) { keepInBrowser(t); ownTiles = normalizeTiles(t); }
     else await saveAppearance({ ...$appearance, printerTiles: t });
   }
+  // What a tile's button could not do, on that tile until the next press.
+  let failed = $state({});
+  const say = (p, e, what) => { failed = { ...failed, [p.id]: e ? (e.message || what) : '' }; };
   async function toggleLight(p) {
-    acting = { ...acting, [`${p.id}:light`]: true };
+    acting = { ...acting, [`${p.id}:light`]: true }; say(p);
     try { await api.chamberLight(p.id, !p.live?.chamber_light); await load(false); }
-    catch { /* the next poll shows what it is */ }
+    catch (e) { say(p, e, 'The light could not be switched.'); }
     finally { acting = { ...acting, [`${p.id}:light`]: false }; }
   }
   const lineOf = (p) => { const j = jobOf(p.live); return [j.eta && `${j.eta} left`, p.live?.total_layers ? `layer ${p.live.layer_num ?? 0} of ${p.live.total_layers}` : ''].filter(Boolean).join(', '); };
@@ -70,6 +73,7 @@
       model: p.model ?? p.printer_type ?? p.type ?? '',
       vendor: p.connection_type ?? p.vendor ?? p.brand ?? '',
       notes: p.notes ?? '',
+      out: p.out_of_service ? (p.out_of_service_reason || '') : null,   // why it is out of service; null: it isn't
       controls: p.controls ?? null
     }));
   }
@@ -130,18 +134,18 @@
   let acting = $state({});        // `${id}:${key}` -> true (in-flight)
   let confirmStop = $state({});   // id -> true (awaiting stop confirmation)
   async function pAction(p, action, key) {
-    acting = { ...acting, [`${p.id}:${key}`]: true };
+    acting = { ...acting, [`${p.id}:${key}`]: true }; say(p);
     try {
       await api.printerAction(p.id, action);
       await api.printerAction(p.id, 'refresh-status').catch(() => {});
       await load(false);
-    } catch (e) { /* surfaced on next poll */ }
+    } catch (e) { say(p, e, 'The printer did not do it.'); }
     finally {
       acting = { ...acting, [`${p.id}:${key}`]: false };
       confirmStop = { ...confirmStop, [p.id]: false };
     }
   }
-  const startPrint = (p) => pAction(p, 'print/resume', 'start');
+  const resumePrint = (p) => pAction(p, 'print/resume', 'start');
   const pausePrint = (p) => pAction(p, 'print/pause', 'pause');
   const stopPrint = (p) => pAction(p, 'print/stop', 'stop');
   const askStop = (p) => (confirmStop = { ...confirmStop, [p.id]: true });
@@ -150,9 +154,9 @@
   let clearing = $state({});
   async function clearPlate(p, e) {
     e.preventDefault(); e.stopPropagation();
-    clearing = { ...clearing, [p.id]: true };
+    clearing = { ...clearing, [p.id]: true }; say(p);
     try { await api.clearPlate(p.id); await load(false); }
-    catch (err) { /* next poll reflects state */ }
+    catch (err) { say(p, err, 'The plate could not be marked as clear.'); }
     finally { clearing = { ...clearing, [p.id]: false }; }
   }
   function tone(s) {
@@ -188,6 +192,7 @@
   }
   // Why a button on a card is gray right now.
   const OFF = 'The printer is offline';
+  const pausedWhy = (p) => (!p.live?.connected ? OFF : /pause/i.test(p.live?.state || '') ? '' : 'No print is paused');
   const idleWhy = (p) => (!p.live?.connected ? OFF : /run|print|pause/i.test(p.live?.state || '') ? '' : 'Nothing is printing');
 </script>
 
@@ -267,6 +272,7 @@
             </div>
             <a class="cardlink body" href="{basePath}/app/printers/{p.id}">
               {#if has.has('model')}<div class="meta">{printerLabel(p.vendor, p.model)}</div>{/if}
+              {#if p.out != null}<div class="wrong" data-testid="out-of-service" title={p.out}><Icon name="wrench" size={14} /><span>Out of service{p.out ? `: ${p.out}` : ', it gets no new jobs'}</span></div>{/if}
               {#if wrong(p)}<div class="wrong" title={[wrong(p).title, wrong(p).more].filter(Boolean).join('. ')}><Icon name="alert" size={14} /><span>{wrong(p).title}</span></div>{/if}
               {#if has.has('note') && p.notes}<div class="note" title={p.notes}>{p.notes}</div>{/if}
               {#if p.live?.connected || recentlyOnline(p.id)}
@@ -300,6 +306,7 @@
               {/if}
             </a>
 
+            {#if failed[p.id]}<p class="err" role="alert" data-testid="tile-error">{failed[p.id]}</p>{/if}
             {#if confirmStop[p.id]}
               <div class="cardbtns confirm">
                 <span class="cf-q">Stop the print?</span>
@@ -312,8 +319,8 @@
               <div class="cardbtns">
                 {#each shownIn(tiles.buttons) as b (b)}
                   {#if b === 'resume'}
-                    <button data-needs="control" class="cbtn" data-tip={p.live?.connected ? 'Start print' : OFF} aria-label="Start print"
-                            onclick={() => startPrint(p)} disabled={!p.live?.connected || acting[`${p.id}:start`]}><Icon name="play" size={16} /></button>
+                    <button data-needs="control" class="cbtn" data-tip={pausedWhy(p) || 'Resume the print'} aria-label="Resume print"
+                            onclick={() => resumePrint(p)} disabled={!!pausedWhy(p) || acting[`${p.id}:start`]}><Icon name="play" size={16} /></button>
                   {:else if b === 'pause'}
                     <button data-needs="control" class="cbtn" data-tip={idleWhy(p) || 'Pause printer'} aria-label="Pause printer"
                             onclick={() => pausePrint(p)} disabled={!!idleWhy(p) || acting[`${p.id}:pause`]}><Icon name="pause" size={16} /></button>

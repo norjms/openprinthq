@@ -4,6 +4,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { relocate, relink, canAutoRelocate, markAutoRelocate } from '#lib/relocate.js';
   import { api } from '#lib/api.js';
+  import { KIND_LABEL } from '#lib/networkScan.js';
 
   // `printer` must carry: id, name, ip_address, serial_number, mac_address,
   // connection_type. `auto` runs one scan automatically (rate-limited).
@@ -14,6 +15,8 @@
   let busy = $state(false);     // a relink/reconnect in flight
   let err = $state(null);
   let started = false;
+  let typed = $state('');       // the address somebody typed
+  const kind = $derived(KIND_LABEL[String(printer?.connection_type || 'bambu').toLowerCase()] || 'Such');
 
   async function locate() {
     if (busy || phase === 'scanning') return;
@@ -22,7 +25,7 @@
       const r = await relocate(printer, api);
       if (r.status === 'found') { result = r; phase = 'found'; }
       else if (r.status === 'candidate') { result = r; phase = 'candidate'; }
-      else { phase = 'offline'; }
+      else { result = r; phase = 'offline'; }
     } catch (e) {
       err = e?.message || 'scan failed'; phase = 'error';
     }
@@ -33,9 +36,9 @@
     try {
       await relink(printer, device, api);
       onrelinked?.(device.ip_address);
-      phase = 'idle'; result = null;
+      phase = 'idle'; result = null; typed = '';
     } catch (e) {
-      err = e?.message || 'relink failed'; phase = 'error';
+      err = e?.message || 'The address could not be saved.'; phase = 'error';
     } finally { busy = false; }
   }
 
@@ -46,6 +49,14 @@
     }
   });
 </script>
+
+{#snippet byHand()}
+  <form class="byhand" onsubmit={(e) => { e.preventDefault(); if (typed.trim()) doRelink({ ip_address: typed.trim() }); }}>
+    <label for="new-address-{printer.id}">Or type its new address</label>
+    <input id="new-address-{printer.id}" class="input" placeholder={printer.ip_address} bind:value={typed} autocomplete="off" />
+    <button class="btn btn-sm" disabled={busy || !typed.trim()}>{busy ? 'Saving' : 'Use it'}</button>
+  </form>
+{/snippet}
 
 <div class="locate" class:compact>
   {#if phase === 'idle'}
@@ -72,19 +83,23 @@
     {/if}
   {:else if phase === 'candidate'}
     <div class="prompt">
-      <span class="msg">Couldn't confirm <b>{printer.name}</b> by hardware id yet. Found {result.devices.length} Klipper printer{result.devices.length > 1 ? 's' : ''} on the network, is one of these it?</span>
+      <span class="msg">{result.devices.length === 1 ? `One ${kind} printer on the network is` : `${result.devices.length} ${kind} printers on the network are`} not in the farm. Is {result.devices.length === 1 ? 'this' : 'one of these'} <b>{printer.name}</b>?</span>
       <div class="cands">
         {#each result.devices as d}
           <button class="cand" onclick={() => doRelink(d)} disabled={busy}>
-            <span class="cn">{d.name || 'Klipper printer'}</span>
+            <span class="cn">{d.name || `${kind} printer`}</span>
             <span class="mono muted tiny">{d.ip_address}{#if d.mac} · {d.mac}{/if}</span>
           </button>
         {/each}
       </div>
       <button class="btn btn-ghost btn-sm" onclick={() => (phase = 'idle')} disabled={busy}>None of these</button>
+      {@render byHand()}
     </div>
   {:else if phase === 'offline'}
-    <span class="row muted">Not found on the network, {printer.name} appears to be truly offline. <button class="link" onclick={locate}>Scan again</button></span>
+    <div class="prompt">
+      <span class="msg">{result?.kind === 'unscanned' ? `A scan can't recognize ${printer.name}.` : `${printer.name} was not found on its network. It is probably off, or on another network.`} {#if result?.kind !== 'unscanned'}<button class="link" onclick={locate}>Scan again</button>{/if}</span>
+      {@render byHand()}
+    </div>
   {:else if phase === 'error'}
     <span class="row err">{err} <button class="link" onclick={locate}>Retry</button></span>
   {/if}
@@ -97,6 +112,8 @@
   .compact .prompt { padding: 0.6rem 0.7rem; }
   .msg { line-height: 1.5; }
   .acts { display: flex; gap: 0.5rem; }
+  .byhand { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .byhand .input { width: 14rem; max-width: 100%; }
   .cands { display: flex; flex-direction: column; gap: 0.4rem; }
   .cand { display: flex; flex-direction: column; gap: 0.1rem; text-align: left; padding: 0.5rem 0.7rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface); cursor: pointer; }
   .cand:hover:not(:disabled) { border-color: var(--ophq-primary); }

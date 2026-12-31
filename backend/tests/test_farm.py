@@ -449,3 +449,31 @@ def test_a_waiting_job_says_the_farms_own_reason(farm_fake):
         farm.sync(s)
         q = {j["external_id"]: j["blocked"] for j in farm.overview(s)["queue"]}
         assert q["8801"].startswith("No printer is Ready")         # gone at the farm, gone here
+
+
+def test_a_printer_renamed_in_the_farm_keeps_what_the_hub_knows_of_it(env, farm_fake):
+    """OPHQ-339: the hub knows a farm's printers by name, so a new name lost its slicing, maintenance and history."""
+    from app.db import session_scope
+    from app.models import FarmJob, MaintPlan, MaintTask, PlateCheck, PrinterProfile
+    from app.services import farm
+    names = {"S1": "Left", "S2": "Right", "S3": "Third"}
+    farm_fake.printer_serials = lambda: dict(names)
+    with session_scope() as db:
+        db.add_all([PrinterProfile(name="Left", machine_preset="x"), PrinterProfile(name="Mine", farm_printer="Right", machine_preset="x"),
+                    MaintPlan(printer_name="Left", title="Oil"), MaintTask(printer_name="Right", title="Belt"),
+                    PlateCheck(printer_name="Third", job_name="renamed-1"), FarmJob(external_id="9001", printer_name="Left", status="completed")])
+        farm.sync(db)
+        # Two swap their names, and the third gets a new one, all between two looks.
+        names.update(S1="Right", S2="Left", S3="Shelf")
+        farm.sync(db)
+        assert {p.name: p.farm_printer for p in db.query(PrinterProfile).filter(PrinterProfile.name.in_(("Left", "Mine")))} == {"Left": "Right", "Mine": "Left"}
+        assert db.query(MaintPlan).filter_by(title="Oil").one().printer_name == "Right"
+        assert db.query(MaintTask).filter_by(title="Belt").one().printer_name == "Left"
+        assert db.query(PlateCheck).filter_by(job_name="renamed-1").one().printer_name == "Shelf"
+        assert db.query(FarmJob).filter_by(external_id="9001").one().printer_name == "Right"
+        # Another printer under an old name, and one that went: nobody was renamed.
+        del names["S3"]
+        names["S4"] = "Third"
+        farm.sync(db)
+        assert db.query(PlateCheck).filter_by(job_name="renamed-1").one().printer_name == "Shelf"
+        db.rollback()  # the other tests count plans and profiles
