@@ -733,6 +733,17 @@ class PasswordLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class RecoveryCodes(Base):
+    """What gets a person with two-factor sign-in back in without their phone (services/two_factor.py): one row per
+    login, with a salted hash of each code. The codes themselves are shown once and not kept."""
+    __tablename__ = "recovery_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uid: Mapped[str] = mapped_column(String(120), unique=True)
+    salt: Mapped[str] = mapped_column(String(64))
+    hashes: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Invite(Base):
     """An invitation to the hub. kind: join (an existing team), new_team (they own a new team), individual
     (their own workspace). Authentik access is arranged when it is created (group or Authentik invitation)."""

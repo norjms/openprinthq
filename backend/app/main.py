@@ -15,7 +15,7 @@ from .config import settings
 from .db import init_db
 from . import auth
 from .services import installation, signin, web_pages
-from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, machines, apps, brand, shares, filament_mapping, updates, loose_files, mobile_library, mobile_farm, mobile_print, mobile_shop, mobile_setup, desktop
+from .routers import account, catalog, ops, sourcing, slicing, mcp, oauth, teams, farm, quotes, plugin, mobile, mobile_control, phone_pages, plates, manual_orders, clipper, setup, nav, crafts, machines, apps, brand, shares, filament_mapping, updates, loose_files, mobile_library, mobile_farm, mobile_print, mobile_shop, mobile_setup, desktop, two_factor
 from .routers import push as push_router
 from .routers import alerts as alerts_router
 
@@ -33,6 +33,7 @@ app.add_middleware(SessionMiddleware, secret_key=settings().session_secret, sess
 app.add_middleware(web_pages.WebPages)
 app.include_router(auth.router)
 app.include_router(account.router)       # /account/password/<token>, a one-time page
+app.include_router(two_factor.router)    # /account/two-factor, and who has it on People
 app.include_router(setup.router)         # first-run setup, /api/setup/v1 (docs/setup-api.md)
 app.include_router(catalog.router)
 app.include_router(ops.router)

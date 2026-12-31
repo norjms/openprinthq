@@ -431,6 +431,8 @@ def test_every_route_with_anything_in_it_needs_someone(service):
         "/auth/computer",       # opens with a connected computer's one-time ticket (docs/desktop-app.md)
         # a password, by a link or the current one
         "/account/password", "/account/password/change", "/account/password/{token}",
+        # two-factor sign-in: sends to sign in; without the phone, a password and a recovery code
+        "/account/two-factor", "/account/two-factor/codes", "/account/two-factor/off", "/account/two-factor/lost",
         # first run and its checks
         "/api/setup/v1/status", "/api/setup/v1/initialize", "/api/setup/v1/reach/{token}", "/healthz",
         # shops call these with a signature; a picture in a shop's listing has its own token

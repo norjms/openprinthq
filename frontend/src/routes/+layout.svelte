@@ -160,6 +160,7 @@
               <a href="/settings" onclick={() => (userMenu = false)}><Icon name="cog" size={16} />Appearance and settings</a>
               <!-- B35: the one password for everything signed in to with OpenPrintHQ, changed on the hub's own page. -->
               <a href="/account/password/change" data-sveltekit-reload>Change password</a>
+              {#if me.two_factor}<a href="/account/two-factor" data-sveltekit-reload>Two-factor sign-in</a>{/if}
               {#if me.links && Object.values(me.links).some(Boolean)}
                 <div class="ah-group-label" style="margin:10px 10px 4px">Systems</div>
                 {#each [['models', 'Models'], ['woo', 'WooCommerce'], ['farm', 'Farm'], ['dam', 'DAM'], ['manyfold', 'Manyfold'], ['inventree', 'InvenTree'], ['spoolman', 'Spoolman']] as [k, l]}
