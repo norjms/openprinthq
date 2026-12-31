@@ -2,6 +2,8 @@
 
 At the end of this chapter OpenPrintHQ runs on a computer in your shop, and you open it in a browser. The part you open every day is called the hub. The OpenPrintHQ installer, a web page that asks you questions, sets it up. Read this chapter once before you start.
 
+The installer is free. There is nothing to pay, no license key, and no account with us.
+
 ## What you need
 
 **A computer that stays on**, such as a small PC, a server or a virtual machine:
