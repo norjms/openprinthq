@@ -29,14 +29,14 @@ You see "Added the spool." and the spool is at the top of the list, unless you s
 |---|---|
 | **Material** | PLA, PETG, ABS and so on. The only field you must fill in. |
 | **Type** | A special kind, such as Matte or Silk. |
-| **Maker** | The brand. You can change it later, but not empty it. |
+| **Maker** | The brand. |
 | **Color name** | The name on the box. |
 | **Color** | Press the colored box and pick the color. |
 | **Location** | Where you keep it, such as Shelf A. Type a new place or pick one you used before. |
 | **Filament when full (g)** | The weight of the filament on a new spool, without the reel. Often 1000. |
 | **Filament left (g)** | Leave it empty for a full spool. For an open one, see below. |
 | **Empty reel (g)** | The weight of the bare reel. You need it for weighing. If you don't know it, leave it empty. |
-| **Price per kg** | Used for the cost of a print. You can change it later, but not empty it. |
+| **Price per kg** | Used for the cost of a print. |
 | **Last dried** | The day you last dried it, if you did. |
 | **How many** | How many equal spools to add, up to 50. |
 | **Note** | Anything the next person should know. |
@@ -58,8 +58,7 @@ Add it as if it were full, then weigh it.
 
 For equal spools, set **How many** before you press the button. It then says, for example, **Add 5 spools**.
 
-Count the new rows in the list afterwards. If some spools could not be added, the message can still name the full number.
-Add the missing ones again.
+If only some could be added, the message says how many, and how many to add again.
 
 ## Import a list from a file
 
@@ -67,23 +66,24 @@ If your spools are in a spreadsheet, save it as a CSV file. That is a plain text
 every spreadsheet program can make one. The first line names the columns:
 
 ```
-material,brand,subtype,color_name,rgba,label_weight,remaining,cost_per_kg,storage_location,note
-PLA,Example Filament,Matte,Black,1A1A1A,1000,640,19.99,Shelf A,
-PETG,Example Filament,,Clear blue,3FA7D6,1000,1000,24.50,Shelf B,for lamps
+material,brand,subtype,color_name,rgba,label_weight,remaining,cost_per_kg,storage_location,last_dried_at,note
+PLA,Example Filament,Matte,Black,1A1A1A,1000,640,19.99,Shelf A,2026-12-01,
+PETG,Example Filament,,Clear blue,3FA7D6,1000,1000,24.50,Shelf B,,for lamps
 ```
 
 Only `material` is needed. `rgba` is the color as a six-character code, `label_weight` is the filament on a full spool and
-`remaining` is what is left, both in grams.
+`remaining` is what is left, both in grams. `last_dried_at` is the day you last dried it.
 
 1. On the Filament page, press **Import**.
 2. Choose your file.
 3. Read the list. Lines that can't be used are at the top and say why. They are left out.
 4. Press the button that says how many it will add, such as **Add 12 spools**.
 
-Every line becomes a new spool, so don't import the same file twice. Drying dates are not taken over.
+Every line becomes a new spool, so don't import the same file twice.
 
-If you keep your spools on the 3D Filament Profiles website, its export works here too. The window says how to get it.
-Compare the list with your account before you press **Add**.
+**Spools from 3D Filament Profiles:** if you keep your list on that website, open **My Spools** there, press **Export**, then **Export My
+Spools (CSV)**, and choose the file in the same window. Colors, weights, places and prices come along. A spool counts as 1 kg when new,
+and prices are taken in the farm's own currency. Compare the list with your account before you press **Add**.
 
 ## Add your storage locations
 
@@ -98,11 +98,8 @@ A **location** is a place you keep filament in: a shelf, a cabinet or a dry box.
 To put a spool there, open the tab **Spools**, press the button with the dots in its row and choose **Put in a storage location**.
 For several at once, tick them and press **Put in storage**.
 
-Press **Label** in its row to print a label with a code. To put a spool away with the phone, scan the spool and then the location with the
-phone app. A tag works too: scan an empty one with the app and link it to the location. Buy NTAG213, NTAG215 or NTAG216
-stickers: Android phones and iPhones both read and write those.
-
-The same page has the labels for your printers' slots. Scan a spool and then a slot to install the spool there.
+Press **Label** in its row to print a label with a code. The same page has the labels for your printers' slots. With the phone app you scan a
+spool and then a place, and the spool is there: see [Scan labels and tags](#scan-labels-and-tags).
 
 A location that holds spools can't be deleted. Move them first.
 
@@ -112,7 +109,8 @@ This tells the hub which spool to take a print's filament from. It doesn't move 
 
 A **slot** is one place for a spool at a printer. On a Bambu Lab printer it is one of the places in an AMS, the box that
 feeds several spools, or the holder outside it (**External spool**). On other printers it is the extruder, or a
-toolhead when the printer has several.
+toolhead when the printer has several. The slots are called what the printer calls them: **AMS 3H slot 5** on an H3C, **AMS-B slot 2** on
+a P3C, and **Ext H8** for the outside holder of hotend 8.
 
 1. Put the spool in the printer.
 2. On the Filament page, press the button with the dots in the spool's row.
@@ -120,31 +118,38 @@ toolhead when the printer has several.
 4. Pick the **Printer** and the **Slot**.
 5. Press **Save**.
 
-The column **Where** now shows the printer and the slot. A slot holds one spool, so a new one takes the place of the old
-one.
+The column **Where** now shows the printer and the slot, and under it where the spool is kept otherwise. A slot holds one spool, and a spool is in one
+slot. If you put it in another slot, it leaves the first by itself.
 
 When you take the spool out of the printer, press **Remove** beside the slot. Pick the storage location it goes to, or
-**No storage location**, and press **Remove**. **Cancel** leaves everything as it was.
+**No storage location**, and press **Remove**. **Cancel** leaves everything as it was. **Unlink**, under **Print**, **Farm overview**,
+**Filament**, asks the same.
 
 Good to know:
 
 - Bambu Lab's own spools have a tag that the AMS reads. The hub finds those by themselves.
 - On a Bambu Lab printer, the slot also gets the spool's material and color. Its flow calibration goes back to the
   default. If you calibrated that slot on the printer, choose your calibration there again.
-- If your printer's slots are missing in the list (the Bambu Lab P3C), open **Print**, **Farm overview**, tab
-  **Filament**. Press **Pick** or **Load** beside the slot and choose the spool.
+- A Bambu Lab printer can't see what is on its outside holder. Open the printer's page and press the pencil under **External** to say what is on it.
+  Then you can load it.
+- Where **Load** is gray, as for an AMS-B or an outside holder of an H3C or P3C, the printer can't pull the filament in. Push it in by hand.
+- If a print starts from a slot without a spool, you get an alert. Set the spool before the print ends and it is still counted.
 - If a Snapmaker U1 offers only **Extruder**, it was added without its model. Remove the printer and
   [add it again](guide-add-printer.md) with the model Snapmaker U1.
 
-### Move a spool to another slot
+## Dry filament
 
-Take it out of the old slot first. If you skip this, it counts as being in both.
+A Bambu Lab AMS that can heat dries the spools in it.
 
-1. In the column **Where**, press the small x beside the old slot. You see "Taken out of its slot."
-2. Choose **Say where it is loaded** and pick the new slot.
+1. Open **Print**, **Printers**, and press the printer's name.
+2. In the box **Filament**, press **Dry** beside the AMS.
+3. Check the filament, the degrees and the hours. They start on what suits the most delicate filament in the unit.
+4. Press **Dry**. The button then says **Drying**. Press it to stop.
 
-Do the same first step when a spool goes back to the shelf. If **Where** still names the old slot, press **Edit** and
-change **Location**.
+An AMS HT goes up to 85 °C, the others to 65 °C. When it is done, the spools get the day in the column **Dried**. If you dried some elsewhere,
+press **Dried today** in the menu of the spool. You need the right to control the printers.
+
+The farm can also dry by itself. That switch is in the phone app: a printer, **Filament and drying**, **Automatic drying**.
 
 ## Which printers count filament by themselves
 
@@ -154,16 +159,15 @@ spool is linked to its slot.
 | Printer | Taken off by itself? |
 |---|---|
 | Bambu Lab | Yes |
-| Klipper, print with one toolhead | Yes |
-| Klipper, print with several toolheads (such as a multicolor print on a Snapmaker U1) | No |
-| Prusa, OctoPrint, Duet | No |
-| FlashForge, MKS, older Snapmaker | No |
+| Klipper, such as a Voron or a Snapmaker U1 | Yes. With several toolheads, each spool gives its own part. |
+| Prusa with PrusaLink | Yes. For a print started on the printer or from PrusaSlicer, leave the USB stick in until it is over: the farm reads the file there. |
+| OctoPrint, Duet | Yes, by what the file says it takes |
+| FlashForge, MKS, older Snapmaker | Only prints from the hub's queue |
 
-The Filament page says that what a print uses is taken off by itself. For the printers with a "No", it is not. Weigh the
-spool after a large print, or press **Edit** and type what is left in **Filament left (g)**.
+The last two rows haven't been tested on real printers yet.
 
-Weigh Bambu Lab and Klipper spools now and then too. The count is an estimate, and a print can be missed, for example when
-Spoolman was not running as it ended.
+Weigh your spools now and then all the same. A stopped print is an estimate, and a print that ended while the hub was off may not be counted. If only
+Spoolman was away, the print is taken off as soon as it is back. To correct a spool, press **Edit** and type what is left in **Filament left (g)**.
 
 ## Print a label
 
@@ -182,6 +186,38 @@ files.
 One file holds 300 labels. With more ticked spools the window gives you one link for each 300.
 
 Print one label first and scan it with your phone before you print the rest.
+
+## Scan labels and tags
+
+This needs the phone app, connected to your hub. You can scan three things: the labels you print here, the barcode on a filament box, and
+**NFC tags**, small stickers that a phone reads when you hold it against them. If a button named here is missing, update the app.
+
+- **Put a spool in a printer:** open **Stock**, press **Install**, scan the spool, then the label of the slot.
+- **Put a spool away:** open the spool, press **Move** and scan the shelf or dry box.
+- **Take it out:** open the spool, press **Taken out** and say where it goes.
+- **Add a new spool by its barcode:** open **Stock**, press **Add spools** and scan the barcode on the box. If the hub doesn't know it, take a **Photo of
+  the label** or fill it in. The hub remembers the barcode, for every phone.
+
+### Tags and codes you already have
+
+Scan it on the tab **Scan**. On an iPhone, press **Tag** first. If the hub doesn't know it, the app asks what it is on:
+
+- **A spool**
+- **A printer slot**
+- **A shelf, bin or dry box**
+- **A filament**, for a swatch or a box, for every roll of it
+
+From then on a scan opens it. The hub goes by the tag's own number, so an empty tag works too. A Bambu Lab spool has a tag on each side. Once a
+printer or a reader has linked the spool, either one finds it.
+
+### Write a tag
+
+Open the spool, or the place under **Stock**, **Places**. Press **NFC tag** and hold the tag against the phone. From then on any phone held against it
+opens that page. What a printer reads from the same tag stays on it.
+
+Buy NTAG213, NTAG215 or NTAG216 stickers: Android phones and iPhones both read and write those. MIFARE Classic cards work on Android only.
+
+A tag on a place you deleted, or on a spool you deleted, can be linked to something else: scan it again.
 
 ## See what runs low
 
@@ -202,7 +238,8 @@ Put a used-up spool in the archive. It leaves the list but keeps its number and 
 
 An owner can let the hub do this: tick **Archive a spool by itself when this much or less is left** and set the grams.
 
-**Delete** can't be undone and removes the spool's history. Use it only for a spool you added by mistake.
+**Delete** can't be undone and removes the spool's history. Use it only for a spool you added by mistake. Its number may be given to a new
+spool later, so throw the old label away and write the tag anew.
 
 If you buy refills without a reel, choose **Put a refill on this reel** instead. The spool is full again and its label
 stays good.
@@ -218,6 +255,9 @@ stays good.
 | "The spool held 1000 g. Check the reel's weight." | The scale shows more than a full spool. Correct **Empty reel (g)**. |
 | **Say where it is loaded** is missing | There is no printer in the farm yet, or the spool is in the archive. |
 | A spool stays full after prints | Check that it is linked to the right slot, then look at the table of printers above. |
+| An alert that a printer prints from a slot and "no spool is set there" | Say which spool is in it before the print ends. |
+| "This tag is too small for the link." | Use an NTAG213 or a bigger one. |
+| "That tag is on spool ... Use another tag for the place" | A tag can stand for one thing. Take another one. |
 
 ## Next
 

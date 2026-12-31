@@ -76,6 +76,14 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           node tools/walk.mjs /tmp/demo-site
+      - name: Take the user guide's pictures
+        working-directory: demo
+        run: node tools/guide-pictures.mjs /tmp/demo-site /tmp/guide-pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: guide-pictures
+          path: /tmp/guide-pictures
+          retention-days: 14
       - name: The home program's image
         run: docker build -q -f demo/feed/Dockerfile demo
 

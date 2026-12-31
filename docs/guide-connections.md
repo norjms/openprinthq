@@ -18,7 +18,7 @@ place, or a program of your own. Nothing here is needed to print. Read only the 
 | Sensors straight from ESPHome | [Look after your printers](guide-printer-care.md#sensors) |
 | Printers on another network | [OpenPrintHQ Link](#openprinthq-link) |
 | A program of your own | [Keys for your own programs](#keys-for-your-own-programs) |
-| A web shop | [Stores](stores.md) |
+| A web shop | [Sell what you print](guide-shop.md) |
 
 ## How a connection works
 
@@ -211,4 +211,4 @@ Most jobs try again by themselves first, so a short outage needs nothing from yo
 ## Next
 
 - [Use the phone and TV apps](guide-phone.md): the easiest way to get alerts.
-- [Stores](stores.md): sell what you print.
+- [Sell what you print](guide-shop.md): connect a store.

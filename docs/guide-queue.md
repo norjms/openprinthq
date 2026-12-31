@@ -207,4 +207,4 @@ More messages are in [Make your first print](guide-first-print.md#if-something-g
 
 - **Hear when a print ends or a job waits for you:** [alerts](alerts.md).
 - **Keep spools and slots right:** [Add your filament](guide-filament.md).
-- **Let store orders fill the queue:** [stores](stores.md).
+- **Let store orders fill the queue:** [Sell what you print](guide-shop.md).

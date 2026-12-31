@@ -111,7 +111,8 @@ the file on GitHub. The website itself is in `website/`; a new chapter gets its 
 
 **Every change works out what the guide needs, in the same work.** If people can see it (a page, a button, a word on
 screen, a setting, a step in installing or updating), the pull request also updates the chapter that tells about it, and
-its picture when the screen looks different. When the guide needs nothing, the pull request says why. A new feature that
+its picture when the screen looks different. When the guide needs nothing, the pull request says why. Pictures come from
+the demo's example shop alone: `demo/tools/guide-pictures.mjs` takes them, and each CI run keeps them as `guide-pictures`. A new feature that
 no chapter covers gets a chapter or a part of one, and its line in `docs/guide.md`. The same goes for what people see of
 the installer, the engine, the phone app, the desktop apps and Link: their chapters are here too, so that change is a pull
 request here, linked from the other one.

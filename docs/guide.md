@@ -2,7 +2,7 @@
 
 This guide is for people who use OpenPrintHQ. It says what to press, what you should see, and what to do when it goes differently.
 
-OpenPrintHQ is new, and so is this guide. The chapters below with a link are written. For the rest, this page names the closest guide there is today.
+OpenPrintHQ is new, and so is this guide. Find what you want to do in the tables below. Beside a chapter, some rows name a page that goes deeper.
 
 ## Start here
 
@@ -41,9 +41,10 @@ Read these first five in order. At the end your printer has made something.
 
 | To do this | Read |
 | --- | --- |
-| Add a model or a file | [Make your first print](guide-first-print.md), [Models and loose files](files.md) and [Add a model by URL](add-by-url.md) |
-| Find models on the web | [Add a model by URL](add-by-url.md) |
-| Slice a model and start a print | [Make your first print](guide-first-print.md) |
+| Add a model or a file | [Keep your models](guide-models.md) |
+| Find models on the web | [Keep your models](guide-models.md#add-a-model-from-the-web). [Add a model by URL](add-by-url.md) has every site in detail |
+| Change the size or text of a model | [Keep your models](guide-models.md#models-you-can-adjust) |
+| Slice a model and start a print | [Make your first print](guide-first-print.md), and [Keep your models](guide-models.md#slice-and-print-a-model) for the models in your products |
 | Run the print queue | [Run the print queue and look back](guide-queue.md) |
 | Watch, stop, finish or recover a print | [Make your first print](guide-first-print.md) |
 | Look back: history, projects, statistics | [Run the print queue and look back](guide-queue.md#looking-back-at-your-prints) |
@@ -55,7 +56,8 @@ Read these first five in order. At the end your printer has made something.
 | Keep track of your spools | [Add your filament](guide-filament.md) |
 | Match a file's colors to loaded spools | [Filament mapping](filament-mapping.md) |
 | Print labels | [Add your filament](guide-filament.md#print-a-label) |
-| Scan labels and write NFC tags | Still to come |
+| Scan labels and write NFC tags | [Add your filament](guide-filament.md#scan-labels-and-tags) |
+| Dry a spool | [Add your filament](guide-filament.md#dry-filament) |
 
 ## Shop
 
@@ -72,9 +74,9 @@ Read these first five in order. At the end your printer has made something.
 | --- | --- |
 | Get told on your phone | [Use the phone and TV apps](guide-phone.md#get-told-on-your-phone), and [Alerts](alerts.md) for what each one means |
 | Set up and use the phone app | [Use the phone and TV apps](guide-phone.md) |
-| Print from a slicer on your computer | [The desktop app](desktop-app.md) |
-| Use a slicer in the browser | [Desktop apps](apps.md) |
-| Laser, sublimation and graphic art | [Crafts](crafts.md), and [Lasers and UV printers](machines.md) |
+| Print from a slicer on your computer | [Slicers, maker apps and lasers](guide-slicers.md) |
+| Use a slicer or a maker app in the browser | [Slicers, maker apps and lasers](guide-slicers.md#slicers-and-maker-apps-in-the-browser) |
+| Laser, sublimation and graphic art | [Slicers, maker apps and lasers](guide-slicers.md#lasers-and-uv-printers) |
 
 ## When you are stuck
 
