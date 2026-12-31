@@ -20,3 +20,7 @@ jobs:
         run: python3 tools/name_check.py --self-test
       - name: Old name
         run: python3 tools/name_check.py
+      # Everything people read is in US English (CONTRIBUTING.md).
+      - name: US spelling
+        if: always()
+        run: python3 tools/us_spelling.py

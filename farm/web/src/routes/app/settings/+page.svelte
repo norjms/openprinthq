@@ -84,7 +84,7 @@
   let intBusy = $state(false);
   let intTab = $state('homepage');
   let copied = $state(null);
-  const origin = $derived(typeof window !== 'undefined' ? window.location.origin : 'https://internal.example.com');
+  const origin = $derived(typeof window !== 'undefined' ? window.location.origin + basePath : 'https://hub.example.com/apps/farm');
   const summaryUrl = $derived(intToken ? `${origin}/api/pub/summary?token=${intToken}` : '');
   const metricsUrl = $derived(intToken ? `${origin}/api/pub/metrics?token=${intToken}` : '');
 
@@ -127,12 +127,12 @@ sensor:
 scrape_configs:
   - job_name: openprinthq
     scrape_interval: 30s
-    metrics_path: /api/pub/metrics
+    metrics_path: ${basePath}/api/pub/metrics
     params:
       token: ["${intToken || 'YOUR_TOKEN'}"]
     scheme: https
     static_configs:
-      - targets: ["${origin.replace(/^https?:\/\//, '')}"]`);
+      - targets: ["${origin.replace(/^https?:\/\//, '').split('/')[0]}"]`);
 
   async function loadCircuits() {
     try {
@@ -255,7 +255,7 @@ scrape_configs:
   </div>
   <div class="rate-row">
     <span class="cur mono">{currencySymbol}</span>
-    <input class="input rate-in" type="number" step="0.01" min="0" bind:value={rate} placeholder="0.15" />
+    <input class="input rate-in" type="number" step="0.01" min="0" bind:value={rate} placeholder="0.15" aria-label="Price per kWh" />
     <span class="muted per">per kWh</span>
     <button class="btn btn-primary btn-sm" onclick={saveRate} disabled={rateSaving}>{rateSaving ? 'Saving' : 'Save'}</button>
   </div>
@@ -303,7 +303,7 @@ scrape_configs:
   <span class="eyebrow">Integrations, Home Assistant · Homepage · Prometheus</span>
   <p class="muted">A read-only access token lets external dashboards pull your fleet status without signing in. Keep it private, anyone with it can read your fleet summary.</p>
   <div class="tokrow">
-    <input class="input mono tok" type={intReveal ? 'text' : 'password'} readonly value={intToken ?? ''} />
+    <input class="input mono tok" type={intReveal ? 'text' : 'password'} readonly aria-label="Read-only token" value={intToken ?? ''} />
     <button class="btn btn-ghost btn-sm" onclick={() => (intReveal = !intReveal)}>{intReveal ? 'Hide' : 'Show'}</button>
     <button class="btn btn-ghost btn-sm" onclick={() => copy(intToken, 'token')} disabled={!intToken}>{copied === 'token' ? 'Copied' : 'Copy'}</button>
     <button class="btn btn-ghost btn-sm" onclick={regenToken} disabled={intBusy}>Regenerate</button>

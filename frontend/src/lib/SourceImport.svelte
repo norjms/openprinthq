@@ -68,7 +68,7 @@
   <h3 class="font-semibold mb-1">Add a model by link</h3>
   {#if !compact}<p class="text-sm muted mb-3">Paste a link from Thingiverse, Creality Cloud, Thangs, MyMiniFactory or Cults3D, or a direct STL/3MF/STEP/OBJ/ZIP link or any model page. The hub pulls photos, description, designer, print settings, filament, hardware, files and the license, and saves a dated license record. For Printables and MakerWorld it takes the link only, because those sites ask that only people read them. With the <a class="underline" href="/devices">browser add-on</a> it is one click on the model page.</p>{/if}
   <form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); preview(); }}>
-    <input class="input" placeholder="https://www.printables.com/model/… or makerworld.com/en/models/…" bind:value={url} />
+    <input class="input" aria-label="Link to a model" placeholder="https://www.printables.com/model/… or makerworld.com/en/models/…" bind:value={url} />
     <button class="btn" disabled={busy || !url}>{busy && !pv ? 'Looking…' : 'Preview'}</button>
   </form>
 

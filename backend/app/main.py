@@ -90,6 +90,7 @@ async def _outside(request: Request, exc: ApiError):
 def _startup():
     Path(settings().data_dir).mkdir(parents=True, exist_ok=True)
     init_db()
+    installation.warn_example_secret()
 
 
 if (STATIC / "_app").exists():
@@ -120,7 +121,9 @@ def api_schema(_=Depends(auth.current)):
 def api_docs(request: Request):
     if not request.session.get("uid") and not settings().dev_auth_bypass:
         return RedirectResponse("/auth/login?next=/api/docs")
-    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="OpenPrintHQ API")
+    # The viewer is in the hub (frontend/tools/api-viewer.js): the page opens without the internet too.
+    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="OpenPrintHQ API", swagger_favicon_url="/favicon.svg",
+                               swagger_js_url="/api-viewer/swagger-ui-bundle.js", swagger_css_url="/api-viewer/swagger-ui.css")
 
 
 @app.get("/{path:path}", include_in_schema=False)

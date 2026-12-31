@@ -4,8 +4,18 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Help, licenses and keys.** The API reference opens without the internet. The account menu leads to the license and the
+  source of the version that runs, and Help to support by email and the privacy policy. Farm settings no longer hands
+  out engine keys that worked nowhere: integration keys do that job, and old ones can still be revoked there. The rest
+  of the British spelling is gone, and a check keeps it out.
+- **Other services and settings say what is so.** The addresses for Home Assistant, Homepage and Prometheus in Farm settings
+  were missing the farm's path, so none of them answered. A switch in Settings goes back when its change was refused.
+  Saving a paused connection no longer tests it and calls it broken. Sync health names its background jobs in plain words
+  and shows only the buttons this hub can use. Texts about teams, themes and features that do not exist are gone.
+- Signing in works behind your own reverse proxy with a certificate of its own, too. Before, the hub answered with an error page there.
 - A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
-  gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C.
+  gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C. The phone app offers no
+  load there either.
 - Labels: with more than 300 ticked spools you get one file for each 300. Before, the rest was left out without a word.
 - Label printers: Brother's 38 x 90 mm labels print. Before, that size always failed. Settings no longer says that the phone app adds label
   printers: it prints on the ones you add in the hub.
@@ -29,6 +39,14 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   photos. Before, the hub used the old store's numbers there. Open orders of a store that is gone can be marked shipped or canceled in the hub.
 - Connections: the WooCommerce test says when its key may only read. The card says how to get orders at once, and has the WordPress add-on
   ready to download with your hub's address in it. Etsy categories are picked by name.
+- A new hub hears from its farm by itself: a printer that reports an error, or goes offline while it prints, becomes an alert
+  without anyone pressing "Set up connected apps". On a hub used only at home these messages never arrived before.
+- Home and Farm overview: a hub without printers has a button that adds the first one.
+- Slicing: where the hub has no slicer, the page says how to slice in the farm meanwhile.
+- Installing by hand: `docs/install-by-hand.md` goes from an empty machine to a signed-in owner and a farm. A hub without a sign-in
+  service says so instead of failing, and one that still has the example secret refuses setup. The compose files start as they are:
+  secrets come from `.env`, and `farm/images.sh` writes the farm's images of the current version.
+- Messages that sent people to "Settings, Connected services" name the page as it is: Admin, Connections.
 - Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
   night is sent when quiet hours end, and the next good backup closes it.
 - Alerts: a print sent from a slicer or started at the printer tells you how it ended, with a picture, and gets its plate check. Before, only

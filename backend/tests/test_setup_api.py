@@ -51,7 +51,7 @@ def client():
 
 def test_status_before_setup(new_install, client):
     body = client.get("/api/setup/v1/status").json()
-    assert body == {"api_version": 1, "setup_complete": False, "farm": None, "crafts": ["3d_printing"]}
+    assert body == {"api_version": 1, "setup_complete": False, "farm": None, "crafts": ["3d_printing"], "problems": []}
 
 
 def test_a_new_install_has_no_farm_until_setup_chooses_one(new_install):
@@ -93,7 +93,7 @@ def test_setup_chooses_the_farm_names_the_team_and_mints_a_key_once(new_install,
 
     assert farm_kind() == "openprinthq"
     assert client.get("/api/setup/v1/status").json() == {"api_version": 1, "setup_complete": True, "farm": "openprinthq",
-                                                         "crafts": ["3d_printing"]}
+                                                         "crafts": ["3d_printing"], "problems": []}
     s = SessionLocal()
     try:
         with unscoped():
@@ -249,3 +249,49 @@ def test_reach_tokens_need_an_admin_key_and_expire(client, monkeypatch):
     assert client.get(f"/api/setup/v1/reach/{token}/status", headers=_auth(key)).status_code == 404
     # A malformed token is refused before any lookup.
     assert client.get("/api/setup/v1/reach/short").status_code == 422
+
+
+def _settings(monkeypatch, **values):
+    from app.config import settings
+    for k, v in values.items():
+        monkeypatch.setattr(settings(), k, v)
+
+
+def test_a_new_hub_says_what_is_wrong_with_its_settings(new_install, client, monkeypatch):
+    _settings(monkeypatch, dev_auth_bypass=False, session_secret="CHANGE_ME_LONG_RANDOM_VALUE", oidc_issuer="")
+    problems = client.get("/api/setup/v1/status").json()["problems"]
+    assert [(p["code"], p["stops"]) for p in problems] == [("example_secret", True), ("no_signin", False)]
+    r = client.post("/api/setup/v1/initialize", json={"team_name": "Shop"}, headers={"Authorization": f"Bearer {TOKEN}"})
+    assert r.status_code == 409 and "openssl rand -hex 32" in r.json()["detail"]
+    assert client.get("/api/setup/v1/status").json()["setup_complete"] is False
+
+
+def test_a_hub_in_use_does_not_tell_strangers_about_its_secret(client, monkeypatch):
+    _settings(monkeypatch, dev_auth_bypass=False, session_secret="change-me", oidc_issuer="")
+    _s, row = _row()
+    done = row.setup_completed_at
+    _s.close()
+    from datetime import datetime, timezone
+    _set(setup_completed_at=done or datetime.now(timezone.utc))
+    try:
+        assert client.get("/api/setup/v1/status").json()["problems"] == []
+    finally:
+        _set(setup_completed_at=done)
+
+
+def test_an_example_secret_is_said_at_every_start(monkeypatch, caplog):
+    from app.services import installation
+    _settings(monkeypatch, dev_auth_bypass=False, session_secret="change-me")
+    installation.warn_example_secret()
+    assert "HUB_SESSION_SECRET is an example value" in caplog.text
+    caplog.clear()
+    _settings(monkeypatch, session_secret="9f2c" * 16)
+    installation.warn_example_secret()
+    assert not caplog.text
+
+
+def test_sign_in_without_a_provider_says_what_to_set(client, monkeypatch):
+    _settings(monkeypatch, dev_auth_bypass=False, oidc_issuer="", oidc_client_id="")
+    r = client.get("/auth/login", follow_redirects=False)
+    assert r.status_code == 503 and "text/html" in r.headers["content-type"]
+    assert "HUB_OIDC_ISSUER" in r.text and "install-by-hand.md" in r.text

@@ -58,7 +58,7 @@
     <div class="fresh">
       <p class="strong">Copy this now. It is not shown again.</p>
       <div class="tokrow">
-        <input class="input mono tok" readonly value={fresh.token} />
+        <input class="input mono tok" readonly aria-label="New key" value={fresh.token} />
         <button class="btn btn-ghost btn-sm" onclick={copyKey}>{copied ? 'Copied' : 'Copy'}</button>
         <button class="btn btn-ghost btn-sm" onclick={() => (fresh = null)}>Done</button>
       </div>
@@ -66,7 +66,7 @@
   {/if}
 
   <div data-needs="queue" class="mintrow">
-    <input class="input" bind:value={label} placeholder="What is this key for" maxlength="80" />
+    <input class="input" bind:value={label} placeholder="What is this key for" aria-label="What is this key for" maxlength="80" />
     <select class="input sel" bind:value={expiresInDays}>
       <option value={0}>No expiry</option>
       <option value={30}>Expires in 30 days</option>

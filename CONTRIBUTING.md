@@ -6,7 +6,7 @@ Thank you for helping. Bug reports, fixes and new integrations are all welcome.
 
 - For anything larger than a small fix, open an issue first so we can agree on the approach.
 - Security problems: do not open a public issue. See [SECURITY.md](SECURITY.md).
-- Pull requests need the contributor licence agreement in [CLA.md](CLA.md). The CLA bot asks you to sign it
+- Pull requests need the contributor license agreement in [CLA.md](CLA.md). The CLA bot asks you to sign it
   with a comment on your first pull request. You sign once.
 
 ## Run the hub locally
@@ -92,7 +92,7 @@ pip install pre-commit && pre-commit install
   what a function is for and why. A broad `except` is marked `# noqa: BLE001` and logs or explains itself.
 - **Outbound requests** to addresses that come from users or other sites go through
   `services/safe_fetch.py`, which blocks private addresses and DNS rebinding.
-- **Tests** for every change in behaviour, in `backend/tests/`. Fake the other services; tests never reach the
+- **Tests** for every change in behavior, in `backend/tests/`. Fake the other services; tests never reach the
   network.
 - **Words.** Plain, short sentences in docs, UI text and messages.
 - **US English in the UI.** Everything a person reads in the hub, the farm, Laser and the OrcaSlicer add-on is
@@ -109,6 +109,6 @@ pip install pre-commit && pre-commit install
   Use `example.com`, `192.0.2.x` or similar placeholders.
 - Never commit an env file or a filled-in `compose.yml`.
 
-## Licence
+## License
 
 OpenPrintHQ is licensed under the GNU AGPL-3.0. By contributing you agree to the terms in [CLA.md](CLA.md).

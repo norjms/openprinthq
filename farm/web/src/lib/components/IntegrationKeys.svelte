@@ -77,7 +77,7 @@
         <button class="btn btn-ghost btn-sm" onclick={() => (fresh = null)}>Done</button>
       </div>
       <p class="muted tiny">{fresh.label}, {scopeLabel(fresh.scope)}{fresh.expiresAt ? `, until ${fmt(fresh.expiresAt)}` : ', no expiry'}.
-        The installer connects the hub for you. To do it by hand: in the hub, Settings, Connected services, Farm.</p>
+        The installer connects the hub for you. To do it by hand: in the hub, Admin, Connections, Farm.</p>
     </div>
   {/if}
 

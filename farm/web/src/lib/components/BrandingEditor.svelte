@@ -128,7 +128,7 @@
   <div class="be-head">
     <div>
       <span class="eyebrow">Branding</span>
-      <p class="muted tiny">Your logo, name and tagline appear across the app, printed reports and labels, browser tabs, and the public landing page. Changes preview live; nothing is shared with other users until you save.</p>
+      <p class="muted tiny">The name shows in browser tabs, on printed reports and in the license page's footer, and the logo on the license page. The phone app's logo is in the hub: Settings, Shop and crafts. Changes preview live; nobody else sees them until you save.</p>
     </div>
     <div class="be-actions">
       <button class="btn btn-ghost btn-sm" onclick={revert} disabled={!dirty && !saving}>Revert</button>
