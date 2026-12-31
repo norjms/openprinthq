@@ -193,6 +193,14 @@ test('the rule that archives used-up spools', () => {
   assert.deepEqual(rule(), [false, 5]);
   assert.equal(send('PUT', '/api/farm/settings', { spool_archive: true, spool_archive_g: 12 }).status, 200); assert.deepEqual(rule(), [true, 12]);
 });
+test('a setting the demo does not keep is refused, not called saved', () => {
+  const { get, send } = fresh(), no = (r) => [r.status, kind(r)];
+  for (const b of [{ plate_checks: false }, { order_routing: 'manual' }, { quiet_start: '21:00' }, { spool_archive: true, stagger_minutes: 1 }]) assert.deepEqual(no(send('PUT', '/api/farm/settings', b)), [403, 'account'], JSON.stringify(b));
+  for (const [m, p] of [['PUT', '/api/settings'], ['PATCH', `${E}/settings`], ['PUT', '/apps/farm/api/printer-circuits'], ['PUT', '/apps/farm/api/settings/logging'], ['POST', '/api/keys']]) assert.deepEqual(no(send(m, p, {})), [403, 'account'], p);
+  assert.deepEqual(no(send('POST', '/api/actions/license-recheck')), [403, 'other']); // not a word about shops
+  assert.equal(get(`${E}/esphome-devices/`).body, '[]');
+  const s = JSON.parse(get('/api/updates/v1').body).status; const now = new Date(T0).toISOString(); assert.ok(s.checked_at < now && now < s.next_check, `${s.checked_at} ${now} ${s.next_check}`);
+});
 
 test('the steps before an order ships can be ticked off, renamed and cleared', () => {
   const { get, send } = fresh(), orders = () => JSON.parse(get('/api/orders').body), o = orders().find((x) => x.status === 'processing') || orders()[0];

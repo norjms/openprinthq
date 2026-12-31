@@ -39,7 +39,7 @@ export const REFUSALS = {
   upload: ['Uploads are off in the demo', 'The demo has its own example models, so nothing can be uploaded or imported here. In your own OpenPrintHQ you can add models from your computer or a model site.'],
   make: ['Not in the demo', 'In your own OpenPrintHQ this makes a model from the file, with its picture and print settings, and opens it. The demo keeps its own example models.'],
   store: ['The shops here are made up', 'The demo is not connected to a real store, so nothing is sold, shipped or refunded.'],
-  account: ['Not in the demo', 'Accounts, sign-ins, keys and connections can be looked at here, but not changed.'],
+  account: ['Not in the demo', 'Settings, accounts, sign-ins, keys and connections can be looked at here, but not changed.'],
   other: ['Not in the demo', 'This is only a demo, so this change is not made.']
 };
 
@@ -55,6 +55,7 @@ export function refusal(path) {
   // Settings, keys and uploads first: a camera's address or a printer's upload is not a print.
   if (/\/(add-to-queue|(re)?print)$/.test(path)) return 'printer';
   if (/\/make-model$/.test(path)) return 'make';
+  if (/\/actions\/license-recheck$/.test(path)) return 'other';
   for (const [kind, list] of [['upload', UPLOAD], ['printer', PRINTER], ['store', STORE], ['account', ACCOUNT]]) if (list.some((r) => r.test(path))) return kind;
   return 'other';
 }
@@ -64,7 +65,7 @@ const AIDS = ['underline', 'focus', 'targets', 'font', 'motion'];
 const look = (p) => (p?.text_scale ? { reduce_transparency: p.reduce_transparency || 'auto', text_scale: p.text_scale, a11y: p.a11y || [] } : {});
 // Two example sensors: one of a printer, one of a place without a name of its own.
 const SENSOR = { printer_id: null, location_id: null, device_class: null, unit: null, value: null, alerting: false, reachable: true, block_print: false, notify_on_alert: false, alert_state: null, alert_above: null, alert_below: null, last_changed: null, shown: true };
-const SENSORS = [{ ...SENSOR, id: 1, printer_id: 1, name: 'Enclosure door', entity_id: 'binary_sensor.enclosure_door', kind: 'binary', device_class: 'door', state: 'off', alert_state: 'on', block_print: true }, { ...SENSOR, id: 1, location_id: 1, name: 'Dry box humidity', entity_id: 'mqtt:shelf/box#humidity', kind: 'numeric', unit: '%', state: '18', value: 18, alert_above: 30 }];
+const SENSORS = [{ ...SENSOR, id: 1, printer_id: 1, name: 'Enclosure door', entity_id: 'binary_sensor.enclosure_door', kind: 'binary', device_class: 'door', state: 'off', alert_state: 'on', block_print: true }, { ...SENSOR, id: 2, location_id: 1, name: 'Dry box humidity', entity_id: 'mqtt:shelf/box#humidity', kind: 'numeric', unit: '%', state: '18', value: 18, alert_above: 30 }];
 const json = (d, status = 200, headers = {}) => ({ status, headers: { 'content-type': 'application/json', ...headers }, body: typeof d === 'string' ? d : JSON.stringify(d) });
 // Two sample machines on the Laser overview. Nothing here talks to a real one.
 const machines = () => ({
@@ -212,6 +213,7 @@ export function createSim(data) {
     if (path === '/api/farm/cameras') return json({ cameras: Object.fromEntries(data.recorded.printers.map((p) => [p.name, p.n === 2 ? 'none' : 'on'])) });
     if (path === `${E}/queue/`) return json(queueList(w, now));
     if (path === `${E}/ha-sensors/overview`) return json(SENSORS);
+    if (path === `${E}/esphome-devices/`) return json([]);
     if (path === `${E}/system/live`) { const wave = (n) => Math.round((Math.sin(now / 9000 + n) + 1) * 80) / 10; return json({ cpu: { percent: 14 + wave(0), count: 8, load: 0.9, temperature_c: 48 + wave(1) / 4 }, memory: { total_bytes: 16e9, used_bytes: 6.1e9, percent_used: 38 }, disk: { total_bytes: 5e11, used_bytes: 1.7e11, free_bytes: 3.3e11, percent_used: 34 }, network: { scope: 'container', received_per_second: 9e5 + wave(2) * 4e4, sent_per_second: 6e4 + wave(3) * 2e3 } }); }
     if (path === `${E}/system/info`) return json({ app: { version: 'demo' }, system: { platform: 'Linux', platform_release: '6.8', architecture: 'x86_64', uptime_formatted: '12d 3h' }, database: { version: 'PostgreSQL 16' }, storage: { database_size_formatted: '84.0 MB', archive_size_formatted: '2.1 GB' }, printers: { connected: Object.keys(NAMES).length, total: Object.keys(NAMES).length } });
     if (path === '/api/skus') return json(skuList());
@@ -409,7 +411,7 @@ export function createSim(data) {
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools()\/bulk-(update|archive|restore|delete)$/, (_, b, how, now) => changeSpools(b?.ids, how || 'update', b?.update, now)],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools()(\/bulk)?$/, (_, b, many, now) => addSpools(many ? b?.spool : b, many ? num(b?.quantity, 1) : 1, !!many, now)],
     ['PATCH', /^\/apps\/farm\/api\/engine\/api\/v1\/inventory\/spools\/(\d+)$/, (id, b, _, now) => { const r = changeSpools([id], 'update', b, now); return r === 'printer' ? r : r?.spools?.[0] ?? null; }],
-    ['PUT', /^\/api\/farm\/settings$/, (_, b) => { const d = raw('/api/farm/settings'); if (typeof b?.spool_archive === 'boolean') d.spool_archive = b.spool_archive; if (b?.spool_archive_g >= 0 && b.spool_archive_g <= 200) d.spool_archive_g = +b.spool_archive_g; return { spool_archive: false, spool_archive_g: 5, ...d }; }],
+    ['PUT', /^\/api\/farm\/settings$/, (_, b) => { if (Object.keys(b || {}).some((k) => !['spool_archive', 'spool_archive_g'].includes(k))) return 'account'; const d = raw('/api/farm/settings'); if (typeof b?.spool_archive === 'boolean') d.spool_archive = b.spool_archive; if (b?.spool_archive_g >= 0 && b.spool_archive_g <= 200) d.spool_archive_g = +b.spool_archive_g; return { spool_archive: false, spool_archive_g: 5, ...d }; }],
     ['PUT', /^\/apps\/farm\/api\/engine\/api\/v1\/filament-matching\/settings$/, (_, b) => { const d = raw(`${E}/filament-matching/settings`); if (d.levels.includes(b?.level)) d.level = b.level; if (b?.material_groups && typeof b.material_groups === 'object') d.material_groups = Object.fromEntries(Object.entries(b.material_groups).slice(0, 100).map(([x, y]) => [x.slice(0, 40), String(y).slice(0, 40)])); return d; }],
     ['DELETE', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)$/, (id) => dropJob(id)],
     ['POST', /^\/apps\/farm\/api\/engine\/api\/v1\/queue\/(\d+)\/cancel$/, (id) => dropJob(id)],
@@ -446,7 +448,7 @@ export function createSim(data) {
       const hit = m === method && path.match(re);
       if (!hit) continue;
       const out = fn(Number(hit[1]), body, hit[2], now);
-      if (out === 'printer') return refuse('printer');
+      if (typeof out === 'string' && REFUSALS[out]) return refuse(out);
       if (out === null) return json({ detail: 'not found' }, 404);
       return json(out);
     }
