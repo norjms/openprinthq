@@ -10,4 +10,8 @@ export function labelFormat(size, w, h, as) {
   const a = side(w), b = side(h);
   return a && b ? `${as}_${a}x${b}` : null;
 }
-export const labelUrl = (ids, format, copies = 1, kind = 'spool') => '/api/mobile/v1/labels/file?targets=' + ids.slice(0, 300).map((id) => kind + ':' + id).join(',') + '&format=' + format + '&copies=' + Math.min(20, Math.max(1, Math.round(Number(copies)) || 1));
+/** The most labels the hub draws in one file. */
+export const LABELS_AT_ONCE = 300;
+/** The picked ones in parts the hub takes: one part for each file. */
+export const labelParts = (ids) => Array.from({ length: Math.ceil(ids.length / LABELS_AT_ONCE) }, (_, i) => ids.slice(i * LABELS_AT_ONCE, (i + 1) * LABELS_AT_ONCE));
+export const labelUrl = (ids, format, copies = 1, kind = 'spool') => '/api/mobile/v1/labels/file?targets=' + ids.map((id) => kind + ':' + id).join(',') + '&format=' + format + '&copies=' + Math.min(20, Math.max(1, Math.round(Number(copies)) || 1));

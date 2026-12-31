@@ -720,7 +720,9 @@ def labels_file(targets: str, format: str = "pdf_62x29", copies: int = 1, db: Se
         k, _, i = t.partition(":")
         if k and i:
             ts.append({"kind": k.strip(), "id": i.strip()})
-    return _file(_items(db, ts[:300]), format, max(1, min(20, copies)))
+    if len(ts) > 300:
+        raise HTTPException(422, "at most 300 labels at once")
+    return _file(_items(db, ts), format, max(1, min(20, copies)))
 
 
 @router.get("/labels/address")

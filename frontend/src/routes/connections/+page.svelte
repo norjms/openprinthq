@@ -222,7 +222,7 @@
           {#if f === 'printers'}
             <label class="block text-sm"><span class="font-medium">{LABELS[f]}</span>
               <textarea class="input w-full mt-1 font-mono text-xs" rows="8" bind:value={edit.config[f]} placeholder={PRINTERS_EXAMPLE}></textarea>
-              <span class="text-xs muted">kind brother_ql (tape 62x29, 62, 62x100 or 29x90) or zpl (tape WxH in mm, dpi 203 or 300). The phone app can add them too.</span></label>
+              <span class="text-xs muted">kind brother_ql (tape 62x29, 62, 62x100, 29x90, 29 or 39x90) or zpl (tape WxH in mm, dpi 203 or 300). The phone app prints on the ones you add here.</span></label>
           {:else if edit.kind === 'etsy' && ETSY_PICK[f] && etsy?.options?.[ETSY_PICK[f]]?.length}
             <label class="block text-sm"><span class="font-medium">{LABELS[f]}</span>
               <select class="input w-full mt-1" bind:value={edit.config[f]}>

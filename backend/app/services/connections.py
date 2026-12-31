@@ -49,8 +49,8 @@ KINDS = {
                "Slack: an incoming webhook URL. Fill in the ones you want; which alerts go where is under Farm, Settings."),
     "labelprinter": ("Label printers", ["printers"], [],
                      "Network label printers for spool and location labels. printers is a list: name, kind (brother_ql "
-                     "or zpl), host, port (9100), model (QL-820NWB, ...), tape (62x29, 62, 62x100 or 29x90 for Brother; "
-                     "WxH in mm for ZPL) and dpi. The phone app adds them under Labels too."),
+                     "or zpl), host, port (9100), model (QL-820NWB, ...), tape (62x29, 62, 62x100, 29x90, 29 or "
+                     "39x90 for Brother; WxH in mm for ZPL) and dpi. The phone app prints on the ones you add here."),
     "ai_ollama": ("Local AI (Ollama)", ["url", "model"], ["api_key"],
                   "An Ollama server with a model that reads images, for example http://ollama.local:11434. "
                   "Pick the model from the list; it must fit the server's graphics card (gemma4:e4b fits 16 GB). "
