@@ -140,11 +140,15 @@
     try { const r = await attempt(() => api.post('/api/farm/sync')); toast(`Synced ${r.jobs} jobs`); await load(); }
     finally { busy = false; }
   }
+  // With starts spread out (Settings, Farm), Ready is set a little later than the check is answered.
+  const readyText = (r, printer) => (!r.ready_set && r.ready_due
+    ? `${printer} is set Ready at ${new Date(r.ready_due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, so that printers don't heat up together`
+    : `${printer} is Ready`);
   async function pass(c, setReady = true) {
     busy = true;
     try {
       const r = await attempt(() => api.post(`/api/plate-checks/${c.id}/pass`, { set_ready: setReady }));
-      toast(r.ready_error ? `Passed, but Ready wasn't set: ${r.ready_error}` : setReady ? `${c.printer} is Ready` : 'Passed', r.ready_error ? 'warn' : 'ok', r.ready_error ? 8000 : 3500);
+      toast(r.ready_error ? `Passed, but Ready wasn't set: ${r.ready_error}` : setReady ? `Passed. ${readyText(r, c.printer)}` : 'Passed', r.ready_error ? 'warn' : 'ok', r.ready_error ? 8000 : 3500);
       await load();
     } finally { busy = false; }
   }
@@ -154,7 +158,7 @@
     busy = true;
     try {
       const r = await attempt(() => api.post(`/api/plate-checks/${c.id}/fail`, form));
-      toast(r.ready_error ? `Recorded. ${r.ready_error}` : `Recorded${r.reprint_job_id ? ', reprint queued' : ''}${r.ready_set ? `, ${c.printer} is Ready` : ''}`, r.ready_error ? 'warn' : 'ok', r.ready_error ? 8000 : 3500);
+      toast(r.ready_error ? `Recorded. ${r.ready_error}` : `Recorded${r.reprint_job_id ? ', reprint queued' : ''}${r.ready_set || r.ready_due ? `. ${readyText(r, c.printer)}` : ''}`, r.ready_error ? 'warn' : 'ok', r.ready_error ? 8000 : 3500);
       failing = null; await load();
     } finally { busy = false; }
   }

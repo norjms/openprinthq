@@ -85,9 +85,10 @@ class FarmBackend:
         self._no("files")
 
     def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, max_retries=None,
-                   printer=None, start=False, filaments=None, held=False):
-        """Queue a library file. held: it waits until a person releases it (capability "held"). filaments: what to print it with, per slot, in place of the file's own. printer pins it to one farm printer; start (with printer) asks the farm to start
-        it there now when that printer is free and its bed is clear."""
+                   printer=None, start=False, filaments=None, held=False, again=None):
+        """Queue a library file. held: it waits until a person releases it (capability "held"). filaments: what to print it with, per slot, in place of the file's own. printer pins it to one farm printer; start (with printer) puts it ahead of
+        the jobs that wait. A file with several plates is one job for each; again: the job of which this is another try, whose
+        plate alone is printed."""
         self._no("jobs")
 
     def preflight(self, job_id) -> dict:

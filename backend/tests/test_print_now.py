@@ -7,7 +7,14 @@ class PinFarm(FakeFarm):
     def __init__(self, pin=True):
         super().__init__()
         self.pin = pin
-        self.jobs = []
+        self.jobs, self.said = [], []
+        self.now = {"name": "H2D", "online": True, "busy": False, "ready": False}
+
+    def printers(self):
+        return {"printers": [self.now]}
+
+    def command(self, printer, command, args=None):
+        self.said.append((printer, command))
 
     def has(self, cap):
         return (cap == "pin_printer" and self.pin) or (cap != "pin_printer" and super().has(cap))
@@ -71,3 +78,37 @@ def test_print_now_refuses_without_approval_or_pinning(rig, monkeypatch):
     r = c.post(f"/api/models/{mid}/print", json={"profile_id": pid2})
     assert r.status_code == 400 and "one printer" in r.text
     assert f.jobs == []
+
+
+def test_a_clear_bed_is_told_to_the_farm_and_nothing_else(rig, monkeypatch):
+    c, fake, base = rig
+    f = PinFarm()
+    _use(monkeypatch, f)
+    mid = _setup_model(c, "Print Me First", "pn3")
+    pid = _approved(c, mid)
+    from app.db import session_scope
+    from app.models import PlateCheck
+    with session_scope() as db:            # what other tests left waiting on this printer
+        for x in db.query(PlateCheck).filter_by(printer_name="H2D", state="waiting"):
+            db.delete(x)
+
+    def send(**now):
+        f.now, f.said = {"name": "H2D", "online": True, "busy": False, "ready": False, **now}, []
+        r = c.post(f"/api/models/{mid}/print", json={"profile_id": pid, "start_now": True})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    out = send()
+    assert f.said == [("H2D", "set_ready")] and out["started"] == out["jobs"][:1] and not out["notes"]
+    assert send(ready=True)["started"] and f.said == []
+    busy = send(busy=True)
+    assert f.said == [] and not busy["started"] and "is printing" in busy["notes"][0]
+    assert "offline" in send(online=False)["notes"][0] and f.said == []
+    # The hub's own plate check comes first: the box on this page doesn't answer it.
+    with session_scope() as db:
+        db.add(PlateCheck(printer_name="H2D", external_job_id="7", state="waiting"))
+    held = send()
+    assert f.said == [] and "plate check" in held["notes"][0]
+    with session_scope() as db:
+        for x in db.query(PlateCheck).filter_by(printer_name="H2D", external_job_id="7"):
+            db.delete(x)

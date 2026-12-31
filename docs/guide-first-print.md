@@ -52,10 +52,10 @@ Now look at the button in your file's row. A sliced file has **Add to queue**. A
 |---|---|---|
 | Bambu Lab | `.gcode.3mf` | In Bambu Studio or OrcaSlicer: **Export plate sliced file** |
 | Klipper (such as a Voron or a Snapmaker U1) | `.gcode` or `.gcode.3mf` | In OrcaSlicer: **Export G-code file** |
-| Prusa | `.gcode` or `.gcode.3mf` | In PrusaSlicer: export the G-code, see below |
+| Prusa | `.gcode`, `.bgcode` or `.gcode.3mf` | In PrusaSlicer: export the G-code, see below |
 | Others | `.gcode` | Export plain G-code from your slicer |
 
-**PrusaSlicer:** it often writes `.bgcode`, a packed form of G-code that you can't queue here. Turn off binary G-code in the printer settings, then export again. Some versions have it under **Configuration** > **Preferences** > **Other**. The new file must end in `.gcode`.
+**PrusaSlicer:** it often writes `.bgcode`, a packed form of G-code. Prusa printers take it as it is.
 
 **More than one plate:** export each plate as its own file. From a file with several plates, only one plate prints.
 
@@ -66,9 +66,9 @@ Now look at the button in your file's row. A sliced file has **Add to queue**. A
 3. Press **View queue** in that bar. It is also in the sidebar: **Print** > **Print queue**.
 4. Look at the **Printer** column of your job:
    - It says **Any** and your printer's model: leave it. The job goes to that printer by itself.
-   - It says **Unassigned (auto)**: open the list and choose your printer. Without this the job never starts. Plain `.gcode` files always need it.
+   - It says **No printer yet**: the file doesn't say which printer it is for. Open the list and choose yours. The job waits until you do.
 
-Choose only a printer that the file was sliced for. A plain `.gcode` file doesn't tell the farm which printer or filament it is for, so the farm can't warn you.
+A job goes only to a printer that its file was sliced for. If you choose another one, the farm says so and asks for the right file. A file that names no printer can't be checked: look twice before you choose.
 
 Go on with [Watch it print](#watch-it-print).
 
@@ -101,7 +101,7 @@ You should see **Sliced and added to the print queue for** your printer. The sli
 
 ![The print queue, with held jobs that wait for you to release them](guide/first-print-queue.jpg)
 
-**Klipper printers:** look at the printer itself about a minute after the start. If Klipper refuses the print, the queue may still say **Printing**, and later even **Completed**. The printer's own screen has the reason.
+If the printer refuses the print, the job says **Failed** with the printer's own reason.
 
 You can also watch from your desk:
 
@@ -114,9 +114,9 @@ You can also watch from your desk:
 2. Under **Printing progress**, press the pause button. Press the same button to resume.
 3. To stop for good, press the square stop button, then **Confirm**. A stopped print can't be continued.
 
-Check that the printer did it. If it didn't, use the printer's own screen.
+If the printer refuses, the page says so. Then use the printer's own screen.
 
-Two buttons stop at once and ask nothing: **Stop** on the **Print queue** page, and **Emergency stop** at the top of the printer's page.
+**Stop** on the **Print queue** page asks first too. **Emergency stop** at the top of the printer's page stops at once and asks nothing.
 
 ## When it is finished
 
@@ -143,8 +143,9 @@ The reason is under your job on the **Print queue** page.
 |---|---|
 | No **Upload files** button | No farm is connected, or your account may not queue prints. |
 | "OrcaSlicer has no profile for this printer model yet" | The farm can't slice for this printer. Slice on your computer and use Way A. |
-| The job stays **Pending** with **Unassigned (auto)** | Choose your printer in the list. The **Print** button doesn't start it. |
-| "Cannot specify both printer_id and target_model" | Leave the job on **Any**. It goes to a free printer of that model. |
+| "No printer chosen ..." | Choose your printer in the list. |
+| "The file was sliced for ..." | Choose a printer of that model, or slice the model again for yours. |
+| "Waiting for plate confirmation" | The last print may still be on the plate. Take it off, then press **Clear plate** on the printer's page. |
 | "Which file prints on ...?" | The file was sliced for another printer. Close the window and slice the model for this one. |
 | "... is printing." or "... is offline." | The job waits and then starts by itself. If you can't empty the plate in time, open the job's menu (three dots), press **Remove** and queue it again later. |
 | "Filament doesn't match on ..." | Load the material and color the file was sliced for. Or press **Map filament**, choose a loaded spool of the same material and press **Start**. |

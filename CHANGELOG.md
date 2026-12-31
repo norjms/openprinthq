@@ -16,6 +16,19 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   External H8. On an H2C with two AMS units the second one is called what its screen calls it, AMS C.
 - A printer's page, Filament: the pencil is on the external spools too, so you can say what is on them and then load it. Drying starts on what
   suits the filament, stops at what the unit can do (65 °C, an AMS HT 85 °C), and says where automatic drying is turned on.
+- Print queue: the next job waits until the plate is marked as cleared. The switch for it, "Wait for a cleared plate", is the first in Queue
+  settings. It is on for a new installation; yours keeps what it had.
+- Print queue: a job goes only to a printer its file was sliced for. Queueing or moving it to another one says why not, and a job already there waits.
+- Print queue: the list is in the order the jobs start, and the ones that ended stand below with one button to clear them. Print puts a job first and
+  says when it starts. Stop asks first. A job the farm held says why. Auto-assign gives a job only to a printer that can take it and says why the
+  others stayed. The number in the sidebar counts the jobs that wait.
+- A start, pause or stop the printer refused says so, with the printer's reason, on Klipper, Prusa and OctoPrint printers.
+- A file with several plates is printed whole: Print on a model, orders, stock and quotes sent only one of its plates.
+- Print on a model, with "The bed is clear: start now" ticked, marks the plate as cleared and goes ahead of the jobs that wait.
+- Files: `.bgcode`, `.gco` and `.g` files can be queued. Print on several printers leaves out the ones the file doesn't fit, and says when one didn't take it.
+- Farm overview: the forecast follows the queue's own order. A plate check says when the printer is set Ready, if starts are spread out.
+- Farm settings, AI failure detection: Test and Save work, the address the Obico server needs has a field, and what goes wrong is shown.
+- Connections for sensors: messages on your MQTT broker can mark a plate as cleared, when you allow it. The ejection panel is not offered for Prusa printers.
 - Filament: emptying a spool's maker or price takes it off, and a CSV file brings the day a spool was dried along. When only some of several
   new spools could be added it says how many, and an error says what was wrong instead of "[object Object]".
 - Filament: a print that ends while Spoolman is away is taken off its spool once it is back. The page says which prints aren't counted: those
