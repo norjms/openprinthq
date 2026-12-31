@@ -23,8 +23,8 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   photos. Before, the hub used the old store's numbers there. Open orders of a store that is gone can be marked shipped or canceled in the hub.
 - Connections: the WooCommerce test says when its key may only read. The card says how to get orders at once, and has the WordPress add-on
   ready to download with your hub's address in it. Etsy categories are picked by name.
-- A new hub hears from its farm by itself: a printer that goes offline or reports an error becomes an alert without anyone pressing
-  "Set up connected apps", also on a hub used only at home, where these messages never arrived before.
+- A new hub hears from its farm by itself: a printer that reports an error, or goes offline while it prints, becomes an alert
+  without anyone pressing "Set up connected apps". On a hub used only at home these messages never arrived before.
 - Home and Farm overview: a hub without printers has a button that adds the first one.
 - Slicing: where the hub has no slicer, the page says how to slice in the farm meanwhile.
 - Installing by hand: `docs/install-by-hand.md` goes from an empty machine to a signed-in owner and a farm. A hub without a sign-in
