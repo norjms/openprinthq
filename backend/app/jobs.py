@@ -187,6 +187,8 @@ def schedule_periodic(last_run: dict):
                 last_run[key] = now
                 try:
                     if not _team_wants(team, needs):
+                        # Asked again soon: a farm or store connected a minute ago shouldn't wait out the whole period.
+                        last_run[key] = now - max(secs - 300, 0)
                         continue
                 except Exception:  # noqa: BLE001
                     log.exception("periodic check %s for team %s", kind, team.id)

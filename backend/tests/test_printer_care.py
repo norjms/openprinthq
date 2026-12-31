@@ -200,3 +200,23 @@ def test_the_phone_says_it_means_it_when_it_cuts_the_power(env, monkeypatch):
     assert c.post("/api/mobile/v1/printers/Care1/power", json={"on": False, "confirm": True}).status_code == 200
     assert c.post("/api/mobile/v1/printers/Care1/power", json={"on": True}).status_code == 200
     assert sent == [{"action": "off", "force": True}, {"action": "on"}]
+
+
+def test_what_was_connected_a_moment_ago_does_not_wait_out_the_whole_hour(env, monkeypatch):
+    from app import jobs
+    t, on, queued = [1_000_000.0], [False], []
+    monkeypatch.setattr(jobs, "PERIODIC", [("care.hourly", 3600, lambda team: on[0])])
+    monkeypatch.setattr(jobs.time, "time", lambda: t[0])
+    monkeypatch.setattr(jobs, "enqueue", lambda db, kind, **k: queued.append(t[0]))
+    last = {}
+    jobs.schedule_periodic(last)
+    on[0] = True
+    t[0] += 299
+    jobs.schedule_periodic(last)
+    assert not queued
+    t[0] += 2
+    jobs.schedule_periodic(last)
+    assert len(set(queued)) == 1
+    t[0] += 3500
+    jobs.schedule_periodic(last)
+    assert len(set(queued)) == 1
