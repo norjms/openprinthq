@@ -9,6 +9,10 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - **An owner you add can change the installation too**: its settings, updates and backups. Before, only whoever installed the hub could.
   People says so where the role is picked, it ends at once when the role does, and nobody can change the first owner's role or remove them.
 - Any owner can turn off two-factor sign-in for someone who lost their phone and recovery codes. Before, only the first owner could.
+- Installing by hand brings the hub's slicer too: `compose.example.yml` starts it, and the page says how. An existing `compose.yml` stays
+  as it is; copy the `slicer` service and its three settings over to get slicing.
+- A farm installed by hand can follow the hub's People page: `OPHQ_TEAM_MODE=1` in its `.env`, which new ones have. Before, the setting had
+  no effect there, and everybody who could sign in to the farm could do everything in it.
 - Shopify and Etsy are a preview: they were only tried with pretend shops so far. Connections, the product page and the guide say so.
 - Add a printer marks the brands nobody has tried on a real printer "not tested yet". Tried are Bambu Lab, a Prusa MK4S and a
   Snapmaker U1. The guide has the list, and the apps show it when a printer is added.
