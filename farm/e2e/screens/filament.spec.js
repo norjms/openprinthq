@@ -265,7 +265,6 @@ test('a Remove that stops halfway says what was done', async ({ page }) => {
   await page.route(/inventory\/spools\/bulk-update$/, (r) => (place === 200 ? r.fallback() : r.fulfill({ status: 500, json: { detail: 'Spoolman did not answer.' } })));
   await page.route(/inventory\/assignments\/1\/0\/1$/, (r) => r.fulfill({ status: 500, json: { detail: 'The slot is busy.' } }));
   await page.getByRole('button', { name: /^Remove from H2D-01, / }).click();
-  await box.getByLabel('Where does it go?').selectOption('');
   await box.getByLabel('Where does it go?').selectOption('Dry cabinet');
   await box.getByRole('button', { name: 'Remove' }).click();
   await expect(box.getByRole('alert')).toContainText('the spool was not removed');
@@ -279,7 +278,7 @@ test('a Remove that stops halfway says what was done', async ({ page }) => {
 test('a spool without a storage location: someone picks one, or none', async ({ page }) => {
   await loaded(page, 205);
   const sent = await open(page), box = page.getByRole('dialog');
-  await page.route(/inventory\/spools\?/, async (r) => { const a = await r.fetch(), d = await a.json(); return r.fulfill({ json: d.map((s) => (s.id === 205 ? { ...s, storage_location: null } : s)) }); });
+  await page.route(/inventory\/spools\?/, async (r) => { const a = await r.fetch(), d = await a.json(); return r.fulfill({ json: d.map((s) => (s.id === 205 ? { ...s, location: null, storage_location: null } : s)) }); });
   await page.reload();
   await page.getByRole('button', { name: /^Remove from H2D-01, / }).click();
   await expect(box.getByLabel('Where does it go?')).toContainText('Choose one');
