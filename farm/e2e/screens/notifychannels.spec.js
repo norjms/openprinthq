@@ -12,7 +12,7 @@ test.skip(BASE.startsWith('/apps/'), "the hub's Settings has these cards");
 
 test('channels get what is ticked, and a test tells the truth', async ({ page }) => {
   const sent = [];
-  let list = [{ id: 1, name: 'OpenPrintHQ', provider_type: 'webhook', enabled: true, config: { webhook_url: 'https://hub.example/hooks/openprinthq/shop' }, on_print_complete: true },
+  let list = [{ id: 1, name: 'OpenPrintHQ', provider_type: 'webhook', enabled: true, config: { webhook_url: '********', hub_events: ['printer.alarm'] }, on_print_complete: true },
     { id: 2, name: 'Shop chat', provider_type: 'discord', enabled: true, config: { webhook_url: '********' }, on_print_failed: true, on_printer_error: true }];
   await page.route('**/engine/api/v1/notifications/**', (r) => {
     const m = r.request().method(), url = new URL(r.request().url()).pathname, body = r.request().postDataJSON?.() || null;

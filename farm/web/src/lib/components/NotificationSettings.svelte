@@ -28,7 +28,8 @@
   // Kinds that no box here names and that the engine turns on by itself.
   const UNSEEN = ['on_billing_charge_failed', 'on_print_confirm_request'];
   // The hub's own channel: it brings printer trouble and ended prints to the hub's alerts.
-  const isHub = (p) => p.provider_type === 'webhook' && /\/hooks\/openprinthq(\/|$)/.test(p.config?.webhook_url || '');
+  // Known by the list of events that only the hub gives its link: the engine shows no webhook's address, not even to an owner.
+  const isHub = (p) => p.provider_type === 'webhook' && Array.isArray(p.config?.hub_events);
 
   let providers = $state([]);
   let loading = $state(true);
