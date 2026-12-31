@@ -44,10 +44,10 @@
 </section>
 
 <style>
-  section, form { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; width: 100%; } section { margin-bottom: 1.4rem; }
-  h4 { margin: 0; } p { margin: 0; font-size: 0.86rem; } .input { width: 100%; }
-  label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; width: 100%; } .check { flex-direction: row; align-items: center; gap: 0.5rem; }
-  .two { display: grid; grid-template-columns: 1fr 110px; gap: 0.6rem; width: 100%; } .row { display: flex; gap: 0.5rem; }
-  .device { display: flex; gap: 0.5rem; align-items: center; width: 100%; font-size: 0.88rem; } .device > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .state { display: block; font-size: 0.8rem; color: var(--ophq-text-2); } .bad, .err { color: var(--ophq-danger); }
+  section, form { display: flex; flex-direction: column; gap: 8.5px; align-items: flex-start; width: 100%; } section { margin-bottom: 19.5px; }
+  h4 { margin: 0; } p { margin: 0; font-size: calc(12px * var(--ophq-text-scale, 1)); } .input { width: 100%; }
+  label { display: flex; flex-direction: column; gap: 3.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); width: 100%; } .check { flex-direction: row; align-items: center; gap: 7px; }
+  .two { display: grid; grid-template-columns: 1fr 110px; gap: 8.5px; width: 100%; } .row { display: flex; gap: 7px; }
+  .device { display: flex; gap: 7px; align-items: center; width: 100%; font-size: calc(12.5px * var(--ophq-text-scale, 1)); } .device > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .state { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); } .bad, .err { color: var(--ophq-danger); }
 </style>

@@ -85,7 +85,7 @@
     if (e.key === 'Escape') { jump = false; userMenu = false; bell = false; }
   }
   // A new hub doesn't know where it stands. The first person who may change settings tells it, by their browser's clock:
-  // quiet hours and the nightly slicing go by it. Settings, General changes it.
+  // quiet hours and the nightly slicing go by it. Settings, This installation changes it.
   function tellZone() {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (zone && session.me?.time_zone_set === false && can('settings')) api.put('/api/settings', { timezone: zone }).catch(() => {});
@@ -135,8 +135,8 @@
     {#snippet header()}
       <div class="ah-header__name" title="This installation">{name}</div>
       <nav class="ah-header__crumbs" aria-label="Breadcrumb">
-        {#if here}<span>{here.group}</span> <span class="ah-muted" style="font-size:14px">/</span>
-          {#if shell.crumb}<a class="plain" href={here.item.href}>{here.item.label}</a> <span class="ah-muted" style="font-size:14px">/</span> <b>{shell.crumb}</b>{:else}<b>{here.item.label}</b>{/if}
+        {#if here}<span>{here.group}</span> <span class="ah-muted" style="font-size:calc(14px * var(--ophq-text-scale, 1))">/</span>
+          {#if shell.crumb}<a class="plain" href={here.item.href}>{here.item.label}</a> <span class="ah-muted" style="font-size:calc(14px * var(--ophq-text-scale, 1))">/</span> <b>{shell.crumb}</b>{:else}<b>{here.item.label}</b>{/if}
         {:else}<b>{shell.crumb || shell.title}</b>{/if}
       </nav>
       <a class="ah-round-btn" style="width:38px;height:38px;margin:0" href="/help" aria-label="Help" title="Help"><Icon name="help" size={18} /></a>
@@ -157,7 +157,7 @@
           {#if userMenu}
             <div class="ah-glass ah-menu" role="menu">
               <div style="padding:6px 10px"><b>{me.user.name || me.user.username}</b><div class="ah-muted">{ROLE_LABEL[me.team?.role] || 'API key'}{me.user.email ? `, ${me.user.email}` : ''}</div></div>
-              <a href="/settings" onclick={() => (userMenu = false)}><Icon name="cog" size={16} />Appearance and settings</a>
+              <a href="/settings" onclick={() => (userMenu = false)}><Icon name="cog" size={16} />Settings</a>
               <!-- B35: the one password for everything signed in to with OpenPrintHQ, changed on the hub's own page. -->
               <a href="/account/password/change" data-sveltekit-reload>Change password</a>
               {#if me.two_factor}<a href="/account/two-factor" data-sveltekit-reload>Two-factor sign-in</a>{/if}
@@ -174,7 +174,8 @@
         </div>
       {/if}
     {/snippet}
-    {#if me?.team?.role === 'viewer'}
+    <!-- Not for a viewer whom an owner gave more, and not on Settings, which only has what you may change. -->
+    {#if me?.team?.role === 'viewer' && !me.perms?.some((p) => p !== 'view') && page.url.pathname !== '/settings'}
       <div class="ah-banner ah-banner--live" style="flex:none">You have view access to {me.team.name}. Ask an admin if you need to make changes.</div>
     {/if}
     {@render children()}

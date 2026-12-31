@@ -18,8 +18,8 @@ const GROUPS = {
   Admin: ['Sync health', 'People', 'Connections', 'Devices', 'Settings']
 };
 
-// With a hub, Files is a tab of Models and Slicer a tab of Slicing; a farm on its own keeps both in its sidebar.
-const WITH = { ...GROUPS, Farm: GROUPS.Farm.filter((l) => l !== 'Files' && l !== 'Slicer') };
+// With a hub, Files is a tab of Models, Slicer a tab of Slicing, and the settings are the hub's; a farm on its own keeps them in its sidebar.
+const WITH = { ...GROUPS, Farm: GROUPS.Farm.filter((l) => !['Files', 'Slicer', 'Farm settings'].includes(l)) };
 
 async function sidebar(page) {
   return page.locator('.ah-sidebar__nav').evaluate((nav) => {
@@ -58,11 +58,11 @@ for (const [name, origin] of [['the hub unreachable', NO_HUB], ['the hub answeri
       if (origin === NO_HUB) {
         expect(href('Files')).toBe(BASE + '/app/files');
         expect(href('Slicer')).toBe(BASE + '/app/slicer');
+        expect(href('Farm settings')).toBe(BASE + '/app/settings');
       }
       expect(href('Projects')).toBe(BASE + '/app/projects');
       expect(href('Statistics')).toBe(BASE + '/app/statistics');
       expect(href('Print reports')).toBe(BASE + '/app/reports');
-      expect(href('Farm settings')).toBe(BASE + '/app/settings');
       expect(href('Farm overview')).toBe('/farm');
       expect(href('Orders')).toBe('/orders');
       expect(href('Settings')).toBe('/settings');
@@ -85,6 +85,17 @@ test('the hub names the installation and counts for its badges', async ({ page }
   await expect(page.locator('.inst')).toHaveText('Artisan Prints');
   await expect(page.locator('a.ah-nav', { hasText: 'Orders' }).locator('.ah-badge')).toHaveText('3');
   await expect(page.locator('a.ah-nav', { hasText: 'Printers' }).locator('.ah-badge')).toHaveText('4');
+});
+
+test("with a hub the account menu leads to its one Settings, and the farm's old settings addresses do too", async ({ page }) => {
+  await page.goto(WITH_HUB + '/app/printers', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  if (!BASE.startsWith('/apps/')) return;
+  for (const [old, to] of [['/app/settings', 'printing'], ['/app/settings?tab=sensors', 'sensors'], ['/app/settings?tab=system', 'installation'], ['/app/settings?tab=admin', 'installation'], ['/app/instances', 'installation']]) {
+    const r = await page.request.get(WITH_HUB + old, { maxRedirects: 0 });
+    expect([r.status(), r.headers().location], old).toEqual([307, `/settings?tab=${to}`]);
+  }
 });
 
 test('without the hub the header falls back to OpenPrintHQ', async ({ page }) => {

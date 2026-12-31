@@ -1,6 +1,6 @@
 # Your shop's logo
 
-A hub can show its shop's own logo in place of the OpenPrintHQ wordmark. Upload it on **Settings, Shop and crafts**:
+A hub can show its shop's own logo in place of the OpenPrintHQ wordmark. Upload it on **Settings, Shop and orders**:
 an SVG or a PNG, wide rather than tall, at most 256 KB. The hub keeps it in its data folder (`brand/`), so it stays
 through updates and backups and needs nothing from whoever installed the hub. The phone app draws it; the hub's own
 pages show the shop's name.

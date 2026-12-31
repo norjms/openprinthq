@@ -56,14 +56,14 @@
   }
 </script>
 
-<div class="card card-pad obico">
+<div class="ah-glass ah-card obico">
   <div class="oh">
-    <span class="eyebrow">AI failure detection (Obico)</span>
-    {#if status}<span class="chip {status.is_running && cfg.obico_enabled ? 'ok' : ''}">{cfg.obico_enabled ? (status.is_running ? 'active' : 'idle') : 'off'}</span>{/if}
+    <h2 class="ah-card-title">Watch prints for failures (Obico)</h2>
+    {#if status}<span class="chip {status.is_running && cfg.obico_enabled ? 'ok' : ''}">{cfg.obico_enabled ? (status.is_running ? 'Watching' : 'Idle') : 'Off'}</span>{/if}
   </div>
-  <p class="muted">Watches the camera for spaghetti / detachment and can pause or alert. It needs an <a href="https://github.com/TheSpaghettiDetective/obico-server" target="_blank" rel="noopener">Obico</a> ML server of your own, one that can reach this farm's print engine: it fetches each picture from there.</p>
+  <p class="ah-muted">Looks at the camera's picture for a print that came loose or turned into spaghetti, and can pause it or send an alert. It needs an <a href="https://github.com/TheSpaghettiDetective/obico-server" target="_blank" rel="noopener">Obico</a> ML server of your own, one that can reach this farm's print engine: it fetches each picture from there.</p>
 
-  <label class="opt"><input type="checkbox" bind:checked={cfg.obico_enabled} /><span>Enable AI failure detection</span></label>
+  <label class="opt"><input type="checkbox" bind:checked={cfg.obico_enabled} /><span>Watch prints for failures</span></label>
 
   <div class="grid2">
     <div class="fld"><label for="ml">ML server URL</label><input id="ml" class="input" bind:value={cfg.obico_ml_url} placeholder="http://detector:3333" /></div>
@@ -75,11 +75,11 @@
     <div class="fld"><label for="ac">On detection</label>
       <select id="ac" class="input" bind:value={cfg.obico_action}><option value="notify">Notify only</option><option value="pause">Pause the print</option></select>
     </div>
-    <div class="fld"><label for="pi">Poll interval (s)</label><input id="pi" class="input" type="number" min="5" max="120" bind:value={cfg.obico_poll_interval} /></div>
+    <div class="fld"><label for="pi">Look every (seconds)</label><input id="pi" class="input" type="number" min="5" max="120" bind:value={cfg.obico_poll_interval} /></div>
   </div>
 
   {#if printers.length}
-    <span class="evh">Monitor printers</span>
+    <span class="evh">Printers to watch</span>
     <div class="prs">
       {#each printers as p (p.id)}
         <label class="pr"><input type="checkbox" checked={enabledSet.has(String(p.id))} onchange={() => togglePrinter(p.id)} /><span>{p.name}</span></label>
@@ -96,19 +96,17 @@
 </div>
 
 <style>
-  .obico { margin-top: 1.2rem; }
   .oh { display: flex; align-items: center; justify-content: space-between; }
-  .obico > p { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; max-width: 72ch; }
-  .opt { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--ophq-text-2); margin-bottom: 0.9rem; }
+  .opt { display: flex; align-items: center; gap: 7px; font-size: calc(12.5px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); margin-bottom: 12.5px; }
   .opt input, .pr input { width: auto; accent-color: var(--ophq-primary); }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-  .fld { display: flex; flex-direction: column; gap: 0.3rem; }
-  .fld label { font-size: 0.8rem; color: var(--ophq-text-2); }
-  .evh { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 0.9rem 0 0.4rem; }
-  .prs { display: flex; flex-wrap: wrap; gap: 0.8rem; }
-  .pr { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--ophq-text-2); }
-  .acts { margin-top: 1rem; }
-  .ok-msg { color: var(--ophq-success); font-size: 0.88rem; margin: 0.7rem 0 0; }
-  .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0.7rem 0 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .fld { display: flex; flex-direction: column; gap: 4px; }
+  .fld label { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
+  .evh { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); margin: 12.5px 0 5.5px; }
+  .prs { display: flex; flex-wrap: wrap; gap: 11px; }
+  .pr { display: flex; align-items: center; gap: 5.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
+  .acts { margin-top: 14px; }
+  .ok-msg { color: var(--ophq-success); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
+  .err { color: var(--ophq-danger); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
   @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
 </style>

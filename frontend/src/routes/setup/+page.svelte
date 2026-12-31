@@ -77,7 +77,7 @@
   <section class="ah-glass ah-card" style="padding:28px;gap:16px">
     
     {#if done}
-      <h1 class="ah-title" style="font-size:30px">Setup is done</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">Setup is done</h1>
       <p class="muted mb-4">
         Your workspace <b>{done.team.name}</b> runs <b>the farm</b>.
         This API key lets a script or the installer connect your other services. It is shown once.
@@ -90,10 +90,10 @@
       {@render problems()}
       <a class="btn primary w-full inline-block text-center" href="/auth/login">Sign in</a>
     {:else if status && status.setup_complete}
-      <h1 class="ah-title" style="font-size:30px">This hub is already set up</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">This hub is already set up</h1>
       <a class="btn primary w-full inline-block text-center" href="/">Go to OpenPrintHQ</a>
     {:else if status}
-      <h1 class="ah-title" style="font-size:30px">Set up this hub</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">Set up this hub</h1>
       <p class="muted mb-4">
         The setup token is in the hub's log from its first start, or is the HUB_SETUP_TOKEN the hub was started with.
       </p>

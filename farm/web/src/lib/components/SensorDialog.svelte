@@ -123,12 +123,12 @@
 </ModalShell>
 
 <style>
-  .form { display: flex; flex-direction: column; gap: 0.75rem; } p { margin: 0; font-size: 0.88rem; }
-  label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; } .check { flex-direction: row; align-items: center; gap: 0.5rem; }
-  .row { display: flex; gap: 0.5rem; } .row .input { flex: 1; min-width: 0; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  .form { display: flex; flex-direction: column; gap: 10.5px; } p { margin: 0; font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  label { display: flex; flex-direction: column; gap: 3.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); } .check { flex-direction: row; align-items: center; gap: 7px; }
+  .row { display: flex; gap: 7px; } .row .input { flex: 1; min-width: 0; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8.5px; }
   .input { width: 100%; } .ah-seg { align-self: flex-start; }
   ul { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow: auto; border: 1px solid var(--ophq-border); border-radius: 10px; }
-  li button { width: 100%; display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0.7rem; background: none; border: 0; color: inherit; font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; }
-  li button:hover, .on { background: var(--ophq-surface-2, rgba(127, 127, 127, 0.15)); } .on { font-weight: 600; } .none { padding: 0.5rem 0.7rem; }
+  li button { width: 100%; display: flex; justify-content: space-between; gap: 10.5px; padding: 6.5px 10px; background: none; border: 0; color: inherit; font: inherit; font-size: calc(12px * var(--ophq-text-scale, 1)); text-align: left; cursor: pointer; }
+  li button:hover, .on { background: var(--ophq-surface-2, rgba(127, 127, 127, 0.15)); } .on { font-weight: 600; } .none { padding: 7px 10px; }
   .err { color: var(--ophq-danger); } code { overflow-wrap: anywhere; }
 </style>

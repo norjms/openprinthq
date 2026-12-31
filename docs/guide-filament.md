@@ -235,7 +235,7 @@ A tag on a place you deleted, or on a spool you deleted, can be linked to someth
 
 - In the list, the bar under **Left** changes color when 15 percent or less is left. Press the head of the column **Left**
   to sort by it.
-- The hub also warns you when a spool in a printer runs low. Open **Print**, **Farm overview**, tab **Settings**, and set
+- The hub also warns you when a spool in a printer runs low. Open **Settings**, **Printing**, and set
   the grams at **Say a loaded spool is low at**. It starts at 150 g. There is no warning while an unopened spool of the
   same filament is on your shelf.
 - Spools on the shelf give no warning. Look through the list before you order.

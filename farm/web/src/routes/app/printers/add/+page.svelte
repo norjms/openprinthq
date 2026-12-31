@@ -1,5 +1,6 @@
 <script>
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -533,7 +534,7 @@
           {#if accountCodes}
             <p class="muted fhint">Leave empty and the code comes from your Bambu account{bambuAccount?.email ? ` (${bambuAccount.email})` : ''}. The printer must be bound to that account.</p>
           {:else}
-            <p class="muted fhint">Or <a href="{basePath}/app/settings">sign in to your Bambu account in Settings</a> and leave this empty.</p>
+            <p class="muted fhint">Or <a href={settingsLink(basePath, 'accounts', 'bambu')}>sign in to your Bambu account in Settings</a> and leave this empty.</p>
           {/if}
         {/if}
       </div>

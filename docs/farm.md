@@ -59,7 +59,7 @@ Filament > Filaments keeps each filament once: its maker, name, material and the
 OrcaSlicer's own for that material, with a tab per kind of printer for what is different there. When one is added or changed:
 
 - **Bambu Lab printer screens.** The farm puts one profile per kind of Bambu printer in the Bambu account it is signed in to
-  (Farm settings). Printers fetch their owner's filaments from there; nothing can put one on a printer over the network.
+  (Settings, Accounts and model sites). Printers fetch their owner's filaments from there; nothing can put one on a printer over the network.
   Pressing **Refresh** in the filament list on the printer's screen fetches them at once. What Bambu Lab refuses is said on
   the page and tried again every ten minutes. Profiles somebody made in Bambu Studio are never changed or removed; one of the
   same name stays, and the hub's filament takes over its id.
@@ -120,7 +120,7 @@ A sensor that can't be read says so and never alerts or holds a job.
 ## Discord
 
 A bot answers on Discord what prints, what waits, what failed and which printers have alarms, and sends a picture from a printer's
-camera: `picture`, `snapshot of X1C-1` or `show me X1C-1`. An owner sets it up under Farm settings, Discord, where the steps for
+camera: `picture`, `snapshot of X1C-1` or `show me X1C-1`. An owner sets it up under Settings, Alerts, Discord bot, where the steps for
 making the bot on Discord are. It answers only in the channels named there and only people an owner gave a code. Each may look, or
 look and control: pause, resume, cancel (after confirming) and queue a file. Whoever controls the farm this way isn't limited to
 some printers. What the bot understands: the engine's `docs/chat-agent.md`.

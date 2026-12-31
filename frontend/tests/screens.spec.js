@@ -10,7 +10,7 @@ const ROUTES = [
   '/slicing', '/slicing?tab=grid', '/slicing?tab=problems', '/slicing?tab=printers',
   '/orders', '/quotes', '/inventory', '/planner', '/reports',
   '/sync', '/people', '/people?view=hub', '/connections', '/devices',
-  '/settings', '/settings?tab=slicing', '/settings?tab=sites', '/settings?tab=keys', '/settings?tab=crafts', '/settings?tab=updates',
+  '/settings', '/settings?tab=printing', '/settings?tab=slicing', '/settings?tab=costs', '/settings?tab=alerts', '/settings?tab=shop', '/settings?tab=accounts', '/settings?tab=keys', '/settings?tab=updates', '/settings?tab=installation',
   '/crafts/laser', '/crafts/sublimation', '/crafts/graphic-art',
   '/help', '/help?guide=alerts',
   '/setup', '/invite/not-a-real-invite'

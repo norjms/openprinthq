@@ -1,4 +1,4 @@
-// Settings, General: the sound for a print that is done is a choice of the person, and it can be heard first.
+// Settings, Just for you: the sound for a print that is done is a choice of the person, and it can be heard first.
 import { test, expect } from '@playwright/test';
 
 test('the sound is heard with Try it and saved with the checkbox', async ({ page }) => {

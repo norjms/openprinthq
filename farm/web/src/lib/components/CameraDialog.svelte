@@ -138,13 +138,13 @@
 
 <style>
   .f { display: flex; flex-direction: column; gap: 12px; }
-  .f label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ah-text-2); min-width: 0; }
-  .f input { font: inherit; font-size: 14px; }
-  .f input.mono { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: 13px; }
-  .f label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .f label { display: flex; flex-direction: column; gap: 4px; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); min-width: 0; }
+  .f input { font: inherit; font-size: calc(14px * var(--ophq-text-scale, 1)); }
+  .f input.mono { font-family: var(--ah-font-mono, ui-monospace, monospace); font-size: calc(13px * var(--ophq-text-scale, 1)); }
+  .f label.check { flex-direction: row; align-items: center; gap: 8px; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .ah-seg, .look { align-self: flex-start; }
   fieldset { border: 1px solid var(--ophq-border); border-radius: 10px; padding: 8px 12px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-  legend { font-size: 12px; color: var(--ah-text-2); padding: 0 4px; }
+  legend { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); padding: 0 4px; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
   .two .input { width: 100%; min-width: 0; }
   .pw { display: flex; align-items: center; gap: 4px; }

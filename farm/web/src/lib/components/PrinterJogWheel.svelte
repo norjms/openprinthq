@@ -132,12 +132,12 @@
 
   .lbl {
     fill: var(--ophq-text-2);
-    font-size: 13px; font-weight: 600;
+    font-size: calc(13px * var(--ophq-text-scale, 1)); font-weight: 600;
     text-anchor: middle; dominant-baseline: central;
     pointer-events: none; user-select: none;
   }
-  .lbl.axis { font-size: 14px; font-weight: 700; fill: var(--ophq-text); }
-  .lbl.step { font-size: 10.5px; font-weight: 600; fill: var(--ophq-muted); }
+  .lbl.axis { font-size: calc(14px * var(--ophq-text-scale, 1)); font-weight: 700; fill: var(--ophq-text); }
+  .lbl.step { font-size: calc(10.5px * var(--ophq-text-scale, 1)); font-weight: 600; fill: var(--ophq-muted); }
   .cell:hover .lbl { fill: var(--ophq-text); }
   .cell:hover .lbl.step { fill: var(--ophq-text-2); }
 

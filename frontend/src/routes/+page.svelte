@@ -252,10 +252,10 @@
         {#if selecting}<div class="absolute top-2 right-2 w-6 h-6 rounded-md border-2 grid place-items-center bg-ah-solid-panel" style="border-color:var(--ah-text)">{#if selected.has(m.id)}<Icon name="check" size={14} />{/if}</div>{/if}
         <div class="flex flex-col gap-[6px]" style="padding:12px 14px">
           <div class="flex items-start gap-2">
-            <span class="ah-card-title line-clamp-2" style="font-size:15px;flex:1;min-width:0">{m.name}</span>
+            <span class="ah-card-title line-clamp-2" style="font-size:calc(15px * var(--ophq-text-scale, 1));flex:1;min-width:0">{m.name}</span>
             {#if m.live}<span class="chip ok">Live</span>{:else if m.on_woo}<span class="chip">Draft</span>{/if}
           </div>
-          <div class="flex items-center gap-[10px] ah-muted"><span class="ah-mono" style="font-size:12px">{m.code}</span><span class="truncate">{m.category || 'Uncategorized'}</span>{#if m.price}<span class="ah-num" style="margin-left:auto;color:var(--ah-text)">{fmtMoney(m.price)}</span>{/if}</div>
+          <div class="flex items-center gap-[10px] ah-muted"><span class="ah-mono" style="font-size:calc(12px * var(--ophq-text-scale, 1))">{m.code}</span><span class="truncate">{m.category || 'Uncategorized'}</span>{#if m.price}<span class="ah-num" style="margin-left:auto;color:var(--ah-text)">{fmtMoney(m.price)}</span>{/if}</div>
           <div class="flex flex-wrap gap-1">
             {#if m.live && m.units === 0}<span class="chip bad">Out of supplies</span>{:else if m.units != null}<span class="chip {m.units === 0 ? 'bad' : m.units < 3 ? 'warn' : ''}">Can build {m.units}</span>{/if}
             {#if m.print_ready}<span class="chip ok">Print-ready</span>{/if}

@@ -531,7 +531,7 @@ def _slice(db, job):
     from sqlalchemy import func as _f
     p = job.payload
     if slicing.cfg(db, "slice_paused"):
-        raise Defer(300, "slicing is paused for this team (Settings, Slicing and costs)")
+        raise Defer(300, "slicing is paused for this team (Settings, Slicing)")
     from .models import PrinterProfile as _PP
     _m, _pp = db.get(Model, p["model_id"]), db.get(_PP, p["profile_id"])
     if _m is None or _pp is None:

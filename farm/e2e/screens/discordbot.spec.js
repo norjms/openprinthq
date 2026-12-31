@@ -5,6 +5,9 @@ import { test, expect } from '@playwright/test';
 const BASE = process.env.BASE_PATH || '';
 const PORT = Number(process.env.SCREENS_PORT || 4173);
 const SHOTS = process.env.SHOTS_DIR || '';
+
+// Under /apps/farm these cards are on the hub's Settings page (frontend/tests/settings.spec.js): run this with a build at the site root.
+test.skip(BASE.startsWith('/apps/'), "the hub's Settings has these cards");
 const CHANNEL = '123456789012345678';
 
 test('the Discord bot is set up and someone is linked', async ({ page }) => {
@@ -21,8 +24,7 @@ test('the Discord bot is set up and someone is linked', async ({ page }) => {
   await page.route(`${E}/links**`, (r) => r.fulfill({ json: [{ id: 3, platform: 'discord', display_name: 'ann', username: 'chat-look', access: 'look' }, { id: 4, platform: 'slack', display_name: 'bob', username: 'chat-look', access: 'look' }] }));
   await page.route(`${E}/link-codes`, (r) => { asked.push(r.request().postDataJSON()); return r.fulfill({ json: { code: 'ABCD-EFGH', user_id: 1, username: 'chat-control', expires_at: '2026-12-29T12:00:00' } }); });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`http://127.0.0.1:${PORT + 1}${BASE}/app/settings`);
-  await page.getByRole('tab', { name: 'Discord' }).click();
+  await page.goto(`http://127.0.0.1:${PORT + 1}${BASE}/app/settings?tab=alerts`);
   const bot = page.getByRole('region', { name: 'Discord bot' }), people = page.getByRole('region', { name: 'Who may ask it' });
   await expect(bot.getByRole('status')).toHaveText('Off');
   await bot.getByLabel('The bot answers on Discord').check();

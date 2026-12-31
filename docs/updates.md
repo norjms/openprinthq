@@ -1,6 +1,6 @@
 # Updates
 
-Settings, Updates chooses which versions of OpenPrintHQ this hub is offered and whether they are installed without
+Settings, Updates and backups chooses which versions of OpenPrintHQ this hub is offered and whether they are installed without
 asking. The hub keeps the answers. It never updates itself and works the same without anyone to do it: the
 OpenPrintHQ installer reads the answers with its key, does the work (norjms/openprinthq-installer,
 `docs/release-trains.md`), and says how it stands. On a hub installed another way, the page says to update it where it

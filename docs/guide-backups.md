@@ -13,7 +13,7 @@ You need a hub that is installed ([Install OpenPrintHQ](guide-install.md)) and y
 
 If you did this during the installation, go on to the next part.
 
-1. In the hub, open **Settings**. Under **Backups and this installation**, press **Open**. It is the same page as your
+1. In the hub, open **Settings**, **Updates and backups**, and press **Open the installer**. It is the same page as your
    hub's address followed by `/manage`.
 2. Sign in there. On **Overview**, find **Choose where backups go**.
 3. Type the place under **Where backups go**. The table below says which places work.

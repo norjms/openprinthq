@@ -29,10 +29,10 @@
 <style>
   .box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--ah-field-line); border-radius: var(--ah-radius-btn-sm); }
   .box:focus-within { box-shadow: var(--ah-focus); }
-  .box input { all: unset; flex: 1 1 120px; min-width: 100px; font-size: 14px; padding: 4px; }
-  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--ah-glass); font-size: 13px; }
+  .box input { all: unset; flex: 1 1 120px; min-width: 100px; font-size: calc(14px * var(--ophq-text-scale, 1)); padding: 4px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--ah-glass); font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .tag button { all: unset; cursor: pointer; padding: 3px 5px; border-radius: 999px; } .tag button:focus-visible { box-shadow: var(--ah-focus); }
   .offer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-  .offer button { all: unset; cursor: pointer; padding: 2px 9px; font-size: 12.5px; border: 1px dashed var(--ah-field-line); border-radius: 999px; color: var(--ah-text-2); }
+  .offer button { all: unset; cursor: pointer; padding: 2px 9px; font-size: calc(12.5px * var(--ophq-text-scale, 1)); border: 1px dashed var(--ah-field-line); border-radius: 999px; color: var(--ah-text-2); }
   .offer button:hover, .offer button:focus-visible { color: var(--ah-text); border-style: solid; }
 </style>

@@ -39,7 +39,7 @@ KINDS = {
             "API user and its private key (ResourceSpace > My account > API key). Host is the public name the DAM expects."),
     "openprinthq": ("Farm", ["url", "public_url", "target_group", "verify_tls"],
                     ["api_key"],
-                    "The farm's address and a key that may control it (Farm settings, Integration keys). "
+                    "The farm's address and a key that may control it (Settings, Keys and other apps, Farm keys). "
                     "Jobs go to the printer group named in target_group, or else to printers of the model a file was "
                     "sliced for."),
     "inventree": ("InvenTree", ["url", "host", "public_url"], ["token"], "API token of a user with part and stock access."),
@@ -49,7 +49,7 @@ KINDS = {
     "alerts": ("Other ways to get alerts", ["ntfy_url", "telegram_chat_id"], ["ntfy_token", "telegram_bot_token", "slack_webhook_url"],
                "The phone app is the normal way and needs nothing here. Alerts can also go to these. ntfy: the full topic URL (https://ntfy.sh/your-topic or your own server) "
                "and an access token if the topic is protected. Telegram: a bot token from @BotFather and your chat id. "
-               "Slack: an incoming webhook URL. Fill in the ones you want; which alerts go where is under Farm, Settings."),
+               "Slack: an incoming webhook URL. Fill in the ones you want; which alerts go where is under Settings, Alerts."),
     "labelprinter": ("Label printers", ["printers"], [],
                      "Network label printers for spool and location labels. printers is a list: name, kind (brother_ql "
                      "or zpl), host, port (9100), model (QL-820NWB, ...), tape (62x29, 62, 62x100, 29x90, 29 or "

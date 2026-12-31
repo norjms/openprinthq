@@ -11,9 +11,12 @@
       // Paint in the person's look before anything renders: glass-dark is the only theme; reduce transparency
       // follows the device unless they chose on or off (lib/theme.svelte.js keeps these in step).
       (function () {
-        var r = 'auto';
-        try { r = localStorage.getItem('hub.reduce') || r; } catch (e) {}
+        var r = 'auto', s = '', a = '';
+        try { r = localStorage.getItem('hub.reduce') || r; s = localStorage.getItem('hub.scale') || s; a = localStorage.getItem('hub.a11y') || a; } catch (e) {}
         var el = document.documentElement;
+        if (s && s !== '1' && !isNaN(s)) el.style.setProperty('--ophq-text-scale', s);
+        var marks = { underline: 'on', focus: 'strong', targets: 'large', font: 'legible', motion: 'reduce' };
+        a.split(' ').forEach(function (k) { if (marks[k]) el.setAttribute('data-a11y-' + k, marks[k]); });
         el.dataset.theme = 'glass-dark';
         if (r === 'on') el.dataset.transparency = 'off';
         else if (r === 'off') el.dataset.transparency = 'on';

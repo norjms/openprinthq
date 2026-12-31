@@ -2,6 +2,7 @@
   // The filaments the hub knows: added here once, they are on the printers' screens and in the slicer.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import { onMount, onDestroy } from 'svelte';
   import Icon from '#lib/components/AppIcon.svelte';
   import { api } from '#lib/api.js';
@@ -83,7 +84,7 @@
   {#key edit}<FilamentEditor {info} start={edit.form} saved={edit.saved} onsaved={saved} onclose={() => (edit = null)} ondelete={edit.form.id ? () => (gone = edit.saved) : null} />{/key}
 {:else}
   {#if bambu.length && !info.bambu.signed_in}
-    <div class="note warn">Filaments reach printer screens through your Bambu account, and the farm is signed out of it. <a href="{basePath}/app/settings">Sign in under Settings</a>.</div>
+    <div class="note warn">Filaments reach printer screens through your Bambu account, and the farm is signed out of it. <a href={settingsLink(basePath, 'accounts', 'bambu')}>Sign in under Settings</a>.</div>
   {:else if stuck.length}
     <div class="note warn"><span>{fullName(stuck[0].f.vendor, stuck[0].f.name)} is not on the {short(stuck[0].m)} yet. {stuck[0].r.text}</span><button data-needs="control" class="btn btn-sm" onclick={retry}>Send again</button></div>
   {/if}
@@ -134,9 +135,9 @@
 
 <style>
   .list { padding: 0; overflow-x: auto; }
-  .tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: 13px; }
+  .tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .tools .input { max-width: 320px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--ophq-text-scale, 1)); }
   th { text-align: left; font: 500 12.5px var(--ah-font-sans); color: var(--ah-text-2); padding: 8px 16px; border-bottom: 1px solid var(--ah-row-line); white-space: nowrap; }
   td { padding: 10px 16px; border-bottom: 1px solid var(--ah-row-line); vertical-align: middle; }
   tbody tr { cursor: pointer; }
@@ -144,9 +145,9 @@
   tbody tr:last-child td { border-bottom: 0; }
   .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .name { background: none; border: 0; padding: 0; font: 550 14px var(--ah-font-sans); color: var(--ah-text); cursor: pointer; text-align: left; }
-  .sub { display: block; font-size: 12.5px; color: var(--ah-text-2); margin-top: 2px; }
-  .note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: 13.5px; border: 1px solid var(--ah-chip-warn-line); background: var(--ah-chip-warn-bg); }
-  .toast { padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: 13.5px; border: 1px solid var(--ah-chip-ok-line); background: var(--ah-chip-ok-bg); }
+  .sub { display: block; font-size: calc(12.5px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-top: 2px; }
+  .note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: calc(13.5px * var(--ophq-text-scale, 1)); border: 1px solid var(--ah-chip-warn-line); background: var(--ah-chip-warn-bg); }
+  .toast { padding: 10px 14px; border-radius: var(--ah-radius-choice); font-size: calc(13.5px * var(--ophq-text-scale, 1)); border: 1px solid var(--ah-chip-ok-line); background: var(--ah-chip-ok-bg); }
   .toast.err { border-color: var(--ah-chip-bad-line); background: var(--ah-chip-bad-bg); }
   .empty { text-align: center; padding: 42px; }
   .empty p { max-width: 48ch; margin: 8px auto 0; }

@@ -57,7 +57,7 @@
 <Page title="Orders" description={`From ${storeNames} (webhooks and a 10 minute check). Stock is one pool across every store.`}>
 {#snippet actions()}{#if can('store')}<button class="btn primary" onclick={() => show('new')}>New order</button>{/if}<button class="btn" onclick={() => show('skus')}>Other SKUs</button>{#if can('settings')}<button class="btn" onclick={() => show('steps')}>Steps</button>{/if}<button class="btn" onclick={poll} disabled={!connected.length}>Check stores now</button>{/snippet}
 <section class="ah-glass ah-card ah-scroll" style="flex:1">
-  {#if routing === 'off' && orders.some(waits)}<p class="text-sm mb-2" data-testid="by-hand">Paid orders are not sent to the printers by themselves. Press Send to printers on each, or let the hub do it: <a class="underline" href="/farm?view=settings">Farm overview, Settings</a>, Store orders.</p>{/if}
+  {#if routing === 'off' && orders.some(waits)}<p class="text-sm mb-2" data-testid="by-hand">Paid orders are not sent to the printers by themselves. Press Send to printers on each, or let the hub do it: <a class="underline" href="/settings?tab=shop#store-orders">Settings, Store orders</a>.</p>{/if}
   <h2 class="ah-card-title">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</h2>
   <table class="grid">
     <thead><tr><th>Order</th><th>Store</th><th>Placed</th><th>Customer</th><th>Status</th><th>Items</th><th class="text-right">Total</th><th>Printing</th>{#if hasSteps}<th>Before shipping</th>{/if}<th>Parts</th><th></th></tr></thead>

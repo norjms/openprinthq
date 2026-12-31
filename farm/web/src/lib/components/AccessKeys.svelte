@@ -46,11 +46,11 @@
   const fmt = (d) => (d ? new Date(d).toLocaleDateString() : '\u2014');
 </script>
 
-<div class="card card-pad">
-  <span class="eyebrow">Browser extension</span>
-  <p class="muted">
+<div class="ah-glass ah-card">
+  <h2 class="ah-card-title">Browser extension keys</h2>
+  <p class="ah-muted">
     An access key lets the OpenPrintHQ browser extension put downloaded models
-    straight into this Files tab. It can add files and read what it added.
+    straight into the farm's loose files. It can add files and read what it added.
     It cannot control a printer.
   </p>
 
@@ -94,31 +94,31 @@
         {/each}
       </tbody>
     </table>
-    <p class="muted tiny">
+    <p class="ah-muted">
       Keys marked <code>slicer</code> are issued automatically when you open a
       slicer session and are replaced each time. Revoking one only ends that
       session's upload access.
     </p>
   {:else}
-    <p class="muted tiny">No keys yet.</p>
+    <p class="ah-muted">No keys yet.</p>
   {/if}
 
   {#if err}<p class="err">{err}</p>{/if}
 </div>
 
 <style>
-  .mintrow { display: flex; gap: 0.6rem; align-items: center; margin: 0.9rem 0; flex-wrap: wrap; }
-  .mintrow .input { flex: 1 1 14rem; }
-  .sel { flex: 0 0 12rem; }
-  .fresh { border: 1px solid var(--ophq-primary); border-radius: 8px; padding: 0.8rem; margin: 0.9rem 0; }
-  .fresh .strong { margin: 0 0 0.5rem; font-weight: 600; }
-  .tokrow { display: flex; gap: 0.5rem; align-items: center; }
+  .mintrow { display: flex; gap: 8.5px; align-items: center; margin: 12.5px 0; flex-wrap: wrap; }
+  .mintrow .input { flex: 1 1 196px; }
+  .sel { flex: 0 0 168px; }
+  .fresh { border: 1px solid var(--ophq-primary); border-radius: 8px; padding: 11px; margin: 12.5px 0; }
+  .fresh .strong { margin: 0 0 7px; font-weight: 600; }
+  .tokrow { display: flex; gap: 7px; align-items: center; }
   .tok { flex: 1 1 auto; }
-  .keys { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 0.4rem; }
-  .keys th { text-align: left; color: var(--ophq-faint); font-weight: 600; padding: 0.4rem 0.6rem 0.4rem 0; }
-  .keys td { padding: 0.45rem 0.6rem 0.45rem 0; border-top: 1px solid var(--ophq-border-soft); }
-  .tag { margin-left: 0.4rem; font-size: 0.75rem; color: var(--ophq-faint); }
+  .keys { width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin-top: 5.5px; }
+  .keys th { text-align: left; color: var(--ophq-faint); font-weight: 600; padding: 5.5px 8.5px 5.5px 0; }
+  .keys td { padding: 6.5px 8.5px 6.5px 0; border-top: 1px solid var(--ophq-border-soft); }
+  .tag { margin-left: 5.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-faint); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .tiny { font-size: 0.82rem; }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
   .err { color: var(--ophq-err); }
 </style>

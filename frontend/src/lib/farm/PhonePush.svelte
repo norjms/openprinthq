@@ -23,13 +23,13 @@
 </script>
 
 {#if s}
-  <div class="panel p-4 mt-4" data-testid="phone-push">
-    <div class="flex flex-wrap items-center gap-3 mb-3">
-      <h2 class="font-semibold mr-auto">Phone app notifications</h2>
+  <section class="ah-glass ah-card" id="phone-alerts" data-testid="phone-push">
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 class="ah-card-title mr-auto">Phone app notifications</h2>
       <span class="chip {s.available ? 'ok' : ''}">{s.available ? 'On for this installation' : 'Off for this installation'}</span>
       {#if s.devices.length}<button class="btn sm" onclick={test}>Send me a test</button>{/if}
     </div>
-    <div class="grid gap-4" style="grid-template-columns: minmax(0, 3fr) minmax(0, 2fr)">
+    <div class="grid gap-4" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr))">
       <div>
         <h3 class="text-sm font-semibold mb-1">{s.disclaimer.title}</h3>
         <ul class="text-sm list-disc pl-5 space-y-1">
@@ -77,5 +77,5 @@
         {/if}
       </div>
     </div>
-  </div>
+  </section>
 {/if}

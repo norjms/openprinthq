@@ -208,7 +208,7 @@
   .wrap { position: relative; display: inline-block; }
   .wrap.fill { display: block; width: 100%; height: 100%; }
   .badge { position: absolute; top: 8px; right: 8px; z-index: 2;
-           padding: 1px 8px; border-radius: 999px; font-size: 11px; text-transform: uppercase;
+           padding: 1px 8px; border-radius: 999px; font-size: calc(11px * var(--ophq-text-scale, 1)); text-transform: uppercase;
            letter-spacing: 0.08em; font-weight: 600; pointer-events: none;
            background: rgba(20, 30, 38, 0.6); color: var(--ah-text-2); border: 1px solid var(--ah-glass-line); }
   .badge.islive { background: linear-gradient(var(--ah-chip-ok-bg), var(--ah-chip-ok-bg)), rgba(20, 30, 38, 0.6); border-color: var(--ah-chip-ok-line); color: var(--ah-chip-ok-text); }

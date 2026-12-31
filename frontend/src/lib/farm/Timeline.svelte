@@ -136,5 +136,5 @@
 
 <style>
   .lanes { display: grid; grid-template-columns: 44px repeat(var(--lanes), minmax(96px, 1fr)); gap: 6px; }
-  .lane-name { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+  .lane-name { display: flex; flex-direction: column; min-width: 0; font-size: calc(13px * var(--ophq-text-scale, 1)); line-height: 1.25; overflow-wrap: anywhere; }
 </style>

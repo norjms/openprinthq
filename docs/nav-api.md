@@ -39,11 +39,12 @@ farm's own links. Anyone else gets the same shape with no groups and no name.
 | `farm_match` | Farm pages that are a tab of this hub page, so the farm shows the item as current there: `/app/files` (loose files) for Models and `/app/slicer` (settings) for Slicing. |
 | `installation` | The installation's name, or `null` when the caller is not signed in. |
 | `groups[].craft` | The optional craft the group belongs to (`docs/crafts.md`). Groups without it are always there. |
-| `hidden` | The ids of the pages this person took out of their sidebar (Settings, General, Your sidebar). The groups leave them out; with `?all=true` they have every page, for choosing. Farm overview and Settings always stay. |
+| `hidden` | The ids of the pages this person took out of their sidebar (Settings, Just for you, Your sidebar). The groups leave them out; with `?all=true` they have every page, for choosing. Farm overview and Settings always stay. |
+| `look` | What this person chose under Settings, Appearance: `reduce_transparency`, `text_scale` (1 is 100%) and `a11y`, a list of `underline`, `focus`, `targets`, `font` and `motion`. The farm's pages follow it. Empty for someone who never chose; then the farm's own saved look counts. |
 | `farm` | The installation's farm: `kind` (`openprinthq`, or `null` before first-run setup), a display `label`, and `app`, the farm's own address or `null`. |
 
 The **Farm** group, after Print, holds the pages only the farm has: Projects, Statistics, Print
-reports, Timelapses and Farm settings. In `nav.json` its items carry `"app": "farm"` and a `farm_path` but no `href`.
+reports and Timelapses. The farm's settings are on the hub's Settings page (`docs/settings.md`). In `nav.json` its items carry `"app": "farm"` and a `farm_path` but no `href`.
 The answer has the group only under the same rule as the Print group's farm links: signed in, with the installation's
 farm OpenPrintHQ with a public address (an installed farm). Otherwise the group, and any group left
 empty, is left out.

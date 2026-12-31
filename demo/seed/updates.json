@@ -1,5 +1,5 @@
 {
-  "train": "beta", "automatic": false, "can_change": true, "installer": true, "requested": null, "status_at": "2026-12-22T16:40:00Z",
+  "train": "beta", "automatic": false, "can_change": true, "installer": true, "opens_installer": true, "requested": null, "status_at": "2026-12-22T16:40:00Z",
   "trains": [
     { "id": "stable", "label": "Stable", "summary": "Versions that ran on Beta for a while first. Changes least often." },
     { "id": "beta", "label": "Beta", "summary": "Each new version as soon as it is out." },

@@ -6091,7 +6091,7 @@ function act(o, text){ hubSend(o); msg(text, ""); }
 function renderChecks(){
   var box = $("v-checks"); if (needHub(box)) return; box.innerHTML = "";
   var d = hd();
-  if (d.plate_checks_on === false) box.appendChild(el("div", {"class": "alert"}, "Plate checks are turned off in the hub (Farm, Settings). Printers are set Ready by hand in OpenPrintHQ."));
+  if (d.plate_checks_on === false) box.appendChild(el("div", {"class": "alert"}, "Plate checks are turned off in the hub (Settings, Printing). Printers are set Ready by hand in OpenPrintHQ."));
   var st = d.stagger || {};
   section(box, "Waiting for a plate check", "Clear the plate, then record what came off it. Passing sets the printer Ready" +
           (st.minutes ? ", " + st.minutes + " minutes apart from the last start (staggered start)." : "."));

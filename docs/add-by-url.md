@@ -81,14 +81,14 @@ is stripped; designers are created or matched per site. New codes for the new si
 
 ### The weekly check
 
-Once a week, or with **Check now** under Settings, Model sites, the hub reads the license of each model from Thingiverse,
+Once a week, or with **Check now** under Settings, Accounts and model sites, the hub reads the license of each model from Thingiverse,
 Creality Cloud, Thangs and MyMiniFactory again (`RECHECKED` in `backend/app/sources/__init__.py`). Nothing it finds changes
 the license you recorded.
 
 - A changed license or a model that is gone is written to the model's history and mailed once. It is told again only when it
   changes again.
 - A page that names no license says nothing about yours, so it is left alone.
-- A site that could not be read is mailed once, with the reason, and shown under Settings, Model sites until a check works.
+- A site that could not be read is mailed once, with the reason, and shown under Settings, Accounts and model sites until a check works.
 
 ## Hardware in a description
 
@@ -122,7 +122,7 @@ models). A clip key:
 - can only call `/api/clip/v1/*`: hello, sites, preview, import, its own person's import jobs, and send files to a
   model that was imported by link; it cannot read the catalog (`view` is not granted), the store, settings or keys;
 - works only while its person is in the team and may add models (checked on every request), expires after a year,
-  and is revoked on the same page (or by an admin in Settings, API keys);
+  and is revoked on the same page (or by an admin in Settings, Keys and other apps);
 - is stored by the add-on in extension storage, never in a web page, and sent only as `Authorization: Bearer`.
 
 ## API
@@ -140,8 +140,8 @@ Add-on (`/api/clip/v1`, clip key): `GET /hello`, `GET /sites`, `POST /preview {u
 
 ## Site accounts
 
-- Thingiverse: App Token (thingiverse.com/apps/create), Settings > Other model sites. Connected on the live hub.
-- Cults3D: your nick and an API key from cults3d.com/en/api/keys, Settings > Other model sites. Not connected yet;
+- Thingiverse: App Token (thingiverse.com/apps/create), Settings, Accounts and model sites. Connected on the live hub.
+- Cults3D: your nick and an API key from cults3d.com/en/api/keys, Settings, Accounts and model sites. Not connected yet;
   without it Cults3D links work only from the add-on. The GraphQL field names used (`creation(slug:)`, `name`,
   `description`, `illustrations { imageUrl }`, `license { name url }`, `creator { nick }`, `price { cents }`) follow
   Cults3D's API explorer as published; a minimal query is tried if the full one is refused. Untested against the

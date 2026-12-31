@@ -22,7 +22,7 @@ The menu is on the left. **Search or jump to** at its top finds any page: type p
 | Group | What it is for |
 |---|---|
 | **Print** | Your printers right now: **Farm overview**, **Printers**, **Cameras**, **Print queue**, **Filament** and **Slicing** |
-| **Farm** | What happened and what belongs together: **Projects**, **Statistics**, **Print reports**, **Timelapses**, and **Farm settings** |
+| **Farm** | What happened and what belongs together: **Projects**, **Statistics**, **Print reports** and **Timelapses** |
 | **Library** | Your designs: **Models**, **Add model**, **Find models**, and **Licenses**, which says what you may sell |
 | **Shop** | Selling: **Orders**, **Quotes**, **Inventory**, **Shopping list** and **Reports** |
 | **Admin** | Running the hub, see below |
@@ -37,9 +37,33 @@ Under **Admin** you find:
 - **People**: who can sign in and what they may do.
 - **Connections**: other services, such as a WooCommerce shop. Spoolman, which keeps your filament list, is already connected.
 - **Devices**: phones, TVs, the browser add-on and the desktop app.
-- **Settings**: how the hub looks and works.
+- **Settings**: everything you can set, for the hub and the printers. See "Find a setting" below.
 
 At the top right are three round buttons. The question mark opens **Help**. The bell shows what needs you. The one with your initials has **Change password**, **Two-factor sign-in** and **Sign out**.
+
+## Find a setting
+
+All settings are on one page: open **Admin**, **Settings**. They are in groups on the left. On a phone the groups are a list to pick from.
+
+| Group | What you set there |
+|---|---|
+| **Just for you** | Text size, solid cards instead of glass, help with reading, the sound when a print is done, and your own menu |
+| **Printing** | Plate checks, warnings during a print, hours without new jobs, power circuits, the photo at the end, and failure detection |
+| **Slicing** | When new models are sliced, and which slices wait for your look |
+| **Costs** | Your currency and the prices of filament, printer time and electricity |
+| **Sensors** | Doors, temperatures and dry boxes, and other dashboards |
+| **Alerts** | What you are told and how: phone, email, Discord and others, and the quiet hours |
+| **Shop and orders** | How orders become prints, and your name and logo |
+| **Accounts and model sites** | Sign-ins for Bambu Lab, Orca Cloud and model sites, and the license check |
+| **Keys and other apps** | Keys for scripts and other programs |
+| **Updates and backups** | New versions, and the way to the installer's pages |
+| **This installation** | Your time zone, crafts, how the machine is doing, and logs |
+
+Not sure where something is? Type a word in **Find a setting**, such as "breaker" or "currency", and press the one you mean. It also finds the few that stay on a page of their own, such as those of the queue or of one printer.
+
+You see only what you may change, so your list can be shorter than this one.
+
+![Settings: the groups on the left, and the cards of the group Printing](guide/settings.jpg)
 
 ## Alerts from your printers
 
@@ -51,28 +75,26 @@ Every print that ends makes an alert, also one you start at the printer or send 
 
 ## Set your time zone for alerts
 
-The hub is quiet at night: from 22:00 to 07:00 it sends only urgent alerts to phones and email. Those hours go by the time zone under Settings, General. A new hub takes it from the browser of the first person who may change settings.
+The hub is quiet at night: from 22:00 to 07:00 it sends only urgent alerts to phones and email. Those hours go by the hub's time zone. A new hub takes it from the browser of the first person who may change settings.
 
-1. Open **Print**, **Farm overview**.
-2. Choose the tab **Settings**.
-3. Scroll down to **Alerts**.
-4. Type your **Time zone**, such as `America/New_York` or `Europe/London`, and press Tab.
-5. Change **Quiet hours from** and **to** if you like.
+1. Open **Admin**, **Settings**, and choose **This installation**.
+2. Type your **Time zone**, such as `America/New_York` or `Europe/London`, and press Tab.
+3. Choose **Alerts** on the left. Under **Which alerts go where**, change **Quiet hours from** and **to** if you like.
 
 You should see "Saved" after each change. The bell shows every alert, quiet hours or not.
 
-![The Alerts card on Farm overview, Settings: one row for each event and a box for each way to be told](guide/alert-settings.jpg)
+![Settings, Alerts: one row for each event and a box for each way to be told](guide/alert-settings.jpg)
 
 ## Make it your shop
 
-1. Open **Admin**, **Settings**, and choose the tab **Shop and crafts**.
-2. Under **Your shop's logo**, press **Upload a logo**. It must be an SVG or PNG picture, wide rather than tall, at most 256 KB. The phone app shows it. The hub's own pages show your shop's name.
-3. Under **Crafts**, turn on what your shop does. A craft that is off stays out of everybody's menu. Laser Crafting's tools come from the installer: open your hub's address followed by `/manage`, then **Apps and crafts**.
-4. Choose the tab **General**. Under **Your sidebar**, take out the pages you do not use. This is only for you.
+1. Open **Admin**, **Settings**, and choose **Shop and orders**.
+2. Under **Your shop's logo in the phone app**, press **Upload a logo**. It must be an SVG or PNG picture, wide rather than tall, at most 256 KB. The phone app shows it. The hub's own pages show your shop's name.
+3. Choose **This installation**. Under **Crafts**, turn on what your shop does. A craft that is off stays out of everybody's menu. Laser Crafting's tools come from the installer: open your hub's address followed by `/manage`, then **Apps and crafts**.
+4. Choose **Just for you**. Under **Your sidebar**, take out the pages you do not use. This is only for you.
 
 To change your shop's name, open **Admin**, **People**, type it under **Team name**, and press **Save**.
 
-The other tabs can wait. One may puzzle you: **Updates** can say "Stable has no version yet". Then nothing is wrong, and your hub stays on the version you installed.
+The other settings can wait. One may puzzle you: **Updates and backups** can say "Stable has no version yet". Then nothing is wrong, and your hub stays on the version you installed.
 
 ## Invite people
 
@@ -135,4 +157,4 @@ Your first hour, in this order:
 1. [Add your first printer](guide-add-printer.md): connect one printer and see its live state.
 2. [Add your filament](guide-filament.md): put the spool that is loaded into the hub.
 3. [Make your first print](guide-first-print.md): print something small and watch it finish.
-4. In **Settings**, open the installer's settings, then **Backups**, and check that the last backup says **Done** ([Back up your hub](guide-backups.md)).
+4. In **Settings**, **Updates and backups**, press **Open the installer**, then **Backups**, and check that the last backup says **Done** ([Back up your hub](guide-backups.md)).

@@ -92,8 +92,8 @@
 </ModalShell>
 
 <style>
-  .fld { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; }
-  .tiny { font-size: 13px; }
+  .fld { display: grid; gap: 6px; margin-top: 14px; font-size: calc(14px * var(--ophq-text-scale, 1)); }
+  .tiny { font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .pickhead { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
   ul { list-style: none; margin: 6px 0 12px; padding: 0; }
   li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--ah-row-line); }
@@ -101,7 +101,7 @@
   li.no label { opacity: 0.6; }
   li input { width: auto; accent-color: var(--ah-accent); }
   li select { width: 190px; }
-  .res { font-size: 13px; }
+  .res { font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .res.ok { color: var(--ah-chip-ok-text); }
   .res.bad { color: var(--ah-chip-bad-text); flex-basis: 100%; }
 </style>

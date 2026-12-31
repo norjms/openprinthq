@@ -217,10 +217,10 @@ test('the camera tab zooms, says what the printer does under the video, and a do
 });
 
 test('when the photo at the end of a print is taken', async ({ page }) => {
+  test.skip(BASE.startsWith('/apps/'), "under a hub this card is on the hub's Settings page");
   let body;
   await page.route(`${E}/settings`, (r) => { if (r.request().method() === 'PATCH') { body = r.request().postDataJSON(); return r.fulfill({ json: {} }); } return r.fulfill({ json: { finish_photo_moment: 'best', finish_photo_delay_seconds: 10 } }); });
-  await page.goto(HUB + '/app/settings', { waitUntil: 'networkidle' });
-  await page.getByRole('tab', { name: 'Printers', exact: true }).click();
+  await page.goto(HUB + '/app/settings?tab=printing', { waitUntil: 'networkidle' });
   const box = page.getByTestId('finish-photo');
   await box.getByLabel(/Some seconds after the end/).check();
   await expect.poll(() => body).toEqual({ finish_photo_moment: 'after' });

@@ -5,6 +5,9 @@ import { test, expect } from '@playwright/test';
 const BASE = process.env.BASE_PATH || '';
 const PORT = Number(process.env.SCREENS_PORT || 4173);
 const SHOTS = process.env.SHOTS_DIR || '';
+
+// Under /apps/farm these cards are on the hub's Settings page (frontend/tests/settings.spec.js): run this with a build at the site root.
+test.skip(BASE.startsWith('/apps/'), "the hub's Settings has these cards");
 const none = { printer_id: null, location_id: null, device_class: null, unit: null, value: null, alerting: false, reachable: true, block_print: false, notify_on_alert: false, alert_state: null, alert_above: null, alert_below: null };
 const ROWS = [
   { ...none, id: 1, printer_id: 4, name: 'Enclosure door', entity_id: 'binary_sensor.p1s_door', kind: 'binary', device_class: 'door', state: 'on', alerting: true, alert_state: 'on', block_print: true },
@@ -16,7 +19,7 @@ const DEVICES = [{ id: 3, name: 'Dry box ESP', host: '192.0.2.70', port: 6053, h
   { id: 4, name: 'Shelf', host: 'shelf.local', port: 6053, has_key: false, connected: false, problem: 'No device was found under that name. Try its IP address.' }];
 const ON_IT = [{ entity_id: 'esphome:3#sensor.humidity', name: 'Humidity', kind: 'numeric', device_class: 'humidity', unit: '%', state: '17.3' }, { entity_id: 'esphome:3#binary_sensor.lid', name: 'Lid', kind: 'binary', device_class: 'door', unit: null, state: 'off' }];
 
-async function settings(page) {
+async function settings(page, tab = 'sensors') {
   const asked = [], E = '**/engine/api/v1';
   const note = (r, json) => { asked.push([r.request().method(), new URL(r.request().url()).pathname.split('/v1/')[1], r.request().postDataJSON()]); return r.fulfill({ json }); };
   await page.route(`${E}/printers/**`, (r) => r.fulfill({ json: [{ id: 4, name: 'P1S-01', model: 'P1S' }] }));
@@ -39,13 +42,12 @@ async function settings(page) {
   await page.route(`${E}/system/live`, (r) => r.fulfill({ json: { cpu: { percent: 23.4, count: 8, load: 1.21, temperature_c: 54.5 }, memory: { total_bytes: 16e9, used_bytes: 6.4e9, percent_used: 41 }, disk: { total_bytes: 5e11, used_bytes: 4.6e11, free_bytes: 4e10, percent_used: 92 }, network: { scope: 'container', received_per_second: 1843200, sent_per_second: 20480 } } }));
   await page.route(`${E}/system/info`, (r) => r.fulfill({ json: { app: { version: '2.0' }, system: { platform: 'Linux', platform_release: '6.8', architecture: 'x86_64', uptime_formatted: '3d 4h' }, database: { version: 'PostgreSQL 16.9' }, storage: { database_size_formatted: '120.0 MB', archive_size_formatted: '3.4 GB' }, printers: { connected: 7, total: 8 } } }));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`http://127.0.0.1:${PORT + 1}${BASE}/app/settings`);
+  await page.goto(`http://127.0.0.1:${PORT + 1}${BASE}/app/settings?tab=${tab}`);
   return asked;
 }
 
 test('sensors by printer and place', async ({ page }) => {
   const asked = await settings(page);
-  await page.getByRole('tab', { name: 'Sensors' }).click();
   await expect(page.getByRole('heading', { name: 'P1S-01' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Dry box' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enclosure door: Open. Change' })).toContainText('holds jobs');
@@ -60,7 +62,6 @@ test('sensors by printer and place', async ({ page }) => {
 
 test('a topic is listened to and its value picked', async ({ page }) => {
   const asked = await settings(page);
-  await page.getByRole('tab', { name: 'Sensors' }).click();
   await page.getByRole('button', { name: 'Add a sensor' }).click();
   await page.getByLabel('It belongs to').selectOption('new');
   await page.getByLabel('Name of the place').fill('Shelf');
@@ -81,7 +82,6 @@ test('a topic is listened to and its value picked', async ({ page }) => {
 
 test('an ESPHome device says what it has, and one is picked', async ({ page }) => {
   const asked = await settings(page);
-  await page.getByRole('tab', { name: 'Sensors' }).click();
   await page.getByRole('button', { name: 'Add a sensor' }).click();
   await page.getByLabel('It belongs to').selectOption('p4');
   await page.getByRole('button', { name: 'ESPHome' }).click();
@@ -97,7 +97,6 @@ test('an ESPHome device says what it has, and one is picked', async ({ page }) =
 
 test('ESPHome devices are added and changed, and a key is only sent when typed', async ({ page }) => {
   const asked = await settings(page);
-  await page.getByRole('tab', { name: 'Sensors' }).click();
   await page.getByRole('button', { name: 'Connections' }).click();
   const box = page.getByRole('region', { name: 'ESPHome devices' });
   await expect(box.getByText('No device was found under that name')).toBeVisible();
@@ -120,7 +119,6 @@ test('ESPHome devices are added and changed, and a key is only sent when typed',
 
 test('a saved token is never shown or sent', async ({ page }) => {
   const asked = await settings(page);
-  await page.getByRole('tab', { name: 'Sensors' }).click();
   await page.getByRole('button', { name: 'Connections' }).click();
   await expect(page.getByLabel('Long-lived access token')).toHaveValue('');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sensor-connections.png` });
@@ -133,8 +131,7 @@ test('a saved token is never shown or sent', async ({ page }) => {
 });
 
 test('the machine', async ({ page }) => {
-  await settings(page);
-  await page.getByRole('tab', { name: 'System' }).click();
+  await settings(page, 'farm');
   await expect(page.getByText('54.5°C')).toBeVisible();
   await expect(page.getByText('1.8 MB/s in')).toBeVisible();
   await expect(page.getByRole('meter', { name: 'Disk' })).toHaveAttribute('aria-valuenow', '92');

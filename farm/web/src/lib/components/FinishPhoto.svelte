@@ -25,9 +25,9 @@
 </script>
 
 {#if when}
-  <div class="card card-pad" data-testid="finish-photo">
-    <span class="eyebrow">Photo at the end of a print</span>
-    <p class="muted">The picture in the notification, and with the print. For a printer of another make than Bambu Lab it is taken as the print ends, or some seconds after.</p>
+  <div class="ah-glass ah-card" data-testid="finish-photo">
+    <h2 class="ah-card-title">Photo at the end of a print</h2>
+    <p class="ah-muted">The picture in the notification, and with the print. For a printer of another make than Bambu Lab it is taken as the print ends, or some seconds after.</p>
     {#each WHEN as [k, l, more] (k)}
       <label class="opt"><input type="radio" name="finish-photo" value={k} checked={when === k} onchange={() => { when = k; save({ finish_photo_moment: k }); }} />
         <span>{l}<span class="muted more">{more}</span></span></label>
@@ -42,7 +42,7 @@
 <style>
   .opt { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; cursor: pointer; }
   .opt input { width: auto; margin-top: 4px; accent-color: var(--ah-accent); }
-  .more { display: block; font-size: 13px; }
+  .more { display: block; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .secs { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
   .secs input { width: 90px; }
   .ok-msg { color: var(--ah-chip-ok-text); }

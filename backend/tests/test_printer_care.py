@@ -183,7 +183,7 @@ def test_a_sensor_past_its_limit_is_an_alert(env):
         rows = {a.title: a for a in db.query(Alert).filter_by(kind="sensor_alert", state="open")}
         assert set(rows) == {"Care1: Enclosure reads 47 °C", "Dry box 1: Humidity reads 41 %"}
         assert rows["Care1: Enclosure reads 47 °C"].subject["printer"] == "Care1"
-        assert all(a.link.endswith("/apps/farm/app/settings?tab=sensors") for a in rows.values())
+        assert all(a.link.endswith("/settings?tab=sensors") and "/apps/farm" not in a.link for a in rows.values())
         assert "sensor_alert" in alert_inbox.kinds()
         for a in rows.values():
             db.delete(a)

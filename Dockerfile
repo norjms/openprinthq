@@ -4,6 +4,9 @@ FROM --platform=$BUILDPLATFORM node:22-alpine AS ui
 COPY ui/ /src/ui/
 # The guides, which the Help page has built in.
 COPY docs/ /src/docs/
+# The farm's settings cards, which the Settings page has built in (frontend/vite.config.js).
+COPY farm/web/package.json /src/farm/web/
+COPY farm/web/src/lib/ /src/farm/web/src/lib/
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json* frontend/.npmrc ./
 RUN npm install --no-audit --no-fund

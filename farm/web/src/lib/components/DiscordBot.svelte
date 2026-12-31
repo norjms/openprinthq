@@ -30,9 +30,9 @@
 </script>
 
 <div class="cols">
-  <section class="card card-pad" aria-label="Discord bot">
-    <h3>Discord bot</h3>
-    <p class="muted">Ask it on Discord what prints, what waits and what failed, or for a picture from a printer's camera. People you let control can also pause, resume, cancel and queue.</p>
+  <section class="ah-glass ah-card" aria-label="Discord bot">
+    <h2 class="ah-card-title">Discord bot</h2>
+    <p class="ah-muted">Ask it on Discord what prints, what waits and what failed, or for a picture from a printer's camera. People you let control can also pause, resume, cancel and queue.</p>
     {#if f}
       <p class="state" class:bad={now.bad} role="status">{now.text}</p>
       <form onsubmit={(e) => { e.preventDefault(); save(); }}>
@@ -49,8 +49,8 @@
     {#if err}<p class="err" role="alert">{err}</p>{/if}
   </section>
 
-  <section class="card card-pad" aria-label="How to make the bot">
-    <h3>How to make the bot</h3>
+  <section class="ah-glass ah-card" aria-label="How to make the bot">
+    <h2 class="ah-card-title">How to make the bot</h2>
     <ol>
       <li>Open <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">Discord's developer page</a>, press New Application and name it. Use a new one, not a bot that already runs somewhere else.</li>
       <li>Under Bot, press Reset Token, copy the token and paste it here. Turn Public Bot off. None of the privileged intents are needed.</li>
@@ -61,9 +61,9 @@
   </section>
 </div>
 
-<section class="card card-pad people" aria-label="Who may ask it">
-  <h3>Who may ask it</h3>
-  <p class="muted">The bot answers only people with a code from here. Pictures and answers in a channel can be seen by everyone in that channel.</p>
+<section class="ah-glass ah-card people" aria-label="Who may ask it">
+  <h2 class="ah-card-title">Who may ask it</h2>
+  <p class="ah-muted">The bot answers only people with a code from here. Pictures and answers in a channel can be seen by everyone in that channel.</p>
   {#each links as l (l.id)}
     <div class="link"><div><b>{l.display_name || 'A Discord account'}</b> <span class="muted">{l.access === 'control' ? 'may look and control' : l.access === 'look' ? 'may look' : `acts as ${l.username}`}</span></div>
       <button class="btn btn-ghost btn-sm" disabled={busy} aria-label="Remove {l.display_name || 'this account'}" onclick={() => remove(l)}>{sure === l.id ? 'Yes, remove' : 'Remove'}</button></div>
@@ -76,12 +76,12 @@
 </section>
 
 <style>
-  h3 { margin: 0 0 0.25rem; } p { margin: 0; font-size: 0.88rem; } form { display: flex; flex-direction: column; gap: 0.7rem; align-items: flex-start; }
-  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 1rem; align-items: start; }
-  section { display: flex; flex-direction: column; gap: 0.7rem; } .people { margin-top: 1rem; }
-  label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; width: 100%; } .check { flex-direction: row; align-items: center; gap: 0.5rem; }
+  p { margin: 0; } form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 14px; align-items: start; }
+  section { display: flex; flex-direction: column; gap: 10px; } .people { margin-top: 14px; }
+  label { display: flex; flex-direction: column; gap: 3.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); width: 100%; } .check { flex-direction: row; align-items: center; gap: 7px; }
   .input { width: 100%; } textarea { resize: vertical; font-family: inherit; } .state { font-weight: 600; } .bad, .err { color: var(--ophq-danger); }
-  ol { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem; }
-  .link { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; font-size: 0.9rem; } .row { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
-  .row label { flex: 1 1 260px; width: auto; max-width: 460px; } code { font-size: 1rem; user-select: all; }
+  ol { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 7px; font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  .link { display: flex; justify-content: space-between; gap: 10.5px; align-items: center; font-size: calc(12.5px * var(--ophq-text-scale, 1)); } .row { display: flex; gap: 8.5px; align-items: flex-end; flex-wrap: wrap; }
+  .row label { flex: 1 1 260px; width: auto; max-width: 460px; } code { font-size: calc(14px * var(--ophq-text-scale, 1)); user-select: all; }
 </style>

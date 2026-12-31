@@ -28,7 +28,7 @@
   --radius-lg: var(--ah-radius-card);
   --maxw: 1200px;
 
-  /* global text-size scale (Settings, Appearance, text size). 1 = 100%. */
+  /* The text size a person chose. 1 = 100%. */
   --ophq-text-scale: 1;
 
   --ophq-bg: var(--ah-page);
@@ -79,18 +79,14 @@
 
 * { box-sizing: border-box; }
 
-/* Global text-size scaling: all rem-based sizing follows this root. */
-html {
-  font-size: calc(16px * var(--ophq-text-scale, 1));
-}
-
 html, body {
   margin: 0;
   padding: 0;
   background: var(--ah-page);
   color: var(--ah-text);
   font-family: var(--ah-font-sans);
-  font-size: 14px;
+  /* The size a person chose (Settings, Just for you): everything in rem follows this, the rest names it itself. */
+  font-size: calc(14px * var(--ophq-text-scale, 1));
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -100,10 +96,10 @@ a { color: var(--ah-link); text-decoration: none; text-underline-offset: 2px; }
 a:hover { color: var(--ah-text); }
 
 h1, h2, h3, h4 { line-height: 1.2; margin: 0 0 0.4em; font-weight: 600; color: var(--ah-text); }
-h1 { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: clamp(24px, 3vh, 40px); line-height: 1.1; }
-h2 { font-size: 20px; }
-h3 { font-size: 17px; }
-h4 { font-size: 15px; }
+h1 { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: calc(clamp(24px, 3vh, 40px) * var(--ophq-text-scale, 1)); line-height: 1.1; }
+h2 { font-size: calc(20px * var(--ophq-text-scale, 1)); }
+h3 { font-size: calc(17px * var(--ophq-text-scale, 1)); }
+h4 { font-size: calc(15px * var(--ophq-text-scale, 1)); }
 p { color: var(--ah-text-2); }
 
 .mono { font-family: var(--ah-font-mono); }
@@ -118,7 +114,7 @@ p { color: var(--ah-text-2); }
 /* ---- buttons (the app's names, the shared look) ---- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  font: 600 14px var(--ah-font-sans); height: 38px; padding: 0 16px;
+  font: 600 calc(14px * var(--ophq-text-scale, 1)) var(--ah-font-sans); height: 38px; padding: 0 16px;
   border-radius: var(--ah-radius-btn); border: 1px solid var(--ah-field-line);
   background: var(--ah-glass); color: var(--ah-text);
   cursor: pointer; text-decoration: none; white-space: nowrap;
@@ -135,8 +131,8 @@ p { color: var(--ah-text-2); }
 .ah-root a.btn-primary, .ah-root a.btn-primary:hover { color: var(--ah-on-accent); }
 .ah-root a.btn-danger, .ah-root a.btn-danger:hover { color: var(--ah-chip-bad-text); }
 .ah-root a.chip { text-decoration: none; }
-.btn-xs { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; }
-.btn-sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: 13px; }
+.btn-xs { height: 28px; padding: 0 10px; border-radius: 8px; font-size: calc(12px * var(--ophq-text-scale, 1)); }
+.btn-sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: calc(13px * var(--ophq-text-scale, 1)); }
 
 /* ---- cards are glass ---- */
 .card {
@@ -153,7 +149,7 @@ p { color: var(--ah-text-2); }
 /* ---- chips: every tint sits on the dark underlay so its text passes ---- */
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; font-weight: 500; line-height: 18px; padding: 2px 9px;
+  font-size: calc(12px * var(--ophq-text-scale, 1)); font-weight: 500; line-height: 18px; padding: 2px 9px;
   border-radius: var(--ah-radius-pill); border: 1px solid var(--ah-field-line);
   color: var(--ah-text);
   background: linear-gradient(var(--ah-chip-neutral-bg), var(--ah-chip-neutral-bg)), var(--ah-chip-underlay);
@@ -168,12 +164,12 @@ p { color: var(--ah-text-2); }
 .input, .field input, .field select, .field textarea, select.input, textarea.input {
   width: 100%; min-height: 38px; background: var(--ah-field); border: 1px solid var(--ah-field-line);
   color: var(--ah-text); border-radius: var(--ah-radius-btn-sm); padding: 0 12px;
-  font: 14px var(--ah-font-sans);
+  font: calc(14px * var(--ophq-text-scale, 1)) var(--ah-font-sans);
 }
 textarea.input, .field textarea { padding: 8px 12px; }
 .input:focus, .field input:focus, .field select:focus, .field textarea:focus { outline: none; box-shadow: var(--ah-focus); }
 .field { margin-bottom: 1rem; }
-.field label { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
+.field label { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
 input, select, textarea, button { font-family: inherit; }
 select option, select optgroup { background: var(--ah-solid-panel); color: var(--ah-text); }
 
@@ -195,40 +191,16 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
 .center { align-items: center; }
 .gap { gap: 1rem; }
 .stack > * + * { margin-top: 14px; }
-.eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; font-weight: 600; color: var(--ah-group-label); }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: calc(12px * var(--ophq-text-scale, 1)); font-weight: 600; color: var(--ah-group-label); }
 .divider { height: 1px; background: var(--ah-row-line); border: 0; margin: 1.5rem 0; }
 .num { font-variant-numeric: tabular-nums; }
-.big { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.big { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: calc(34px * var(--ophq-text-scale, 1)); line-height: 1.1; font-variant-numeric: tabular-nums; }
 
 /* Scrollbars stay thin on glass. */
 * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
 
-/* ---- accessibility behaviours (toggled by data-a11y-* on <html>) --------- */
+/* The accessibility aids (data-a11y-* on <html>) are in openprinthq-ui's base.css, for the hub's pages too. */
 :focus-visible { outline: none; box-shadow: var(--ah-focus); border-radius: 4px; }
-[data-a11y-underline='on'] a { text-decoration: underline; }
-[data-a11y-underline='on'] .btn, [data-a11y-underline='on'] .ah-nav { text-decoration: none; }
-[data-a11y-focus='strong'] :focus-visible {
-  outline: 3px solid var(--ah-attention);
-  outline-offset: 3px;
-}
-[data-a11y-targets='large'] .btn,
-[data-a11y-targets='large'] button,
-[data-a11y-targets='large'] .ah-nav,
-[data-a11y-targets='large'] select,
-[data-a11y-targets='large'] .input { min-height: 44px; }
-[data-a11y-font='legible'] {
-  --ah-font-sans: 'Atkinson Hyperlegible', 'Verdana', 'Tahoma', system-ui, sans-serif;
-  --font-ui: var(--ah-font-sans);
-  letter-spacing: 0.01em;
-}
-[data-a11y-motion='reduce'] *,
-[data-a11y-motion='reduce'] *::before,
-[data-a11y-motion='reduce'] *::after {
-  animation-duration: 0.001ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.001ms !important;
-  scroll-behavior: auto !important;
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
@@ -266,7 +238,7 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
   border: 1px solid var(--ah-glass-line);
   padding: 5px 9px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--ophq-text-scale, 1));
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -296,6 +268,10 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
 }
 [data-tip]:disabled::after,
 [data-tip]:disabled::before { display: none; }
+
+/* ---- the settings' cards, on this app's own page (the hub's Settings has its own frame for them) ---- */
+.farm-parts { display: flex; flex-direction: column; gap: 14px; }
+:where(.farm-parts) p { margin: 0; }
 
 /* ---- what a person may do (#lib/rights.js): <html> carries may-not-* for what their role on this farm leaves out ---- */
 [data-lacks] { display: none !important; }

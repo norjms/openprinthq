@@ -1,38 +1,36 @@
 <script>
-  // Site branding editor (owner only, under Settings, Global admin).
-  // Branding is stored in the per-user appearance config; the owner's config is
-  // exposed as the public site branding. Edits preview live across the app and
-  // save through the same path as the appearance settings.
-  import { get } from 'svelte/store';
-  import { appearance, saveAppearance as persist } from '#lib/stores/appearance.js';
-  import { normalizeConfig, applyAppearance } from '#lib/theme.js';
+  // Settings, Shop and orders: the name and pictures on printed reports, the browser tab and the license page. They are kept
+  // in the farm's saved appearance, whose other parts (the printer page's order, for one) stay as they are. Owners only.
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  import { onMount } from 'svelte';
+  import { api } from '#lib/api.js';
+  import { normalizeConfig } from '#lib/theme.js';
 
-  let draft = $state(clone(get(appearance)));
+  /** Called with the farm's whole saved appearance after a save. */
+  let { onsaved = () => {} } = $props();
+  let draft = $state(null);
+  let saved = null;              // the branding as it was last saved, for Revert
   let saving = $state(false);
   let msg = $state(null);
   let dirty = $state(false);
   let logoErr = $state(null);
   let logoNote = $state(null);
 
-  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const read = async () => { const r = await api.appearance(); return normalizeConfig(r?.config ?? r); };
+  onMount(async () => {
+    try { const c = await read(); saved = c.branding; draft = { branding: clone(saved) }; }
+    catch (e) { msg = { ok: false, text: e.message || 'This setting could not be read.' }; }
+  });
 
-  // Live-preview the draft across the whole app (no cookie/server write yet).
-  function preview() {
-    const norm = normalizeConfig(draft);
-    applyAppearance(norm);
-    appearance.set(norm);
-    dirty = true;
-    msg = null;
-  }
-
-  function setBrand(key, v) { draft.branding = { ...draft.branding, [key]: v }; preview(); }
+  function setBrand(key, v) { draft.branding = { ...draft.branding, [key]: v }; dirty = true; msg = null; }
   // The logo shown on the glass theme (stored in the dark slot; the older
   // light and accessible slots are cleared with it so they cannot show instead).
   function setLogo(v) {
     draft.branding = { ...draft.branding, logo: '', logos: { light: '', dark: v, accessible: '' } };
-    preview();
+    dirty = true; msg = null;
   }
-  const logoNow = $derived(draft.branding.logos.dark || draft.branding.logos.light || draft.branding.logos.accessible || draft.branding.logo || '');
+  const logoNow = $derived(draft ? draft.branding.logos.dark || draft.branding.logos.light || draft.branding.logos.accessible || draft.branding.logo || '' : '');
 
   // The server caps each stored image at 512 KB of data-URI *string* (MAX_IMG).
   // Aim a little under that so we never trip the server limit after base64.
@@ -113,26 +111,27 @@
 
   async function save() {
     saving = true; msg = null;
-    try { await persist(draft); dirty = false; msg = { ok: true, text: 'Branding saved.' }; }
-    catch (e) { msg = { ok: false, text: e.message || 'Could not save.' }; }
+    try {
+      const next = { ...(await read()), branding: clone(draft.branding) };
+      await api.saveAppearance(next);
+      saved = next.branding; dirty = false; msg = { ok: true, text: 'Saved.' };
+      onsaved(next);
+    } catch (e) { msg = { ok: false, text: e.message || 'This was not saved.' }; }
     finally { saving = false; }
   }
-  function revert() {
-    draft = clone(get(appearance));
-    applyAppearance(normalizeConfig(draft));
-    dirty = false; msg = null; logoErr = null; logoNote = null;
-  }
+  function revert() { draft = { branding: clone(saved) }; dirty = false; msg = null; logoErr = null; logoNote = null; }
 </script>
 
-<div class="card card-pad epanel">
+{#if draft}
+<section class="ah-glass ah-card" data-testid="branding">
   <div class="be-head">
     <div>
-      <span class="eyebrow">Branding</span>
-      <p class="muted tiny">The name shows in browser tabs, on printed reports and in the license page's footer, and the logo on the license page. The phone app's logo is in the hub: Settings, Shop and crafts. Changes preview live; nobody else sees them until you save.</p>
+      <h2 class="ah-card-title">Name and logo on reports</h2>
+      <p class="ah-muted">The name stands on printed reports, in the browser tab of the farm's pages and at the foot of the license page, and the logo on the license page. The phone app has a logo of its own.</p>
     </div>
     <div class="be-actions">
-      <button class="btn btn-ghost btn-sm" onclick={revert} disabled={!dirty && !saving}>Revert</button>
-      <button class="btn btn-primary btn-sm" onclick={save} disabled={saving}>{saving ? 'Saving' : 'Save branding'}</button>
+      <button class="btn btn-ghost btn-sm" onclick={revert} disabled={!dirty || saving}>Revert</button>
+      <button class="btn btn-primary btn-sm" onclick={save} disabled={!dirty || saving}>{saving ? 'Saving' : 'Save'}</button>
     </div>
   </div>
   {#if msg}<p class={msg.ok ? 'ok-msg' : 'err'}>{msg.text}</p>{/if}
@@ -191,26 +190,26 @@
   </div>
   {#if logoErr}<p class="err">{logoErr}</p>{/if}
   {#if logoNote}<p class="ok-msg tiny">{logoNote}</p>{/if}
-</div>
+</section>
+{:else if msg}<p class="err" role="alert">{msg.text}</p>{/if}
 
 <style>
-  .epanel { margin: 0; }
-  .be-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-  .be-head p { margin: 0.3rem 0 0.9rem; max-width: 72ch; }
-  .be-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
-  .ok-msg { color: var(--ophq-success); font-size: 0.9rem; }
-  .err { color: var(--ophq-danger); font-size: 0.9rem; }
-  .tiny { font-size: 0.82rem; }
+  .be-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .be-head p { margin: 4px 0 0; }
+  .be-actions { display: flex; gap: 7px; flex-shrink: 0; }
+  .ok-msg { color: var(--ophq-success); font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  .err { color: var(--ophq-danger); font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  .tiny { font-size: calc(12px * var(--ophq-text-scale, 1)); }
   .span2 { grid-column: 1 / -1; }
-  .brandgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 1rem; }
+  .brandgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12.5px 14px; }
   .brandgrid .span2 { grid-column: 1 / -1; }
   .brandgrid .field { margin: 0; }
-  .flabel { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
-  .upload { display: flex; align-items: center; gap: 0.8rem; }
+  .flabel { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
+  .upload { display: flex; align-items: center; gap: 11px; }
   .logoprev { display: inline-grid; place-items: center; width: 88px; height: 44px; border-radius: 10px; border: 1px solid var(--ah-panel-line); background: var(--ah-panel); overflow: hidden; }
   .logoprev.sm { width: 44px; }
   .logoprev img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .ubtns { display: flex; gap: 0.4rem; }
+  .ubtns { display: flex; gap: 5.5px; }
   .file { position: relative; overflow: hidden; }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   @media (max-width: 900px) {

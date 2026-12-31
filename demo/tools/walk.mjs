@@ -9,7 +9,7 @@ import { launch } from './chrome.mjs';
 const repo = new URL('../..', import.meta.url).pathname, SKIP = /logout|setup|invite|\/t\/|\/open\/|instances|genfilament/;
 const routes = (dir, base) => { const out = []; const go = (d, p) => { for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) go(join(d, e.name), /^\(/.test(e.name) ? p : `${p}/${e.name}`); if (existsSync(join(d, '+page.svelte'))) out.push(base + p || '/'); }; go(join(repo, dir), ''); return out; };
 const fill = (p) => p.replace('[name]', 'H2D').replace('[craft]', 'laser').replace('/jobs/[id]', '/jobs/1').replace('[id]', '1');
-const tabs = ['general', 'shop', 'slicing', 'sites', 'keys', 'updates'].map((t) => `/settings?tab=${t}`);
+const tabs = ['you', 'printing', 'slicing', 'costs', 'sensors', 'alerts', 'shop', 'accounts', 'keys', 'updates', 'installation'].map((t) => `/settings?tab=${t}`);
 const pages = [...routes('frontend/src/routes', ''), ...routes('farm/web/src/routes', '/apps/farm')].filter((p) => !SKIP.test(p)).map(fill).concat(tabs, '/apps/laser/');
 const QUIET = /\/camera\/stream|\/klipper\/console|\/cover\b|filament\/?$|\/library\/models\//;
 const { server, url } = await serve({ dist: process.argv[2] }), browser = await launch();

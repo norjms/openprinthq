@@ -14,6 +14,7 @@
   // with it: `allPlates` slices every plate (one file each), `beforeSlice` makes the project's new version first and
   // returns fields for the slice request (its folder), and `extraBody` adds fields such as fit_to_bed.
   import { base as basePath } from '#lib/base.js';
+  import { settingsLink } from '#lib/settingsHome.js';
   import { onMount } from 'svelte';
   import Icon from '#lib/components/AppIcon.svelte';
   import PresetSelect from '#lib/components/PresetSelect.svelte';
@@ -286,7 +287,7 @@
       {#if orcaCloudStatus && orcaCloudStatus !== 'ok'}
         <p class="note">
           Your own OrcaSlicer printers and presets show here once the farm is signed in to your Orca Cloud account,
-          the one your OrcaSlicer desktop uses. <a href="{basePath}/app/settings#orca-cloud">Connect Orca Cloud</a>
+          the one your OrcaSlicer desktop uses. <a href={settingsLink(basePath, 'accounts', 'orca-cloud')}>Connect Orca Cloud</a>
         </p>
       {/if}
 
@@ -401,7 +402,7 @@
   .dhead h3 { margin: 0.2rem 0 0; font-size: 1.1rem; word-break: break-word; }
   .hint { font-size: 0.8rem; margin: 0.3rem 0 0; }
   .note { font-size: 0.85rem; padding: 0.6rem 0.8rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface-3); color: var(--ophq-text-2); }
-  .lbl-row { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
+  .lbl-row { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
   .frows { display: flex; flex-direction: column; gap: 0.7rem; }
   .frow { display: grid; grid-template-columns: 7.5rem 1rem 1fr; gap: 0.5rem; align-items: start; }
   .fsrc { display: flex; align-items: center; gap: 0.45rem; min-height: 38px; font-size: 0.88rem; }

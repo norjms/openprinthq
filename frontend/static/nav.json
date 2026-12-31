@@ -20,8 +20,7 @@
         { "id": "projects", "label": "Projects", "icon": "box", "app": "farm", "farm_path": "/app/projects" },
         { "id": "statistics", "label": "Statistics", "icon": "chart", "app": "farm", "farm_path": "/app/statistics" },
         { "id": "print-reports", "label": "Print reports", "icon": "file-text", "app": "farm", "farm_path": "/app/reports" },
-        { "id": "timelapses", "label": "Timelapses", "icon": "film", "app": "farm", "farm_path": "/app/timelapses" },
-        { "id": "farm-settings", "label": "Farm settings", "icon": "cog", "app": "farm", "farm_path": "/app/settings" }
+        { "id": "timelapses", "label": "Timelapses", "icon": "film", "app": "farm", "farm_path": "/app/timelapses" }
       ]
     },
     {

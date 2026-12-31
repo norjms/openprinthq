@@ -50,7 +50,7 @@
 </ModalShell>
 
 <style>
-  h4 { margin: 0 0 4px; font-size: 14px; }
+  h4 { margin: 0 0 4px; font-size: calc(14px * var(--ophq-text-scale, 1)); }
   section + section { margin-top: 16px; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; gap: 6px; min-height: 40px; border-top: 1px solid var(--ah-row-line); }

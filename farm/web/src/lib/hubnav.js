@@ -10,7 +10,7 @@ import { base } from '#lib/base.js';
 import FALLBACK from './hub-nav.json';
 
 // The farm's own pages. The hub's list names most of them in its Farm group
-// (Files to Farm settings, Timelapses among them); these give every farm page
+// (Projects to Timelapses); these give every farm page
 // a breadcrumb and a place in the jump-to palette whether or not the list does.
 export const FARM_PAGES = [
   { path: '/app', label: 'Farm', icon: 'grid', exact: true },
@@ -19,7 +19,8 @@ export const FARM_PAGES = [
   { path: '/app/projects', label: 'Projects', icon: 'box' },
   { path: '/app/statistics', label: 'Statistics', icon: 'chart' },
   { path: '/app/reports', label: 'Print reports', icon: 'file-text' },
-  { path: '/app/settings', label: 'Farm settings', icon: 'cog' },
+  // With a hub, the farm's settings are in the hub's Settings, and these two addresses lead there (settingsHome.js).
+  { path: '/app/settings', label: 'Farm settings', icon: 'cog', alone: true },
   { path: '/app/instances', label: 'Farm settings', icon: 'cog', hidden: true }
 ];
 export const GENFILAMENT_PAGE = { path: '/app/genfilament', label: 'GenFilament', icon: 'puzzle' };

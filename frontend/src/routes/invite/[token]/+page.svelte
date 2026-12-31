@@ -27,11 +27,11 @@
   <div class="flex items-center justify-center gap-[10px]" style="margin-bottom:18px"><span class="ah-sidebar__brand" style="padding:0"><Mark name="OpenPrintHQ" /></span></div>
   <section class="ah-glass ah-card" style="padding:28px;gap:16px">
         {#if err}
-      <h1 class="ah-title" style="font-size:30px">Can't use this invite</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">Can't use this invite</h1>
       <p class="muted">{err}</p>
       <a class="btn mt-4 inline-block" href="/">Go to OpenPrintHQ</a>
     {:else if info}
-      <h1 class="ah-title" style="font-size:30px">{info.kind === 'join' ? `Join ${info.team}` : info.kind === 'new_team' ? `Your team: ${info.team}` : 'Your own workspace'}</h1>
+      <h1 class="ah-title" style="font-size:calc(30px * var(--ophq-text-scale, 1))">{info.kind === 'join' ? `Join ${info.team}` : info.kind === 'new_team' ? `Your team: ${info.team}` : 'Your own workspace'}</h1>
       <p class="muted mb-4">{info.kind === 'join' ? `You were invited as ${info.role}.` : "You'll be its owner and can invite your own people."} This invite is for <b>{info.email}</b>.</p>
       {#if info.signed_in && info.matches}
         <button class="btn primary w-full" disabled={busy} onclick={accept}>{busy ? 'Joining...' : 'Accept invite'}</button>

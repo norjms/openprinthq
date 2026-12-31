@@ -12,7 +12,7 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, Response
@@ -100,6 +100,9 @@ class PrefsIn(BaseModel):
     hidden_pages: list[Annotated[str, Field(max_length=60)]] | None = Field(None, max_length=100)
     # A sound in the browser when a print is done, on any page of the hub or the farm that is open.
     done_sound: bool | None = None
+    # Text size, 1 for 100%, and the accessibility aids that are on (services/themes.py). The list replaces the one before.
+    text_scale: float | None = Field(None, ge=themes.TEXT_SCALE[0], le=themes.TEXT_SCALE[1])
+    a11y: list[Literal["underline", "focus", "targets", "font", "motion"]] | None = Field(None, max_length=5)
     # Sent by apps from before themes (a skin and a light/dark mode). Accepted and ignored: every look is a theme now.
     skin: str | None = None
     mode: str | None = None
@@ -130,6 +133,10 @@ def set_prefs(body: PrefsIn, db: Session = Depends(get_db), p: Principal = Depen
         prefs["hidden_pages"] = sorted(set(body.hidden_pages) - nav.ALWAYS)
     if body.done_sound is not None:
         prefs["done_sound"] = body.done_sound
+    if body.text_scale is not None:
+        prefs["text_scale"] = round(body.text_scale, 2)
+    if body.a11y is not None:
+        prefs["a11y"] = [k for k in themes.A11Y if k in body.a11y]
     u.prefs = prefs
     db.commit()
     return {"saved": True, "prefs": prefs}

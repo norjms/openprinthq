@@ -43,7 +43,7 @@ The hub's owners always may. Anyone else may when they are in the app's group in
 
 Each desktop has a file panel (the sidebar of the desktop's page, or files dropped onto it) that moves files
 between the computer someone is using and the desktop's `Files` folder. What it may do is the owner's choice, kept
-by the hub: Settings, Shop and crafts, "Files in the desktop apps".
+by the hub: Settings, This installation, "Files in the desktop apps".
 
 `GET /api/apps/v1/files` returns it to anyone signed in, and `PUT /api/apps/v1/files` changes it, with the same
 permission as the apps:

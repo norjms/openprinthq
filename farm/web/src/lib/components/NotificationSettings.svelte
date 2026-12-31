@@ -94,12 +94,12 @@
   const enabledEvents = (p) => EVENTS.filter(([k]) => p[k]).map(([, l]) => l);
 </script>
 
-<div class="card card-pad notif">
+<div class="ah-glass ah-card notif">
   <div class="nh">
-    <span class="eyebrow">Other ways to get alerts</span>
+    <h2 class="ah-card-title">Other ways to get alerts</h2>
     <button class="btn btn-ghost btn-sm" onclick={() => (adding ? close() : (adding = true))}>{adding ? 'Close' : 'Add another way'}</button>
   </div>
-  <p class="muted">The OpenPrintHQ phone app is the normal way to get alerts and needs nothing here. The farm can also send print events to Discord, Telegram, email, Pushover, ntfy or a webhook.</p>
+  <p class="ah-muted">The OpenPrintHQ phone app is the normal way to get alerts and needs nothing here. The farm can also send print events to Discord, Telegram, email, Pushover, ntfy or a webhook.</p>
 
   {#if adding}
     <div class="form">
@@ -130,9 +130,9 @@
   {/if}
 
   {#if loading}
-    <p class="muted">Loading</p>
+    <p class="ah-muted">Loading</p>
   {:else if providers.length === 0}
-    <p class="muted small">None set up.</p>
+    <p class="ah-muted">None set up.</p>
   {:else}
     <div class="plist">
       {#each providers as p (p.id)}
@@ -158,31 +158,29 @@
 </div>
 
 <style>
-  .notif { margin-top: 1.2rem; }
   .nh { display: flex; align-items: center; justify-content: space-between; }
-  .notif > p { margin: 0.3rem 0 0.9rem; font-size: 0.9rem; }
-  .form { border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1rem; background: var(--ophq-bg-2); display: flex; flex-direction: column; gap: 0.7rem; }
-  .frow { display: flex; gap: 0.8rem; flex-wrap: wrap; }
-  .fld { display: flex; flex-direction: column; gap: 0.3rem; } .fld.grow { flex: 1; min-width: 180px; }
-  .fld label { font-size: 0.8rem; color: var(--ophq-text-2); }
-  .cfg { display: flex; flex-direction: column; gap: 0.6rem; }
-  .evh { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); }
-  .events { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
-  .ev { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--ophq-text-2); }
+  .form { border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); padding: 14px; background: var(--ophq-bg-2); display: flex; flex-direction: column; gap: 10px; }
+  .frow { display: flex; gap: 11px; flex-wrap: wrap; }
+  .fld { display: flex; flex-direction: column; gap: 4px; } .fld.grow { flex: 1; min-width: 180px; }
+  .fld label { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
+  .cfg { display: flex; flex-direction: column; gap: 8.5px; }
+  .evh { font-size: calc(12px * var(--ophq-text-scale, 1)); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ophq-muted); }
+  .events { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5.5px; }
+  .ev { display: flex; align-items: center; gap: 5.5px; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
   .ev input, .sw input { width: auto; accent-color: var(--ophq-primary); }
-  .plist { display: flex; flex-direction: column; gap: 0.5rem; }
-  .prov { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface); }
+  .plist { display: flex; flex-direction: column; gap: 7px; }
+  .prov { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8.5px 11px; border: 1px solid var(--ophq-border); border-radius: var(--radius-sm); background: var(--ophq-surface); }
   .prov.off { opacity: 0.55; }
-  .pmain { display: flex; flex-direction: column; gap: 0.2rem; }
-  .pn { font-weight: 600; font-size: 0.92rem; display: flex; align-items: center; gap: 0.5rem; }
-  .chip { font-size: 0.7rem; padding: 0.05rem 0.4rem; border: 1px solid var(--ophq-border); border-radius: 999px; color: var(--ophq-text-2); }
-  .ev-sum { font-size: 0.76rem; }
-  .pacts { display: flex; align-items: center; gap: 0.5rem; }
-  .sw { display: flex; align-items: center; gap: 0.3rem; font-size: 0.76rem; color: var(--ophq-text-2); }
-  .small { font-size: 0.9rem; }
-  .btn-xs { padding: 0.12rem 0.5rem; font-size: 0.72rem; }
+  .pmain { display: flex; flex-direction: column; gap: 3px; }
+  .pn { font-weight: 600; font-size: calc(13px * var(--ophq-text-scale, 1)); display: flex; align-items: center; gap: 7px; }
+  .chip { font-size: calc(12px * var(--ophq-text-scale, 1)); padding: 0.5px 5.5px; border: 1px solid var(--ophq-border); border-radius: 999px; color: var(--ophq-text-2); }
+  .ev-sum { font-size: calc(12px * var(--ophq-text-scale, 1)); }
+  .pacts { display: flex; align-items: center; gap: 7px; }
+  .sw { display: flex; align-items: center; gap: 4px; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); }
+  .small { font-size: calc(12.5px * var(--ophq-text-scale, 1)); }
+  .btn-xs { padding: 1.5px 7px; font-size: calc(12px * var(--ophq-text-scale, 1)); }
   .danger-text { color: var(--ophq-danger); }
-  .ok-msg { color: var(--ophq-success); font-size: 0.88rem; margin: 0.7rem 0 0; }
-  .err { color: var(--ophq-danger); font-size: 0.88rem; margin: 0.7rem 0 0; }
+  .ok-msg { color: var(--ophq-success); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
+  .err { color: var(--ophq-danger); font-size: calc(12.5px * var(--ophq-text-scale, 1)); margin: 10px 0 0; }
   @media (max-width: 700px) { .events { grid-template-columns: 1fr 1fr; } }
 </style>

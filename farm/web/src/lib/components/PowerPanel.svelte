@@ -239,7 +239,7 @@
   .power h3 { margin: 0; font-size: 1.05rem; }
   .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; margin: 0.9rem 0; }
   .pm { display: flex; flex-direction: column; gap: 0.2rem; }
-  .pm b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .pm b { font-family: var(--ah-font-display); font-weight: 500; letter-spacing: -0.03em; font-size: calc(22px * var(--ophq-text-scale, 1)); font-variant-numeric: tabular-nums; }
   .prow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 0.4rem; border-top: 1px solid var(--ophq-border-soft); }
   .plabel { font-size: 0.82rem; }
   .opt { display: flex; align-items: center; gap: 0.5rem; margin: 0.7rem 0 0.3rem; font-size: 0.88rem; color: var(--ophq-text-2); cursor: pointer; }

@@ -32,6 +32,7 @@
 select option, select optgroup { background: var(--ah-solid-panel); color: var(--ah-text); }
 
 @layer base {
+  html { font-size: calc(16px * var(--ophq-text-scale, 1)); }   /* the text size a person chose (Settings, Just for you) */
   html, body { margin: 0; background: var(--ah-page); color: var(--ah-text); font-family: var(--ah-font-sans); }
   body { -webkit-font-smoothing: antialiased; }
   h1, h2, h3, h4 { margin: 0; }
@@ -45,10 +46,10 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
   /* Cards keep their height; a card that scrolls (ah-scroll) takes the space left and scrolls inside. */
   .ah-shell__content > *, .ah-shell__widgets > * { flex-shrink: 0; }
   .ah-shell__content > .ah-scroll { flex-shrink: 1; min-height: min(320px, 55vh); }
-  .ah-header__name { font-family: var(--ah-font-display); font-weight: 500; font-size: 16px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30%; }
-  .ah-avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--ah-accent); color: var(--ah-on-accent); display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 0; cursor: pointer; }
+  .ah-header__name { font-family: var(--ah-font-display); font-weight: 500; font-size: calc(16px * var(--ophq-text-scale, 1)); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30%; }
+  .ah-avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--ah-accent); color: var(--ah-on-accent); display: grid; place-items: center; font-weight: 700; font-size: calc(13px * var(--ophq-text-scale, 1)); border: 0; cursor: pointer; }
   .ah-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; z-index: 50; padding: 8px; display: flex; flex-direction: column; background: var(--ah-solid-panel); }
-  .ah-menu a, .ah-menu button { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--ah-radius-btn-sm); font-size: 14px; color: var(--ah-text); text-decoration: none; background: transparent; border: 0; cursor: pointer; text-align: left; }
+  .ah-menu a, .ah-menu button { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--ah-radius-btn-sm); font-size: calc(14px * var(--ophq-text-scale, 1)); color: var(--ah-text); text-decoration: none; background: transparent; border: 0; cursor: pointer; text-align: left; }
   .ah-menu a:hover, .ah-menu button:hover { background: var(--ah-segment); }
   .ah-bare { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
   .ah-dialog-back { position: fixed; inset: 0; z-index: 60; background: rgba(12, 20, 26, 0.6); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 16px; overflow: auto; }
@@ -56,7 +57,7 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
   /* Messages show at the top, over the page's name, and a click goes through them: they never cover a button. */
   .ah-toasts { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
   .ah-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--ah-radius-pill); background: var(--ah-segment); border: 1px solid var(--ah-panel-line); align-self: flex-start; }
-  .ah-tabs > button, .ah-tabs > a { border: 0; background: transparent; color: var(--ah-text-2); font: 13px var(--ah-font-sans); padding: 5px 12px; border-radius: var(--ah-radius-pill); cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .ah-tabs > button, .ah-tabs > a { border: 0; background: transparent; color: var(--ah-text-2); font: calc(13px * var(--ophq-text-scale, 1)) var(--ah-font-sans); padding: 5px 12px; border-radius: var(--ah-radius-pill); cursor: pointer; text-decoration: none; white-space: nowrap; }
   .ah-root .ah-tabs > a { color: var(--ah-text-2); }
   .ah-tabs > [aria-selected="true"], .ah-root .ah-tabs > a[aria-current="page"] { background: var(--ah-selected); color: var(--ah-text-on-selected); font-weight: 600; }
   .ah-cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
@@ -70,14 +71,14 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
   .fixed.inset-0 > .panel, .fixed.inset-0 > div > .panel { background: var(--ah-solid-panel); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .muted { color: var(--ah-text-3); }
   .line { border-color: var(--ah-glass-line); }
-  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; padding: 2px 9px; border-radius: var(--ah-radius-pill); white-space: nowrap; border: 1px solid var(--ah-field-line); background: linear-gradient(var(--ah-chip-neutral-bg), var(--ah-chip-neutral-bg)), var(--ah-chip-underlay); color: var(--ah-text); font-weight: 500; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--ophq-text-scale, 1)); line-height: 18px; padding: 2px 9px; border-radius: var(--ah-radius-pill); white-space: nowrap; border: 1px solid var(--ah-field-line); background: linear-gradient(var(--ah-chip-neutral-bg), var(--ah-chip-neutral-bg)), var(--ah-chip-underlay); color: var(--ah-text); font-weight: 500; }
   .chip.ok { background: linear-gradient(var(--ah-chip-ok-bg), var(--ah-chip-ok-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-ok-line); color: var(--ah-chip-ok-text); }
   .chip.warn { background: linear-gradient(var(--ah-chip-warn-bg), var(--ah-chip-warn-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-warn-line); color: var(--ah-chip-warn-text); }
   .chip.bad { background: linear-gradient(var(--ah-chip-bad-bg), var(--ah-chip-bad-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }
   .chip.live { background: linear-gradient(var(--ah-chip-live-bg), var(--ah-chip-live-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-live-line); color: var(--ah-chip-live-text); }
   button.chip { cursor: pointer; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--ah-radius-btn); font: 600 14px var(--ah-font-sans); white-space: nowrap; cursor: pointer; text-decoration: none; color: var(--ah-text); background: var(--ah-glass); border: 1px solid var(--ah-field-line); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--ah-radius-btn); font: 600 calc(14px * var(--ophq-text-scale, 1)) var(--ah-font-sans); white-space: nowrap; cursor: pointer; text-decoration: none; color: var(--ah-text); background: var(--ah-glass); border: 1px solid var(--ah-field-line); }
   .ah-root a.btn { color: var(--ah-text); }
   .btn:hover { border-color: rgba(255, 255, 255, 0.35); }
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -86,18 +87,18 @@ select option, select optgroup { background: var(--ah-solid-panel); color: var(-
   .btn.danger { background: var(--ah-danger-bg); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }
   .ah-root a.btn.danger { color: var(--ah-chip-bad-text); }
   .btn.ghost { background: transparent; border-color: rgba(255, 255, 255, 0.25); }
-  .btn.sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: 13px; }
+  .btn.sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: calc(13px * var(--ophq-text-scale, 1)); }
 
-  .input, select.input, textarea.input { width: 100%; min-height: 38px; border-radius: var(--ah-radius-btn-sm); background: var(--ah-field); border: 1px solid var(--ah-field-line); color: var(--ah-text); padding: 8px 12px; font: 14px var(--ah-font-sans); }
+  .input, select.input, textarea.input { width: 100%; min-height: 38px; border-radius: var(--ah-radius-btn-sm); background: var(--ah-field); border: 1px solid var(--ah-field-line); color: var(--ah-text); padding: 8px 12px; font: calc(14px * var(--ophq-text-scale, 1)) var(--ah-font-sans); }
   select.input { padding-top: 0; padding-bottom: 0; height: 38px; }
   select.input option { background: var(--ah-solid-panel); color: var(--ah-text); }
   .input::placeholder { color: var(--ah-text-3-large); }
   .input:focus { outline: none; box-shadow: var(--ah-focus); }
   .input:disabled { opacity: 0.6; }
-  label.lbl, .lbl { display: block; font-size: 12px; color: var(--ah-text-2); margin-bottom: 6px; }
+  label.lbl, .lbl { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; }
 
-  table.grid { display: table !important; width: 100%; border-collapse: collapse; font-size: 13px; }   /* beats the Tailwind .grid utility */
-  table.grid th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ah-text-2); padding: 9px 10px; border-bottom: 1px solid var(--ah-row-line); background: var(--ah-table-head); white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+  table.grid { display: table !important; width: 100%; border-collapse: collapse; font-size: calc(13px * var(--ophq-text-scale, 1)); }   /* beats the Tailwind .grid utility */
+  table.grid th { text-align: left; font-size: calc(12px * var(--ophq-text-scale, 1)); font-weight: 600; color: var(--ah-text-2); padding: 9px 10px; border-bottom: 1px solid var(--ah-row-line); background: var(--ah-table-head); white-space: nowrap; position: sticky; top: 0; z-index: 1; }
   table.grid td { padding: 9px 10px; border-bottom: 1px solid var(--ah-row-line); vertical-align: middle; }
   table.grid tbody tr:hover { background: var(--ah-segment); }
 

@@ -1,5 +1,5 @@
 // Farm > Cameras: a progress bar on every camera, and one camera over the whole window with zoom, what the printer is
-// doing under it, and a double-click to leave. Settings > General: the pages a person keeps in their sidebar.
+// doing under it, and a double-click to leave. Settings, Just for you: the pages a person keeps in their sidebar.
 import { test, expect } from '@playwright/test';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');

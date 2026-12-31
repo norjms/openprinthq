@@ -81,17 +81,17 @@
 <style>
   .cams { padding: 0; overflow: hidden; }
   .chead { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
-  .ctitle { font-family: var(--ah-font-display); font-size: 16px; font-weight: 600; color: var(--ah-text); }
+  .ctitle { font-family: var(--ah-font-display); font-size: calc(16px * var(--ophq-text-scale, 1)); font-weight: 600; color: var(--ah-text); }
   .sp { flex: 1; }
-  .pad { padding: 0 16px 14px; margin: 0; font-size: 13px; }
+  .pad { padding: 0 16px 14px; margin: 0; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .list { list-style: none; margin: 0; padding: 0 0 4px; }
   .list li { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--ah-row-line); flex-wrap: wrap; }
   .who { flex: 1; min-width: 140px; display: flex; flex-direction: column; }
-  .nm { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-  .showing { font-weight: 500; font-size: 11px; color: var(--ah-chip-ok-text); border: 1px solid var(--ah-chip-ok-line);
+  .nm { font-weight: 600; font-size: calc(14px * var(--ophq-text-scale, 1)); display: flex; align-items: center; gap: 8px; }
+  .showing { font-weight: 500; font-size: calc(11px * var(--ophq-text-scale, 1)); color: var(--ah-chip-ok-text); border: 1px solid var(--ah-chip-ok-line);
              background: var(--ah-chip-ok-bg); border-radius: 999px; padding: 0 7px; }
-  .src { font-size: 12px; color: var(--ah-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .looks { padding-top: 10px; border-top: 1px solid var(--ah-row-line); }
   .danger { color: var(--ophq-danger); }
-  .err { color: var(--ophq-danger); font-size: 13px; }
+  .err { color: var(--ophq-danger); font-size: calc(13px * var(--ophq-text-scale, 1)); }
 </style>

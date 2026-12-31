@@ -119,15 +119,15 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
   .m { padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; }
-  .small { font-size: 13px; }
+  .small { font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 14px 16px; margin: 12px 0; }
-  .add label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .add label { display: flex; flex-direction: column; gap: 5px; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .wide { grid-column: 1 / -1; margin: 0; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   .m .acts { margin-top: auto; }
   .bar { height: 6px; border-radius: 99px; background: var(--ah-field-line); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--ah-accent, #8fd3ff); }
-  .inks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: 13px; }
+  .inks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .ink { display: flex; align-items: center; gap: 7px; }
   .ink b { margin-left: auto; font-weight: 550; font-variant-numeric: tabular-nums; }
   .ink i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--ah-field-line); }

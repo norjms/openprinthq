@@ -45,6 +45,6 @@
   ul { list-style: none; margin: 0.6rem 0; padding: 0; max-height: 46vh; overflow-y: auto; }
   li { border-bottom: 1px solid var(--ah-row-line); }
   label { display: flex; gap: 0.8rem; align-items: flex-start; padding: 0.6rem 0; cursor: pointer; overflow-wrap: anywhere; } input { width: auto; margin-top: 3px; }
-  small { display: block; font-size: 12.5px; color: var(--ah-text-2); }
+  small { display: block; font-size: calc(12.5px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); }
   .err, small.err { color: var(--ophq-danger); }
 </style>

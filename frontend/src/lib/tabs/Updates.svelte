@@ -164,17 +164,17 @@
 {/if}
 
 <style>
-  .up-big { font-size: 28px; line-height: 36px; font-weight: 500; }
+  .up-big { font-size: calc(28px * var(--ophq-text-scale, 1)); line-height: 36px; font-weight: 500; }
   .up-b { font-weight: 600; }
   .up-pad { padding: 12px 16px; margin: 0; }
   .up-side { display: grid; gap: 14px; align-content: start; }
   .up-nowrap { white-space: nowrap; }
   .up-list { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
   .up-run { display: grid; gap: 6px; }
-  .up-detail { font-size: 12px; overflow-wrap: anywhere; }
+  .up-detail { font-size: calc(12px * var(--ophq-text-scale, 1)); overflow-wrap: anywhere; }
   .up-bar { height: 6px; border-radius: 3px; background: var(--ah-track); overflow: hidden; }
   .up-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ah-accent); transition: width 0.4s; }
-  .up-facts { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; font-size: 13px; line-height: 19px; }
+  .up-facts { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; font-size: calc(13px * var(--ophq-text-scale, 1)); line-height: 19px; }
   .up-facts dt { font-weight: 600; }
   .up-facts dd { margin: 0; color: var(--ah-text-2); }
   .ah-banner > :first-child { flex: 1; min-width: 0; }

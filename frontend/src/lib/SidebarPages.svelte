@@ -1,5 +1,5 @@
 <script>
-  // Settings > General: the pages this person keeps in their sidebar, in the hub and in the farm.
+  // Settings, Just for you: the pages this person keeps in their sidebar, in the hub and in the farm.
   import { onMount } from 'svelte';
   import { api } from './api.js';
   import { loadNav } from './nav.svelte.js';

@@ -1,0 +1,33 @@
+/* The farm's settings cards inside the hub. They are drawn with the shared look (openprinthq-ui) like everything here;
+   this maps the farm's own names for its values (farm/web/src/app.css) and its few class names the hub doesn't have. */
+.farm-part {
+  --radius-sm: var(--ah-radius-btn-sm); --radius-lg: var(--ah-radius-card); --font-mono: var(--ah-font-mono);
+  --ophq-bg-2: var(--ah-panel); --ophq-surface: var(--ah-glass); --ophq-surface-2: var(--ah-glass);
+  --ophq-border: var(--ah-glass-line); --ophq-border-soft: var(--ah-row-line);
+  --ophq-primary: var(--ah-accent); --ophq-primary-dim: var(--ah-chip-live-bg);
+  --ophq-accent: var(--ah-chip-warn-text); --ophq-success: var(--ah-success-2); --ophq-ok: var(--ah-success-2);
+  --ophq-danger: var(--ah-chip-bad-text); --ophq-err: var(--ah-chip-bad-text);
+  --ophq-text: var(--ah-text); --ophq-text-2: var(--ah-text-2); --ophq-muted: var(--ah-text-3); --ophq-faint: var(--ah-text-3);
+  display: flex; flex-direction: column; gap: 14px;
+}
+:where(.farm-part) :where(p, h3, h4) { margin: 0; }
+:where(.farm-part) h3 { font-size: calc(15px * var(--ophq-text-scale, 1)); font-weight: 600; }
+:where(.farm-part) h4 { font-size: calc(14px * var(--ophq-text-scale, 1)); font-weight: 600; }
+:where(.farm-part) ol { list-style: decimal; }
+.farm-part .btn-primary { background: var(--ah-accent); border-color: var(--ah-accent); color: var(--ah-on-accent); }
+.farm-part .btn-ghost { background: transparent; border-color: rgba(255, 255, 255, 0.25); }
+.farm-part :is(.btn-danger, .btn.danger) { background: var(--ah-danger-bg); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }
+.farm-part .btn-sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: calc(13px * var(--ophq-text-scale, 1)); }
+.farm-part .btn-xs { height: 28px; padding: 0 10px; border-radius: 8px; font-size: calc(12px * var(--ophq-text-scale, 1)); }
+.farm-part .chip.accent { background: linear-gradient(var(--ah-chip-warn-bg), var(--ah-chip-warn-bg)), var(--ah-chip-underlay); border-color: var(--ah-chip-warn-line); color: var(--ah-chip-warn-text); }
+.farm-part .card { background: var(--ah-glass); border: 1px solid var(--ah-glass-line); border-radius: var(--ah-radius-card); min-width: 0; }
+.farm-part .field label { display: block; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); margin-bottom: 6px; font-weight: 500; }
+.farm-part .flex.gap { gap: 10px; }
+.farm-part .mono:not(input, pre, code) { font-variant-numeric: tabular-nums; }
+.farm-part input:is([type='checkbox'], [type='radio']) { width: auto; }
+/* What a person may not do on the farm: <html> carries may-not-* (farm/web/src/lib/rights.js). */
+.farm-part [data-lacks] { display: none !important; }
+html.may-not-queue .farm-part [data-needs='queue'], html.may-not-control .farm-part [data-needs='control'],
+html.may-not-spools .farm-part [data-needs='spools'], html.may-not-owner .farm-part [data-needs='owner'] { display: none !important; }
+html.may-not-queue .farm-part [data-lacks='queue'], html.may-not-control .farm-part [data-lacks='control'],
+html.may-not-spools .farm-part [data-lacks='spools'], html.may-not-owner .farm-part [data-lacks='owner'] { display: revert !important; }

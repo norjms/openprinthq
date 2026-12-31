@@ -1,4 +1,4 @@
-"""The person's look: a named theme and a "reduce transparency" choice, saved on their hub account.
+"""The person's look: a named theme, "reduce transparency", text size and accessibility aids, saved on their hub account.
 
 The themes come from the shared design package (openprinthq-ui). glass-dark is the only one today; the names exist so
 that a light or high-contrast theme can be added without changing anything that stores or reads the choice.
@@ -13,6 +13,9 @@ DEFAULT_THEME = "glass-dark"
 # Reduce transparency: "auto" follows the device's setting, "on" draws solid panels, "off" keeps glass.
 TRANSPARENCY = ("auto", "on", "off")
 OLD_KEYS = ("skin", "mode")
+# Text size (1 is 100%) and what helps with reading and pointing, each a mark on the page (openprinthq-ui base.css).
+TEXT_SCALE = (0.85, 1.5)
+A11Y = ("underline", "focus", "targets", "font", "motion")
 
 
 def resolve_theme(value) -> str:
@@ -29,6 +32,16 @@ def normalize(prefs: dict | None) -> dict:
     rt = p.get("reduce_transparency")
     out["reduce_transparency"] = rt if rt in TRANSPARENCY else "auto"
     return out
+
+
+def look(prefs: dict | None) -> dict:
+    """What the person chose about how pages look, for the farm's pages, which follow it (GET /api/nav/v1). Settings
+    saves the three together. Someone who never touched them there has only the first, or nothing, and the farm's own
+    saved look stands for the rest."""
+    p = normalize(prefs)
+    if "text_scale" in p:
+        return {"reduce_transparency": p["reduce_transparency"], "text_scale": p["text_scale"], "a11y": list(p.get("a11y") or [])}
+    return {} if p["reduce_transparency"] == "auto" else {"reduce_transparency": p["reduce_transparency"]}
 
 
 def migrate_prefs(conn) -> int:

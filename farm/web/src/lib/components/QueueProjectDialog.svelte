@@ -210,7 +210,7 @@
   .dhead { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
   .dhead h3 { margin: 0.2rem 0 0; font-size: 1.1rem; }
   .field { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.9rem; }
-  .field label, .lbl { font-size: 12px; color: var(--ah-text-2); font-weight: 500; }
+  .field label, .lbl { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); font-weight: 500; }
   .hint { font-size: 0.8rem; margin: 0.2rem 0 0; }
   .plates { display: flex; flex-direction: column; gap: 0.3rem; max-height: 260px; overflow-y: auto; }
   .prow { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; padding: 0.4rem 0.6rem; border: 1px solid var(--ophq-border-soft); border-radius: var(--radius-sm); background: var(--ophq-surface); font-size: 0.88rem; cursor: pointer; }

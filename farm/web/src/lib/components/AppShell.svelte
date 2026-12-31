@@ -11,7 +11,7 @@
   import Icon from '#lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
   import { api } from '#lib/api.js';
-  import { branding } from '#lib/stores/appearance.js';
+  import { branding, useLook } from '#lib/stores/appearance.js';
   import { crumbDetail } from '#lib/stores/crumb.js';
   import { queueCount } from '#lib/stores/queueCount.js';
   import { withoutPrinters } from '#lib/rights.js';
@@ -34,7 +34,7 @@
   onMount(() => {
     // Only now: a first draw that differs from the server's keeps the server's icons.
     nav = firstNav();
-    loadHubNav().then((d) => (nav = d));
+    loadHubNav().then((d) => { nav = d; if (d.fromHub) useLook(d.look || null); });
     api.myInstance().then((i) => { features = i?.features || {}; }).catch(() => {});
     api.me().then((m) => (me = m)).catch(() => {});
     // The counts follow the farm: read when the app opened and never again, the queue's stayed at an old number.
@@ -122,7 +122,7 @@
   // Everything the palette can jump to: the sidebar, then the farm's own pages.
   const jumpItems = $derived([
     ...groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, icon: i.icon, group: g.label, reload: i.reload }))),
-    ...[...FARM_PAGES, ...extraPages].filter((p) => !p.hidden && !groups.some((g) => g.items.some((i) => i.farm && i.path === p.path)))
+    ...[...FARM_PAGES, ...extraPages].filter((p) => !p.hidden && !(p.alone && nav.fromHub) && !groups.some((g) => g.items.some((i) => i.farm && i.path === p.path)))
       .map((p) => ({ href: basePath + p.path, label: hubPageOf(nav, p.path) ? p.tab : p.label, icon: p.icon, group: hubPageOf(nav, p.path)?.label || 'Farm' }))
   ]);
 
@@ -230,7 +230,8 @@
           {#if accountOpen}
             <div class="menu" role="menu">
               {#if me?.email}<div class="menu-who"><b>{me.displayName || me.email}</b><span class="ah-muted">{me.email}</span></div>{/if}
-              <a role="menuitem" href="{basePath}/app/settings"><Icon name="cog" size={16} />Farm settings</a>
+              {#if nav.fromHub}<a role="menuitem" href="/settings" data-sveltekit-reload><Icon name="cog" size={16} />Settings</a>
+              {:else}<a role="menuitem" href="{basePath}/app/settings"><Icon name="cog" size={16} />Farm settings</a>{/if}
               <a role="menuitem" href="{basePath}/app/statistics"><Icon name="chart" size={16} />Farm statistics</a>
               <a role="menuitem" href="{basePath}/legal"><Icon name="file-text" size={16} />Source code and license</a>
               <a role="menuitem" class="out" href={signOut} data-sveltekit-reload data-sveltekit-preload-data="off">Sign out</a>
@@ -249,7 +250,7 @@
 <JumpTo open={jumpOpen} items={jumpItems} onclose={() => (jumpOpen = false)} />
 
 <style>
-  .ophq-shell { font-size: 14px; position: relative; z-index: 1; }
+  .ophq-shell { font-size: calc(14px * var(--ophq-text-scale, 1)); position: relative; z-index: 1; }
   /* Over a live feed the page background stays clear and the feed shows through the glass. */
   .ophq-shell.on-feed { background: transparent; }
   .ophq-shell :global(a.ah-nav[aria-current='page'] .ah-badge) { background: rgba(29, 42, 52, 0.12); color: var(--ah-text-on-selected); }
@@ -258,17 +259,17 @@
   .brand-tile { background: var(--ah-accent); color: var(--ah-on-accent); }
   .menu-toggle { display: none; }
   .side-body { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 4px; }
-  .jump { display: flex; align-items: center; gap: 8px; color: var(--ah-text-3); font-size: 13px; cursor: pointer; text-align: left; }
+  .jump { display: flex; align-items: center; gap: 8px; color: var(--ah-text-3); font-size: calc(13px * var(--ophq-text-scale, 1)); cursor: pointer; text-align: left; }
   .kbd { margin-left: auto; }
   .side-foot { display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 0; border-top: 1px solid var(--ah-row-line); }
-  .ophq-shell .src { font-size: 12px; color: var(--ah-text-3); }
+  .ophq-shell .src { font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-3); }
 
   .inst { display: flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 12px; min-width: 0; max-width: 30%;
-          font-family: var(--ah-font-display); font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          font-family: var(--ah-font-display); font-weight: 500; font-size: calc(15px * var(--ophq-text-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ah-header__crumbs { display: flex; justify-content: center; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
   .ophq-shell .ah-header__crumbs a { color: var(--ah-text-2); text-decoration: none; }
   .ophq-shell .ah-header__crumbs a:hover { color: var(--ah-text); }
-  .sep { font-size: 14px; }
+  .sep { font-size: calc(14px * var(--ophq-text-scale, 1)); }
 
   .hright { display: flex; align-items: center; gap: 12px; }
   .pop { position: relative; }

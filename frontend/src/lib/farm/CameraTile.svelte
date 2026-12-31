@@ -131,7 +131,7 @@
   }
   .badge {
     position: absolute; display: inline-flex; align-items: center; gap: 6px;
-    padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    padding: 2px 9px; border-radius: 999px; font-size: calc(11px * var(--ophq-text-scale, 1)); font-weight: 600;
     background: rgba(20, 30, 38, 0.66); color: var(--ah-text-2, #dce6ee); border: 1px solid rgba(255,255,255,0.14);
     backdrop-filter: blur(6px);
   }

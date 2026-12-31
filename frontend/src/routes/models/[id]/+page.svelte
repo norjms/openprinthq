@@ -239,7 +239,7 @@
                 {#if delInfo.will_remove.farm_files}<li>{delInfo.will_remove.farm_files} file(s) in {farmName()}</li>{/if}
                 {#if delInfo.will_remove.manyfold}<li>Manyfold drops it on its next scan</li>{/if}
                 <li>License records are kept in an archive folder</li>
-                <li>It is not imported again by itself (undo in Settings, Model sites)</li>
+                <li>It is not imported again by itself (undo in Settings, Licenses and imports)</li>
               </ul>
               {#if delInfo.designer_folder}<p class="muted">Original files in your DeltaPrints folder are not touched.</p>{/if}
               <input class="input" placeholder="Type {m.code} to confirm" bind:value={delCode} />
