@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, cameraPatch, engineStreamFor, engineStreamUrl, engineStreamFirst, hasCamera } from '../src/lib/cameraChoice.js';
+import { camerasOf, currentCamera, sourceLabel, stillsFrom, kindLabel, cameraFormError, cameraPatch, engineStreamFor, engineStreamUrl, engineStreamFirst, hasCamera, stillName } from '../src/lib/cameraChoice.js';
 
 const own = { printer_id: 8, kind: 'builtin', vendor: 'bambu', camera_name: 'Chamber cam', stream_name: 'p8', enabled: true, live: false, source: 'rtsps://192.0.2.70:322/streaming/live/1' };
 const nozzle = { printer_id: 8, kind: 'extra', vendor: 'bambu', id: 2, camera_name: 'Nozzle cam', stream_name: 'p8_c2', enabled: true, live: true, source: 'rtsp://192.0.2.70:8554/nozzle' };
@@ -81,4 +81,10 @@ test('the camera form sends the user name and password exactly as typed, and onl
   assert.deepEqual(cameraPatch({ name: 'Chamber' }), { name: 'Chamber' }, 'renaming keeps the address and the sign-in');
   assert.deepEqual(cameraPatch({ name: 'Chamber', password: 'new' }), { name: 'Chamber', password: 'new' });
   assert.deepEqual(cameraPatch({ name: 'Chamber', username: 'x', password: 'y', forget: true }), { name: 'Chamber', username: '', password: '' });
+});
+
+test('a saved still says which printer, which camera and when', () => {
+  const at = new Date(2026, 11, 31, 8, 5, 9);
+  assert.equal(stillName('H2D-01', '', at), 'H2D-01 2026-12-31 08.05.09.jpg');
+  assert.equal(stillName('A/B: 1', 'Chamber', at), 'A-B- 1 Chamber 2026-12-31 08.05.09.jpg');
 });

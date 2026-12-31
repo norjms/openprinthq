@@ -458,3 +458,36 @@ test('go2rtc keeps an added RTSP camera open; one that gives no picture is left 
     if (engine === undefined) delete process.env.OPHQ_ENGINE_URL; else process.env.OPHQ_ENGINE_URL = engine;
   }
 });
+
+test('the engine looks through the printer\'s own camera, else the first added one that is on', () => {
+  const row = (kind, stream_name, more = {}) => ({ printer_id: 3, kind, stream_name, camera_name: stream_name, enabled: true, vendor: 'prusalink', ...more });
+  assert.equal(c.engineShouldHold([row('extra', 'p3_c4', { id: 4 }), row('extra', 'p3_c9', { id: 9, camera_name: 'Chamber Cam' })]), 'p3_c9');
+  assert.equal(c.engineShouldHold([row('extra', 'p3_c4', { id: 4, enabled: false })]), null);
+  assert.equal(c.engineShouldHold([row('builtin', 'p3', { vendor: 'bambu' }), row('extra', 'p3_c4', { id: 4 })]), null, 'a Bambu Lab printer\'s own');
+  assert.equal(c.engineShouldHold([row('builtin', 'p3', { vendor: 'bambu', enabled: false }), row('extra', 'p3_c4', { id: 4 })]), 'p3_c4', 'its own is switched off');
+  assert.equal(c.engineShouldHold([row('builtin', 'p3', { vendor: 'octoprint' })]), 'p3', 'a webcam set up after the printer was added');
+  assert.equal(c.engineShouldHold([row('engine', 'p3_ext'), row('extra', 'p3_c4', { id: 4 })]), null, 'one the engine found itself');
+  assert.equal(c.engineShouldHold([]), null);
+});
+
+test('an added camera is given to the engine without its address, once, and taken back when it goes', async () => {
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => { sent.push([String(url), init.method, JSON.parse(init.body)]); return new Response('{}', { status: 200 }); };
+  const list = [{ printer_id: 3, kind: 'extra', id: 4, stream_name: 'p3_c4', camera_name: 'Side', enabled: true, _source: 'rtsp://me:secret@192.0.2.60/s' }];
+  const held = c.givenAddress('p3_c4');
+  try {
+    assert.equal(await c.tellEngine('http://engine', [{ id: 3 }], list), 1);
+    assert.deepEqual(sent[0], ['http://engine/api/v1/printers/3', 'PATCH',
+      { external_camera_url: held, external_camera_type: 'snapshot', external_camera_snapshot_url: held, external_camera_enabled: true }]);
+    assert.ok(!JSON.stringify(sent).includes('secret'));
+    const has = { id: 3, external_camera_url: held, external_camera_enabled: true };
+    assert.equal(await c.tellEngine('http://engine', [has], list), 0, 'it has it already');
+    assert.equal(await c.tellEngine('http://engine', [{ id: 3, external_camera_url: 'http://192.0.2.9/webcam', external_camera_enabled: false }], list), 0, 'its own stays');
+    assert.equal(await c.tellEngine('http://engine', [has], []), 1);
+    assert.deepEqual(sent[1][2], { external_camera_url: null, external_camera_type: null, external_camera_snapshot_url: null, external_camera_enabled: false });
+    // and it is not listed a second time as the engine's camera
+    assert.equal(c.engineCameraSource(has), null);
+    assert.equal(c.engineOnlyCamera(has), false);
+  } finally { globalThis.fetch = realFetch; }
+});
