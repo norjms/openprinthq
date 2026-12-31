@@ -120,7 +120,7 @@ def test_a_bambu_printer_says_what_can_be_set(c, farm):
     assert (d["speed"], d["air"], d["printing"], d["objects"], d["note"], d["power"]) == (None, "cooling", False, 0, None, None)
     a, ht = d["filament"]["units"]
     assert [(s["label"], s["tray"], s["material"], s["loaded"]) for s in a["slots"]] == [("A1", 0, "PLA", False), ("A2", 1, "PETG", True), ("A3", 2, None, False), ("A4", 3, None, False)]
-    assert (ht["label"], ht["slots"][0]["tray"], ht["dry"]["on"], ht["dry"]["minutes_left"], ht["dry"]["max"]) == ("AMS HT B", 128, True, 95, 85)
+    assert (ht["label"], ht["slots"][0]["tray"], ht["dry"]["on"], ht["dry"]["minutes_left"], ht["dry"]["max"]) == ("AMS HT A", 128, True, 95, 85) and ht["slots"][0]["label"] == "HT-A"
     assert a["dry"]["suggest"] == {"filament": "PLA", "temp": 45, "hours": 12}, "PETG's 65 °C would soften the PLA beside it"
     assert [(s["label"], s["tray"]) for s in d["filament"]["outside"]] == [("Outside, left", 254)] and d["filament"]["loaded"] == "A2"
     assert [r["key"] for r in d["motion"]["calibrate"]] == ["bed_leveling", "vibration", "motor_noise", "nozzle_offset", "high_temp_heatbed"]

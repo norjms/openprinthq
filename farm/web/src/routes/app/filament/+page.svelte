@@ -249,7 +249,7 @@
             {#if s.remaining != null}<span>{s.remaining ? fmtWeight(s.remaining) : 'Empty'}{#if s.total && s.remaining}<small>{' '}of {fmtWeight(s.total)}</small>{/if}{#if sealed.includes(s.id)}<small class="sealed">Sealed</small>{/if}</span>
               {#if s.pct != null}<span class="meter"><span class={{ low: s.pct <= 15 }} style="width:{s.pct}%"></span></span>{/if}{/if}
           </span>
-          <span>{#each bindings(s) as a}<small class="on">{slotName(a)}{#if $can.spools}<button class="out" onclick={() => openStore([s], a)} aria-label="Remove from {slotName(a)}">Remove</button>{/if}</small>{/each}{s.location}</span>
+          <span>{#each bindings(s) as a}<small class="on">{slotName(a)}{#if $can.spools}<button class="out" onclick={() => openStore([s], a)} aria-label="Remove from {slotName(a)}">Remove</button>{/if}</small>{/each}{#if s.location && bindings(s).length}<small>Kept in {s.location}</small>{:else}{s.location}{/if}</span>
           <span title={s.driedTemp ? `${s.driedTemp} °C${s.driedHours ? `, ${s.driedHours} hours` : ''}` : undefined}>{ago(s.dried)}</span>
           <span class="num">{money(s.costPerKg)}</span>
           <span class="num">{money(s.value)}</span>

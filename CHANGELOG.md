@@ -4,6 +4,12 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Filament: a spool you link to another slot leaves the one it was in, and keeps the storage location it came from. The list says "Kept in"
+  beside a loaded one.
+- The P3C's seven slots can be chosen for a spool, and the H3C's and P3C's slots have their names everywhere: AMS 3H slot 5, AMS-B slot 2,
+  External H8. On an H2C with two AMS units the second one is called what its screen calls it, AMS C.
+- A printer's page, Filament: the pencil is on the external spools too, so you can say what is on them and then load it. Drying starts on what
+  suits the filament, stops at what the unit can do (65 °C, an AMS HT 85 °C), and says where automatic drying is turned on.
 - Filament: emptying a spool's maker or price takes it off, and a CSV file brings the day a spool was dried along. When only some of several
   new spools could be added it says how many, and an error says what was wrong instead of "[object Object]".
 - Filament: a print that ends while Spoolman is away is taken off its spool once it is back. The page says which prints aren't counted: those

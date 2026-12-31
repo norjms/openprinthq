@@ -121,7 +121,7 @@ def ams_type(unit: int, said) -> int:
         return 4
     if n and 0 < n <= 7:
         return n
-    return 4 if unit >= 128 else 6 if unit == 32 else 1
+    return 4 if unit >= 128 else {32: 6, 33: 7}.get(unit, 1)        # the H3C's and the P3C's own unit
 
 
 def tray_id(unit: int, slot: int, said=None) -> int:
@@ -176,12 +176,14 @@ def filament(p: dict, s: dict) -> dict:
         unit = whole(u.get("id"))
         unit = i if unit is None else unit
         kind = ams_type(unit, u.get("ams_type"))
-        letter = LETTERS[i] if i < len(LETTERS) else str(i + 1)
+        # The letter goes by the unit's own number, as on the printer's screen: units 0 and 2 are AMS A and AMS C.
+        at = 0 if kind in (6, 7) else unit - 128 if unit >= 128 else unit
+        letter = LETTERS[at] if at < len(LETTERS) else str(at + 1)
         slots = []
         for j, t in enumerate(u.get("tray") or []):
             n = whole(t.get("id"))
             n = j if n is None else n
-            slots.append(_slot(t, tray_id(unit, n, u.get("ams_type")), f"{letter}{n + 1}", now))
+            slots.append(_slot(t, tray_id(unit, n, u.get("ams_type")), f"HT-{letter}" if kind == 4 else f"{letter}{n + 1}", now))
         units.append({"id": unit, "label": {4: f"AMS HT {letter}", 6: "AMS 3H", 7: "AMS-B"}.get(kind, f"AMS {letter}"), "humidity": whole(u.get("humidity")),
                       "temp": num(u.get("temp")), "slots": slots, "dry": _dryer(s, u, kind, slots)})
     if rack(s):

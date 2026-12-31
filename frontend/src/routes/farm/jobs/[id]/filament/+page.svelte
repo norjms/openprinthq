@@ -129,6 +129,9 @@
             </tbody>
           </table>
         </div>
+        {#if dupes.size}
+          <div class="panel p-4 text-sm">Each filament of the model needs a loaded one of its own here. To print two of them from one spool, give them that filament in the slicer and send the job again.</div>
+        {/if}
         {#if reslice}
           <div class="panel p-4 text-sm">{o.can_reslice ? `This needs the file sliced again for ${printer.name} with the loaded filament. The hub does that, then starts it.` : `This needs the file sliced again, but ${o.reslice_unavailable}. Pick the same material, or load it.`}</div>
         {/if}

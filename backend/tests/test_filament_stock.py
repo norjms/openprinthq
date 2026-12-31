@@ -226,6 +226,15 @@ def test_a_toolhead_goes_by_its_number():
     assert toolheads({"model": "H2D", "nozzle_count": 2}) == toolheads(None) == 0 and slot_label(255, 1, 2, 0) == "External right"
 
 
+def test_the_units_of_a_hotend_rack_have_their_names():
+    from app.services.phone_controls import ams_type
+    from app.services.spool_library import has_rack, slot_label
+    assert [slot_label(32, 4), slot_label(33, 1), slot_label(2, 0), slot_label(128, 0)] == ["AMS 3H slot 5", "AMS-B slot 2", "AMS C slot 1", "HT 1"]
+    assert [slot_label(255, t, 2, 0, has_rack({"model": "N10"})) for t in (1, 0, 2, 8)] == ["External H1", "External H2", "External H9", "External H3"]
+    assert has_rack({"model": "P3C"}) and not has_rack({"model": "H2C"}) and not has_rack(None)
+    assert [ams_type(x, None) for x in (0, 32, 33, 128)] == [1, 6, 7, 4]
+
+
 def test_label_sizes_and_address(farm, key, clean):  # noqa: F811
     from PIL import Image
     from app.services import labels as L

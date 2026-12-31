@@ -13,6 +13,7 @@
   import { nozzleType } from '#lib/models.js';
   import { filamentUnits, filamentExternals, filamentRack, isDarkColor } from '#lib/filamentSlots.js';
   import { currentOf } from '#lib/slotPicker.js';
+  import { DRY_MIN, dryMax, drySuggest } from '#lib/drying.js';
 
   let {
     printerId, status = null, isBambu = true, refresh = () => {}
@@ -93,15 +94,13 @@
     finally { busy = null; }
   }
   async function startDry(u) {
-    const f = dryForm[u.id] || {};
+    const f = dryForm[u.id] || {}, best = drySuggest(u);
+    const temp = Number(f.temp ?? best.temp), duration = Number(f.duration ?? best.hours);
+    if (!(temp >= DRY_MIN && temp <= dryMax(u))) { msg = { ok: false, text: `${u.label} dries at ${DRY_MIN} to ${dryMax(u)} °C.` }; return; }
+    if (!(duration >= 1 && duration <= 24)) { msg = { ok: false, text: 'Drying takes 1 to 24 hours.' }; return; }
     busy = 'dry' + u.id; msg = null;
     try {
-      await api.dryingStart(printerId, {
-        ams_id: u.id,
-        temp: Number(f.temp ?? u.dryTarget ?? 45) || 45,
-        duration: Number(f.duration ?? 4) || 4,
-        filament: f.filament ?? u.dryFilament ?? (u.slots.find((s) => !s.empty)?.type || 'PLA')
-      });
+      await api.dryingStart(printerId, { ams_id: u.id, temp, duration, filament: f.filament ?? best.filament });
       msg = { ok: true, text: `Drying started on ${u.label}.` };
       dryOpen = null;
       await refresh();
@@ -155,6 +154,25 @@
   const tempText = (n) => (n?.currentTemp == null ? '–' : String(n.currentTemp));
 </script>
 
+{#snippet dryRow(u)}
+  {@const best = drySuggest(u)}
+  <div class="dryrow">
+    <label>Filament
+      <input class="input xs" type="text" value={dryForm[u.id]?.filament ?? best.filament} oninput={(e) => setDry(u.id, 'filament', e.currentTarget.value)} /></label>
+    <label>°C, up to {dryMax(u)}
+      <input class="input xs mono" type="number" min={DRY_MIN} max={dryMax(u)} value={dryForm[u.id]?.temp ?? best.temp} oninput={(e) => setDry(u.id, 'temp', e.currentTarget.value)} /></label>
+    <label>hours
+      <input class="input xs mono" type="number" min="1" max="24" value={dryForm[u.id]?.duration ?? best.hours} oninput={(e) => setDry(u.id, 'duration', e.currentTarget.value)} /></label>
+    <button class="btn btn-primary btn-sm" onclick={() => startDry(u)} disabled={busy === 'dry' + u.id}>{busy === 'dry' + u.id ? 'Starting' : 'Dry'}</button>
+    <span class="muted tiny dryhint">The farm can also dry by itself. That switch is in the phone app: a printer, Filament and drying, Automatic drying.</span>
+  </div>
+{/snippet}
+
+{#snippet pencil(s, label, size = 13)}
+  <button data-needs="control" class="sic" onclick={() => (editing = { amsId: s.amsId, trayIdx: s.trayIdx, label, current: { ...s.raw, tray_type: s.type } })}
+          disabled={!connected} data-tip="Set what's in this slot" aria-label={`Edit ${label}`}><Icon name="edit" {size} /></button>
+{/snippet}
+
 {#if isBambu && (hasAnything || hasHotendInfo)}
 <div class="card fp">
   <div class="tabs" role="tablist" aria-label="Filament and hotends">
@@ -191,22 +209,7 @@
               </span>
             </header>
 
-            {#if dryOpen === ru.id && !ru.drying}
-              <div class="dryrow">
-                <label>Filament
-                  <input class="input xs" type="text" value={dryForm[ru.id]?.filament ?? (ru.dryFilament || ru.slots.find((s) => !s.empty)?.type || 'PLA')}
-                         oninput={(e) => setDry(ru.id, 'filament', e.currentTarget.value)} /></label>
-                <label>°C
-                  <input class="input xs mono" type="number" min="45" max="85" value={dryForm[ru.id]?.temp ?? (ru.dryTarget || 45)}
-                         oninput={(e) => setDry(ru.id, 'temp', e.currentTarget.value)} /></label>
-                <label>hours
-                  <input class="input xs mono" type="number" min="1" max="24" value={dryForm[ru.id]?.duration ?? 4}
-                         oninput={(e) => setDry(ru.id, 'duration', e.currentTarget.value)} /></label>
-                <button class="btn btn-primary btn-sm" onclick={() => startDry(ru)} disabled={busy === 'dry' + ru.id}>
-                  {busy === 'dry' + ru.id ? 'Starting' : 'Dry'}
-                </button>
-              </div>
-            {/if}
+            {#if dryOpen === ru.id && !ru.drying}{@render dryRow(ru)}{/if}
           {/if}
 
           <div class="rackscroll"><div class="rack" style="--n:{rackView.positions.length}; grid-template-columns:repeat({rackView.positions.length * 2 + 2}, minmax(0, 1fr))" role="group" aria-label="Spools and the hotends they feed">
@@ -226,13 +229,12 @@
                   <span class="rnum">{p.pos}</span>
                   {#if sp?.ext}
                     <span class="rext">Ext</span>
+                    <span class="sicons">{@render pencil(sp, `external spool ${p.pos}`, 12)}</span>
                   {:else if sp}
                     <span class="sicons">
                       <button data-needs="control" class="sic" onclick={() => reread(sp)} disabled={!connected || busy === 'rfid' + sp.code}
                               data-tip="Re-read the RFID tag" aria-label={`Re-read the tag on spool ${p.pos}`}><Icon name="refresh" size={12} /></button>
-                      <button data-needs="control" class="sic" onclick={() => (editing = { amsId: sp.amsId, trayIdx: sp.trayIdx, label: `${ru?.label || ''} slot ${p.pos}`.trim(), current: { ...sp.raw, tray_type: sp.type } })}
-                              disabled={!connected}
-                              data-tip="Set what's in this slot" aria-label={`Edit spool ${p.pos}`}><Icon name="edit" size={12} /></button>
+                      {@render pencil(sp, `${ru?.label || ''} slot ${p.pos}`.trim(), 12)}
                     </span>
                   {/if}
                 </div>
@@ -288,22 +290,7 @@
                 </span>
               </header>
 
-              {#if dryOpen === u.id && !u.drying}
-                <div class="dryrow">
-                  <label>Filament
-                    <input class="input xs" type="text" value={dryForm[u.id]?.filament ?? (u.dryFilament || u.slots.find((s) => !s.empty)?.type || 'PLA')}
-                           oninput={(e) => setDry(u.id, 'filament', e.currentTarget.value)} /></label>
-                  <label>°C
-                    <input class="input xs mono" type="number" min="45" max="85" value={dryForm[u.id]?.temp ?? (u.dryTarget || 45)}
-                           oninput={(e) => setDry(u.id, 'temp', e.currentTarget.value)} /></label>
-                  <label>hours
-                    <input class="input xs mono" type="number" min="1" max="24" value={dryForm[u.id]?.duration ?? 4}
-                           oninput={(e) => setDry(u.id, 'duration', e.currentTarget.value)} /></label>
-                  <button class="btn btn-primary btn-sm" onclick={() => startDry(u)} disabled={busy === 'dry' + u.id}>
-                    {busy === 'dry' + u.id ? 'Starting' : 'Dry'}
-                  </button>
-                </div>
-              {/if}
+              {#if dryOpen === u.id && !u.drying}{@render dryRow(u)}{/if}
 
               <div class="slots" style="--n:{u.slots.length}">
                 {#each u.slots as s (s.code)}
@@ -314,9 +301,7 @@
                       <span class="sicons">
                         <button data-needs="control" class="sic" onclick={() => reread(s)} disabled={!connected || busy === 'rfid' + s.code}
                                 data-tip="Re-read the RFID tag" aria-label={`Re-read the tag in ${s.code}`}><Icon name="refresh" size={13} /></button>
-                        <button data-needs="control" class="sic" onclick={() => (editing = { amsId: s.amsId, trayIdx: s.trayIdx, label: s.code, current: { ...s.raw, tray_type: s.type } })}
-                                disabled={!connected}
-                                data-tip="Set what's in this slot" aria-label={`Edit ${s.code}`}><Icon name="edit" size={13} /></button>
+                        {@render pencil(s, s.code)}
                       </span>
                     </div>
                     <button class="slot" class:dark={isDarkColor(s.color)} class:empty={s.empty} class:active={s.active} class:picked={picked === s.trayId}
@@ -343,13 +328,14 @@
               <div class="slots" style="--n:{externals.length}">
                 {#each externals as e (e.trayId)}
                   <div class="slotwrap">
-                    <div class="sbar"><span class="scode">{e.code}</span></div>
+                    <div class="sbar"><span class="scode">{e.code}</span><span class="sicons">{@render pencil(e, e.code)}</span></div>
                     <button class="slot" class:dark={isDarkColor(e.color)} class:empty={e.empty} class:active={e.active} class:picked={picked === e.trayId}
                             style={e.color ? `--sc:${e.color}` : ''}
                             onclick={() => (picked = picked === e.trayId ? null : e.trayId)}
                             disabled={e.empty} aria-pressed={picked === e.trayId}
-                            aria-label={`${e.code}: ${e.empty ? 'empty' : e.type}`}>
-                      <span class="stype">{e.empty ? 'Empty' : e.type}</span>
+                            title={e.empty ? 'The printer can\'t see this holder. Say what is on it with the pencil, then load it.' : undefined}
+                            aria-label={`${e.code}: ${e.empty ? 'not known yet' : e.type}`}>
+                      <span class="stype">{e.empty ? 'Not set' : e.type}</span>
                       {#if e.remain != null && !e.empty}<span class="srem mono">{e.remain}%</span>{/if}
                       {#if e.active}<span class="sactive" aria-hidden="true"></span>{/if}
                     </button>
@@ -512,6 +498,7 @@
 
   .dryrow { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
   .dryrow label { display: inline-flex; flex-direction: column; gap: 0.15rem; font-size: 0.74rem; color: var(--ophq-muted); }
+  .dryhint { flex-basis: 100%; }
   .input.xs { max-width: 5.5rem; padding: 0.2rem 0.35rem; font-size: 0.82rem; }
 
   /* Slots keep a sane width when there are only one or two of them, instead of
