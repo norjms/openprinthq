@@ -12,7 +12,6 @@ anything left open after two weeks.
 |---|---|
 | Filament doesn't match (`waiting_filament`) | Use what is loaded (the mapping page, reslicing for another material); load the right filament and check again; the hub has it wrong (tell a Bambu printer what is in a slot); use a different file (the model); run it on another printer; order filament (onto the shopping list); cancel the job |
 | Jobs waiting on a printer that isn't ready (`waiting_ready`) | The plate is clear (pass the plate check, or set ready); something is wrong with the last print (fail the check, reprint); use another printer (move the waiting jobs) |
-
 | A print finished (`print_done`), however it was started | The print is good and the plate is clear (pass the plate check); something is wrong with the print (fail it with a reason, reprint if wanted) |
 | A print failed or stopped (`print_failed`) | Clear the plate and print it again; clear the plate without reprinting; look at the printer first |
 | The camera saw a failure (`failure_detected`) | It looks fine (a paused print resumes); pause it while I look (the alert stays open); stop the print |
