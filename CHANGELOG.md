@@ -13,6 +13,13 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   still there afterwards.
 - Farm settings, Global Admin: no more invite codes that nobody could use. People are invited on the hub's People page.
 - Signing in with a login that is not in the hub shows a page that says so.
+- Filament: emptying a spool's maker or price takes it off, and a CSV file brings the day a spool was dried along. When only some of several
+  new spools could be added it says how many, and an error says what was wrong instead of "[object Object]".
+- Filament: a print that ends while Spoolman is away is taken off its spool once it is back. The page says which prints aren't counted: those
+  started on a Prusa itself.
+- A tag or code of your own on a spool you deleted can be linked again. The next spool with that number starts as a new one.
+- Reports, Filament no longer says that weighing a spool changes the prints made from it: it never did.
+- Inventory, Filament: "Open Spoolman" is there only when Spoolman has an address your browser can open.
 - Alerts: a nightly backup that failed, or model files that were not copied, tell you by the phone app and by email. A failure at
   night is sent when quiet hours end, and the next good backup closes it.
 - Settings, Updates: the release trains are described for the people who choose one. A new hub is offered Beta versions until there is

@@ -42,6 +42,18 @@ def _pub(kind, field="public_url"):
     return public_url(kind, field)
 
 
+def spoolman_page() -> str | None:
+    """Spoolman's own page, or None when a browser can't open it: the one that comes with the farm has no address outside
+    the hub's machine, and its name is a container's."""
+    from urllib.parse import urlsplit
+    from ..services.connections import get
+    c = get("spoolman", required=False) or {}
+    if c.get("public_url"):
+        return c["public_url"]
+    host = urlsplit(c.get("url") or "").hostname or ""
+    return c["url"] if "." in host or ":" in host else None
+
+
 # ---------- me / stats ----------
 @router.get("/api/me")
 def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
@@ -312,7 +324,7 @@ def filament(db: Session = Depends(get_db), _: Principal = Depends(need("read"))
                for f in db.execute(select(FilamentCatalog).order_by(FilamentCatalog.vendor, FilamentCatalog.name)).scalars()]
     plan = availability.planner(db, include="live")
     return {"spools": spools, "catalog": catalog, "live_needs": plan["filament"],
-            "spoolman_url": _pub("spoolman")}
+            "spoolman_url": spoolman_page()}
 
 
 @router.get("/api/planner")

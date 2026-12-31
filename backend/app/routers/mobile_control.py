@@ -371,9 +371,10 @@ def spool_unassign(spool_id: int, db: Session = Depends(get_db), p: Principal = 
 @router.get("/filaments")
 def filaments(q: str | None = None, material: str | None = None, catalog: bool = True,
               db: Session = Depends(get_db), p: Principal = Depends(need("inventory"))):
-    """Library filaments (source farm or spoolman), then SpoolmanDB catalog hits (source catalog, id null)."""
+    """Library filaments (source farm or spoolman), then SpoolmanDB catalog hits (source catalog, id null).
+    catalog_ok false: the SpoolmanDB list could not be read, so no hits says nothing."""
     try:
-        return {"filaments": lib.search_filaments(db, q, material, catalog)}
+        return {"filaments": lib.search_filaments(db, q, material, catalog), "catalog_ok": not catalog or lib.catalog_ok()}
     except Exception as e:  # noqa: BLE001
         return _lib_error(e)
 

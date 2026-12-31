@@ -134,8 +134,29 @@ export function fromCsv(text) {
     n('weight_used', 0, 100000);
     if (spool.weight_used == null) { const left = n('remaining', 0, 100000); delete spool.remaining; if (left != null) spool.weight_used = Math.max(0, total - left); }
     if (spool.weight_used > total) bad.push('more is used than the spool held');
-    return { line: i + 2, spool, name: [spool.brand, spool.material, spool.subtype, spool.color_name].filter(Boolean).join(' ') || `Line ${i + 2}`, error: bad.join(', ') };
+    // The engine sets this one afterwards (SpoolImport.svelte).
+    let dried = cell(r.last_dried_at).slice(0, 19).replace(' ', 'T');
+    if (dried && !/^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d)?)?$/.test(dried)) { bad.push(`last dried "${cell(r.last_dried_at).slice(0, 19)}" isn't a date like 2026-12-31`); dried = ''; }
+    return { line: i + 2, spool, ...(dried ? { dried: dried.length === 10 ? dried + 'T12:00:00' : dried } : {}), name: [spool.brand, spool.material, spool.subtype, spool.color_name].filter(Boolean).join(' ') || `Line ${i + 2}`, error: bad.join(', ') };
   }) };
+}
+
+/** Why something about a spool did not work, as a sentence. A list of errors holds Spoolman's own answer as an object. */
+export function whyNot(d) {
+  if (d == null || typeof d === 'string') return d || '';
+  if (Array.isArray(d)) return d.map((x) => whyNot(x?.msg ?? x)).filter(Boolean).join('; ');
+  let said = d.upstream_body;
+  try { said = JSON.parse(said); } catch { /* it isn't JSON */ }
+  if (said && typeof said === 'object') said = whyNot(said.message ?? said.detail);
+  if (/^\s*</.test(said)) said = '';    // a proxy's page
+  return [d.message ?? d.detail ?? d.msg, said].map((x) => String(x || '').trim().replace(/\.$/, '')).filter(Boolean).join(': ').slice(0, 300);
+}
+
+/** What came of adding n spools: { spools, text, bad }. The engine answers an object when only some could be made. */
+export function added(made, n) {
+  const spools = Array.isArray(made) ? made : made?.created || made?.spools || (made ? [made] : []);
+  const few = Array.isArray(made?.created) && spools.length < n;
+  return { spools, bad: few, text: few ? `Added ${spools.length} of ${n} spools. Add the other ${n - spools.length} again.` : n > 1 ? `Added ${n} spools.` : 'Added the spool.' };
 }
 
 // ---- the form: one spool, a new one, or several at once ----
@@ -146,6 +167,7 @@ export const formOf = (s) => ({ material: s.material, subtype: s.subtype, brand:
 export const rgba = (hex) => String(hex || '').replace('#', '').slice(0, 6).toUpperCase().padEnd(6, '0') + 'FF';
 
 /** What changed between two forms, as the engine takes it. In a new spool or for several, an empty field says nothing.
+ *  An emptied price goes off the spool.
  *  total: what the spool held, when the form doesn't say. */
 export function changes(f, was = emptyForm(), total = null) {
   const out = {}, diff = (k) => String(f[k] ?? '').trim() !== String(was[k] ?? '').trim();
@@ -153,7 +175,7 @@ export function changes(f, was = emptyForm(), total = null) {
   if (out.material === '') delete out.material;
   if (diff('color') && f.color) out.rgba = rgba(f.color);
   for (const k of ['label_weight', 'core_weight']) if (diff(k) && num(f[k]) != null) out[k] = Math.round(num(f[k]));
-  if (diff('cost_per_kg') && num(f.cost_per_kg) != null) out.cost_per_kg = num(f.cost_per_kg);
+  if (diff('cost_per_kg')) out.cost_per_kg = num(f.cost_per_kg);
   if (diff('left') && num(f.left) != null) {
     const all = out.label_weight ?? num(f.label_weight) ?? total;
     if (all != null) out.weight_used = Math.max(0, all - num(f.left));

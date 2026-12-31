@@ -13,7 +13,7 @@ spoolman connection off (it is kept, not deleted).
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -137,15 +137,31 @@ def farm_spool_dict(s: dict, ctx: dict) -> dict:
             "location": s.get("storage_location") or (loc or {}).get("name"), "location_id": s.get("location_id"),
             "location_code": (loc or {}).get("code"), "assigned": a, "barcode": ctx.get("barcodes", {}).get(fid),
             "archived": bool(s.get("archived_at")), "note": s.get("note"), "slicer_preset": s.get("slicer_filament_name"),
-            "sealed": is_sealed(s, bool(a), ctx.get("opened", {}).get(sid)),
-            "opened_at": o.isoformat() if (o := ctx.get("opened", {}).get(sid)) else None,
-            "source": "farm"}
+            "sealed": is_sealed(s, bool(a), opened_at(ctx.get("opened", {}), s)),
+            "opened_at": o.isoformat() if (o := opened_at(ctx.get("opened", {}), s)) else None,
+            "created_at": s.get("created_at"), "source": "farm"}
 
 
 def is_sealed(s: dict, loaded: bool, opened) -> bool:
     """A roll still in its bag: full, never printed with, weighed or loaded, and nobody said they opened it."""
     return bool(float(s.get("label_weight") or 0) > 0 and float(s.get("weight_used") or 0) <= 0 and not loaded and not opened
                 and not any(s.get(k) for k in ("archived_at", "first_used", "last_used", "last_weighed_at", "last_dried_at")))
+
+
+def older_than_spool(at, spool: dict) -> bool:
+    """Whether something the hub kept about a spool is from before that spool was made: Spoolman gives the number of a
+    deleted spool to the next one. A minute or two apart counts as the same time, since two machines' clocks differ."""
+    try:
+        made = datetime.fromisoformat(str(spool.get("created_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    made, at = (x if x.tzinfo else x.replace(tzinfo=timezone.utc) for x in (made, at))
+    return at < made - timedelta(minutes=2)
+
+
+def opened_at(marks: dict, spool: dict):
+    at = marks.get(int(spool.get("id") or 0))
+    return None if at is None or older_than_spool(at, spool) else at
 
 
 def opened_marks(db: Session) -> dict:
@@ -550,6 +566,15 @@ def catalog_hits(q: str | None, material: str | None = None, limit: int = 30) ->
     return out
 
 
+def catalog_ok() -> bool:
+    """Whether there is a SpoolmanDB list to look in: a hub that never reached the internet has none."""
+    from . import filaments as fsvc
+    try:
+        return bool(fsvc.spoolmandb())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def search_filaments(db: Session, q: str | None = None, material: str | None = None, catalog: bool = True) -> list[dict]:
     words = [w for w in (q or "").lower().split() if w]
     lib = []
@@ -599,7 +624,7 @@ def refresh_cache(db: Session) -> dict:
               remaining_g=max(0.0, label - float(s.get("weight_used") or 0)) if label else 0.0,
               spool_weight_g=label or None, location=(s.get("storage_location") or None) and str(s["storage_location"])[:120],
               archived=False, updated_at=now,
-              sealed=loaded is not None and is_sealed(s, int(s["id"]) in loaded, opened.get(int(s["id"]))))
+              sealed=loaded is not None and is_sealed(s, int(s["id"]) in loaded, opened_at(opened, s)))
         seen.add(int(s["id"]))
     db.execute(delete(SpoolCache).where(SpoolCache.spool_id.not_in(seen or {-1})))
     fseen = set()

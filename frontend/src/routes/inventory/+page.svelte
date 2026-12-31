@@ -77,9 +77,9 @@
   </div>
 {:else if tab === 'filament' && fil}
   <div class="panel p-4">
-    <div class="flex flex-wrap items-center gap-2 mb-3">
+    {#if fil.spoolman_url}<div class="flex flex-wrap items-center gap-2 mb-3">
       <a class="btn sm ml-auto" target="_blank" href={fil.spoolman_url}>Open Spoolman</a>
-    </div>
+    </div>{/if}
     <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(220px, 1fr))">
       {#each fil.spools as s}
         <div class="border line rounded-xl p-3 flex gap-3 items-center">

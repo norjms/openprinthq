@@ -23,7 +23,7 @@
   import { spoolSlotLabel, spoolSlotOptions } from '#lib/spoolSlots.js';
   import { fmtWeight, nextOrder, readOrder, sortRows } from '#lib/queueTable.js';
   import { savedOrder, saveOrder } from '#lib/tableOrder.js';
-  import { ago, findSpools, isEmpty, SPOOL_SORTS, spoolRows, toCsv, weighed } from '#lib/spools.js';
+  import { ago, findSpools, isEmpty, SPOOL_SORTS, spoolRows, toCsv, weighed, whyNot } from '#lib/spools.js';
 
   let loading = $state(true), error = $state(null), toast = $state(null);
   let backend = $state(null);      // { mode: 'spoolman' | 'internal' } from the control plane
@@ -136,7 +136,7 @@
     return doBox(async () => {
       if (!from || to !== (list[0].location || '')) {
         const { errors } = await api.spoolsBulk('update', list.map((s) => s.id), { storage_location: to }).catch((e) => { if (from) return { errors: [{ detail: e.message }] }; throw e; });
-        if (errors.length) throw new Error(`${from ? 'The location could not be saved, so the spool was not removed.' : `${errors.length} of ${list.length} could not be moved.`} ${errors[0].detail || ''}`);
+        if (errors.length) throw new Error(`${from ? 'The location could not be saved, so the spool was not removed.' : `${errors.length} of ${list.length} could not be moved.`} ${whyNot(errors[0].detail)}`);
       }
       for (const a of slots) await api.unassignSpool(a).catch((e) => { throw new Error(`${to ? `The location is ${to} now, but ` : ''}${one ? 'the spool is' : 'not all spools are out: one is'} still listed in ${slotName(a)}. Try again. ${e.message || ''}`); });
       picked = [];
@@ -146,7 +146,7 @@
   const names = (list) => (list.length === 1 ? list[0].name : `${list.length} spools`);
   async function many(action, list, update, done) {
     let left = 0, why = '';
-    const ok = await run(async () => { const { errors } = await api.spoolsBulk(action, list.map((s) => s.id), update); left = errors.length; why = errors[0]?.detail || ''; });
+    const ok = await run(async () => { const { errors } = await api.spoolsBulk(action, list.map((s) => s.id), update); left = errors.length; why = whyNot(errors[0]?.detail); });
     if (!ok) return;
     if (left) say(`${list.length - left} of ${list.length} done. ${why}`, true); else say(done);
     picked = [];
@@ -190,6 +190,7 @@
   <div class="card card-pad"><p class="muted">Set up the farm from the <a href="{basePath}/app">overview</a> first.</p></div>
 {:else if error}
   <EngineError {error} onretry={() => load()} />
+  {#if /Spoolman/.test(error)}<p class="muted">Prints that end while Spoolman is away are taken off their spools once it is back.</p>{/if}
 {:else}
   <div class="bar">
     <input class="input find" type="search" bind:value={q} placeholder="Search name, color, place, note" aria-label="Search spools" />
@@ -316,6 +317,7 @@
     <div class="field"><label for="l-p">Printer</label><select id="l-p" bind:value={box.printer} onchange={() => (box.slot = slots(box.printer)[0]?.v || '')}>{#each printers as p}<option value={String(p.id)}>{p.name}</option>{/each}</select></div>
     <div class="field"><label for="l-s">Slot</label><select id="l-s" bind:value={box.slot}>{#each slots(box.printer) as o}<option value={o.v}>{o.l}</option>{/each}</select></div>
     <p class="muted">Prints from this slot are taken off this spool. Bambu spools with a tag are found by themselves. This doesn't move any filament.</p>
+    {#if /^prusa/i.test(printer(Number(box.printer))?.connection_type || '')}<p class="muted">A print started on the printer itself or from PrusaSlicer isn't counted, because a Prusa doesn't say what it uses. Print it from here, or weigh the spool afterwards.</p>{/if}
     {#if wrong}<p class="err" role="alert">{wrong}</p>{/if}
     {#snippet footer()}{@render foot('Save', load1, !box.slot)}{/snippet}
   </ModalShell>
