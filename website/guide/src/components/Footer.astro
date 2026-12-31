@@ -1,0 +1,42 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
+import Pagination from '@astrojs/starlight/components/Pagination.astro';
+const { editUrl } = Astro.locals.starlightRoute;
+---
+<footer>
+  {editUrl && (
+    <div class="help">
+      <div><b>Is something wrong or missing here?</b><br />Suggest a change on GitHub. It goes live once the project approves it.</div>
+      <a class="edit" href={editUrl}><Icon name="pencil" size="1.1em" /> Edit this page</a>
+    </div>
+  )}
+  <Pagination />
+  <div class="end">
+    <span>OpenPrintHQ. The hub is free software under the GNU AGPL-3.0.</span>
+    <span><a href="https://openprinthq.com/">openprinthq.com</a> &middot; <a href="https://openprinthq.com/support">Support</a> &middot; <a href="https://openprinthq.com/privacy">Privacy</a></span>
+  </div>
+  <div class="end"><LastUpdated /></div>
+</footer>
+<script>
+  // A picture opens at its full size: on a phone the hub's pages are too small to read otherwise.
+  document.querySelectorAll<HTMLImageElement>('.sl-markdown-content img').forEach((img) => {
+    if (img.closest('a')) return;
+    const link = Object.assign(document.createElement('a'), { href: img.src, className: 'picture', title: 'Open the picture at full size' });
+    img.replaceWith(link);
+    link.append(img);
+  });
+</script>
+<style>
+  footer { display: grid; gap: 1.5rem; margin-top: 3rem; }
+  .help { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; padding: 18px 22px; background: var(--ophq-glass); border: 1px solid var(--ophq-line); border-radius: var(--ophq-radius); color: var(--ophq-text-2); font-size: 15px; line-height: 1.6; }
+  .help > div { flex: 1 1 18rem; }
+  .help b { color: var(--ophq-text); }
+  .edit { display: flex; align-items: center; gap: 8px; text-decoration: none; padding: 9px 16px; border: 1px solid var(--ophq-line); border-radius: 12px; color: var(--ophq-text); font-weight: 700; background: var(--ophq-glass); }
+  .edit:hover { border-color: var(--ophq-accent); }
+  .end { display: flex; justify-content: space-between; gap: .5rem 1.5rem; flex-wrap: wrap; color: var(--ophq-text-3); font-size: 14px; }
+  .end a { color: var(--ophq-accent); text-decoration: none; }
+  .end a:hover { text-decoration: underline; }
+  .end:not(:last-child) { border-top: 1px solid var(--ophq-line); padding-top: 1.25rem; }
+  .end:last-child { margin-top: -1rem; }
+</style>

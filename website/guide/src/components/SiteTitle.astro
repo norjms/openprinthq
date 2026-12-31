@@ -1,0 +1,14 @@
+---
+const { siteTitleHref } = Astro.locals.starlightRoute;
+---
+<a href={siteTitleHref} class="brand" aria-label="OpenPrintHQ user guide">
+  <span class="tile" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M8 16h8M9.5 12.8h5M11 9.6h2"/></svg></span>
+  <span class="name" translate="no">OpenPrintHQ</span>
+  <span class="part">Guide</span>
+</a>
+<style>
+  .brand { display: flex; align-items: center; gap: 11px; color: var(--ophq-text); font: 700 19px/1 var(--ophq-heading); text-decoration: none; white-space: nowrap; }
+  .tile { width: 36px; height: 36px; border-radius: 10px; background: var(--ophq-accent); color: var(--ophq-on-accent); display: grid; place-items: center; flex: none; }
+  .part { color: var(--ophq-text-2); font-weight: 600; font-size: 15px; padding-inline-start: 11px; border-inline-start: 1px solid var(--ophq-line); line-height: 22px; }
+  @media (max-width: 22rem) { .part { display: none; } }
+</style>

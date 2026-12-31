@@ -14,6 +14,7 @@ updates:
       - "/openscad"
       - "/demo"
       - "/demo/feed"
+      - "/website/guide"
     schedule:
       interval: weekly
       day: monday
