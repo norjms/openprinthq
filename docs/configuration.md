@@ -16,6 +16,7 @@ Never commit a filled-in env file. Settings marked *secret* below hold credentia
 | Variable | Default | Meaning |
 |---|---|---|
 | `HUB_PUBLIC_URL` | `http://localhost:8080` | The address people and services use to reach the hub. Used in links, OAuth and webhooks. |
+| `HUB_INTERNAL_URL` | empty | The hub's address for a farm beside it on the same private network, such as `http://hub:8080`. The farm then reports there, where no certificate or outside name is in the way. Empty: the farm uses `HUB_PUBLIC_URL`. |
 | `HUB_DATABASE_URL` | `postgresql+psycopg://hub:hub@db:5432/hub` | SQLAlchemy database URL. PostgreSQL 16 is what the hub is tested with. |
 | `HUB_SESSION_SECRET` | `change-me` | *Secret.* Signs sign-in sessions. Set a long random value before first start. |
 | `HUB_CONNECTION_KEY` | empty | *Secret.* Encrypts stored connection secrets. Derived from `HUB_SESSION_SECRET` when empty. To change either, give the old key along once as `HUB_CONNECTION_KEY_OLD`. |
@@ -111,7 +112,7 @@ checkout stays off.
 ## Print farm
 
 The print farm is the farm. First-run setup records it, and its connection is made in the UI
-(Settings, Connected services) with an OpenPrintHQ API key. See `docs/farm.md`.
+(Admin, Connections) with an OpenPrintHQ API key. See `docs/farm.md`.
 
 | Variable | Default | Meaning |
 |---|---|---|

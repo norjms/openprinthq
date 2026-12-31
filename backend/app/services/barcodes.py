@@ -304,7 +304,7 @@ def ask_vision(db: Session, photo: bytes | None, text: str | None) -> tuple[dict
         return bool(g.get("material") or g.get("vendor") or g.get("name"))
 
     if not vision.providers(db):
-        return None, "no AI connection set up (Settings, Connected services)"
+        return None, "no AI connection set up (Admin, Connections)"
     doc, engine, notes = vision.read_label(db, prompt, photo, usable)
     if doc is None:
         return None, "; ".join(notes)[:300] or "no AI connection could read it"

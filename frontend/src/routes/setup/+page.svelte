@@ -12,6 +12,9 @@
   let token = $state('');
   let done = $state(null);
   let copied = $state(false);
+  let copyHint = $state(false);
+  let keyField = $state(null);
+  const stopped = $derived((status?.problems || []).some((p) => p.stops));
 
   onMount(async () => {
     try {
@@ -46,10 +49,26 @@
   }
 
   async function copyKey() {
-    await navigator.clipboard.writeText(done.api_key);
-    copied = true;
+    // The clipboard is there only on https and localhost, and this page is often opened at http://ADDRESS:8080. Then the
+    // key is selected and copied the old way, and stays selected when that does not work either.
+    try {
+      await navigator.clipboard.writeText(done.api_key);
+      copied = true;
+    } catch {
+      keyField.focus();
+      keyField.select();
+      copied = document.execCommand('copy');
+      if (!copied) copyHint = true;
+    }
   }
 </script>
+
+{#snippet problems()}
+  {#each status?.problems || [] as p (p.code)}
+    <div class="ah-banner" role={p.stops ? 'alert' : 'status'}><p>{p.message}
+      {#if p.code === 'no_signin'}<a class="underline" href="https://github.com/norjms/openprinthq/blob/main/docs/install-by-hand.md" target="_blank" rel="noreferrer">How to do this</a>{/if}</p></div>
+  {/each}
+{/snippet}
 
 <svelte:head><title>Set up OpenPrintHQ</title></svelte:head>
 
@@ -64,9 +83,11 @@
         This API key lets a script or the installer connect your other services. It is shown once.
       </p>
       <div class="flex gap-2 mb-4">
-        <input class="input w-full font-mono text-sm" readonly value={done.api_key} aria-label="API key" />
+        <input class="input w-full font-mono text-sm" readonly value={done.api_key} aria-label="API key" bind:this={keyField} />
         <button class="btn" onclick={copyKey}>{copied ? 'Copied' : 'Copy'}</button>
       </div>
+      {#if copyHint}<p class="muted" role="status">This browser does not let the page copy. The key is selected: copy it with Ctrl+C or Cmd+C.</p>{/if}
+      {@render problems()}
       <a class="btn primary w-full inline-block text-center" href="/auth/login">Sign in</a>
     {:else if status && status.setup_complete}
       <h1 class="ah-title" style="font-size:30px">This hub is already set up</h1>
@@ -76,6 +97,7 @@
       <p class="muted mb-4">
         The setup token is in the hub's log from its first start, or is the HUB_SETUP_TOKEN the hub was started with.
       </p>
+      {@render problems()}
       <form class="space-y-4" onsubmit={submit}>
         <label class="block">
           <span class="font-medium">Workspace name</span>
@@ -86,7 +108,7 @@
           <input class="input w-full font-mono" bind:value={token} required autocomplete="off" />
         </label>
         {#if err}<p role="alert" style="color:var(--bad)">{err}</p>{/if}
-        <button class="btn primary w-full" disabled={busy}>{busy ? 'Setting up...' : 'Finish setup'}</button>
+        <button class="btn primary w-full" disabled={busy || stopped}>{busy ? 'Setting up...' : 'Finish setup'}</button>
       </form>
     {:else if err}
       <p role="alert" style="color:var(--bad)">{err}</p>

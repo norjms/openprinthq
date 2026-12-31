@@ -14,7 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -53,6 +53,17 @@ def _client():
     return oauth.authentik
 
 
+NO_SIGNIN = ("This hub has no sign-in service yet. OpenPrintHQ keeps no passwords itself: people sign in through an "
+             "OpenID Connect provider, such as Authentik. Set HUB_OIDC_ISSUER, HUB_OIDC_CLIENT_ID and "
+             "HUB_OIDC_CLIENT_SECRET, then start the hub again.")
+GUIDE = "https://github.com/norjms/openprinthq/blob/main/docs/install-by-hand.md#give-people-a-way-to-sign-in"
+
+
+def signin_ready() -> bool:
+    s = settings()
+    return bool(s.oidc_issuer.strip() and s.oidc_client_id.strip())
+
+
 def allowed_groups() -> set[str]:
     s = settings()
     g = {x.strip() for x in (s.user_groups or "").split(",") if x.strip()}
@@ -82,6 +93,12 @@ def _bring_back(nxt: str) -> str:
 @router.get("/auth/login")
 async def login(request: Request, next: str = "/", again: int = 0, retry: int = 0):
     """Go to sign in, and come back to next. again=1 asks for the password even when signed in, for a sensitive step."""
+    if not signin_ready():
+        return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width='
+                            'device-width"><title>No sign-in service yet</title><body style="font:16px/1.5 system-ui;'
+                            'max-width:36rem;margin:15vh auto;padding:0 1rem"><h1 style="font-size:1.4rem">No sign-in '
+                            f'service yet</h1><p>{NO_SIGNIN}</p><p><a href="{GUIDE}">How to do this, step by step</a></p>',
+                            status_code=503, headers={"Cache-Control": "no-store"})
     # Not prompt=login: Authelia follows that with a page asking to allow OpenPrintHQ to know who you are.
     extra = {"max_age": 1} if again else {}
     # Every open tab goes to sign in at once when the session ends, each with its own page to come back to, while the

@@ -81,7 +81,7 @@ the same way.
 
 ## Which farm
 
-The print farm is the farm, connected under Settings, Connected services. `GET /me` answers
+The print farm is the farm, connected under Admin, Connections. `GET /me` answers
 `farm`: `{"kind": "openprinthq", "label", "capabilities": [...], "connected"}`. Show a feature only when its
 capability is listed (`commands`, `snapshot`, `priority`, `maintenance`, ...), since an older engine may not have
 every one yet. A call the farm cannot do answers 502 with "not supported by this farm".
@@ -436,7 +436,7 @@ page), `png_62x29`, `png_40x30` (300 dpi, for a Bluetooth label maker), `printer
 with `https://<hub public URL>/l/<code>` (the hub's `HUB_PUBLIC_URL`, the same base the pairing links use), the
 name, what it is (and the printer for slots), and for spools vendor, material, weight, a colour swatch and the code.
 
-Label printers are the team's `labelprinter` connection (web: Connected services, Label printers, a JSON list).
+Label printers are the team's `labelprinter` connection (web: Admin, Connections, Label printers, a JSON list).
 Brother QL: raster built by the `brother_ql` package, sent raw to TCP 9100 (tapes 62x29, 62, 62x100, 29x90, 29,
 38x90). ZPL: the label as one `^GFA` graphic, sent raw to TCP 9100 (`tape` is WxH in mm, `dpi` 203, 300 or 600).
 

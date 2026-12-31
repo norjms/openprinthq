@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 os.environ.setdefault("HUB_DATABASE_URL", "sqlite:///./test.db")
 os.environ.setdefault("HUB_DEV_AUTH_BYPASS", "true")
+os.environ.setdefault("HUB_SESSION_SECRET", "tests-only-session-secret-0123456789")
 
 
 # One environment for the whole run, defined here and nowhere else. It used to live in test_core.py and be imported

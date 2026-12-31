@@ -73,6 +73,7 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 def _startup():
     Path(settings().data_dir).mkdir(parents=True, exist_ok=True)
     init_db()
+    installation.warn_example_secret()
 
 
 if (STATIC / "_app").exists():

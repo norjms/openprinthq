@@ -97,7 +97,7 @@ You should see **License agreement**. If the page does not open, check that the 
 15. For **Email**, choose **Send with Resend**, **My own mail server** or **Not yet**. Without email, the hub cannot send you a link when you forget your password.
 16. Press **Continue**.
 
-**Choose the store and email now if you want them.** The page says you can add them later, but the installer cannot yet add either to a finished hub. A WooCommerce, Shopify or Etsy shop you already have can be connected at any time.
+**Choose the store and email now if you want them.** The installer cannot yet add either to a finished hub. A WooCommerce, Shopify or Etsy shop you already have can be connected at any time.
 
 ### Create these accounts first
 
@@ -120,7 +120,7 @@ Everything is in the backups, your model files too. [Back up your hub and get it
 
 ## Before you press Install
 
-1. In **What will be installed**, read **The hub's name** twice, letter by letter, and **Where the hub is used**. If the install fails, the page does not let you correct either.
+1. In **What will be installed**, read **The hub's name** twice, letter by letter, and **Where the hub is used**. If the install fails because of either, the same page lets you correct both.
 2. **Internet without Cloudflare:** if a box says the name "has no DNS record yet", fix that first. With Cloudflare the box is normal, since the installer makes the record.
 3. **Home only:** make the name known now. In your router's settings, add a local DNS entry (also called a static DNS entry or host override): your hub's name, pointing at 192.0.2.10.
 
@@ -138,7 +138,7 @@ The file is `C:\Windows\System32\drivers\etc\hosts` on Windows and `/etc/hosts` 
 2. Watch the list. Each phase goes from **pending** to **running** to **done**.
 3. If a phase says **failed**, read the red box under it, fix what it names, and press **Try again**. Finished phases are not repeated.
 
-**When the list stops moving near the end, reload the page.** On another computer the page cannot show you the finish, because it closes to the network at that moment. If you now read "This installation is run from ...", the install has succeeded.
+When everything is done, the page says **OpenPrintHQ is installed** and shows your hub's address. On another computer the installer's page closes to the network at that moment, so a reload then reads "This installation is run from ...". That is how it should be.
 
 ## Open the hub
 
@@ -185,7 +185,7 @@ It should now say "Nothing. Everything is checked."
 | The browser cannot find the server | That device does not know the name yet. Check the router's DNS entry or the hosts file. |
 | The hub opens on mobile data but not on your own Wi-Fi | Add the hub's name to the router's local DNS, pointing at 192.0.2.10. |
 
-**You typed the wrong name and the install failed.** Press **Back** until you see **Your hub**, correct the name and go on again. If there is no **Back**, the hub was already set up: type the right name under **The hub's name** on the same page and press **Change the name**.
+**You typed the wrong name and the install failed.** Press **Back** until you see **Your hub**, correct the name and go on again. If there is no **Back**, the hub was already set up: under **The hub's name** on the same page, choose where people use the hub, type the right name and press **Correct it and carry on**.
 
 ## Next
 

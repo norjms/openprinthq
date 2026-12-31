@@ -146,7 +146,7 @@
         </div>
         {#if plan.source_category}<p class="text-xs muted mt-1">On {pv.platform_label}: {plan.source_category}. Your choice is remembered for next time.</p>{/if}
         {#if plan.not_english?.length || plan.files_not_english}
-          <p class="text-xs mt-2" style="color:var(--warn)">Not in English ({[...(plan.not_english || []), plan.files_not_english ? `${plan.files_not_english} file name(s)` : null].filter(Boolean).join(', ')}): {plan.options?.translate ? 'the hub puts it into English with your AI connection after the import' : 'translation is off in Connected services'}. The original wording is kept in the model's notes.</p>
+          <p class="text-xs mt-2" style="color:var(--warn)">Not in English ({[...(plan.not_english || []), plan.files_not_english ? `${plan.files_not_english} file name(s)` : null].filter(Boolean).join(', ')}): {plan.options?.translate ? 'the hub puts it into English with your AI connection after the import' : 'translation is off under Connections'}. The original wording is kept in the model's notes.</p>
         {/if}
       </div>
     {/if}

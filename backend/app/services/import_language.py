@@ -98,7 +98,7 @@ def translate(db: Session, items: dict[str, str], what: str = "3D printing model
         return {}, "translation is off in Settings"
     ai = _ai(db, opt["connection"])
     if not ai:
-        return {}, "no AI connection to translate with (Settings, Connected services)"
+        return {}, "no AI connection to translate with (Admin, Connections)"
     from . import vision
     kind, cfg = ai
     prompt = (f"Translate this {what} into natural English. Answer with ONE JSON object and nothing else, with the same "

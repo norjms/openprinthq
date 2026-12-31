@@ -11,6 +11,9 @@ class Settings(BaseSettings):
 
     # Core
     public_url: str = "http://localhost:8080"
+    # The hub's address for a farm that runs beside it, on the same private network, for example http://hub:8080: the
+    # farm reports there. Empty = public_url, which such a farm may not reach or whose certificate it may not trust.
+    internal_url: str = ""
     worker_threads: int = 3
     database_url: str = "postgresql+psycopg://hub:hub@db:5432/hub"
     session_secret: str = "change-me"

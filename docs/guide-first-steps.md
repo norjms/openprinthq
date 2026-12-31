@@ -1,6 +1,6 @@
 # Sign in and look around
 
-At the end of this chapter you know your way around the hub, printer trouble reaches your alerts, and the first settings are done. You need a finished installation ([Install OpenPrintHQ](guide-install.md)) and the login you chose there.
+At the end of this chapter you know your way around the hub, you know which alerts come, and the first settings are done. You need a finished installation ([Install OpenPrintHQ](guide-install.md)) and the login you chose there.
 
 ## Sign in
 
@@ -39,19 +39,11 @@ Under **Admin** you find:
 
 At the top right are three round buttons. The question mark opens **Help**. The bell shows what needs you. The one with your initials has **Change password** and **Sign out**.
 
-## Let printer trouble reach your alerts
+## Alerts from your printers
 
-Do this once on every new hub. Until you do, a printer error or a printer that drops off the network does not become an alert.
+A printer error, or a printer that drops off the network, becomes an alert under the bell. The hub sets this up with the farm by itself, within ten minutes after the install.
 
-1. Open **Admin**, **Sync health**.
-2. On the card **Run now**, press **Set up connected apps (farm webhook, starter categories)**.
-3. Look at the table. A row named **setup.run** appears.
-4. Wait until its state says **done**.
-5. Click the row. You should see `"farm_webhook": "created"`. If it says `"exists"`, it was already done.
-
-If the state says **failed**, press **Retry** on that row.
-
-Even then, only prints that go through the hub's print queue make an alert when they finish. A print you start at the printer, or send from a slicer on your computer, does not.
+Only prints that go through the hub's print queue make an alert when they finish. A print you start at the printer, or send from a slicer on your computer, does not.
 
 ## Set your time zone for alerts
 
@@ -111,7 +103,7 @@ Press the question mark at the top of the hub's pages. The guides open there wit
 | The browser says the connection is not private or not secure | On a home-only hub, this device still needs the hub's certificate. See "Open the hub" in [Install OpenPrintHQ](guide-install.md). |
 | You forgot your password | Press **Forgot your password?** on the sign-in page. The link comes by email, so this works only if you set up email. |
 | "The hub is not answering" | It may be starting. Wait a moment and press **Try again**. |
-| "The farm reports no printers yet." | Nothing is wrong. You have not added a printer. |
+| "No printers yet" | Nothing is wrong. Press **Add a printer**, or see [Add your first printer](guide-add-printer.md). |
 | You are sent to the sign-in page while working | Your sign-in ended. Sign in and you come back to the same page. |
 
 ## Next
