@@ -55,10 +55,10 @@ def strings(code: str) -> list[tuple[int, str]]:
 
 def lines_of_page(text: str) -> list[tuple[int, str]]:
     out = []
-    for m in re.finditer(r"<script[^>]*>(.*?)</script>", text, re.S):
+    for m in re.finditer(r"<script[^>]*>(.*?)</script[^>]*>", text, re.S | re.I):
         start = text.count("\n", 0, m.start(1))
         out += [(start + n, s) for n, s in strings(m.group(1))]
-    text = re.sub(r"<(script|style)[^>]*>.*?</\1>|<!--.*?-->", blank, text, flags=re.S)
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1[^>]*>|<!--.*?-->", blank, text, flags=re.S | re.I)
     for m in re.finditer(r"\b(?:title|placeholder|aria-label|alt|label|description|text|sub)=\"([^\"]*)\"", text):
         out.append((text.count("\n", 0, m.start()) + 1, re.sub(r"\{[^}]*\}", " ", m.group(1))))
     out += [(n, s) for n, s in strings(text)]
