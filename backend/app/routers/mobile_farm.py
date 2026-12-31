@@ -611,7 +611,8 @@ def queue_printer(job_id: int, body: PrinterIn, db: Session = Depends(get_db), p
 
 
 class ReleaseIn(BaseModel):
-    anyway: bool = False
+    anyway: bool = False                         # go on with too little filament
+    yes: list[str] | None = None                 # the questions answered with yes: "printers", "plate". Apps before 0.35.2 don't send it
 
 
 def _short(e: ApiError) -> str:
@@ -630,16 +631,49 @@ def _short(e: ApiError) -> str:
     return "The printer does not have the filament this job needs" if "unmatched_filament" in e.message else ml._said(e)
 
 
+_WAITS = ("busy", "plate not cleared")           # a printer with nothing but these takes the job when its turn comes
+
+
+def _ask_first(db: Session, p: Principal, job_id: int) -> list[tuple[str, str]]:
+    """What to ask before a held job goes, as the hub's own Release does: (what, why) for each. "printers": none can take
+    it now. "plate": the farm doesn't wait for a cleared plate, so it would start on what is still there."""
+    asks = []
+    rows = [(x, [str(r) for r in x.get("reasons") or []]) for x in (_e("GET", f"/queue/{job_id}/preflight") or {}).get("printers") or []]
+    if rows and not any(all(r.lower() in _WAITS for r in why) for _, why in rows):
+        mine = {x.get("printer_id") for x in printer_access.visible_items(db, p, [x for x, _ in rows], name_fields=("name",)) or []}
+        said = [f"{x['name']}: {', '.join(r for r in why if r.lower() not in _WAITS)}" for x, why in rows if x.get("printer_id") in mine]
+        asks.append(("printers", "No printer can take it right now" + (". " + "; ".join(said) if said else "")))
+    full = [x["name"] for x, why in rows if "plate not cleared" in [r.lower() for r in why]]
+    if full and all(why for _, why in rows) and not (_e("GET", "/settings/") or {}).get("require_plate_clear"):
+        plates = f"The plate of {full[0]} isn't" if len(full) == 1 else f"The plates of {', '.join(full[:-1])} and {full[-1]} aren't"
+        asks.append(("plate", f"{plates} marked as cleared. The print would start on top of what is still there"))
+    return asks
+
+
 @router.post("/queue/{job_id}/release")
 def queue_release(job_id: int, body: ReleaseIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
-    """Let a held job go. 409 with the reason when the loaded filament falls short; anyway releases it all the same."""
+    """Let a held job go. 409 with the reason, and in "ask" what to send in `yes` to go on, when no printer can take it now
+    or its plate isn't cleared; 409 with "ask": "filament" when the loaded filament falls short, which `anyway` accepts.
+    An app that doesn't send `yes` can't answer about the plate, so there the job stays held."""
     row = next((i for i in _mine(db, p, _ask(_waiting)) if i["id"] == job_id), None)
     if not row:
         raise HTTPException(409, "That job is not waiting any more")
+    old = body.yes is None
+    yes = (["printers"] if body.anyway else []) if old else body.yes
+    for what, why in _ask_first(db, p, job_id):
+        if what in yes:
+            continue
+        if old and "filament" not in why:        # on that word an older app asks by itself, and sends anyway
+            why += ". It stays held. " + ("Clear the plate first, or release it on the hub's Queue page" if what == "plate"
+                                          else "To put it in line anyway, release it on the hub's Queue page")
+        raise HTTPException(409, {"detail": why, "ask": what})
     try:
         _farm().e("POST", f"/queue/{job_id}/start", retries=1, params={"skip_filament_check": "true"} if body.anyway else None)
     except ApiError as e:
-        raise HTTPException(e.status if e.status in (400, 403, 404, 409) else 502, _short(e))
+        short = _short(e)
+        if e.status == 409 and not old and not body.anyway and "filament" in short.lower():
+            raise HTTPException(409, {"detail": short, "ask": "filament"})
+        raise HTTPException(e.status if e.status in (400, 403, 404, 409) else 502, short)
     _did(db, p, "farm:queue", f"{row.get('library_file_name') or row.get('archive_name') or f'Job {job_id}'}: released")
     return {"ok": True}
 

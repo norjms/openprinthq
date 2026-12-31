@@ -160,6 +160,15 @@ test('without the wait for a cleared plate, Print asks before it starts on the l
   expect(sent).toEqual([]);
 });
 
+test('a job that lacks filament and would start on the last print says both before it goes', async ({ page }) => {
+  const sent = await open(page, { '/queue/16/preflight': { printers: [{ printer_id: 2, name: 'MK4S-01', reasons: ['plate not cleared', 'missing filament: PETG'] }] } });
+  await page.route(/\/engine\/api\/v1\/settings/, (r) => r.fulfill({ json: { require_plate_clear: false } }));
+  await row(page, 'Gridfinity bin 3x2').getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(page.getByTestId('cannot-start')).toContainText('MK4S-01: missing filament: PETG');
+  await expect(page.getByTestId('cannot-start')).toContainText("The plate of MK4S-01 isn't marked as cleared.");
+  expect(sent).toEqual([]);
+});
+
 // Three held jobs of one project: one can go, one no printer can take, and one whose printer still has the last print on it.
 const HELD = [[31, 'Left half'], [32, 'Right half'], [33, 'Lid']].map(([id, name]) => ({ id, position: id, status: 'pending', manual_start: true, project_id: 5, library_file_id: id, library_file_name: name, printer_id: 2, printer_name: 'MK4S-01', quantity: 1 }));
 const heldRow = (page, name) => page.locator('.hrow').filter({ hasText: name });
