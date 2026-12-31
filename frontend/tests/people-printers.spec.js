@@ -201,7 +201,7 @@ test('an invite is still filled in after the password was asked again', async ({
   await check(page, info, 'people_invite_still_here');
   await page.getByRole('button', { name: 'Send invite' }).click();
   await expect(page.getByText('Send them this link')).toBeVisible();
-  expect(sent).toEqual([{ email: 'alex@example.com', name: 'Alex Reyes', role: 'member', perms: ['view', 'models', 'farm_queue', 'inventory'] }]);
+  expect(sent).toEqual([{ email: 'alex@example.com', name: 'Alex Reyes', role: 'member', perms: ['view', 'models', 'inventory', 'farm_queue'] }]);
   // Sent, so the next visit starts empty.
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
@@ -214,10 +214,10 @@ test('a role and the printers someone gets are still chosen after the password w
   await page.goto('/people', { waitUntil: 'networkidle' });
   await page.getByRole('row', { name: /Riley Chen/ }).getByRole('button', { name: 'Change role' }).click();
   let dialog = page.getByRole('dialog', { name: 'Role and permissions' });
-  await dialog.getByLabel('Role').selectOption('viewer');
+  await dialog.getByLabel('Role', { exact: true }).selectOption('viewer');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Sign in again' }).click();
-  await expect(dialog.getByLabel('Role')).toHaveValue('viewer');
+  await expect(dialog.getByLabel('Role', { exact: true })).toHaveValue('viewer');
   expect(state.calls).toEqual([]);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
