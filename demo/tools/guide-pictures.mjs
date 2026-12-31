@@ -9,7 +9,7 @@ import { launch } from './chrome.mjs';
 const PICTURES = [
   { name: 'queue-settings', at: '/apps/farm/app/queue', press: 'Settings', show: '[role=dialog]' },
   { name: 'queue-statistics', at: '/apps/farm/app/statistics', show: [290, 64, 1130, 562] },
-  { name: 'shop-product', at: '/models/1', show: 'section:has-text("Live on stores")' },
+  { name: 'shop-product', at: '/models/1', show: '.panel:has-text("Live on stores")' },
   { name: 'shop-orders', at: '/orders', show: [290, 64, 1136, 710] },
   { name: 'phone-connect', at: '/devices#phone', show: '#phone' },
   { name: 'models-page', at: '/models/1', show: [290, 64, 1136, 710] },
