@@ -1,4 +1,6 @@
 <script>
+  import { jobName } from '#lib/jobNames.js';
+  import { jobReason } from '#lib/jobReason.js';
   import Page from '#lib/Page.svelte';
   import Glyph from '#lib/Glyph.svelte';
   import { farmName, FarmName } from '#lib/nav.svelte.js';
@@ -315,8 +317,8 @@
           <h3 class="font-semibold mb-3">Sync jobs</h3>
           {#each m.jobs as j}
             <div class="text-sm py-1.5 border-b line">
-              <span class="chip {j.state === 'failed' ? 'bad' : j.state === 'done' ? 'ok' : ''}">{j.state}</span> {j.kind} <span class="muted">{ago(j.at)}</span>
-              {#if j.error}<div class="text-xs mt-1" style="color:var(--bad)">{j.error}</div>{/if}
+              <span class="chip {j.state === 'failed' ? 'bad' : j.state === 'done' ? 'ok' : ''}">{j.state}</span> {jobName(j.kind)} <span class="muted">{ago(j.at)}</span>
+              {#if j.error}<div class="text-xs mt-1" style="color:var(--bad)">{jobReason(j).text}</div>{/if}
             </div>
           {:else}<p class="muted text-sm">No jobs.</p>{/each}
         </div>

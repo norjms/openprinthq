@@ -33,6 +33,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   and shows only the buttons this hub can use. Texts about teams, themes and features that do not exist are gone.
 - Farm settings, Sensors, Connections: saving Home Assistant or the MQTT broker also tries it, and says when it does not answer, such as for a
   wrong password. Before, it only said "saved".
+- Sync health: a job that failed says why in a sentence. The program's own words are under Details.
 - Signing in works behind your own reverse proxy with a certificate of its own, too. Before, the hub answered with an error page there.
 - A P3C's page shows its AMS-B with all seven slots, its humidity and a pencil on each. Before, it only showed the fitted hotends. Load is
   gray for a slot the printer can't pull filament from by itself: an AMS-B, or an external spool on an H3C or P3C. The phone app offers no

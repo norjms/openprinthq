@@ -4,6 +4,7 @@
   import { api, ago } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
   import { jobName } from '#lib/jobNames.js';
+  import { jobReason } from '#lib/jobReason.js';
   import { session } from '#lib/session.svelte.js';
   import { Icon } from 'openprinthq-ui';
   let jobs = $state([]);
@@ -49,7 +50,11 @@
           <td>{#if j.state === 'failed'}<button class="btn sm" onclick={(e) => { e.stopPropagation(); retry(j); }}>Retry</button>{/if}</td>
         </tr>
         {#if open === j.id}
-          <tr><td colspan="8"><pre class="text-xs whitespace-pre-wrap max-h-80 overflow-auto">{j.error || JSON.stringify(j.result, null, 2)}</pre></td></tr>
+          {@const why = jobReason(j)}
+          <tr><td colspan="8">
+            {#if why.text}<p style="margin:0">{why.text}</p>{/if}
+            {#if why.detail}<details open={!why.text}><summary class="text-xs muted">Details</summary><pre class="text-xs whitespace-pre-wrap max-h-80 overflow-auto">{why.detail}</pre></details>{/if}
+          </td></tr>
         {/if}
       {/each}
     </tbody>
