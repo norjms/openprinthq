@@ -1,5 +1,6 @@
 """Teams, users, memberships and invites."""
 import hashlib
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,8 @@ from ..config import settings
 from ..models import (Invite, Membership, PERMS, ROLES, ROLE_PERMS, ROLE_SCOPES, SCOPE_PERMS, Team, User,
                       current_perms)
 from ..tenant import unscoped, use_team
+
+log = logging.getLogger("hub.teams")
 
 INVITE_TTL = timedelta(days=14)
 
@@ -159,6 +162,10 @@ def create_invite(db: Session, team_id: int | None, email: str, role: str, by: U
         u = db.execute(select(User).where(func.lower(User.email) == email)).scalar()
         if u and membership(db, team_id, u.id):
             raise ValueError(f"{email} is already in this team")
+        # A new invite takes the place of one still open or expired for the same person: one row, one working link.
+        for old in db.execute(select(Invite).where(func.lower(Invite.email) == email, Invite.accepted_at.is_(None),
+                                                   Invite.revoked.is_(False))).scalars():
+            old.revoked = True
     raw = secrets.token_urlsafe(24)
     inv = Invite(team_id=team_id, kind=kind, team_name=(team_name or "").strip()[:120] or None, name=(name or "").strip()[:200] or None,
                  email=email, role=role, perms=perms, token_hash=_h(raw), invited_by=by.id if by else None,
@@ -186,13 +193,33 @@ def find_password_link(db: Session, raw: str):
     return row if exp > _now() else None
 
 
+def expire_password_links(db: Session, uid: str) -> None:
+    """The unused links for this login stop working. used_at stays empty: it says that a password was chosen."""
+    from ..models import PasswordLink
+    now = _now()
+    for old in db.execute(select(PasswordLink).where(PasswordLink.uid == uid, PasswordLink.used_at.is_(None))).scalars():
+        old.expires_at = min(now, old.expires_at if old.expires_at.tzinfo else old.expires_at.replace(tzinfo=timezone.utc))
+
+
+def password_never_chosen(db: Session, uid: str, email: str) -> bool:
+    """Did the hub make this login, for an invite, and has nobody finished it? A login made anywhere else is its
+    person's own, whatever the hub knows of it."""
+    from ..models import PasswordLink
+    links = db.execute(select(PasswordLink.used_at).where(PasswordLink.uid == uid)).scalars().all()
+    if not links or any(links):
+        return False
+    return not db.execute(select(User.id).where(func.lower(User.email) == email.strip().lower(),
+                                                User.last_login_at.is_not(None))).first()
+
+
 def _provision_lldap(db: Session, inv: Invite, ld) -> dict:
     u = ld.user_by_email(inv.email)
-    if u:
+    if u and not password_never_chosen(db, u["id"], inv.email):
         ld.add_to_group(u["id"])
         return {"account": "existing"}
-    uid = ld.create_user(inv.email, inv.name)
+    uid = u["id"] if u else ld.create_user(inv.email, inv.name)
     ld.add_to_group(uid)
+    expire_password_links(db, uid)
     url = new_password_link(db, uid, inv.email, INVITE_TTL)
     inv.ak_invitation, inv.ak_url = f"lldap:{uid}", url
     return {"account": "invited", "signup_url": url}
@@ -266,6 +293,46 @@ def accept_invite(db: Session, inv: Invite, user: User) -> Membership:
     return m
 
 
+def needs_password(db: Session, inv: Invite) -> bool:
+    """Has the person invited still to make their login? The link they were sent says so: with LLDAP it stops being
+    offered once they have chosen their password."""
+    if not inv.ak_url:
+        return False
+    if inv.ak_invitation and inv.ak_invitation.startswith("lldap:"):
+        return password_never_chosen(db, inv.ak_invitation.split(":", 1)[1], inv.email)
+    return True
+
+
+def leave_groups(ld, login: dict) -> None:
+    """Someone who is no longer in the hub leaves its group and every one it put them in on People: the desktop apps'
+    and the shared folders'. So a new invite starts them afresh. Their login stays, and so do groups the hub does not
+    give."""
+    from . import apps
+    given = {ld.group, (settings().orcaslicer_group or "").strip(), *(apps.group(a["id"]) for a in apps.registered())}
+    for g in login.get("groups") or []:
+        name = g.get("displayName") or ""
+        if name in given or re.fullmatch(r"share-.+-(read|write)", name):
+            ld.remove_from_group(login["id"], name)
+
+
+def drop_invited_access(db: Session, inv: Invite) -> None:
+    """An invite canceled before it was accepted: a login that is in no team leaves the hub-users group again. The
+    login itself stays, since its person chose its password (or had it before)."""
+    from ..clients import lldap_api
+    ld = lldap_api.client()
+    if not ld:
+        return
+    db.flush()
+    u = db.execute(select(User).where(func.lower(User.email) == inv.email.lower())).scalar()
+    if u and (u.platform_admin or u.memberships):
+        return
+    if pending_invites(db, inv.email):
+        return
+    login = ld.user_by_email(inv.email)
+    if login:
+        leave_groups(ld, login)
+
+
 def drop_hub_access_if_unused(db: Session, user: User):
     """Someone left with no team loses hub sign-in (they are taken out of the Authentik hub-users group)."""
     db.flush()
@@ -278,10 +345,11 @@ def drop_hub_access_if_unused(db: Session, user: User):
         try:
             u = ld.user_by_email(user.email)
             if u:
-                ld.remove_from_group(u["id"])
+                leave_groups(ld, u)
                 return True
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e:  # noqa: BLE001
+            log.warning("someone left the team, but their login keeps the hub's groups (%s)",
+                        getattr(e, "message", None) or type(e).__name__)
         return False
     ak = authentik_api.client()
     if not ak:

@@ -154,7 +154,7 @@
           <div class="ah-banner ah-banner--live" style="flex-wrap:wrap;word-break:break-all"><b>Copy it now, it is shown once:</b><button class="btn sm" onclick={() => copy(clipCreated)}>Copy key</button><code style="width:100%">{clipCreated}</code>
             <span>Hub address: <code>{origin}</code></span><button class="btn sm" onclick={() => copy(origin)}>Copy address</button></div>
         {/if}
-        <span class="ah-muted">In the add-on's options, paste the address and the key and press Test. The key can only add models by link and send their files, works for a year, and stops when you lose the right to add models.</span>
+        <span class="ah-muted">In the add-on's options, paste the address and the key and press <b>Save and test</b>. The key can only add models by link and send their files, works for a year, and stops when you lose the right to add models.</span>
       </div>
       <button class="btn sm ghost" style="align-self:flex-start" onclick={() => (showSites = !showSites)}>{showSites ? 'Hide' : 'Show'} what works where</button>
       {#if showSites}

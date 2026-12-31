@@ -102,6 +102,7 @@ def designer(dz) -> dict | None:
 def model_detail(m: Model) -> dict:
     from .services import licensing
     from .clients import public_url
+    from .sources import RECHECKED
     dam_host = public_url("dam", "host")
     d = model_card(m)
     d["license"] = {**licensing.info(m.license_code), "note": m.license_note, "credit_line": licensing.credit_line(m),
@@ -109,6 +110,7 @@ def model_detail(m: Model) -> dict:
                     "problems": licensing.sale_problems(m),
                     "ip_flags": licensing.ip_flags(m.name, " ".join(m.tags or [])),
                     "checked_at": m.license_checked_at.isoformat() if m.license_checked_at else None,
+                    "rechecked": m.source_platform in RECHECKED,
                     "options": [{"code": k, "label": v["label"], "sell": v["sell"]} for k, v in licensing.LICENSES.items()]}
     if m.license_code == "COMMERCIAL":
         cov = licensing.commercial_cover(m)

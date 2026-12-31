@@ -59,7 +59,7 @@ def spoolman_page() -> str | None:
 def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
     from ..clients import public_url
     from ..models import User
-    from ..services.teams import user_teams
+    from ..services.teams import team_dir, user_teams
     woo = public_url("woo", "url")
     dam = public_url("dam", "host")
     teams, prefs = [], {}
@@ -71,6 +71,8 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
             "prefs": prefs,
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
             "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
+            # Folders on the server this team imports from, for the pages that speak of them.
+            "folders": {k: bool(team_dir(db, k)) for k in ("inbox", "deltaprints")},
             "no_printers": bool(p.get("no_printers")),   # an owner has not picked any for them yet
             "time_zone_set": bool(setting(db, "timezone")),
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
@@ -153,12 +155,7 @@ def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read")))
     open_orders = db.execute(select(func.count(Order.id)).where(Order.status.in_(availability.OPEN_STATUSES))).scalar()
     failed = unresolved_failures(db)
     queued = db.execute(select(func.count(Job.id)).where(Job.state.in_(("queued", "running")))).scalar()
-    snap = availability.load_snapshot(db)
-    blocked = []
-    for p in availability.all_products(db, live_only=True):
-        a = availability.product_availability(db, p, snap)
-        if (a.get("units") or 0) == 0 and a.get("has_bom", True):
-            blocked.append({"model_id": p.model_id, "sku": p.sku, "title": p.title})
+    blocked = [{"model_id": p.model_id, "sku": p.sku, "title": p.title} for p in availability.out_of_supplies(db)]
     return {"models": models, "live": live, "on_woo": on_woo, "open_orders": open_orders, "jobs_failed": failed,
             "jobs_pending": queued, "live_out_of_supplies": blocked,
             "licenses_attention": _license_attention(db),
@@ -631,20 +628,45 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
     uploads = []
     if ctype.startswith("multipart/"):
         form = await request.form()
-        meta = json.loads(form.get("meta") or "{}")
+        try:
+            meta = json.loads(form.get("meta") or "{}")
+        except ValueError:
+            raise HTTPException(400, "meta is not valid JSON") from None
         uploads = [f for k, f in form.multi_items() if k == "files" and hasattr(f, "filename")]
     else:
-        meta = await request.json()
-    if not meta.get("name") and not meta.get("code"):
+        try:
+            meta = await request.json()
+        except ValueError:
+            raise HTTPException(400, "the body is not valid JSON") from None
+    if not isinstance(meta, dict) or not (meta.get("name") or meta.get("code")):
         raise HTTPException(400, "name (or an existing code) is required")
+    for k in ("price", "grams"):
+        try:
+            meta[k] = float(meta[k]) if meta.get(k) not in (None, "") else None
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"{k} must be a number") from None
+        if meta[k] is not None and not 0 <= meta[k] < 1e8:
+            raise HTTPException(400, f"{k} must be a number")
     work = Path(settings().data_dir) / "ingest" / uuid.uuid4().hex
     work.mkdir(parents=True)
+
+    def place(name: str) -> Path:
+        """A folder for each file, so that two with one name don't end up as one. hub.json is the folder's own."""
+        if name == "hub.json":
+            return work / "hub.json"
+        n = sum(1 for _ in work.iterdir())
+        to = os.path.normpath(os.path.join(work, f"{n:04d}", name or "file"))
+        if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
+            raise HTTPException(400, f"{name[:80]} is not a name for a file")
+        (work / f"{n:04d}").mkdir()
+        return Path(to)
+
     try:
         for f in uploads:
-            with open(work / Path(f.filename).name, "wb") as out:
+            with open(place(Path(f.filename).name), "wb") as out:
                 shutil.copyfileobj(f.file, out)
         for item in meta.pop("images_b64", []) or []:
-            (work / Path(item["filename"]).name).write_bytes(base64.b64decode(item["data"]))
+            place(Path(item["filename"]).name).write_bytes(base64.b64decode(item["data"]))
         # Only public sites, checked at every hop (services/safe_fetch.py): these addresses come from whoever calls.
         for kind, urls in (("image", meta.pop("image_urls", []) or []), ("file", meta.pop("file_urls", []) or [])):
             for url in urls:
@@ -653,11 +675,9 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
                 except safe_fetch.FetchError as e:
                     raise HTTPException(e.status, f"{str(url)[:200]}: {e.message}") from None
                 name = Path(unquote(urlsplit(url).path)).name or got.filename or f"{uuid.uuid4().hex}.jpg"
-                to = os.path.normpath(os.path.join(work, name))
-                if not to.startswith(f"{work}{os.sep}"):     # a name of ".."
-                    raise HTTPException(400, f"{str(url)[:200]}: the address names no file")
-                Path(to).write_bytes(got.content or b"")
-        m = importer.import_generic_folder(db, work, meta)
+                place(name).write_bytes(got.content or b"")
+        notes: list[str] = []
+        m = importer.import_generic_folder(db, work, meta, notes)
         prod = m.product
         if meta.get("sku"):
             prod.sku = meta["sku"]
@@ -665,10 +685,11 @@ async def ingest(request: Request, db: Session = Depends(get_db), p: Principal =
             prod.price = meta["price"]
         event(db, f"model:{m.id}", f"Created/updated via API by {p.actor}")
         enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
-        enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+        from ..tasks import after_new_files
+        after_new_files(db, m)
         db.commit()
         d = model_detail(m)
-        return {"id": m.id, "code": m.code, "url": f"{settings().public_url}/models/{m.id}", "model": d}
+        return {"id": m.id, "code": m.code, "notes": notes, "url": f"{settings().public_url}/models/{m.id}", "model": d}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -19,7 +19,7 @@
 
   <section class="ga-sec">
     <h3 class="ga-sech">Instances</h3>
-    <p class="muted tiny">Invites, users, instances, per-instance features and storage quota.</p>
+    <p class="muted tiny">Remote cameras, logging, users, per-instance features and storage quota.</p>
     <InstancesAdmin />
   </section>
 </div>

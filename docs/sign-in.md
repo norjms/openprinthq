@@ -26,6 +26,17 @@ the hub about a picture it kept every time.
 Phones, TVs, the browser add-on, the OrcaSlicer add-on, desktop slicers and anything else with an API key are not
 sign-ins. They go on until their key ends or someone disconnects them.
 
+## Who it opens for
+
+A login is not access. The hub puts everyone it invites in the group `hub-users` of its user directory, and takes them
+out when they leave or their invite is canceled, with the groups of the desktop apps and shared folders it gave them.
+The proxy lets only that group (and the hub's owners) into the farm, the model library and Laser Crafting, and into a
+desktop app only who also has it on People. What someone sees and does inside the farm is the hub's list of people,
+printers and permissions (`docs/farm.md`), so someone invited who has not accepted yet sees nothing there.
+
+A canceled or expired invite's links stop working. Inviting the same email again replaces the invite; if they never
+chose a password, it comes with a new link to do so.
+
 ## Steps that ask for the password again
 
 These hand out access that outlives a sign-in, so the password must have been typed in the last 10 minutes. Otherwise
@@ -37,6 +48,9 @@ the page asks for it and comes back:
   password link for someone
 - on the farm: making any key (API, browser extension, desktop slicer, OrcaSlicer add-on, the read-only token), and
   changing the engine's own keys and accounts
+
+People and Settings keep what was filled in for such a step (`frontend/src/lib/draft.js`), and show it again after
+the password. Nothing is sent by itself.
 
 The server refuses the step: 403, `{"detail": "Sign in again to add a phone."}` and the header `Sign-In-Again: 1`. A
 request with an API key is judged by the key's permissions alone, as before.

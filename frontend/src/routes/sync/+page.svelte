@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { api, ago } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
+  import { session } from '#lib/session.svelte.js';
   import { Icon } from 'openprinthq-ui';
   let jobs = $state([]);
   let state = $state('');
@@ -11,10 +12,13 @@
   onMount(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); });
   async function run(name, force = false) { await attempt(() => api.post(`/api/actions/${name}${force ? '?force=true' : ''}`), 'Queued'); load(); }
   async function retry(j) { await attempt(() => api.post(`/api/jobs/${j.id}/retry`), 'Retrying'); load(); }
-  const RUN = [['scan-library', 'Scan the DeltaPrints library'], ['scan-inbox', 'Scan the inbox'], ['refresh-parts', 'Refresh InvenTree'],
-    ['refresh-spools', 'Refresh Spoolman'], ['sync-stock', 'Push stock to WooCommerce'], ['poll-orders', 'Pull WooCommerce orders'],
-    ['manyfold-rescan', 'Rescan Manyfold'], ['manyfold-link', 'Link Manyfold models'],
-    ['setup', 'Set up connected apps (order notices from your stores, farm webhook, starter categories)']];
+  const has = $derived({ ...session.me?.links, ...session.me?.folders });
+  // Only what this hub has: [action, label, what it needs].
+  const RUN = $derived([['scan-library', 'Scan the DeltaPrints library', has.deltaprints], ['scan-inbox', 'Scan the inbox', has.inbox],
+    ['refresh-parts', 'Refresh InvenTree', has.inventree], ['refresh-spools', 'Refresh spools', true],
+    ['sync-stock', 'Push stock to WooCommerce', has.woo], ['poll-orders', 'Pull WooCommerce orders', has.woo],
+    ['manyfold-rescan', 'Rescan the model library', true], ['manyfold-link', 'Link Manyfold models', has.manyfold],
+    ['setup', 'Set up connected apps (order notices from your stores, farm webhook, starter categories)', true]].filter((r) => r[2]));
 </script>
 
 <Page title="Sync health" description="Every push, import and sync is a job. Failures retry automatically with backoff; you can retry them here.">
@@ -28,7 +32,7 @@
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="sync" /></div><div style="flex:1"><h3 class="ah-widget-title">Run now</h3><div class="ah-muted">Each one queues a job</div></div></div>
     <div class="flex flex-col gap-2">
       {#each RUN as [k, l]}<button class="btn sm" style="justify-content:flex-start" onclick={() => run(k)}>{l}</button>{/each}
-      <button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Re-import every folder even if unchanged">Full re-import</button>
+      {#if has.deltaprints}<button class="btn sm" style="justify-content:flex-start" onclick={() => run('scan-library', true)} title="Re-import every folder even if unchanged">Full re-import</button>{/if}
     </div>
   </section>
 {/snippet}

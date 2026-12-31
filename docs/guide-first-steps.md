@@ -80,21 +80,21 @@ The other tabs can wait. One may puzzle you: **Updates** can say "Stable has no 
 
 ## Invite people
 
-**For now, one login runs the printers: yours, the one made during the install.** People you invite can use the hub's own pages, such as **Models**, **Orders**, **Inventory** and **Farm overview**. The farm's own pages, such as **Printers**, **Print queue**, **Filament** and **Farm settings**, show them "403 Forbidden", whatever role you give. No setting changes that yet.
-
-To invite someone for models, orders or stock:
+Everyone gets their own login, and one sign-in opens the hub, the printers, the model library and Laser Crafting. What they may do there follows from the role you give.
 
 1. Open **Admin**, **People**.
 2. Under **Invite someone**, type their **Email**.
 3. Pick a **Role**. The card **Roles** on the same page says what each one can do.
-4. Press **Send invite**. If a box asks you to sign in again, press **Sign in again**, type your password, and fill in the form once more.
+4. Press **Send invite**. If a box asks you to sign in again, press **Sign in again** and type your password. What you filled in is still there: press **Send invite** once more.
 5. If you see **Send them this link**, press **Copy** and send the link yourself.
 
 They open the link, press **Create login**, choose a password, go back to the first tab, press **Sign in**, and then **Accept invite**. The link works for 14 days.
 
-They start with no printers. Once you have added yours, press **None yet** on that person's row and pick what they may see on **Farm overview**.
+They start with no printers. Once they have joined, press **None yet** on their row, pick what they may use, and press **Save printers**. Until then **Printers** and **Print queue** open, and are empty.
 
-To send an invite again, press **Cancel invite** on the old one first. Otherwise the new link gives no way to choose a password.
+To send an invite again, invite the same email once more. The new link takes the place of the old one.
+
+When someone leaves, press **Remove** on their row. Their open pages close within a minute, their phone and keys stop working, and their login opens nothing any more.
 
 ![People: the invite form, and everyone who can sign in](guide/people.jpg)
 

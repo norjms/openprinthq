@@ -230,11 +230,11 @@
                 {#each delInfo.will_remove.store_listings || [] as label}<li>the {label} listing</li>{/each}
                 {#if delInfo.will_remove.dam_photos}<li>{delInfo.will_remove.dam_photos} DAM photo(s){delInfo.will_remove.dam_collection ? ' and its collection' : ''}</li>{/if}
                 {#if delInfo.will_remove.farm_files}<li>{delInfo.will_remove.farm_files} file(s) in {farmName()}</li>{/if}
-                <li>Manyfold drops it on its next scan</li>
+                {#if delInfo.will_remove.manyfold}<li>Manyfold drops it on its next scan</li>{/if}
                 <li>License records are kept in an archive folder</li>
-                <li>The library scanner won't re-import it (undo in Settings)</li>
+                <li>It is not imported again by itself (undo in Settings, Model sites)</li>
               </ul>
-              <p class="muted">Original files in your DeltaPrints folder are not touched.</p>
+              {#if delInfo.designer_folder}<p class="muted">Original files in your DeltaPrints folder are not touched.</p>{/if}
               <input class="input" placeholder="Type {m.code} to confirm" bind:value={delCode} />
               <div class="flex gap-2">
                 <button class="btn sm danger flex-1" disabled={delCode.trim().toUpperCase() !== m.code.toUpperCase()} onclick={doDelete}>Delete</button>

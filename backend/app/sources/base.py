@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from ..clients.base import ApiError
 from ..models import Model, Designer, Setting, BomFilament, BomPart
 from ..kv import setting_row, set_setting  # noqa: F401
+from ..services.connections import is_connected
 
 log = logging.getLogger("hub.sources")
 
@@ -227,7 +228,7 @@ def preview_dict(db: Session, n: dict, logged_in: bool, needs_login_for_files: b
             "pictures": [x for x in (n.get("pictures") or n.get("photos") or []) if x][:12],
             "license": code, "license_label": li["label"], "license_raw": n.get("license_raw"), "sellable": li["sell"],
             "needs_credit": li["credit"], "license_text": n.get("license_text"), "photos": len(n.get("photos") or []),
-            "supplies": supplies, "summary": html_text(n.get("description_html"))[:600],
+            "supplies": supplies, "supplies_in_notes": bool(supplies) and not is_connected("inventree"), "summary": html_text(n.get("description_html"))[:600],
             "description": html_text(n.get("description_html"))[:6000], "tags": [t for t in n.get("tags") or [] if t][:20],
             "source_category": n.get("category"),
             "profiles": [{"id": p["id"], "title": p.get("title"), "printer": p.get("printer"), "time_s": p.get("time_s"),
@@ -246,26 +247,43 @@ ZIP_MAX_TOTAL = 2_000_000_000
 ZIP_MAX_ENTRIES = 500
 
 
-def store_files(db: Session, model: Model, paths: list[Path], td: str, say_existing: bool = False) -> tuple[list, list[str]]:
-    """Add model files (zips unpacked, with limits) to a model and its Manyfold library folder.
-    Answers (new ModelFile rows, notes). A file already in the model (same SHA-256) is not added twice."""
+def store_files(db: Session, model: Model, paths: list[Path], td: str, say_existing: bool = False,
+                by_hand: bool = False) -> tuple[list, list[str]]:
+    """Add model files (zips unpacked, with limits) to a model and its library folder.
+    Answers (new ModelFile rows, notes). A file already in the model (same SHA-256) is not added twice.
+    by_hand: a person dropped these themselves. Their photos and every kind the hub keeps are taken, out of a ZIP
+    too, and the notes name each file that was not."""
     import zipfile
     from ..services import importer
+    from ..services import images as imgsvc
     have = {f.sha256: f for f in model.files}
+    pictures = {i.sha256: i for i in model.images}
     added, notes = [], []
+    kinds = tuple(importer.MODEL_EXT) + (".zip",) if by_hand else MODEL_EXT
+    if by_hand:
+        kinds += tuple(imgsvc.IMAGE_EXT)
 
     def one(p: Path):
+        if by_hand and p.suffix.lower() in imgsvc.IMAGE_EXT:
+            sort = max([i.sort for i in model.images] or [0]) + 10
+            if importer.add_image(db, model, p, "gallery", sort, None, pictures) is None:
+                notes.append(f"{p.name[:60]} was left out: it can't be read as a picture")
+            return
         before = len(have)
         mf = importer.add_model_file(db, model, p, have)
         if mf is not None and len(have) > before:
             added.append(mf)
+            if mf.filename != p.name:
+                notes.append(f"{p.name[:60]} is kept as {mf.filename[:60]}, because the model has another file with that name")
         elif mf is not None and say_existing:
             notes.append(f"{p.name[:60]} is already in this model")
 
     for fp in paths:
         if fp.suffix.lower() != ".zip":
-            if fp.name.lower().endswith(MODEL_EXT):
+            if fp.name.lower().endswith(kinds):
                 one(fp)
+            elif by_hand:
+                notes.append(f"{fp.name[:60]} was left out: {fp.suffix[1:11].upper() or 'this'} is not a kind of file the hub uses")
             else:
                 notes.append(f"{fp.name[:60]} skipped: not a model file (STL, 3MF, STEP, OBJ, F3D, SCAD, G-code, ZIP)")
             continue
@@ -275,16 +293,22 @@ def store_files(db: Session, model: Model, paths: list[Path], td: str, say_exist
                 if len(infos) > ZIP_MAX_ENTRIES or sum(zi.file_size for zi in infos) > ZIP_MAX_TOTAL:
                     notes.append(f"{fp.name[:60]} skipped: more than {ZIP_MAX_ENTRIES} files or 2 GB unpacked")
                     continue
+                left = []
                 for zi in infos:
                     low = zi.filename.lower()
-                    if not low.endswith(MODEL_EXT) or low.endswith(".zip") or zi.file_size > 800_000_000 \
-                            or "__macosx/" in low:
+                    if "__macosx/" in low or low.rsplit("/", 1)[-1].startswith("."):
+                        continue
+                    if not low.endswith(kinds) or low.endswith(".zip") or zi.file_size > 800_000_000:
+                        left.append(Path(zi.filename.replace("\\", "/")).name[:60])
                         continue
                     out = Path(td) / "unz" / re.sub(r'[<>:"\\|?*]+', "_", Path(zi.filename.replace("\\", "/")).name)
                     out.parent.mkdir(exist_ok=True)
                     out.write_bytes(z.read(zi))
                     one(out)
-        except zipfile.BadZipFile:
+                if by_hand and left:
+                    more = f" and {len(left) - 4} more" if len(left) > 4 else ""
+                    notes.append(f"Left out of {fp.name[:60]}: {', '.join(left[:4])}{more}")
+        except (zipfile.BadZipFile, RuntimeError, NotImplementedError):      # damaged, locked with a password, odd packing
             notes.append(f"{fp.name[:60]} is not a readable ZIP")
     return added, notes
 
@@ -293,6 +317,7 @@ def store_files(db: Session, model: Model, paths: list[Path], td: str, say_exist
 def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, page_html: str | None = None,
                       fetch_bytes=None, actor: str | None = None) -> tuple[Model, dict]:
     """n: normalized dict. fetch_files(profile) -> [(filename, bytes)]. fetch_bytes(url) -> bytes (photos)."""
+    from ..services import images as imgsvc
     from ..services import importer, licensing
     from ..services.import_text import ensure_part
     platform = n["platform"]
@@ -358,6 +383,8 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
     cover_bytes = None
     with tempfile.TemporaryDirectory() as td:
         seen = set()
+        # The same photo comes back in another format now and then, so what a file is made of doesn't settle it.
+        looks = [imgsvc.look(imgsvc.variant_path(i.sha256, "thumb")) for i in model.images]
         for u in [u for u in n.get("photos") or [] if u]:
             if u in seen:
                 continue
@@ -371,8 +398,12 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
             name = Path(u.split("?")[0]).name or f"photo-{len(seen)}.jpg"
             p = Path(td) / f"{len(seen):02d}_{name[-80:]}"
             p.write_bytes(b)
+            this = imgsvc.look(p)
+            if any(imgsvc.same_look(this, x) for x in looks):
+                continue
             sort += 10
             importer.add_image(db, model, p, "gallery", sort, None, existing)
+            looks.append(this)
         if model.images and not any(i.role == "hero" for i in model.images):
             first = sorted(model.images, key=lambda i: i.sort)[0]
             first.role, first.sort = "hero", 0
@@ -423,7 +454,15 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
     report["filament"] = fils
     report["supplies"] = []
     have = {b.name.lower() for b in prod.parts}
-    for s in n.get("supplies") or []:
+    hardware = n.get("supplies") or []
+    if hardware and not is_connected("inventree"):       # parts are InvenTree's, so the list is kept as text
+        line = f"Hardware listed on {PLATFORM_LABEL[platform]}: " + ", ".join(
+            (f"{s.get('qty') or 1} x " if s.get("qty_known", True) else "") + s["title"] for s in hardware)
+        if line not in (model.notes or ""):
+            model.notes = f"{model.notes or ''}\n\n{line}".strip()
+        report["hardware_in_notes"] = len(hardware)
+        hardware = []
+    for s in hardware:
         if s["title"].lower() in have:
             continue
         try:

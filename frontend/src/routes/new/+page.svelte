@@ -3,7 +3,8 @@
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
-  import { attempt } from '#lib/toast.svelte.js';
+  import { attempt, leftOut } from '#lib/toast.svelte.js';
+  import { session } from '#lib/session.svelte.js';
   import Dropzone from '#lib/Dropzone.svelte';
   import SourceImport from '#lib/SourceImport.svelte';
   import { page } from '$app/state';
@@ -12,8 +13,12 @@
   $effect(() => { if (f.source === 'deltaprints') f.license = 'COMMERCIAL'; else if (f.source === 'own') f.license = 'OWN'; });
   let files = $state([]);
   let cats = $state([]);
+  let designers = $state([]);
+  const folders = $derived(session.me?.folders || {});
+  // One designer's own folder layout: only where the hub reads such a folder or has models from it.
+  const deltaprints = $derived(folders.deltaprints || designers.some((d) => d.name === 'Deltaprints'));
   let busy = $state(false);
-  onMount(async () => { cats = await api.get('/api/categories'); });
+  onMount(async () => { [cats, designers] = await Promise.all([api.get('/api/categories'), api.get('/api/designers')]); });
   async function create() {
     busy = true;
     try {
@@ -24,12 +29,13 @@
       for (const x of files) fd.append('files', x);
       const r = await attempt(() => fetch('/api/v1/ingest', { method: 'POST', body: fd, credentials: 'same-origin' })
         .then(async (res) => { const j = await res.json(); if (!res.ok) throw new Error(j.detail || res.statusText); return j; }), 'Model created');
+      leftOut(r.notes);
       goto(`/models/${r.id}`);
     } finally { busy = false; }
   }
 </script>
 
-<Page title="Add model" description="Drop everything you have: photos, STL, 3MF and G-code. Print time and grams are read from sliced files. You can also drop a folder into your team's inbox folder or call POST /api/v1/ingest.">
+<Page title="Add model" description="Drop everything you have: photos, STL, 3MF and G-code. Print time and grams are read from sliced files. You can also {folders.inbox ? "drop a folder into your team's inbox folder or " : ''}call POST /api/v1/ingest.">
 <SourceImport initial={linkIn} auto={!!linkIn} />
 <h2 class="ah-card-title">Or add one by hand</h2>
 <div class="grid grid-cols-2 gap-[14px]">
@@ -41,7 +47,7 @@
       <div><label class="lbl" for="d">Designer</label><input id="d" class="input" bind:value={f.designer} placeholder="Your studio" /></div>
     </div>
     <div class="grid grid-cols-2 gap-3">
-      <div><label class="lbl" for="s">Source</label><select id="s" class="input" bind:value={f.source}><option value="own">My design</option><option value="deltaprints">Deltaprints</option><option value="other">Other designer</option><option value="makerworld">MakerWorld</option><option value="printables">Printables</option><option value="thingiverse">Thingiverse</option></select></div>
+      <div><label class="lbl" for="s">Source</label><select id="s" class="input" bind:value={f.source}><option value="own">My design</option>{#if deltaprints}<option value="deltaprints">Deltaprints</option>{/if}<option value="other">Other designer</option><option value="makerworld">MakerWorld</option><option value="printables">Printables</option><option value="thingiverse">Thingiverse</option></select></div>
       <div><label class="lbl" for="u">Source link</label><input id="u" class="input" bind:value={f.source_url} /></div>
     </div>
     <div><label class="lbl" for="su">Summary</label><textarea id="su" class="input" rows="3" bind:value={f.summary}></textarea></div>
@@ -60,7 +66,7 @@
       <p class="text-xs muted mt-1">Attach purchase receipts or permission emails on the model's License tab afterwards.</p></div>
   </div>
   <div class="panel p-5">
-    <Dropzone onfiles={(fs) => (files = [...files, ...fs])} label="Drop photos and model files" />
+    <Dropzone onfiles={(fs) => (files = [...files, ...fs])} label="Drop photos and model files, or a ZIP of them" />
     <ul class="mt-3 text-sm space-y-1 max-h-72 overflow-auto">
       {#each files as x, i}<li class="flex justify-between"><span class="truncate">{x.name}</span><button class="muted" onclick={() => files.splice(i, 1)}>remove</button></li>{/each}
     </ul>

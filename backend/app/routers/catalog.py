@@ -19,6 +19,7 @@ from ..models import Model, Image, ModelFile, Product, Variant, BomFilament, Bom
 from ..serialize import model_card, model_detail, image as ser_image, mfile, product as ser_product
 from ..services import removal, licensing, availability, importer, order_make, shelf, shop
 from ..services import images as imgsvc
+from ..services.connections import is_connected
 
 router = APIRouter(prefix="/api")
 
@@ -55,6 +56,8 @@ def list_models(q: str = "", category: int | None = None, status: str | None = N
     if live is not None:
         stmt = stmt.join(Product, Product.model_id == Model.id) if not q else stmt
         stmt = stmt.where(Product.live.is_(live))
+    if attention == "supplies":      # worked out from the stock, so before the pages are cut, not after
+        stmt = stmt.where(Model.id.in_([p.model_id for p in availability.out_of_supplies(db)]))
     has_photo = select(Image.id).where(Image.model_id == Model.id, Image.role != "archive").exists()
     order = {"recent": Model.created_at.desc(), "name": Model.name.asc(), "code": Model.code.asc(),
              "published": Model.published_at.desc().nullslast()}.get(sort, Model.created_at.desc())
@@ -69,14 +72,16 @@ def list_models(q: str = "", category: int | None = None, status: str | None = N
             units = a.get("units") if a.get("has_bom", True) else None
         card = model_card(m, units)
         out.append(card)
-    if attention == "supplies":
-        out = [c for c in out if c["live"] and (c["units"] or 0) == 0]
     return {"total": total, "page": page, "per": per, "items": out}
 
 
 @router.get("/models/{model_id}")
 def get_model(model_id: int, db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
-    m = load_model(db, model_id)
+    return _whole(db, load_model(db, model_id))
+
+
+def _whole(db: Session, m: Model) -> dict:
+    """Everything the model's page shows, for looking and after a change."""
     d = model_detail(m)
     if m.product:
         d["availability"] = availability.product_availability(db, m.product)
@@ -151,14 +156,17 @@ def update_model(model_id: int, body: ModelIn, db: Session = Depends(get_db), p:
     for k in ("favorite",):
         if k in o and o[k] is not None:
             setattr(m, k, o[k])
-    for k in ("summary", "description", "notes"):   # allow clearing
+    for k in ("summary", "description", "notes", "category", "designer", "model_dims", "print_dims", "source_url",
+              "patreon_url", "license_note"):        # sent and empty: cleared
         if k in o and o[k] is None:
             setattr(m, k, None)
+    if "designer_id" in o and o["designer_id"] is None and not o.get("designer"):
+        m.designer = None
     db.commit()
     if m.images and any(i.dam_ref for i in m.images):
         enqueue(db, "dam.refresh_metadata", ref=f"model:{m.id}:dammeta", payload={"model_id": m.id}, delay=10)
         db.commit()
-    return model_detail(load_model(db, m.id))
+    return _whole(db, load_model(db, m.id))
 
 
 @router.delete("/models/{model_id}")
@@ -192,7 +200,9 @@ def delete_check(model_id: int, db: Session = Depends(get_db), _: Principal = De
                             "dam_photos": sum(1 for i in m.images if i.dam_ref), "dam_collection": bool(m.dam_collection_ref),
                             "farm_files": sum(1 for f in m.files if shop.farm_ref(f)),
                             "store_listings": _store_listings(db, p),
-                            "library_folder": m.library_rel}}
+                            "library_folder": m.library_rel,
+                            "manyfold": bool(m.manyfold_model_id) and is_connected("manyfold")},
+            "designer_folder": m.source == "deltaprints"}      # its original files stay where they are
 
 
 def _store_listings(db: Session, p) -> list[str]:
@@ -286,7 +296,7 @@ async def upload_images(model_id: int, files: list[UploadFile] = File(...), role
     m = load_model(db, model_id)
     existing = {i.sha256: i for i in m.images}
     sort = max([i.sort for i in m.images] or [0])
-    added = []
+    added, notes = [], []
     with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
         for f in files:
             dst = Path(td) / Path(f.filename or "upload.jpg").name
@@ -296,13 +306,15 @@ async def upload_images(model_id: int, files: list[UploadFile] = File(...), role
             img = importer.add_image(db, m, dst, role, sort, None, existing)
             if img:
                 added.append(img.id)
+            else:
+                notes.append(f"{dst.name[:60]} was left out: it can't be read as a picture")
     if m.images and not any(i.role == "hero" for i in m.images):
         first = sorted(m.images, key=lambda i: i.sort)[0]
         first.role = "hero"
     event(db, f"model:{m.id}", f"Added {len(added)} image(s)", actor=p.actor)
     enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
     db.commit()
-    return {"added": added}
+    return {"added": added, "notes": notes}
 
 
 class ImageIn(BaseModel):
@@ -358,26 +370,34 @@ def delete_image(image_id: int, db: Session = Depends(get_db), p: Principal = De
 @router.post("/models/{model_id}/files")
 async def upload_files(model_id: int, files: list[UploadFile] = File(...), db: Session = Depends(get_db),
                        p: Principal = Depends(need("write"))):
+    """Add files to a model: a ZIP is unpacked, a photo goes to the photos, and notes says what was left out."""
+    from ..sources.base import store_files
+    from ..tasks import after_new_files
     m = load_model(db, model_id)
-    existing = {f.sha256: f for f in m.files}
-    added = []
+    pictures = len(m.images)
     with tempfile.TemporaryDirectory(dir=settings().data_dir) as td:
-        for f in files:
-            dst = Path(td) / Path(f.filename or "model.stl").name
+        paths = []
+        for n, f in enumerate(files):
+            dst = Path(td) / f"{n:04d}" / (Path(f.filename or "").name or "model.stl")
+            dst.parent.mkdir()
             with open(dst, "wb") as out:
                 shutil.copyfileobj(f.file, out)
-            if dst.suffix.lower() in imgsvc.IMAGE_EXT:
-                importer.add_image(db, m, dst, "gallery", 1000, None, {i.sha256: i for i in m.images})
-                continue
-            mf = importer.add_model_file(db, m, dst, existing)
-            if mf:
-                added.append(mf.id)
+            paths.append(dst)
+        new, notes = store_files(db, m, paths, td, say_existing=True, by_hand=True)
+    added = [f.id for f in new]
+    pictures = len(m.images) - pictures
+    if m.images and not any(i.role == "hero" for i in m.images):
+        min(m.images, key=lambda i: i.sort).role = "hero"
     m.library_rel = importer.library_folder(m)
     importer.copy_preview_images(m)
-    event(db, f"model:{m.id}", f"Added {len(added)} file(s)", actor=p.actor)
-    enqueue(db, "manyfold.rescan", ref="manyfold:rescan", delay=30)
+    if added:
+        event(db, f"model:{m.id}", f"Added {len(added)} file(s)", actor=p.actor)
+        after_new_files(db, m)
+    if pictures:
+        event(db, f"model:{m.id}", f"Added {pictures} image(s)", actor=p.actor)
+        enqueue(db, "dam.sync_model", ref=f"model:{m.id}:dam", payload={"model_id": m.id}, delay=2)
     db.commit()
-    return {"added": added}
+    return {"added": added, "photos": pictures, "notes": notes}
 
 
 class FileIn(BaseModel):
@@ -442,10 +462,13 @@ async def replace_file(file_id: int, file: UploadFile = File(...), db: Session =
     try:
         out = slicing.replace_file(db, old, new, p.actor)
     except ValueError as e:
-        if fresh and new.library_rel and new.library_rel != old.library_rel:
+        if fresh and new.library_rel:
             (Path(settings().library_root) / new.library_rel).unlink(missing_ok=True)
         db.rollback()
         raise HTTPException(400, str(e))
+    if fresh:                        # usually the old one's name, which is free now
+        importer.take_name(m, new, dst.name)
+        out["file"] = new.filename
     event(db, f"model:{m.id}", f"Replaced {out['replaced']} with {out['file']}", actor=p.actor)
     if out.get("bom_updated"):
         enqueue(db, "store.sync_stock", ref="stock:all", delay=5)

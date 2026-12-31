@@ -4,6 +4,8 @@
   import { onMount } from 'svelte';
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
+  import { session } from '#lib/session.svelte.js';
+  import { withDraft, takeDraft } from '#lib/draft.js';
   import { page } from '$app/state';
   import { THEMES, REDUCE, look, setLook } from '#lib/theme.svelte.js';
   import Page from '#lib/Page.svelte';
@@ -85,10 +87,15 @@
   async function loadBl() { bl = await api.get('/api/import-blocklist'); }
   async function unblock(code) { bl = await attempt(() => api.post('/api/import-blocklist/remove', { code }), `${code} can be imported again`); }
   async function recheck() { await attempt(() => api.post('/api/actions/license-recheck'), 'Checking the license of every model from a site the hub may read; you get an email if any changed'); }
-  onMount(() => { load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); loadInstaller(); });
+  onMount(() => { newKey = takeDraft('settings', session.me?.user?.user_id)?.key || ''; load(); loadBl(); loadSrcs(); loadCrafts(); loadLogo(); loadFiles(); loadInstaller(); });
   async function matchAll() { await attempt(() => api.post('/api/filaments/match-all'), 'Matching every model in the background'); }
   async function save() { s = await attempt(() => api.put('/api/settings', s), 'Saved'); }
-  async function mk() { const r = await attempt(() => api.post('/api/keys', { name: newKey || 'client' })); created = r.key; createdNote = ''; newKey = ''; load(); }
+  // The hub may ask for the password first: the name is here again afterwards.
+  async function mk() {
+    let r;
+    try { r = await withDraft('settings', session.me?.user?.user_id, { key: newKey }, () => attempt(() => api.post('/api/keys', { name: newKey || 'client' }))); } catch { return; }
+    created = r.key; createdNote = ''; newKey = ''; load();
+  }
   async function copyKey() { try { await navigator.clipboard.writeText(created); toast('Key copied'); } catch { toast('Select the key and copy it'); } }
   async function disconnect(c) { if (confirm(`Disconnect ${c.app}? It will need to sign in again.`)) { await attempt(() => api.del(`/api/oauth/connections/${c.grant}`), 'Disconnected'); load(); } }
   async function revoke(k) { if (confirm(`Revoke ${k.name}?`)) { await api.del(`/api/keys/${k.id}`); load(); } }
@@ -247,7 +254,8 @@
           <div class="ah-kv"><div class="ah-muted">A MakerWorld sign-in{mw.account ? ` (${mw.account})` : ''} from before is still saved. The hub doesn't use it anymore.</div>
             <button class="btn sm danger" onclick={mwLogout}>Remove</button></div>
         {/if}
-        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse, Creality Cloud, Thangs and MyMiniFactory) still carry the license you recorded.</div></div>
+        <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse, Creality Cloud, Thangs and MyMiniFactory) still carry the license you recorded.</div>
+          {#each Object.values(srcs || {}).filter((x) => x.license_unread) as x}<div class="ah-field-error">{x.label} could not be read last time, so {x.license_unread.models} model{x.license_unread.models === 1 ? ' was' : 's were'} not checked: {x.license_unread.why}</div>{/each}</div>
           <button class="btn sm" onclick={recheck}>Check now</button></div>
         {#if bl?.codes?.length}
           <div class="panel flex flex-col gap-2" style="padding:12px 16px">
