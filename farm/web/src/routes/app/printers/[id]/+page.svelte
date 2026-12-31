@@ -122,10 +122,15 @@
     loadStatus(false);
   }
 
+  let refusedAt;                  // not state: the effect that loads a printer must not follow it
   async function loadStatus(initial = false) {
     if (initial) { loading = true; error = null; }
     try {
       st = await api.printerStatus(id);
+      // A signed command's answer comes ten seconds or more after the button: said here when it is a no.
+      const at = st.late_refusal?.at;
+      if (!initial && at && at !== refusedAt) notice = `The printer did not do it: ${st.late_refusal.reason}`;
+      refusedAt = at;
       // Feed the online-hysteresis cache on every poll. The deleted
       // BambuDashboard was the only thing on this page that did this; without it
       // the grace window expires after 90s and a single MQTT blip makes the page

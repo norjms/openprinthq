@@ -50,6 +50,13 @@ test("a printer that refuses says why, and it stays on the page", async ({ page 
   await expect(said).toBeVisible();
 });
 
+test('the no to a signed command, which comes later, is shown too', async ({ page }) => {
+  const now = await open(page, 1, { late_refusal: { reason: 'an old one', at: 1 } });
+  await expect(page.getByTestId('action-error')).toHaveCount(0);   // from before this page was opened
+  now.late_refusal = { reason: 'the plate is not clear', at: 2 };
+  await expect(page.getByTestId('action-error')).toContainText('The printer did not do it: the plate is not clear', { timeout: 8000 });
+});
+
 test('a printer without Developer Mode says so at the top, also while it prints', async ({ page }) => {
   await open(page, 1, { state: 'RUNNING', developer_mode: false, signed_control: false });
   await expect(page.getByTestId('developer-mode')).toContainText('ignores Pause, Stop, moves');
