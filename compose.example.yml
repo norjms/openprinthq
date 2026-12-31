@@ -1,6 +1,6 @@
 # OpenPrintHQ with Docker Compose: a starting point for self-hosting.
 # docs/install-by-hand.md goes through it step by step. In short: copy it to compose.yml, make .env beside it with
-# HUB_DB_PASSWORD, HUB_SESSION_SECRET and HUB_PUBLIC_URL, then: docker compose up -d --build
+# HUB_DB_PASSWORD, HUB_SESSION_SECRET, HUB_PUBLIC_URL, HUB_SLICER_TOKEN and HUB_SLICER_IMAGE, then: docker compose up -d --build
 # All settings: docs/configuration.md
 
 x-hub-env: &hub-env
@@ -11,6 +11,9 @@ x-hub-env: &hub-env
   HUB_OIDC_ISSUER: ${HUB_OIDC_ISSUER:-}
   HUB_OIDC_CLIENT_ID: ${HUB_OIDC_CLIENT_ID:-}
   HUB_OIDC_CLIENT_SECRET: ${HUB_OIDC_CLIENT_SECRET:-}
+  # Slicing, by the slicer service below.
+  HUB_SLICER_URL: ${HUB_SLICER_URL-http://slicer:8090}
+  HUB_SLICER_TOKEN: ${HUB_SLICER_TOKEN:?set it in .env, for example from openssl rand -hex 32}
 
 services:
   db:
@@ -53,6 +56,21 @@ services:
     volumes:
       - hubdata:/data
       - library:/srv/library
+
+  # OrcaSlicer for the hub: the Slicing page, a model's Slice button and instant quotes. The farm has a slicer of its own.
+  slicer:
+    image: ${HUB_SLICER_IMAGE:?set it in .env, see docs/install-by-hand.md}
+    restart: unless-stopped
+    command: ["/opt/venv/bin/uvicorn", "hub.main:app", "--app-dir", "/srv", "--host", "0.0.0.0", "--port", "8090"]
+    environment:
+      SLICER_TOKEN: ${HUB_SLICER_TOKEN}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   pgdata:
