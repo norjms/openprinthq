@@ -36,3 +36,24 @@ test('only direct non-Bambu adds are checked first', () => {
   assert.equal(shouldProbe('klipper', { skip: true }), false);
   assert.equal(shouldProbe(undefined), false);
 });
+
+test('a model the farm cannot reach by its own connection says so before anything is typed', async () => {
+  const { noLinkYet } = await import('../src/lib/addPrinter.js');
+  for (const model of ['Elegoo Centauri', 'Elegoo Centauri Carbon 2', 'Anycubic Kobra 3 Max', 'Anycubic Kobra S1', 'Anycubic Kobra X', 'Anycubic Kobra 2 Pro']) assert.match(noLinkYet({ model }), /can't use the network connection/, model);
+  for (const model of ['Elegoo Neptune 4', 'Anycubic Kobra', 'Anycubic Kobra 2 Neo', 'Voron 2.4', 'Bambu Lab X1 Carbon']) assert.equal(noLinkYet({ model }), '', model);
+  assert.equal(noLinkYet(null), '');
+});
+
+test('why a printer was not added is said, with the way to add it all the same where that helps', async () => {
+  const { bambuProblem, keyProblem } = await import('../src/lib/addPrinter.js');
+  const of = (d) => bambuProblem({ detail: d });
+  assert.match(of({ code: 'printer_says_nothing' }).text, /serial number/);
+  assert.equal(of({ code: 'printer_says_nothing' }).anyway, true);
+  assert.match(of({ code: 'printer_connection_failed', reason: 'auth_rejected' }).text, /access code/);
+  assert.equal(of({ code: 'printer_connection_failed', reason: 'auth_rejected' }).anyway, false);
+  assert.equal(of({ code: 'printer_connection_failed' }).anyway, true);
+  assert.equal(of('Printer with this serial number already exists'), null);
+  assert.equal(bambuProblem(undefined), null);
+  assert.match(keyProblem('prusalink', 'x'), /doesn't accept this password.*Settings, Network, PrusaLink/);
+  assert.match(keyProblem('octoprint', ''), /asks for an API key/);
+});

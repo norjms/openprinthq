@@ -15,6 +15,7 @@ test('the question names the printer', () => {
 
 test('the explainer says history is kept and the printer is untouched', () => {
   assert.match(REMOVE_EXPLAINER, /history and stats are kept/);
+  assert.match(REMOVE_EXPLAINER, /maintenance log and its smart plug/);
   assert.match(REMOVE_EXPLAINER, /Nothing on the printer itself changes/);
 });
 

@@ -9,11 +9,14 @@
 //     is backfilled onto the record whenever a printer is seen at its known IP,
 //     so once a printer has been online under this build it can be re-identified
 //     across an IP change.
+//   • Every other kind (PrusaLink, OctoPrint, Duet, Snapmaker, FlashForge) tells nothing about itself without its key,
+//     so the ones of its kind that no printer of the farm has are offered, and the person says which one it is.
 // If a matching device is found at a NEW IP we don't just "edit the IP", we
 // RELINK the existing printer record to the device at its new address (and
 // reconnect). If nothing matches, the printer is truly offline.
 
 import { FIRST_INSTALL_SUBNET } from './subnet.js';
+import { SCANS } from './networkScan.js';
 
 const norm = (m) => String(m || '').trim().toLowerCase();
 
@@ -23,20 +26,20 @@ export function subnetOf(ip) {
   return m ? `${m[1]}.${m[2]}.${m[3]}.0/24` : FIRST_INSTALL_SUBNET;
 }
 
-const isKlipper = (p) => String(p?.connection_type || p?.vendor || '').toLowerCase() === 'klipper';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const kindOf = (p) => String(p?.connection_type || p?.vendor || 'bambu').toLowerCase();
+const isKlipper = (p) => kindOf(p) === 'klipper';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Kick off the right scan for this platform and wait for it to finish.
-async function runScan(api, connectionType, subnet) {
-  const klip = String(connectionType || '').toLowerCase() === 'klipper';
-  if (klip) await api.discoverKlipperScan(subnet, 1.5);
-  else await api.discoverScan(subnet, 1.5);
-  for (let i = 0; i < 40; i++) {
+async function runScan(api, connectionType, subnet, sleep) {
+  const scan = SCANS.find((s) => s.ct === connectionType) || SCANS.find((s) => s.key === 'others');
+  await api[scan.start](subnet, 1.5);
+  for (let i = 0; i < 80; i++) {
     await sleep(1500);
-    const s = await (klip ? api.discoverKlipperScanStatus() : api.discoverScanStatus());
+    const s = await api[scan.status]();
     if (!s?.running) break;
   }
-  return (klip ? api.discoveredKlipperPrinters() : api.discoveredPrinters()) || [];
+  return (await api[scan.list]()) || [];
 }
 
 // Record a device's MAC onto any stored Klipper printer that is currently at the
@@ -62,12 +65,14 @@ async function backfillMacs(api, printers, discovered) {
 /**
  * Relocate one printer. Returns:
  *   { status: 'found',     device, newIp, changed }  identity confirmed
- *   { status: 'candidate', devices }                 Klipper, MAC not yet known
- *   { status: 'offline' }                            nothing matched
+ *   { status: 'candidate', devices }                 the person says which one it is
+ *   { status: 'offline', kind }                      nothing matched; kind: 'unscanned' where no scan knows this kind
  */
-export async function relocate(target, api) {
+export async function relocate(target, api, sleep = wait) {
   const subnet = subnetOf(target.ip_address);
-  const discovered = await runScan(api, target.connection_type, subnet);
+  const kind = kindOf(target);
+  if (['mks', 'obico', 'elegoo', 'elegoo_cc2', 'anycubic'].includes(kind)) return { status: 'offline', kind: 'unscanned' };
+  const discovered = await runScan(api, kind, subnet, sleep);
   let printers = [];
   try { printers = (await api.printers()) || []; } catch { printers = [target]; }
   await backfillMacs(api, printers, discovered);
@@ -87,7 +92,15 @@ export async function relocate(target, api) {
     return devices.length ? { status: 'candidate', devices } : { status: 'offline' };
   }
 
-  // Bambu (and other serial-identified platforms): match the real device serial.
+  if (kind !== 'bambu') {
+    const taken = new Set(printers.filter((p) => p.id !== me.id).map((p) => p.ip_address));
+    const devices = discovered.filter((d) => d.connection_type === kind && !taken.has(d.ip_address));
+    const there = devices.find((d) => d.ip_address === me.ip_address);
+    if (there) return { status: 'found', device: there, newIp: there.ip_address, changed: false };
+    return devices.length ? { status: 'candidate', devices } : { status: 'offline' };
+  }
+
+  // Bambu Lab: match the real device serial.
   const serial = String(me.serial_number || '').toUpperCase();
   const device = discovered.find((d) => String(d.serial || '').toUpperCase() === serial);
   if (device) return { status: 'found', device, newIp: device.ip_address, changed: device.ip_address !== me.ip_address };
@@ -102,8 +115,9 @@ export async function relocate(target, api) {
 export async function relink(target, device, api) {
   const body = { ip_address: device.ip_address };
   if (isKlipper(target) && device.mac) body.mac_address = norm(device.mac);
+  if (device.port && kindOf(target) !== 'bambu') body.moonraker_port = device.port;
   await api.updatePrinter(target.id, body); // engine reconnects on ip change
-  if (!body.ip_address || body.ip_address === target.ip_address) {
+  if (body.ip_address === target.ip_address) {
     // Same IP (or none), just re-establish the connection.
     try { await api.printerAction(target.id, 'connect'); } catch { /* */ }
   }

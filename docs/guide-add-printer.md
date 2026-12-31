@@ -55,9 +55,7 @@ PrusaLink password. Both are on the printer's screen under Settings, Network, Pr
 
 ## Add the printer with a scan
 
-This is the best way for every make. For Bambu Lab it matters most: the scan fills in the serial number and the model the
-way the farm needs them. If you pick a Bambu Lab printer from the lists at the top of the page instead, the farm may not
-find its camera or its chamber heater.
+This is the best way for every make. For Bambu Lab it helps most: the scan fills in the serial number and the model.
 
 1. In the menu, open **Print**, then **Printers**.
 2. Press **Add printer**. While the farm is empty, **Add your first printer** does the same.
@@ -69,7 +67,7 @@ find its camera or its chamber heater.
 You now see a line such as "Found 1 Bambu Lab, 1 PrusaLink. Pick one to fill in its details."
 
 6. Press your printer in the list. A form opens with its address filled in.
-7. Type a **Display name**. Choose it with care: it shows everywhere, and you can't change it on the web pages later.
+7. Type a **Display name**. It shows everywhere. You can change it later in the printer's **Settings**.
 8. Fill in the rest for your make, as below.
 9. Press **Add printer**.
 
@@ -81,9 +79,9 @@ The Printers page opens and shows your printer.
 
 - **Access code**: the code you wrote down.
 - **Serial number**: filled in by the scan. If it starts with "unknown", replace it with the serial number from the
-  printer's screen. Check every character. A wrong one is not noticed when you add the printer.
-- **Model (optional)**: filled in by the scan. If it is empty, type the short name, such as X1C, P1S, A1 or H2D, without
-  "Bambu Lab" in front. Don't leave it empty.
+  printer's screen. Check every character.
+- **Model (optional)**: filled in by the scan. If you leave it empty, the farm asks the printer. Its camera, chamber and
+  nozzle controls go by the model.
 
 ![The form for a Bambu Lab printer, with the network scan at the top](guide/add-printer-form.jpg)
 
@@ -97,7 +95,7 @@ The Printers page opens and shows your printer.
 **Prusa**
 
 - **Display name**: the scan puts in "PrusaLink at" and the address. Replace it with a name of your own.
-- **API key**: type the PrusaLink password. A wrong password is not noticed here, so check it twice.
+- **PrusaLink password**: on the printer under Settings, Network, PrusaLink. The page tells you when it is wrong.
 - **Model (optional)**: type it, such as Prusa MK4S.
 
 ## Add a Klipper or Prusa printer by hand
@@ -110,13 +108,13 @@ Use this when the scan doesn't find the printer but you know its address.
    Fluidd** or **Prusa (PrusaLink)**.
 4. Type a **Display name**.
 5. Type the **IP address or host name**. A name that ends in `.local` often doesn't work here. Use the number.
-6. Klipper: leave **Moonraker port** at 7125. Prusa: type the PrusaLink password in **API key**.
+6. Klipper: leave **Moonraker port** at 7125. Prusa: type the **PrusaLink password**.
 7. Press **Add printer**.
 
-The farm first checks that the printer answers, then saves it.
+The farm first checks that the printer answers and takes the key or password, then saves it.
 
-For a Bambu Lab printer that the scan doesn't find, open **Or browse by platform**, press **Bambu Lab** and type all the
-fields yourself. Write the model as its short name, as above.
+For a Bambu Lab printer that the scan doesn't find, pick the maker and model in the lists at the top of the page and type
+the other fields yourself.
 
 ## Check that it works
 
@@ -143,19 +141,21 @@ doesn't accept them. Set those on the printer's screen.
 
 | What you see | What to do |
 |---|---|
-| "No printers answered on this network." | Check that the printer is on and that the network in the box fits its address. A mistyped network gives the same message. Then try by hand. |
-| "Could not connect to the printer. Verify IP address, serial number, and access code, and confirm LAN-only mode is enabled. The printer was not added." | Bambu Lab. Read the access code from the screen again, since it changes when a mode is switched. Then check the address. |
+| "No printers answered on this network." | Check that the printer is on and that the network in the box fits its address. Then try by hand. |
+| "... is not a network" | Write the network with a slash, like `192.0.2.0/24`. One address on its own works too. |
+| "The printer turned the access code away." | Bambu Lab. Read the access code from the screen again, since it changes when a mode is switched. |
+| "The printer didn't answer." | Bambu Lab. Check that the printer is on and that the address is right. **Add anyway** is for a printer that is off right now. |
+| "The printer takes the access code, but sends nothing for this serial number." | The serial number is wrong. Compare it with the printer's screen, character by character. |
+| "The printer answers, but it doesn't accept this password" (or API key) | Prusa, OctoPrint, Klipper or Duet. Copy the password or key again. |
 | "Printer with this serial number already exists" | This Bambu Lab printer is in the farm already. |
 | The address "didn't answer as" one kind, "It does answer as:" another | The kind was wrong. Press the button it offers, such as **Use Klipper (Moonraker) on port 7125**. |
 | "or as any other printer connection. Check the printer is on and the address is right." | Nothing answers at that address. Correct it and press **Add printer** again. Don't use **Add anyway** for this. |
-| A Prusa printer stays **Offline** right after you added it | The password is probably wrong. Remove the printer and add it again. |
-| A Bambu Lab printer is there, but its temperatures stay empty | The serial number is probably wrong. Remove the printer and add it again. |
-| A Bambu Lab printer goes **Offline** after you switched a mode on its screen | It has a new access code. Remove the printer and add it again with the new code. |
-| **Offline** after the printer's address changed | Bambu Lab and Klipper: open the printer. The page looks for it and offers **Relink to** the new address. Other makes can't be found this way: give the printer its old address in the router, or remove it and add it again. |
+| A Bambu Lab printer goes **Offline** after you switched a mode on its screen | It has a new access code. Open the printer, press **Settings** and type the new one under **Name and connection**. |
+| **Offline** after the printer's address changed | Open the printer. The page looks for it on the network. Bambu Lab and Klipper printers are recognized and offered as **Relink to** the new address. For other makes it lists the printers of that kind that aren't in the farm yet, and you say which one it is. You can also type the new address there. |
 | "Camera not answering" on a Bambu Lab printer | Press the eye button above the picture if it is crossed out. If the printer has a setting **LAN Only Liveview**, turn it on. |
 
-Name, address, access code, password and model can't be changed on the web pages. That is why the table says to remove
-and add. The print history stays.
+Name, address, access code, password and model can be changed later: open the printer, press **Settings** and look under
+**Name and connection**. Leave the access code or password empty to keep the saved one.
 
 ## Which printers have been tried
 
@@ -166,7 +166,8 @@ The page also offers OctoPrint, Duet, FlashForge, MKS and older Snapmaker machin
 connections are newer and have not been tried on real printers. Test them with care, and stay beside the printer for the
 first print. An older Snapmaker asks you to tap Allow on its screen, and asks again after the hub restarts.
 
-Elegoo Centauri printers and Anycubic Kobra printers in LAN mode are in the list of models, but can't be connected yet.
+Elegoo Centauri printers and Anycubic Kobra 2 Pro, 3, S1 and X printers are in the list of models, but the farm can't use
+their own network connection yet. The page says so when you pick one.
 
 ## Notes, groups and removing a printer
 

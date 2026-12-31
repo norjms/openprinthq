@@ -6,7 +6,7 @@
 // server, so theirs is kept in the browser.
 
 export const TILE_BUTTONS = [
-  { key: 'resume', label: 'Start or resume', icon: 'play' },
+  { key: 'resume', label: 'Resume a paused print', icon: 'play' },
   { key: 'pause', label: 'Pause', icon: 'pause' },
   { key: 'stop', label: 'Stop (asks first)', icon: 'stop' },
   { key: 'light', label: 'Light', icon: 'light', off: true },
