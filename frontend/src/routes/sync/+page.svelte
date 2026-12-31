@@ -39,7 +39,7 @@
   </section>
 {/snippet}
 <section class="ah-glass ah-card ah-scroll" style="flex:1">
-  <table class="grid">
+  <div class="scroll-x"><table class="grid">
     <thead><tr><th>#</th><th>Job</th><th>Ref</th><th>State</th><th>Tries</th><th>When</th><th>By</th><th></th></tr></thead>
     <tbody>
       {#each jobs as j (j.id)}
@@ -54,6 +54,6 @@
         {/if}
       {/each}
     </tbody>
-  </table>
+  </table></div>
 </section>
 </Page>
