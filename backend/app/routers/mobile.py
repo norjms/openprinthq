@@ -117,7 +117,7 @@ def overview(db: Session = Depends(get_db), p: Principal = Depends(need("view"))
     try:
         from ..services import maintenance
         from .farm import my_maintenance
-        m = my_maintenance(db, p, maintenance.overview(db))
+        m = my_maintenance(db, p, maintenance.overview(db, hours=False))
         out["maintenance"] = {"open": len(m["open"]), "due": sum(1 for x in m["plans"] if x.get("due")), "down": m["down"]}
     except Exception as e:  # noqa: BLE001
         out["errors"]["maintenance"] = str(e)[:200]
@@ -940,7 +940,7 @@ def tiles(spool_low_g: float | None = None, db: Session = Depends(get_db), p: Pr
     try:
         from ..services import maintenance
         from .farm import my_maintenance
-        m = my_maintenance(db, p, maintenance.overview(db))
+        m = my_maintenance(db, p, maintenance.overview(db, hours=False))
         out["maintenance"] = {"open": len(m["open"]), "due": sum(1 for x in m["plans"] if x.get("due")), "down": m["down"]}
     except Exception as e:  # noqa: BLE001
         db.rollback()

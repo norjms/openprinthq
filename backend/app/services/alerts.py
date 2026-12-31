@@ -37,6 +37,7 @@ EVENTS = {
     "order_problem": ("Order couldn't go to the farm", True),
     "order_late": ("Order may miss its ship date", False),
     "maintenance_due": ("Maintenance due", False),
+    "sensor_alert": ("Sensor past its limit", False),
     "quote_ordered": ("Custom print ordered, needs review", False),
     "print_started": ("Print started", False),
     "print_paused": ("Print paused", False),

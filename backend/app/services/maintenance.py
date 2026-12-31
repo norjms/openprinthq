@@ -26,8 +26,33 @@ def _aware(d):
     return d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def print_hours(db: Session, printer: str, since: datetime | None) -> float:
-    """Hours this printer spent printing (jobs that ended) since a moment, from the farm mirror."""
+def farm_prints(since: datetime | None) -> list | None:
+    """Every print the farm has seen since then, whoever started it. None when the farm keeps no such list or isn't
+    answering: then only the hub's own queue is known (print_hours)."""
+    if not _farm_on():
+        return None
+    ask = getattr(_farm(), "prints", None)
+    if ask is None:
+        return None
+    try:
+        return ask(since)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def print_hours(db: Session, printer: str, since: datetime | None, prints: list | None = None) -> float:
+    """Hours this printer spent printing since a moment (prints that ended), with prints: farm_prints, else from the hub's
+    own queue. Of a print that was on at that moment only the rest counts."""
+    if prints is not None:
+        total, since_a = 0.0, _aware(since)
+        for x in prints:
+            if (x["printer"] or "").lower() != printer.lower() or not x["ended"] or (since_a and x["ended"] <= since_a):
+                continue
+            hrs = x["hours"]
+            if since_a:
+                hrs = min(hrs, (x["ended"] - since_a).total_seconds() / 3600)
+            total += max(hrs, 0)
+        return total
     q = select(FarmJob).where(FarmJob.printer_name == printer, FarmJob.status.in_(("completed", "failed", "cancelled")),
                               FarmJob.started_at.is_not(None), FarmJob.completed_at.is_not(None))
     total = 0.0
@@ -56,17 +81,60 @@ def clean_parts(parts) -> list:
     return out
 
 
+def _skipped(p: MaintPlan) -> datetime | None:
+    """When this plan was last skipped, if it wasn't done since."""
+    at = _aware(p.skipped_at)
+    return at if at and at > _aware(p.last_done_at) else None
+
+
+def _counts_from(p: MaintPlan) -> datetime:
+    """The moment a plan's days run from: when it was last done or skipped, else when it came in."""
+    return _skipped(p) or (_aware(p.last_done_at) if _aware(p.last_done_at) > EPOCH else _aware(p.created_at) or now())
+
+
 def plan_status(db: Session, p: MaintPlan) -> dict:
-    """The farm's own count when it has one, else the hours the hub saw this printer print since last done."""
-    if p.farm_schedule_id and p.farm_hours_since is not None:
+    """Hours: the farm's own count for an item of the farm, else what check_plans counted from the farm's prints, else the
+    jobs of the hub's queue. A plan somebody skipped is due when its interval is up again, counted from then."""
+    skipped = _skipped(p)
+    if p.farm_hours_since is not None:
         hrs = p.farm_hours_since
     else:
         hrs = print_hours(db, p.printer_name, p.last_done_at) if p.every_hours else None
+    count = hrs if hrs is None or not skipped else max(hrs - (p.skipped_hours or 0), 0)
     days = (now() - _aware(p.last_done_at)).total_seconds() / 86400 if _aware(p.last_done_at) > EPOCH else None
-    due = (p.every_hours and hrs is not None and hrs >= p.every_hours) or \
-        (p.every_days and days is not None and days >= p.every_days) or p.farm_status == "overdue"
+    waited = (now() - _counts_from(p)).total_seconds() / 86400
+    due = (p.every_hours and count is not None and count >= p.every_hours) or \
+        (p.every_days and waited >= p.every_days) or (p.farm_status == "overdue" and not skipped)
     return {"hours_since": round(hrs, 1) if hrs is not None else None,
-            "days_since": round(days, 1) if days is not None else None, "due": bool(due)}
+            "days_since": round(days, 1) if days is not None else None, "due": bool(due),
+            "skipped_at": skipped.isoformat() if skipped else None}
+
+
+def skip(db: Session, t: MaintTask, actor: str) -> MaintTask:
+    """Close a task without doing it. Its plan counts from now; what was last done, and when, stays as it is."""
+    if t.state != "open":
+        raise ValueError(f"this task is already {t.state}")
+    from .alert_inbox import resolve
+    t.state, t.done_at, t.done_by = "dismissed", now(), actor
+    p = db.get(MaintPlan, t.plan_id) if t.plan_id else None
+    if p:
+        p.skipped_hours = plan_status(db, p)["hours_since"]
+        p.skipped_at = t.done_at
+    _release(db, t)
+    resolve(db, f"alert:maint:{t.id}", "task skipped")
+    event(db, "farm", f"Maintenance skipped on {t.printer_name}: {t.title}", actor=actor)
+    return t
+
+
+def count_hours(db: Session):
+    """The print hours of the plans made in the hub, from every print the farm has seen (the queue's jobs are only some)."""
+    own = list(db.execute(select(MaintPlan).where(MaintPlan.farm_schedule_id.is_(None), MaintPlan.every_hours > 0)).scalars())
+    if not own:
+        return
+    since = [_aware(p.last_done_at) for p in own]
+    prints = farm_prints(min(since) if min(since) > EPOCH else None)
+    for p in own:
+        p.farm_hours_since = None if prints is None else print_hours(db, p.printer_name, p.last_done_at, prints)
 
 
 def _farm():
@@ -141,6 +209,7 @@ def check_plans(db: Session) -> dict:
             linked = link_farm(db)
         except Exception as e:  # noqa: BLE001
             linked = {"error": (getattr(e, "message", None) or str(e))[:300]}
+    count_hours(db)
     for p in db.execute(select(MaintPlan).where(MaintPlan.active.is_(True))).scalars():
         if db.execute(select(MaintTask).where(MaintTask.plan_id == p.id, MaintTask.state == "open")).first():
             continue
@@ -206,7 +275,7 @@ def complete(db: Session, t: MaintTask, actor: str, notes: str | None = None, pa
     p = db.get(MaintPlan, t.plan_id) if t.plan_id else None
     if p:
         p.last_done_at = t.done_at
-        p.farm_hours_since, p.farm_status = (0.0, "ok") if p.farm_schedule_id else (p.farm_hours_since, p.farm_status)
+        p.farm_hours_since, p.farm_status = (0.0, "ok") if p.farm_schedule_id else (None, p.farm_status)
     _record_in_farm(t, p, actor, notes)
     _release(db, t)
     event(db, "farm", f"Maintenance done on {t.printer_name}: {t.title}" + (f" (parts: {t.parts_error})" if errs else ""),
@@ -236,7 +305,9 @@ def plan_dict(db: Session, p: MaintPlan) -> dict:
             **status}
 
 
-def overview(db: Session) -> dict:
+def overview(db: Session, hours: bool = True) -> dict:
+    """The maintenance page. hours=False leaves out the last 30 days' print hours, for a page that only counts tasks: they
+    ask the farm for every print."""
     open_ = list(db.execute(select(MaintTask).where(MaintTask.state == "open").order_by(MaintTask.due_at.asc().nulls_last(),
                                                                                          MaintTask.id)).scalars())
     done = list(db.execute(select(MaintTask).where(MaintTask.state != "open").order_by(MaintTask.done_at.desc().nulls_last())
@@ -246,7 +317,7 @@ def overview(db: Session) -> dict:
                       {n for (n,) in db.execute(select(FarmJob.printer_name).where(FarmJob.printer_name.is_not(None)).distinct())})
     return {"open": [task_dict(t) for t in open_], "recent": [task_dict(t) for t in done],
             "plans": [plan_dict(db, p) for p in plans],
-            "hours": merged_hours(db, printers, {p.printer_name for p in plans}),
+            "hours": merged_hours(db, printers, {p.printer_name for p in plans}) if hours else {},
             "down": down_printers(), "linked": _farm_on()}
 
 
@@ -265,12 +336,15 @@ def merged_hours(db: Session, names, preferred=()) -> dict:
     since = now() - timedelta(days=30)
     farm = {n.lower(): n for n in _farm_printer_names()}
     plans = {n.lower(): n for n in preferred if n}
+    prints = farm_prints(since)
     out: dict = {}
     keys: dict = {}
-    for n in sorted(names):
+    for n in sorted({*names, *farm.values()}):
         k = n.lower()
+        if prints is not None and k in keys:
+            continue
         key = keys.setdefault(k, farm.get(k) or plans.get(k) or n)
-        out[key] = out.get(key, 0.0) + print_hours(db, n, since)
+        out[key] = out.get(key, 0.0) + print_hours(db, n, since, prints)
     return {k: round(v, 1) for k, v in out.items()}
 
 

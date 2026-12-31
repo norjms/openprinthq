@@ -483,7 +483,7 @@ app.get('/api/slicer/printers', async (req, reply) => {
     const { printers, skipped } = desktopPrinters(list);
     const shape = (p) => {
       const src = byId.get(p.id) || {};
-      return { ...p, model: src.model ?? null, connection_type: src.connection_type ?? null };
+      return { ...p, model: src.model ?? null, connection_type: src.connection_type ?? null, installed_plate: src.installed_plate ?? null };
     };
     return { printers: printers.map(shape), skipped: skipped.map(shape) };
   } catch (e) {

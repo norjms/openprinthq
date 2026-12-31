@@ -40,7 +40,7 @@ def result_dict(r: SliceResult | None, prof: PrinterProfile, model: Model, db: S
     return {**base, "id": r.id, "state": r.state, "engine_version": r.engine_version, "orientation": r.orientation or {},
             "stats": r.stats or {}, "approved_stats": r.approved_stats or {}, "file_ids": r.file_ids or [],
             "approved_file_ids": r.approved_file_ids or [], "previews": pv, "problems": r.problems or [],
-            "error": r.error, "has_approved": bool(r.approved_file_ids),
+            "error": slicing.shown_error(r.error, prof.name), "has_approved": bool(r.approved_file_ids),
             "candidate_differs": bool(r.approved_file_ids) and r.file_ids != r.approved_file_ids,
             "sliced_at": r.sliced_at.isoformat() if r.sliced_at else None,
             "approved_at": r.approved_at.isoformat() if r.approved_at else None, "approved_by": r.approved_by,
@@ -174,7 +174,8 @@ def _apply(db, p: PrinterProfile, body: ProfileIn):
             data["machine_preset"] = base
     for k, v in data.items():
         setattr(p, k, v)
-    if not p.machine_preset:
+    if not p.machine_preset and ("machine_preset" in data or not p.id) and slicing.ready():
+        # without a slicer there is no catalog to pick from: the printer still prints files sliced elsewhere
         raise HTTPException(400, "pick a printer preset or import one")
     if data.get("is_default"):
         for other in db.execute(select(PrinterProfile).where(PrinterProfile.id != p.id)).scalars():
@@ -245,7 +246,7 @@ def _profile_ids(db, body: SliceIn) -> list[int]:
         return [body.profile_id]
     d = slicing.default_profile(db)
     if not d:
-        raise HTTPException(400, "add a printer in Settings > Printers first")
+        raise HTTPException(400, slicing.NO_PRINTER)
     return [d.id]
 
 
@@ -260,6 +261,11 @@ def _opts(body: SliceIn) -> dict:
     if not o.get("approve"):
         o.pop("approve", None)
     return o
+
+
+def _need_slicer():
+    if not slicing.ready():
+        raise HTTPException(400, slicing.NO_SLICER)
 
 
 def _queue(db, model_id: int, pid: int, opts: dict, actor: str, priority: int | None = None):
@@ -454,6 +460,7 @@ def slice_preview(model_id: int, profile_id: int | None = None, db: Session = De
 def slice_one(model_id: int, body: SliceIn, db: Session = Depends(get_db), p: Principal = Depends(need("slice"))):
     if not db.get(Model, model_id):
         raise HTTPException(404)
+    _need_slicer()
     opts = _opts(body)
     jobs = [_queue(db, model_id, pid, opts, p.actor).id for pid in _profile_ids(db, body)]
     db.commit()
@@ -466,6 +473,7 @@ class BulkSliceIn(SliceIn):
 
 @router.post("/models/bulk-slice")
 def slice_many(body: BulkSliceIn, db: Session = Depends(get_db), p: Principal = Depends(need("slice"))):
+    _need_slicer()
     pids = _profile_ids(db, body)
     opts = _opts(body)
     opts.pop("file_id", None)
@@ -583,7 +591,7 @@ def grid(q: str = "", state: str = "", limit: int = 100, offset: int = 0, db: Se
                           "time_s": st.get("time_s"), "grams": st.get("per_unit_g") or st.get("grams"),
                           "cost": cost["total"] if cost else None,
                           "problems": len(r.problems or []) if r else len(slicing.problems_for(m, p)),
-                          "error": (r.error or "")[:200] if r else None})
+                          "error": (slicing.shown_error(r.error, p.name) or "").split("\n")[0][:300] if r else None})
         rows.append({"id": m.id, "code": m.code, "name": m.name, "colors_needed": slicing.colors_needed(m),
                      "has_product": bool(m.product), "cells": cells})
     counts = dict(db.execute(select(SliceResult.state, func.count()).group_by(SliceResult.state)).all())
@@ -606,11 +614,12 @@ def problems(db: Session = Depends(get_db), _: Principal = Depends(need("view"))
         if not m or not p:
             continue
         kind = r.state if r.state in ("failed", "stale") else "problem"
-        msg = {"failed": r.error or "slicing failed", "stale": "something it was sliced from changed; re-slice",
+        said = (slicing.shown_error(r.error, p.name) or "The slicer could not slice this model").split("\n")
+        msg = {"failed": said[0], "stale": "something it was sliced from changed; re-slice",
                "review": "sliced; waiting for review"}.get(kind) or "; ".join(x["msg"] for x in r.problems or [])
         out.append({"kind": kind, "model_id": m.id, "code": m.code, "name": m.name, "profile_id": p.id, "printer": p.name,
                     "result_id": r.id, "message": msg[:400],
-                    "details": [x["msg"] for x in (r.problems or [])]})
+                    "details": (said[1:] if kind == "failed" else []) + [x["msg"] for x in (r.problems or [])]})
     d = slicing.default_profile(db)
     if d:
         approved = select(SliceResult.model_id).where(SliceResult.profile_id == d.id, func.json_array_length(SliceResult.approved_file_ids) > 0)
@@ -633,12 +642,16 @@ class ResliceIn(BaseModel):
 
 @router.post("/slicing/reslice")
 def reslice(body: ResliceIn, db: Session = Depends(get_db), p: Principal = Depends(need("slice"))):
+    _need_slicer()
     states = [s for s in body.states if s in ("stale", "failed", "review", "approved")]
     q = select(SliceResult).where(SliceResult.state.in_(states))
     if body.profile_id:
         q = q.where(SliceResult.profile_id == body.profile_id)
+    off = set(db.execute(select(PrinterProfile.id).where(PrinterProfile.active.is_(False))).scalars())
     n = 0
     for r in db.execute(q.limit(2000)).scalars():
+        if r.profile_id in off:       # turned off for slicing: it keeps what it has
+            continue
         opts = dict((r.spec or {}).get("_opts") or {})
         opts.pop("approve", None)
         _queue(db, r.model_id, r.profile_id, opts, p.actor, priority=6)
@@ -809,9 +822,10 @@ class SliceAllIn(BaseModel):
 @router.post("/slicing/slice-all")
 def slice_all(body: SliceAllIn, db: Session = Depends(get_db), p: Principal = Depends(need("slice"))):
     """Queue every active model that has something to slice for one printer (default: the default printer)."""
+    _need_slicer()
     pid = body.profile_id or (slicing.default_profile(db).id if slicing.default_profile(db) else None)
     if not pid or not db.get(PrinterProfile, pid):
-        raise HTTPException(400, "add a printer first")
+        raise HTTPException(400, slicing.NO_PRINTER)
     have = set(db.execute(select(SliceResult.model_id).where(SliceResult.profile_id == pid)).scalars()) if body.only_unsliced else set()
     n = skipped = 0
     for m in db.execute(select(Model).where(Model.status != "archived")).scalars():

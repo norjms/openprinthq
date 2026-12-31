@@ -73,15 +73,27 @@ const BAMBU_CODES = {
   O1D: 'H2D', O1E: 'H2D PRO', O2D: 'H2D PRO', O1C: 'H2C', O1C2: 'H2C', O1S: 'H2S', C11: 'P1P', C12: 'P1S', C13: 'X1E',
   'BL-P001': 'X1C', 'BL-P002': 'X1', N6: 'X2D', N7: 'P2S', N9: 'A2L', N10: 'H3C', A11: 'A1', A12: 'A1 MINI', N1: 'A1 MINI', N2S: 'A1', A04: 'A1 MINI'
 };
+// The makers whose presets the farm's slicer lists beside Bambu Lab's (farm/slicer/Dockerfile, BUNDLED_PROFILES_VENDORS).
 const OTHERS = [
   [/\bMK4S\b/i, 'Prusa MK4S 0.4 nozzle'],
   [/\bMK4\b/i, 'Prusa MK4 0.4 nozzle'],
-  [/\bMK3\.5\b/i, 'Prusa MK3.5 0.4 nozzle'],
+  [/\bMK3\.5S?\b/i, 'Prusa MK3.5 0.4 nozzle'],
   [/\bMK3S\+?(?![\w.])/i, 'Prusa MK3S 0.4 nozzle'],
-  [/\bcore\s*one\b/i, 'Prusa CORE One 0.4 nozzle'],
-  [/\bvoron\s*2\.4\s*(250|300|350)\b/i, (m) => `Voron 2.4 ${m[1]} 0.4 nozzle`],
-  [/\bsnapmaker\s*u1\b/i, 'Snapmaker U1 (0.4 nozzle)']
+  [/\bcore\s*one\s*(l\b|\+\s*l\b)/i, 'Prusa CORE One L 0.4 nozzle'],
+  [/\bcore\s*one\b(?!\s*indx)/i, 'Prusa CORE One 0.4 nozzle'],
+  [/\bprusa\s*mini\b/i, 'Prusa MINI 0.4 nozzle'],
+  [/\bprusa\s*xl\W*(5\s*t|5\s*(tool|head))/i, 'Prusa XL 5T 0.4 nozzle'],
+  [/\bprusa\s*xl\b/i, 'Prusa XL 0.4 nozzle'],
+  [/\bvoron\s*(?:v)?2\.4(?:r2)?\s*(250|300|350)\b/i, (m) => `Voron 2.4 ${m[1]} 0.4 nozzle`],
+  [/\bvoron\s*trident\s*(250|300|350)\b/i, (m) => `Voron Trident ${m[1]} 0.4 nozzle`],
+  [/\bvoron\s*(?:v)?0\.[12]\b/i, 'Voron 0.1 0.4 nozzle'],
+  [/\bvoron\s*switchwire\b/i, 'Voron Switchwire 250 0.4 nozzle'],
+  [/\bsnapmaker\s*u1\b/i, 'Snapmaker U1 (0.4 nozzle)'],
+  [/\bsnapmaker\s*j1s?\b/i, 'Snapmaker J1 (0.4 nozzle)'],
+  [/\bsnapmaker\s*artisan\b/i, 'Snapmaker Artisan (0.4 nozzle)']
 ];
+// A Prusa on PrusaLink is often called by its model alone.
+const PRUSALINK = [[/^\W*mini\b/i, 'Prusa MINI 0.4 nozzle'], [/^\W*xl\W*5\s*t?\b/i, 'Prusa XL 5T 0.4 nozzle'], [/^\W*xl\b/i, 'Prusa XL 0.4 nozzle']];
 
 export function orcaPrinterPreset(printer) {
   const model = String(printer?.model || '').trim();
@@ -91,13 +103,23 @@ export function orcaPrinterPreset(printer) {
     if (BAMBU_CODES[key]) key = BAMBU_CODES[key];
     if (BAMBU[key]) return BAMBU[key];
   }
+  const known = String(printer?.connection_type || '').toLowerCase() === 'prusalink' ? [...OTHERS, ...PRUSALINK] : OTHERS;
   for (const text of [model, name]) {
-    for (const [re, preset] of OTHERS) {
+    for (const [re, preset] of known) {
       const m = re.exec(text);
       if (m) return typeof preset === 'function' ? preset(m) : preset;
     }
   }
   return null;
+}
+
+/** Why the farm can't slice for a printer, and what to do about it: shown where it can't be chosen. */
+export function whyNoPreset(printer) {
+  const model = String(printer?.model || '').trim();
+  if (String(printer?.connection_type || '').toLowerCase() === 'bambu') return 'OrcaSlicer has no profile for this model yet. Slice it in Bambu Studio and upload the file';
+  if (/voron\s*(v?2\.4|trident)/i.test(model)) return `Say how big its bed is: set its model to ${/trident/i.test(model) ? 'Voron Trident 300' : 'Voron 2.4 350'} or the like`;
+  if (!model) return 'It has no model yet: set it in the printer\'s settings';
+  return 'The farm has no slicing profile for this model yet. Slice it in OrcaSlicer on a computer and upload the file';
 }
 
 /** A printer name as a preset name: no characters a file name cannot hold, at most 60 long. */
@@ -115,7 +137,7 @@ export function desktopPrinters(printers) {
     const base = orcaPrinterPreset(p);
     const name = presetName(p.name);
     if (base && name) out.printers.push({ id: p.id, name: p.name, preset: name, inherits: base });
-    else out.skipped.push({ id: p.id, name: p.name });
+    else out.skipped.push({ id: p.id, name: p.name, why: whyNoPreset(p) });
   }
   return out;
 }

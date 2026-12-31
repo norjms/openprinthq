@@ -362,8 +362,8 @@ export const api = {
   systemInfo: () => req('/engine/api/v1/system/info'),
   plugByPrinter: (pid) => req('/engine/api/v1/smart-plugs/by-printer/' + pid),
   plugStatus: (id) => req('/engine/api/v1/smart-plugs/' + id + '/status'),
-  plugControl: (id, action) =>
-    req('/engine/api/v1/smart-plugs/' + id + '/control', { method: 'POST', body: JSON.stringify({ action }) }),
+  plugControl: (id, action, force = false) =>
+    req('/engine/api/v1/smart-plugs/' + id + '/control', { method: 'POST', body: JSON.stringify(force ? { action, force } : { action }) }),
   plugCreate: (body) => req('/engine/api/v1/smart-plugs/', { method: 'POST', body: JSON.stringify(body) }),
   plugUpdate: (id, body) => req('/engine/api/v1/smart-plugs/' + id, { method: 'PATCH', body: JSON.stringify(body) }),
   plugDelete: (id) => req('/engine/api/v1/smart-plugs/' + id, { method: 'DELETE' }),

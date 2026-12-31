@@ -242,9 +242,59 @@ export function sameSource(a, b) {
   try { return new URL(a).toString() === new URL(b).toString(); } catch { return a === b; }
 }
 
-/** The camera the engine itself holds for this printer, as a go2rtc source. */
+// ---- the engine's camera ---------------------------------------------------
+
+// Plate checks, end photos, layer timelapses, failure detection and the Discord bot take their pictures in the engine,
+// which knows one camera per printer. A printer whose own camera the engine can't reach gets the farm's camera there
+// (engineShouldHold): as go2rtc's single picture of that stream, so the camera's address and sign-in stay here.
+const GIVEN = `${GO2RTC_URL}/api/frame.jpeg?src=`;
+export const givenAddress = (stream) => GIVEN + encodeURIComponent(stream);
+/** The stream the farm gave the engine for this printer, or null when the engine's camera is its own (or it has none). */
+export function givenStream(p) {
+  const url = String(p?.external_camera_url || '');
+  return url.startsWith(GIVEN) && /^p\d+(_c\d+)?$/.test(url.slice(GIVEN.length)) ? url.slice(GIVEN.length) : null;
+}
+
+/**
+ * Which of a printer's cameras (its rows of the list) the engine takes its pictures from: a Bambu Lab printer's own, the
+ * one the engine found or was given by hand, else the first one switched on here. null when there is none.
+ */
+export function checkCamera(rows) {
+  const on = orderCameras(rows).filter((c) => c.enabled);
+  return on.find((c) => c.kind === 'engine') || on.find((c) => c.kind === 'builtin') || on[0] || null;
+}
+
+/** The stream the engine should be given, or null when it needs none: it reaches that camera by itself. */
+export function engineShouldHold(rows) {
+  const c = checkCamera(rows);
+  if (!c || c.kind === 'engine' || (c.kind === 'builtin' && c.vendor === 'bambu')) return null;
+  return c.stream_name;
+}
+
+/** Give each printer in the engine the camera engineShouldHold says, and take back one that is gone. Its own stay. */
+export async function tellEngine(base, printers, list, log = console) {
+  let n = 0;
+  for (const p of printers) {
+    const given = givenStream(p);
+    if (!given && String(p.external_camera_url || '').trim()) continue;   // one the engine found or somebody set there
+    const want = engineShouldHold(list.filter((c) => c.printer_id === Number(p.id)));
+    if (given === want && (!want || p.external_camera_enabled)) continue;
+    const url = want ? givenAddress(want) : null;
+    try {
+      const r = await fetch(`${base}/api/v1/printers/${Number(p.id)}`, {
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ external_camera_url: url, external_camera_type: want ? 'snapshot' : null, external_camera_snapshot_url: url, external_camera_enabled: Boolean(want) })
+      });
+      if (!r.ok) throw new Error(`engine HTTP ${r.status}`);
+      n++;
+    } catch (e) { log.warn?.(`[cameras] printer ${p.id}: the engine did not take its camera: ${e.message}`); }
+  }
+  return n;
+}
+
+/** The camera the engine itself holds for this printer, as a go2rtc source. Not one the farm gave it: that is listed already. */
 export function engineCameraSource(p) {
-  if (!p?.external_camera_enabled) return null;
+  if (!p?.external_camera_enabled || givenStream(p)) return null;
   const url = String(p.external_camera_url || '').trim();
   if (!/^(rtsps?|https?|rtmp):\/\//i.test(url)) return null;
   return properAddress(url) || url;   // the engine may hold one with a plain password in it
@@ -252,7 +302,7 @@ export function engineCameraSource(p) {
 
 /** True when the engine holds a camera go2rtc cannot pull (a USB camera on the engine's machine): engine pictures. */
 export function engineOnlyCamera(p) {
-  return Boolean(p?.external_camera_enabled && String(p.external_camera_url || '').trim() && !engineCameraSource(p));
+  return Boolean(p?.external_camera_enabled && String(p.external_camera_url || '').trim() && !givenStream(p) && !engineCameraSource(p));
 }
 
 /**
@@ -387,9 +437,9 @@ async function moonrakerWebcams(p) {
 /**
  * Every camera of every printer this account can see, with the source each one
  * pulls from. `withSource` is for the registration path only: what leaves this
- * process through the API carries a redacted source.
+ * process through the API carries a redacted source. `seen` is filled with the printers' own records.
  */
-export async function cameraList({ base, inst, userId }, { withSource = false } = {}) {
+export async function cameraList({ base, inst, userId }, { withSource = false, seen = null } = {}) {
   const scope = scopeFor(inst);
   if (!base || !scope) return [];
   const list = await engineJson(base, '/api/v1/printers/');
@@ -401,7 +451,8 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
     if (!pid) continue;
     // The list omits secrets such as the access code; the printer's own record has them.
     let p = summary;
-    try { p = { ...summary, ...(await engineJson(base, `/api/v1/printers/${pid}`)) }; } catch { /* keep the summary */ }
+    try { p = { ...summary, ...(await engineJson(base, `/api/v1/printers/${pid}`)) }; seen?.push(p); } catch { /* keep the summary */ }
+    const first = out.length;
     const webcams = String(p.connection_type).toLowerCase() === 'klipper' ? await moonrakerWebcams(p) : null;
     const mine = saved.filter((r) => r.printer_id === pid);
     const setting = (kind) => mine.find((r) => r.kind === kind) || null;
@@ -444,6 +495,8 @@ export async function cameraList({ base, inst, userId }, { withSource = false } 
     for (const r of mine.filter((x) => x.kind === 'extra')) {
       out.push(entry('extra', extraStreamName(userId, pid, r.id), r.name, onPrinter(properAddress(r.source) || r.source, p), r.enabled, r.id));
     }
+    // checks: the one camera of the printer that plate checks, end photos and timelapses look through.
+    if (singleTenant()) { const looks = checkCamera(out.slice(first)); for (const row of out.slice(first)) row.checks = row === looks; }
   }
   return orderCameras(out);
 }
@@ -698,11 +751,13 @@ export async function resync({ engine, log = console, health = true }) {
   running = (async () => {
     const ctx = await engine();
     if (!ctx) return { registered: 0 };
-    const list = await cameraList(ctx, { withSource: true });
+    const printers = [];
+    const list = await cameraList(ctx, { withSource: true, seen: printers });
     // What go2rtc still holds from before a restart of this process (a removed printer's camera, say) goes too.
     const previous = new Set([...known, ...(await ownStreamsInGo2rtc())]);
     const r = await syncStreams(list, previous);
     known = r.streams;
+    await tellEngine(ctx.base, printers, list, log);
     if (health) {
       for (const c of list) {
         if (!c.enabled) continue;

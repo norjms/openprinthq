@@ -4,6 +4,25 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- Cameras: one you add to a printer without its own is used for the photo at the end of a print, the plate check, timelapses, failure
+  detection and the Discord bot. Before, only its live picture worked. The box Cameras says which camera of a printer they use.
+- Cameras: "Save a still frame" saves the camera you are looking at. Before, it asked for the printer's own, whichever was shown.
+- Cameras: a Bambu Lab printer whose video hangs still gives a picture to the camera wall. A webcam set up on an OctoPrint or Klipper
+  printer later is found for photos and plate checks too.
+- Guide: See your printers with a camera.
+- Slice, on the farm's files: it works for Prusa, Voron and Snapmaker printers. Before, every slice for them was refused, and most single
+  models for a Bambu Lab printer failed on the wrong build plate. The window asks which plate is on a Bambu Lab printer, and OBJ files work.
+- Slice knows the Prusa MINI, XL and CORE One L, the Voron 0.1, 0.2, Trident and Switchwire, and the Snapmaker J1 and Artisan. For a printer it
+  can't slice for it says why, and what to do.
+- A slice that fails says what is wrong and what to change, with the slicer's own line under it.
+- Slicing: without a slicer service the page takes your printers all the same, for files you sliced elsewhere, and a model's Print tab sends them.
+- **Looking after printers.** A maintenance task you skip stays away until its interval is up again; before, it was back within the hour.
+  A new hub gets each printer's tasks by itself. Hours count every print the farm has seen, not only the queue's. The guide has a chapter
+  on maintenance, firmware, power and sensors.
+- A sensor that goes past its limit is an alert in the hub, and reaches the phones and channels you picked. Before, its notification went nowhere.
+- Turn off on a printer's plug says so when a print is on it or the nozzle is hot, and the farm refuses it until you say yes to that.
+- Switching off the plug of a Klipper, Prusa or other printer that isn't a Bambu Lab works. Before, the plug went off and the page said there was an error.
+- Settings, Updates leads to the installer's page for system updates and the restart.
 - **Help, licenses and keys.** The API reference opens without the internet. The account menu leads to the license and the
   source of the version that runs, and Help to support by email and the privacy policy. Farm settings no longer hands
   out engine keys that worked nowhere: integration keys do that job, and old ones can still be revoked there. The rest

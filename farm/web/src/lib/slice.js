@@ -254,9 +254,12 @@ export function presetForSlot(slot, filaments, allFilaments) {
 
 /** The best fitting preset for a material (and brand line, "PETG Basic"), OrcaSlicer's own Bambu ones first. */
 export function presetForType(type, filaments, sub = null) {
-  const t = String(type || '').toUpperCase();
+  const t = String(type || 'PLA').toUpperCase(); // a plain model names no filament: most are printed in PLA
   const same = filaments.filter((p) => String(p.filament_type || '').toUpperCase() === t);
-  const pool = same.length ? same : filaments.filter((p) => family(p.filament_type) === family(t));
+  const fit = same.length ? same : filaments.filter((p) => family(p.filament_type) === family(t));
+  // "@System" ones fit every printer and are tuned for none: only when the printer has none of its own.
+  const own = fit.filter((p) => p.user || !/@System$/.test(p.name));
+  const pool = own.length ? own : fit;
   if (!pool.length) return filaments[0] || null;
   if (sub) {
     const s = String(sub).toLowerCase();
@@ -265,5 +268,28 @@ export function presetForType(type, filaments, sub = null) {
   }
   return pool.find((p) => /^Bambu /.test(p.name) && /basic/i.test(p.name)) ||
     pool.find((p) => /^Generic /.test(p.name)) ||
+    pool.find((p) => p.user) ||
+    fit.find((p) => /^Generic /.test(p.name)) || // rather than some maker's own, whose spool this may not be
     pool[0];
 }
+
+// ---- the build plate ---------------------------------------------------------------------------------------
+
+/** OrcaSlicer's plates, as Bambu Lab sells them. */
+export const PLATES = [
+  ['Textured PEI Plate', 'Textured PEI plate'], ['High Temp Plate', 'Smooth PEI plate (High Temp)'], ['Cool Plate', 'Cool plate'],
+  ['Supertack Plate', 'Cool plate SuperTack'], ['Textured Cool Plate', 'Textured cool plate'], ['Engineering Plate', 'Engineering plate']
+];
+
+/** The choices for a file: a project also knows the plate it was made for (''). */
+export const platesFor = (isProject) => [...(isProject ? [['', 'The one in the project file']] : []), ...PLATES];
+
+/** The plate to start on: the one on the printer when the farm knows it, else the project's own, else textured PEI, which takes
+ *  every filament. */
+export function defaultPlate(farmPrinter, isProject = false) {
+  const on = farmPrinter?.installed_plate;
+  return PLATES.some(([k]) => k === on) ? on : isProject ? '' : 'Textured PEI Plate';
+}
+
+/** Only Bambu Lab's profiles set the bed by plate, and refuse a filament the plate doesn't take. */
+export const asksPlate = (systemName) => /^Bambu Lab /.test(String(systemName || ''));

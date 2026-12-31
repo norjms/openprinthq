@@ -214,7 +214,7 @@
   {/if}
   {#if g}
     {#if !g.printers.length}
-      <div class="panel p-5 text-sm">No printers yet. Add one on the <a class="underline" href="/slicing?tab=printers">Printers</a> tab of Slicing.</div>
+      <div class="panel p-5 text-sm">No printers yet. Add yours under <a class="underline" href="/slicing?tab=printers">Printer profiles</a>.</div>
     {:else}
       <div class="panel scroll-x">
         <table class="grid text-sm">

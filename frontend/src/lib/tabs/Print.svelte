@@ -3,7 +3,7 @@
   import { api, fmtTime, fmtMoney, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
-  import { stateLabel, stateCls, ORIENT, ENGINE, KEYS, waitJob } from '#lib/slicing.js';
+  import { stateLabel, stateCls, ORIENT, ENGINE, KEYS, waitJob, jobError } from '#lib/slicing.js';
   let { m, onsaved } = $props();
 
   let sl = $state(null);
@@ -76,8 +76,9 @@
       const j = await waitJob(api, r.job);
       if (j?.state === 'done') {
         const x = j.result || {};
-        toast(x.state === 'review' && !x.approved ? `Sliced for ${x.printer}: ${fmtTime(x.time_s)}, ${x.grams} g. Review it below.` : `Sliced and approved for ${x.printer}`);
-      } else if (j?.state === 'failed') toast(`Slicing failed: ${(j.error || '').split('\n')[0]}`, 'bad', 12000);
+        if (x.skipped) toast(`Not sliced for ${p.printer}: ${x.skipped}`, 'warn', 10000);
+        else toast(x.state === 'review' && !x.approved ? `Sliced for ${x.printer}: ${fmtTime(x.time_s)}, ${x.grams} g. Review it below.` : `Sliced and approved for ${x.printer}`);
+      } else if (j?.state === 'failed') toast(jobError(j) || 'The model could not be sliced', 'bad', 12000);
       await load(); onsaved?.();
     } finally { busy[p.profile_id] = false; }
   }
@@ -184,7 +185,8 @@
   </div>
 
   {#if !sl.printers.length}
-    <div class="panel p-5 text-sm">No printers yet. Add one on the <a class="underline" href="/slicing?tab=printers">Printers</a> tab of Slicing.</div>
+    <div class="panel p-5 text-sm">No printer is set up here yet. Add yours under <a class="underline" href="/slicing?tab=printers">Slicing, Printer profiles</a>:
+      then this page slices the model for it, or prints a file you sliced elsewhere.</div>
   {/if}
 
   <div class="grid xl:grid-cols-2 gap-4">
@@ -273,7 +275,9 @@
         {#if p.candidate_differs && (p.state === 'review' || p.state === 'stale')}
           <div class="mt-3 text-xs" style="color:var(--warn)">The approved slice stays in use until you approve this one{p.approved_stats?.time_s ? ` (approved: ${fmtTime(p.approved_stats.time_s)}, ${p.approved_stats.per_unit_g} g)` : ''}.</div>
         {/if}
-        {#if p.error}<div class="mt-3 text-xs break-words" style="color:var(--bad)">{p.error}</div>{/if}
+        {#if p.error}{@const said = p.error.split('\n')}
+          <div class="mt-3 text-xs break-words" style="color:var(--bad)">{said[0]}</div>
+          {#each said.slice(1).filter(Boolean) as l}<div class="mt-1 text-xs muted break-words">{l}</div>{/each}{/if}
         {#each p.problems || [] as pr}<div class="mt-2 text-xs" style="color:var(--warn)">{pr.msg}</div>{/each}
         {#each st.warnings || [] as w}<div class="mt-1 text-xs muted">{w}</div>{/each}
 
@@ -306,7 +310,7 @@
                 {#each slicedFiles as f}<option value={f.id}>{f.filename}{f.printer ? ` (${f.printer})` : ''}{(p.approved_file_ids || []).includes(f.id) ? ' (approved)' : ''}</option>{/each}
               </select></div>
             <button class="btn" onclick={() => pickers[p.profile_id]?.click()} disabled={busy[p.profile_id]}>Upload sliced file…</button>
-            <input type="file" class="hidden" accept=".3mf,.gcode" bind:this={pickers[p.profile_id]} onchange={(e) => uploadFor(p, e)} />
+            <input type="file" class="hidden" accept=".3mf,.gcode,.bgcode" bind:this={pickers[p.profile_id]} onchange={(e) => uploadFor(p, e)} />
           </div>
           {#if open[p.profile_id]}
             <div class="grid sm:grid-cols-3 gap-2 mt-3">

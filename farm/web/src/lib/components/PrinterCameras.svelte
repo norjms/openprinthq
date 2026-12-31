@@ -12,6 +12,7 @@
   let { printerId, printerName = '' } = $props();
 
   const cams = $derived(printerCameras(printerId));
+  const looks = $derived((cams.list || []).find((c) => c.checks));   // the one the farm's own checks look through
   let busy = $state(null);
   let error = $state(null);
   let dialog = $state(null);   // null | { camera: null | camera }
@@ -68,6 +69,7 @@
         </li>
       {/each}
     </ul>
+    {#if cams.list.length > 1 && looks}<p class="muted pad looks" data-testid="camera-looks">Plate checks, end photos and timelapses use {looks.camera_name}.</p>{/if}
   {/if}
   {#if error || cams.error}<p class="err pad">{error || cams.error}</p>{/if}
 </div>
@@ -89,6 +91,7 @@
   .showing { font-weight: 500; font-size: 11px; color: var(--ah-chip-ok-text); border: 1px solid var(--ah-chip-ok-line);
              background: var(--ah-chip-ok-bg); border-radius: 999px; padding: 0 7px; }
   .src { font-size: 12px; color: var(--ah-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .looks { padding-top: 10px; border-top: 1px solid var(--ah-row-line); }
   .danger { color: var(--ophq-danger); }
   .err { color: var(--ophq-danger); font-size: 13px; }
 </style>

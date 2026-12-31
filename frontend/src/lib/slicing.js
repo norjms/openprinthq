@@ -27,12 +27,15 @@ export const KEYS = {
 
 export const MATERIALS = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PLA-CF', 'PETG-CF', 'PA', 'PC', 'PVA', 'HIPS'];
 
+/** The first line of a job's error, without the name of the error in the code: "PermanentError: No printer" -> "No printer". */
+export const jobError = (j) => (j?.error || '').split('\n')[0].replace(/^[A-Za-z]+(Error|Exception): /, '');
+
 export async function waitJob(api, id, onstatus, tries = 480) {
   for (let i = 0; i < tries; i++) {
     await new Promise((r) => setTimeout(r, 2500));
     const j = await api.get(`/api/jobs/${id}`);
     if (j.state === 'done' || j.state === 'failed') return j;
-    if (j.error && onstatus) onstatus(`Retrying: ${(j.error || '').split('\n')[0].slice(0, 140)}`);
+    if (j.error && onstatus) onstatus(`Retrying: ${jobError(j).slice(0, 140)}`);
   }
   return null;
 }

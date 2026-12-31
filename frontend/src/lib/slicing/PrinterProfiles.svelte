@@ -1,4 +1,5 @@
 <script>
+  import { printerModel } from '#lib/printerModel.js';
   import ToolHeads from '#lib/ToolHeads.svelte';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
@@ -32,6 +33,13 @@
   }
   onMount(load);
 
+  // Without a slicer there is no catalog of printers. A printer can still print files that were sliced elsewhere.
+  const nameOnly = (f) => attempt(() => api.post('/api/printer-profiles', { name: f.name, machine_preset: '', dispatch: 'farm', farm_printer: f.name }), `${f.name} added`).then(load);
+  const farmNames = $derived([...new Set([...found.map((f) => f.name), edit?.farm_printer].filter(Boolean))]);
+  const fresh = $derived(found.filter((f) => !known.has((f.name || '').toLowerCase())));
+  // The farm's codes for Bambu Lab's models, as the slicer's catalog calls them.
+  const modelName = (f) => printerModel({ model: f?.model }).replace(/^X1C$/, 'X1 Carbon');
+
   function blank() {
     const engines = Object.keys(st?.engines || {});
     return { name: '', engine: engines[0] || 'orca', machine_preset: '', machine_config: null, process_preset: '', tools: [],
@@ -43,9 +51,9 @@
     edit.process_preset = edit.process_preset || ''; edit.farm_printer = edit.farm_printer || '';
     ovText = Object.entries(edit.process_overrides || {}).map(([k, v]) => `${k} = ${v}`).join('\n');
     importName = ''; pendingIni = null; conv = null; entry = null; machines = []; procs = []; fils = [];
-    q = hint?.model || '';
+    q = modelName(hint) || hint?.name || '';
     if (hint) { edit.name = hint.name || ''; if (hint.source === 'farm') { edit.dispatch = 'farm'; edit.farm_printer = hint.name; } }
-    step = p ? 4 : 1;
+    step = p?.machine_preset || (p && !st?.configured) ? 4 : p ? 2 : 1;
     if (p) await loadPresets();
     if (q) search();
   }
@@ -134,7 +142,8 @@
     if (body.hourly_rate === '' || body.hourly_rate === undefined) body.hourly_rate = null;
     if (body.filament_slots === '' || body.filament_slots === undefined) body.filament_slots = null;
     else if (body.filament_slots !== null) body.filament_slots = Number(body.filament_slots);
-    else if (body.hourly_rate !== null) body.hourly_rate = Number(body.hourly_rate);
+    if (body.hourly_rate !== null) body.hourly_rate = Number(body.hourly_rate);
+    body.dispatch = body.farm_printer ? 'farm' : 'none';
     delete body.imported; delete body.engine_label; delete body.id;
     const r = edit.id ? await attempt(() => api.patch(`/api/printer-profiles/${edit.id}`, body), 'Saved')
                       : await attempt(() => api.post('/api/printer-profiles', body), 'Printer added');
@@ -156,6 +165,13 @@
     <div class="panel p-5 text-sm">No slicer service is set up, so the hub cannot slice by itself yet.
       {#if farmPage('/app/files')}The farm can: open <a class="underline" href={farmPage('/app/files')}>Loose files</a>, pick a file and press Slice.{/if}
       To slice here, on a model's page and for quotes, connect a slicer service under <a class="underline" href="/connections">Connections</a>.</div>
+    {#if fresh.length && can('slice')}
+      <div class="panel p-4 text-sm" style="flex:none">
+        <div class="font-semibold">Print files you sliced elsewhere</div>
+        <p class="muted mb-2">Add your printers here. Then a model's Print tab takes a sliced file for each and sends it to that printer.</p>
+        <div class="flex flex-wrap gap-2">{#each fresh as f}<button class="btn sm" onclick={() => nameOnly(f)}>Add {f.name}</button>{/each}</div>
+      </div>
+    {/if}
   {:else}
     <div class="panel p-4 flex flex-wrap items-center gap-3 text-sm" style="flex:none">
       {#if st.health?.ok}
@@ -165,33 +181,35 @@
       {#if can('slice')}<button class="btn sm primary ml-auto" onclick={() => start()}>Add printer</button>{/if}
     </div>
 
-    {#if found.filter((f) => !known.has((f.name || '').toLowerCase())).length && can('slice')}
+    {#if fresh.length && can('slice')}
       <div class="panel p-4 text-sm" style="flex:none">
         <div class="font-semibold">Printers your print farm reports</div>
         <p class="muted mb-2">They are in the farm already. The slicer needs to know each one too, once: its preset, tools and plate.</p>
         <div class="flex flex-wrap gap-2">
-          {#each found.filter((f) => !known.has((f.name || '').toLowerCase())) as f}
-            <button class="btn sm" onclick={() => start(null, f)}>Set up {f.name}{f.model ? ` (${f.model})` : ''}</button>
+          {#each fresh as f}
+            <button class="btn sm" onclick={() => start(null, f)}>Set up {f.name}{modelName(f) && modelName(f) !== f.name ? ` (${modelName(f)})` : ''}</button>
           {/each}
         </div>
       </div>
     {/if}
 
+  {/if}
+  {#if st.configured || st.profiles.length}
     <div class="grid lg:grid-cols-2 gap-4">
       {#each st.profiles as p (p.id)}
         <div class="panel p-5 text-sm">
           <div class="flex flex-wrap items-center gap-2">
             <b class="text-base">{p.name}</b>{#if p.is_default}<span class="chip ok">default</span>{/if}{#if !p.active}<span class="chip">off</span>{/if}
-            <span class="chip">{ENGINE[p.engine] || p.engine}</span>
+            {#if p.machine_preset}<span class="chip">{ENGINE[p.engine] || p.engine}</span>{/if}
             {#if can('slice')}<span class="ml-auto flex gap-1.5"><button class="btn sm" onclick={() => start(p)}>Edit</button><button class="btn sm danger" onclick={() => remove(p)}>Remove</button></span>{/if}
           </div>
-          <div class="muted mt-1">{p.machine_preset}{p.imported ? ' · imported preset' : ''}</div>
+          <div class="muted mt-1">{p.machine_preset || (st.configured ? 'No printer preset yet: press Edit and choose one to slice for it' : 'Prints files that were sliced elsewhere')}{p.imported ? ' · imported preset' : ''}</div>
           <div class="mt-2"><ToolHeads prof={p} /></div>
-          <div class="mt-2">Process: {p.process_preset || "by the designer's layer height, else the printer's default"}{p.bed_type ? ` · plate: ${p.bed_type}` : ''}</div>
+          {#if p.machine_preset}<div class="mt-2">Process: {p.process_preset || "by the designer's layer height, else the printer's default"}{p.bed_type ? ` · plate: ${p.bed_type}` : ''}</div>{/if}
           {#if Object.keys(p.process_overrides).length}<div class="mt-1">Overrides: {Object.entries(p.process_overrides).map(([k, v]) => `${k}=${v}`).join(', ')}</div>{/if}
-          <div class="mt-1 muted">{p.use_model_settings ? "Uses each model's recommended settings" : 'Ignores model recommendations'}{p.dispatch === 'farm' ? ` · approved files go to the farm${p.farm_printer ? ` (${p.farm_printer})` : ''}` : ''}{p.hourly_rate != null ? ` · ${p.hourly_rate}/h` : ''}</div>
+          <div class="mt-1 muted">{[p.machine_preset && (p.use_model_settings ? "Uses each model's recommended settings" : 'Ignores model recommendations'), p.farm_printer && `${p.farm_printer} on the farm`].filter(Boolean).join(' · ')}{p.hourly_rate != null ? ` · ${p.hourly_rate}/h` : ''}</div>
         </div>
-      {:else}<p class="muted">No printers yet. Add one to start slicing.</p>{/each}
+      {:else}<p class="muted">No printers yet. Press Add printer to start slicing.</p>{/each}
     </div>
   {/if}
 {/if}
@@ -202,7 +220,7 @@
       <h3 class="font-semibold text-lg mb-3">{edit.id ? `Edit ${edit.name}` : 'Add printer'}</h3>
       <div class="flex flex-wrap gap-1 mb-4">
         {#each STEPS as s, i}
-          <button class="chip {step === i + 1 ? 'ok' : ''}" disabled={!edit.machine_preset && i + 1 > 2} onclick={() => (step = i + 1)}>{i + 1}. {s}</button>
+          <button class="chip {step === i + 1 ? 'ok' : ''}" disabled={st.configured ? !edit.machine_preset && i + 1 > 2 : i !== 3} onclick={() => (step = i + 1)}>{i + 1}. {s}</button>
         {/each}
       </div>
 
@@ -305,9 +323,10 @@
             <div class="text-[11px] muted">Used for every slice on this printer, including designer project files. Sets the bed temperature for each filament.</div></div>{/if}
           <div><label class="lbl" for="fs">Filament slots (including AMS)</label><input id="fs" class="input" type="number" min="1" max="64" step="1" bind:value={edit.filament_slots} placeholder="one per tool" />
             <div class="text-[11px] muted">How many filaments it can hold at once. Models needing more colors than this are flagged.</div></div>
-          <div><label class="lbl" for="pd">Approved files go to</label>
-            <select id="pd" class="input" bind:value={edit.dispatch}><option value="none">Nowhere (download them)</option><option value="farm">The print farm</option></select></div>
-          {#if edit.dispatch === 'farm'}<div><label class="lbl" for="pw">Printer name on the farm</label><input id="pw" class="input" bind:value={edit.farm_printer} /></div>{/if}
+          <div><label class="lbl" for="pw">This printer on the farm</label>
+            <select id="pw" class="input" bind:value={edit.farm_printer}><option value="">The one with the same name</option>
+              {#each farmNames as n}<option value={n}>{n}</option>{/each}</select>
+            <div class="text-[11px] muted">Print on a model's page sends its approved file there.</div></div>
         </div>
         <div class="flex flex-col gap-2 mt-3">
           <label class="flex items-center gap-2"><input type="checkbox" bind:checked={edit.use_model_settings} /> Apply each model's recommended walls, infill, supports and layer height</label>
@@ -316,7 +335,7 @@
         </div>
         <div class="flex gap-2 mt-4">
           <button class="btn" onclick={() => (step = 3)}>Back</button>
-          <button class="btn primary" onclick={save} disabled={!edit.name || !edit.machine_preset}>Save</button>
+          <button class="btn primary" onclick={save} disabled={!edit.name || (st.configured && !edit.machine_preset)}>Save</button>
           <button class="btn" onclick={() => (edit = null)}>Cancel</button>
         </div>
       {/if}

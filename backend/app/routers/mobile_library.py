@@ -115,7 +115,8 @@ def _file(fid: int) -> dict:
 def _printers(db: Session, p: Principal) -> list[dict]:
     raw = _ask(_farm()._printers_raw)
     return printer_access.visible(db, p, [
-        {"id": x.get("id"), "name": x.get("name"), "model": x.get("model"), "family": x.get("connection_type")}
+        {"id": x.get("id"), "name": x.get("name"), "model": x.get("model"), "family": x.get("connection_type"),
+         "installed_plate": x.get("installed_plate")}
         for x in raw if x.get("is_active", True)])
 
 

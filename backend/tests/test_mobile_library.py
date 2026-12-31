@@ -207,7 +207,7 @@ def test_a_printer_that_does_not_say_what_it_has_loaded(c):
     d = c.get(f"{L}/files/1/slice-options?printer_id=12").json()
     assert d["slots"] == [] and d["plates"] == [] and d["filaments"][0]["preset_name"] == "Prusament PLA @PG" and d["filaments"][0]["slot"] is None
     d = c.get(f"{L}/files/1/slice-options?printer_id=13").json()
-    assert "no profile" in d["problem"]
+    assert "can't slice for this printer" in d["problem"]
 
 
 def test_slicing_sends_the_engine_every_filament_and_queues_nothing(c, fake):

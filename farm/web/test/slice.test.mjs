@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   flattenPresets, withNozzle, systemPrinterFor, printerProfiles, systemOf, presetsFor, defaultProcess,
-  namesPrinter, slotLabel, loadedSlots, defaultSlots, presetForSlot, presetForType
+  namesPrinter, slotLabel, loadedSlots, defaultSlots, presetForSlot, presetForType, platesFor, defaultPlate, asksPlate
 } from '../src/lib/slice.js';
 
 const H2D = 'Bambu Lab H2D 0.4 nozzle';
@@ -127,4 +127,22 @@ test('a Bambu preset that names its printer only in its name is read by nozzle',
   assert.equal(namesPrinter('0.20mm Standard @BBL X1C', 'Bambu Lab X1 Carbon 0.4 nozzle'), true);
   assert.equal(namesPrinter('0.20mm Standard @BBL H2DP', H2D), false);
   assert.equal(namesPrinter('Silk+ Candy Red', H2D), false);
+});
+
+test('a plain model is sliced in PLA, with a preset made for the printer', () => {
+  const p = (name, filament_type) => ({ id: name, source: 'standard', name, filament_type });
+  assert.equal(presetForType('', [p('Generic ABS @Prusa MK4S', 'ABS'), p('Bambu PLA Basic @System', 'PLA'), p('Generic PLA @Prusa MK4S', 'PLA')]).name, 'Generic PLA @Prusa MK4S');
+  assert.equal(presetForType('PLA', [p('Bambu PLA Basic @System', 'PLA')]).name, 'Bambu PLA Basic @System');
+  // a Voron has only odd makers' own: a generic one is safer
+  assert.equal(presetForType('PLA', [p('FilAr PLA Lirio', 'PLA'), p('Generic PLA @System', 'PLA')]).name, 'Generic PLA @System');
+});
+
+test('the plate: the one on the printer, else the project\'s own, else one that takes every filament', () => {
+  assert.equal(defaultPlate({ installed_plate: 'Supertack Plate' }, true), 'Supertack Plate');
+  assert.equal(defaultPlate({ installed_plate: null }, true), '');
+  assert.equal(defaultPlate({}, false), 'Textured PEI Plate');
+  assert.equal(platesFor(true)[0][0], '');
+  assert.ok(platesFor(false).every(([k]) => k));
+  assert.equal(asksPlate('Bambu Lab H2D 0.4 nozzle'), true);
+  assert.equal(asksPlate('Prusa MK4S 0.4 nozzle'), false);
 });

@@ -25,9 +25,16 @@ BAMBU_CODES = {"O1D": "H2D", "O1E": "H2D PRO", "O2D": "H2D PRO", "O1C": "H2C", "
                "C12": "P1S", "C13": "X1E", "BL-P001": "X1C", "BL-P002": "X1", "N6": "X2D", "N7": "P2S", "N9": "A2L", "N10": "H3C", "A11": "A1", "A12": "A1 MINI", "N1": "A1 MINI", "N2S": "A1",
                "A04": "A1 MINI"}
 OTHERS = ((r"\bMK4S\b", "Prusa MK4S 0.4 nozzle"), (r"\bMK4\b", "Prusa MK4 0.4 nozzle"),
-          (r"\bMK3\.5\b", "Prusa MK3.5 0.4 nozzle"), (r"\bMK3S\+?(?![\w.])", "Prusa MK3S 0.4 nozzle"),
-          (r"\bcore\s*one\b", "Prusa CORE One 0.4 nozzle"), (r"\bvoron\s*2\.4\s*(250|300|350)\b", "Voron 2.4 {} 0.4 nozzle"),
-          (r"\bsnapmaker\s*u1\b", "Snapmaker U1 (0.4 nozzle)"))
+          (r"\bMK3\.5S?\b", "Prusa MK3.5 0.4 nozzle"), (r"\bMK3S\+?(?![\w.])", "Prusa MK3S 0.4 nozzle"),
+          (r"\bcore\s*one\s*(?:l\b|\+\s*l\b)", "Prusa CORE One L 0.4 nozzle"), (r"\bcore\s*one\b(?!\s*indx)", "Prusa CORE One 0.4 nozzle"),
+          (r"\bprusa\s*mini\b", "Prusa MINI 0.4 nozzle"), (r"\bprusa\s*xl\W*(?:5\s*t|5\s*(?:tool|head))", "Prusa XL 5T 0.4 nozzle"),
+          (r"\bprusa\s*xl\b", "Prusa XL 0.4 nozzle"), (r"\bvoron\s*(?:v)?2\.4(?:r2)?\s*(250|300|350)\b", "Voron 2.4 {} 0.4 nozzle"),
+          (r"\bvoron\s*trident\s*(250|300|350)\b", "Voron Trident {} 0.4 nozzle"), (r"\bvoron\s*(?:v)?0\.[12]\b", "Voron 0.1 0.4 nozzle"),
+          (r"\bvoron\s*switchwire\b", "Voron Switchwire 250 0.4 nozzle"), (r"\bsnapmaker\s*u1\b", "Snapmaker U1 (0.4 nozzle)"),
+          (r"\bsnapmaker\s*j1s?\b", "Snapmaker J1 (0.4 nozzle)"), (r"\bsnapmaker\s*artisan\b", "Snapmaker Artisan (0.4 nozzle)"))
+# A Prusa on PrusaLink is often called by its model alone.
+PRUSALINK = ((r"^\W*mini\b", "Prusa MINI 0.4 nozzle"), (r"^\W*xl\W*5\s*t?\b", "Prusa XL 5T 0.4 nozzle"), (r"^\W*xl\b", "Prusa XL 0.4 nozzle"))
+PLATES = ("Textured PEI Plate", "High Temp Plate", "Cool Plate", "Supertack Plate", "Textured Cool Plate", "Engineering Plate")
 
 
 def orca_printer(p: dict) -> str | None:
@@ -38,8 +45,9 @@ def orca_printer(p: dict) -> str | None:
         k = BAMBU_CODES.get(k, k)
         if k in BAMBU:
             return f"{BAMBU[k]} 0.4 nozzle"
+    link = str(p.get("family") or p.get("connection_type") or "").lower() in ("prusalink", "prusa")
     for text in (model, name):
-        for pattern, preset in OTHERS:
+        for pattern, preset in OTHERS + (PRUSALINK if link else ()):
             m = re.search(pattern, text, re.I)
             if m:
                 return preset.format(*m.groups())
@@ -204,13 +212,16 @@ def default_slots(filaments: list[dict], slots: list[dict]) -> dict[int, str]:
 
 
 def preset_for_type(kind, items: list[dict], sub=None) -> dict | None:
-    t = str(kind or "").upper()
+    t = str(kind or "PLA").upper()           # a plain model names no filament: most are printed in PLA
     pool = [p for p in items if str(p["type"] or "").upper() == t] or [p for p in items if _family(p["type"]) == _family(t)]
+    # "@System" ones fit every printer and are tuned for none: only when the printer has none of its own
+    fit, pool = pool, [p for p in pool if p["mine"] or not p["name"].endswith("@System")] or pool
     if not pool:
         return items[0] if items else None
     named = [p for p in pool if sub and str(sub).lower() in p["name"].lower()]
     return (named or [p for p in pool if p["name"].startswith("Bambu ") and "basic" in p["name"].lower()]
-            or [p for p in pool if p["name"].startswith("Generic ")] or pool)[0]
+            or [p for p in pool if p["name"].startswith("Generic ")] or [p for p in pool if p["mine"]]
+            or [p for p in fit if p["name"].startswith("Generic ")] or pool)[0]     # rather than some maker's own
 
 
 def preset_for_slot(slot: dict, items: list[dict], everything: list[dict]) -> dict | None:
@@ -237,6 +248,7 @@ class Choices:
                  embedded: str | None = None, pick: dict | None = None):
         pick = pick or {}
         self.presets = flatten(listing)
+        self.plate = printer.get("installed_plate") if printer.get("installed_plate") in PLATES else None
         self.system = system_printer(orca_printer(printer), self.presets, nozzle)
         self.profiles = profiles_for(str(printer.get("name") or ""), self.system, self.presets)
         self.profile = self._chosen(self.profiles, pick.get("profile"), "printer profile") or (self.profiles[0] if self.profiles else None)
@@ -277,7 +289,7 @@ class Choices:
     def problem(self) -> str | None:
         """Why this printer cannot be sliced for, or None."""
         if not self.profile:
-            return "OrcaSlicer has no profile for this printer"
+            return "The farm can't slice for this printer yet. Slice on a computer and upload the file"
         if not self.process:
             return f"No process fits {self.profile['name']}"
         missing = next((r for r in self.rows if not r["preset"]), None)
@@ -314,7 +326,9 @@ class Choices:
             presets.append(ref(r["preset"] if r else preset_for_type(f.get("type"), self.materials) or first))
             colors.append((r["slot"]["color"] if r and r["slot"] else "") or hex_color(f.get("color")))
         return {"printer_preset": ref(self.profile), "process_preset": ref(self.process), "filament_preset": presets[0],
-                "filament_presets": presets, "filament_colours": colors, **({"plate": plate} if plate else {})}
+                "filament_presets": presets, "filament_colours": colors, **({"plate": plate} if plate else {}),
+                # the build plate on the printer, when the farm knows it: it sets how hot the bed gets
+                **({"bed_type": self.plate} if self.plate and (self.system or "").startswith("Bambu Lab ") else {})}
 
 
 def _plain(model) -> str:

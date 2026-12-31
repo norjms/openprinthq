@@ -207,6 +207,10 @@ class FarmBackend:
     def set_down(self, printer: str, down: bool, reason: str = ""):
         self._no("maintenance")
 
+    def prints(self, since=None) -> list | None:
+        """Every print since then, as {printer, ended, hours}; None when the farm keeps no such list."""
+        return None
+
     # ---- alarm feed ----
     def alarms(self, state: str = "active", printer: str | None = None, severity: list | None = None,
                unacknowledged: bool = False, limit: int = 200) -> list:

@@ -16,13 +16,13 @@ from ..models import Alert, User
 # How the choices are grouped on the "What I get" screens. Every alert kind is in exactly one group.
 GROUPS = [
     ("problems", "Problems", ["alarm", "print_failed", "failure_detected", "printer_offline", "order_problem"]),
-    ("needs_you", "Needs you", ["door_open", "waiting_filament", "filament_low", "filament_short", "waiting_ready", "print_done", "maintenance_due", "quote_ordered",
+    ("needs_you", "Needs you", ["door_open", "waiting_filament", "filament_low", "filament_short", "waiting_ready", "print_done", "maintenance_due", "sensor_alert", "quote_ordered",
                                 "order_late"]),
     ("prints", "Print updates", ["print_started", "print_paused"]),
     ("orders", "Orders", ["order_new", "order_printed", "order_shipped", "order_cancelled"]),
     ("hub", "This hub", ["update_ready", "backup_failed"]),
 ]
-INFO = {"print_started", "print_paused", "order_new", "order_printed", "order_shipped", "order_cancelled"}
+INFO = {"print_started", "print_paused", "sensor_alert", "order_new", "order_printed", "order_shipped", "order_cancelled"}
 # Alerts with a guided fix in the app and on the web; the others offer "Go to it". Filament and ready have their
 # own screens in the clients; "guided" ones are described by the hub (services/alert_fixes.py).
 FIXES = {"waiting_filament": "filament", "waiting_ready": "ready",

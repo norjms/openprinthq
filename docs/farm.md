@@ -123,7 +123,7 @@ making the bot on Discord are. It answers only in the channels named there and o
 look and control: pause, resume, cancel (after confirming) and queue a file. Whoever controls the farm this way isn't limited to
 some printers. What the bot understands: the engine's `docs/chat-agent.md`.
 
-Pictures come from the printer's own camera, or the external one set on the printer. Cameras added on a printer's page aren't sent.
+Pictures come from the printer's own camera. A printer without one uses the first camera added on its page.
 A picture in a channel can be seen by everyone in it.
 
 ## What each person may do on the farm

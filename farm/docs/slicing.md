@@ -9,12 +9,19 @@ slices a library file with the engine's OrcaSlicer for one of the farm's printer
   OrcaSlicer printer it is (`inherits`, for example `Bambu Lab H2D 0.4 nozzle`, from `orcaPrinterPreset` in
   `control-plane/src/orcaslicer.js`) and the name of the person's own printer for it in OrcaSlicer
   (`<printer name> - OpenPrintHQ Farm`, the printer the OrcaSlicer desktop gets for each farm printer). A farm printer
-  OrcaSlicer has no profile for (the P3C today) is listed but cannot be chosen. The printer's reported nozzle moves
+  the farm can't slice for is listed under the choice with the reason (`whyNoPreset`: no model set, a Voron without its
+  bed size, a maker whose presets the slicing service doesn't have, or a model OrcaSlicer has no profile for, the P3C
+  today). The printer's reported nozzle moves
   it to OrcaSlicer's printer for that nozzle when OrcaSlicer has one.
 - **Printer profile** (shown when there is more than one): the person's own printer for that farm printer first,
   then their other printers saved from the same OrcaSlicer printer, then OrcaSlicer's own.
 - **Process**: only the processes for that printer: OrcaSlicer's own that name it (`compatible_printers`, worked
   out by the slicing service, conditions included), and the person's own that do or were saved from one that does.
+- **Build plate on the printer** (Bambu Lab only, whose presets set the bed temperature by plate): the plate the farm
+  knows is on the printer, else the one in the project file, else textured PEI. Sent as `bed_type`. Without one the
+  engine picks it (`_bed_type_for` in its `library.py`): a project keeps its own, a plain model gets textured PEI on a
+  Bambu Lab printer, and any other maker's printer the default OrcaSlicer itself takes. The slicer's command line would
+  take the cool plate: 35 °C for PLA on a Prusa.
 - **Filaments**: one row per filament the chosen plate uses (`GET /library/files/{id}/filament-requirements`). Each
   row maps the plate's filament to a filament loaded in the printer (AMS, AMS HT, rack, external spool, from the
   engine's `/slicer/loaded-spools`), defaulting to the same material and the nearest color. The filament preset

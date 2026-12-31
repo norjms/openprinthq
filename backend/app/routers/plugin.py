@@ -52,7 +52,7 @@ def plugin_farm(db: Session = Depends(get_db), p: Principal = Depends(need("view
         out["timeline"] = tl
     else:
         out["errors"]["timeline"] = err
-    mt, err = _safe(maintenance.overview, db)
+    mt, err = _safe(maintenance.overview, db, False)
     if mt:
         out["maintenance"] = {"open": mt["open"], "due": [x for x in mt["plans"] if x.get("due")], "down": mt["down"],
                               "linked": mt["linked"]}

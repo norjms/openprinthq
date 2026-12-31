@@ -77,19 +77,22 @@ Go on with [Watch it print](#watch-it-print).
 The farm can slice for these printers:
 
 - **Bambu Lab:** A1, A1 mini, A2L, P1P, P1S, P2S, X1, X1 Carbon, X1E, X2D, H2S, H2D, H2D Pro, H2C and H3C
-- **Prusa:** MK3S, MK3S+, MK3.5, MK4, MK4S and CORE One
-- **Voron:** 2.4 with a 250, 300 or 350 bed. The size must be in the printer's model or name, such as "Voron 2.4 350".
-- **Snapmaker:** U1
+- **Prusa:** MINI, MK3S, MK3S+, MK3.5, MK4, MK4S, XL, CORE One and CORE One L
+- **Voron:** 0.1, 0.2, Switchwire, and 2.4 or Trident with a 250, 300 or 350 bed. The size must be in the printer's model or name, such as "Voron 2.4 350".
+- **Snapmaker:** U1, J1 and Artisan
+
+The farm goes by the model you gave the printer. If your printer is in the list and the window says that it has no model yet, open the printer's **Settings** and set it.
 
 Is yours not in the list? Slice on your own computer and use Way A. Do the same if the model must be turned or needs supports, the extra pieces that hold up overhanging parts. The farm slices the model as it lies in the file.
 
 1. In your file's row, press **Slice**. A window opens.
 2. If you see **Plate**, choose the plate you want.
 3. Under **Printer**, choose your printer.
-4. Leave **Process** as it is. It sets things such as the layer height.
-5. Under **Filaments on this plate**, check each row. Choose the slot, the place in the printer, that holds the right spool. If there are no slots to choose, pick the filament preset that matches what you loaded.
-6. Leave the tick at **Add to the print queue for** your printer **when slicing finishes** only if the plate is empty now. The print starts right after slicing.
-7. Press **Slice & queue**. (Without the tick it says **Slice**.)
+4. On a Bambu Lab printer, look at **Build plate on the printer** and choose the one that is on it. It sets how hot the bed gets.
+5. Leave **Process** as it is. It sets things such as the layer height.
+6. Under **Filaments on this plate**, check each row. Choose the slot, the place in the printer, that holds the right spool. If there are no slots to choose, pick the filament preset that matches what you loaded.
+7. Leave the tick at **Add to the print queue for** your printer **when slicing finishes** only if the plate is empty now. The print starts right after slicing.
+8. Press **Slice & queue**. (Without the tick it says **Slice**.)
 
 You should see **Sliced and added to the print queue for** your printer. The sliced file is in **Loose files** too. Without the tick, find it there and press **Add to queue**, as in Way A.
 
@@ -142,7 +145,8 @@ The reason is under your job on the **Print queue** page.
 | What you see | What to do |
 |---|---|
 | No **Upload files** button | No farm is connected, or your account may not queue prints. |
-| "OrcaSlicer has no profile for this printer model yet" | The farm can't slice for this printer. Slice on your computer and use Way A. |
+| A reason under **Printer** in the **Slice** window | The farm can't slice for this printer yet. If it asks for the model or the bed's size, set the model in the printer's **Settings**. Else slice on your computer and use Way A. |
+| "The model's filament can't be printed on the build plate that was chosen" | Choose the plate that is on the printer. Textured PEI takes every filament. |
 | "No printer chosen ..." | Choose your printer in the list. |
 | "The file was sliced for ..." | Choose a printer of that model, or slice the model again for yours. |
 | "Waiting for plate confirmation" | The last print may still be on the plate. Take it off, then press **Clear plate** on the printer's page. |
