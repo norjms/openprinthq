@@ -125,6 +125,6 @@ test('with one desktop for everyone the page says no shared folder is opened in 
   await standIn(page, { desktops: 'shared', calls: [], shares: [{ slug: 'production', name: 'Production', deleting: false }], access: {} });
   await page.goto('/people?view=hub', { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByTestId('shared-folders')).toContainText('Everyone shares one OrcaSlicer desktop now, so it opens no shared folders.');
+  await expect(page.getByTestId('shared-folders')).toContainText('Everyone shares the same desktops now, so they open no shared folders.');
   await check(page, info, 'people_hub_shared_folders_one_desktop');
 });

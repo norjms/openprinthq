@@ -18,6 +18,8 @@ test('Settings, Crafts turns Laser Crafting on and off and the sidebar follows',
   // This hub has no OpenPrintHQ Laser app behind /apps/laser: the overview says so.
   await page.goto('/crafts/laser', { waitUntil: 'networkidle' });
   await expect(page.getByText('The laser tools are not installed on this hub')).toBeVisible();
+  await expect(page.locator('.ah-sidebar__nav a.ah-nav', { hasText: /^Laser overview$/ })).toBeVisible();
+  await expect(page.locator('.ah-sidebar__nav a.ah-nav', { hasText: /^Convert files$/ })).toHaveCount(0);
 
   await page.goto('/settings?tab=crafts', { waitUntil: 'networkidle' });
   await page.getByRole('switch', { name: 'Laser Crafting' }).click();

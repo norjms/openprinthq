@@ -11,11 +11,12 @@ team, as for the crafts):
 
 ```json
 {"apps": [{"id": "bambustudio", "title": "Bambu Studio", "craft": "3d_printing", "path": "/apps/bambustudio",
-           "experimental": false}]}
+           "experimental": false, "shared": true}]}
 ```
 
 Each `id` is lower-case letters and digits, named once; `craft` is one of the crafts (`docs/crafts.md`); `path` is
-`/apps/<id>`. A list that does not check out is refused whole (422). The list replaces the one before.
+`/apps/<id>`. `shared` says that everyone uses one desktop of the app; false, that each person has their own; left out, not known.
+A list that does not check out is refused whole (422). The list replaces the one before.
 `GET /api/apps/v1` returns the apps, each with `craft_on`, to anyone signed in.
 
 ## Where they show
@@ -25,7 +26,8 @@ items: a 3D printing app in the Print group, another craft's in that craft's gro
 The item opens the hub's page for the app, `/open/<id>`: the hub's sidebar and header stay, and the app's desktop
 (`/apps/<id>/`, the item's `frame`) is shown below a bar with its name and Pop out (a window of its own, moved there
 until it closes), Open in a new tab, and Full screen (Escape leaves it). Its height can be dragged and is kept for
-each app in that browser. `"experimental": true` marks an app the installer still calls experimental. A file the
+each app in that browser. `"experimental": true` marks an app the installer still calls experimental, and with `"shared": true` the page says that whoever opens it sees
+the same screen and moves the same mouse as the others in it. A file the
 farm sends to OrcaSlicer opens this page with `?sent=<file name>`, which it names while the desktop opens it.
 A tab left in the background lets go of the desktop after 30 seconds and connects again when it is in front,
 so the installer can park the desktop while nobody looks at it (its app paused as it is, its memory free for

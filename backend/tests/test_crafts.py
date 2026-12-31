@@ -149,9 +149,41 @@ def test_craft_07_laser_items_belong_to_the_laser_app():
     assert laser["craft"] == "laser"
     assert [(i["label"], i["href"], i["app"], i["icon"]) for i in laser["items"]] == [
         ("Laser overview", "/crafts/laser", "hub", "laser"), ("Convert files", "/apps/laser/", "laser", "swap")]
+    without = resolve(load(), {"app": None}, ["3d_printing", "laser"], laser=False)
+    laser = next(g for g in without["groups"] if g["label"] == "Laser Crafting")
+    assert [i["label"] for i in laser["items"]] == ["Laser overview"], "a hub without the tools has no page for them"
     all_on = resolve(load(), {"app": None}, ["3d_printing", "laser", "sublimation", "graphic_art"])
     icons = {i["id"]: i["icon"] for g in all_on["groups"] for i in g["items"]}
     assert icons["sublimation"] == "shirt" and icons["graphic-art"] == "palette"
+
+
+def test_craft_07b_the_laser_tools_are_looked_for(monkeypatch):
+    """OPHQ-367: there when they answer, gone when the name is not known; a slow or starting app keeps the last answer."""
+    import httpx
+    from app.services import crafts
+    said = {}
+
+    def get(url, timeout):
+        assert url == crafts.LASER_HEALTH
+        if isinstance(said["it"], Exception):
+            raise said["it"]
+        return httpx.Response(200, json=said["it"])
+    monkeypatch.setattr(crafts.httpx, "get", get)
+
+    def ask(it):
+        said["it"], crafts._laser["at"] = it, None
+        return crafts.laser_tools()
+    try:
+        assert ask({"ok": True, "app": "openprinthq-laser"}) is True
+        assert ask(httpx.ConnectError("[Errno 111] Connection refused")) is True
+        assert ask(httpx.ConnectError("[Errno -2] Name or service not known")) is False
+        assert ask(httpx.ReadTimeout("slow")) is False
+        assert ask({"app": "something else"}) is False
+        assert ask({"app": "openprinthq-laser"}) is True
+        said["it"] = httpx.ConnectError("[Errno -2] Name or service not known")
+        assert crafts.laser_tools() is True, "an answer holds for a minute"
+    finally:
+        crafts._laser.update(at=None, there=True)
 
 
 @needs_list

@@ -110,7 +110,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
   const url = DB && Object.assign(new URL(DB), { pathname: '/' + name }).href;
   const sql = async (at, ...q) => { const c = new pg.Client({ connectionString: at }); await c.connect(); try { return await c.query(...q); } finally { await c.end(); } };
   const keys = {};
-  let seen = [], sent = null;
+  let seen = [], sent = null, refuse = null;
   let log = '';
   const PEOPLE = { [VIEWER]: 'all', [SENDER]: 'all', [RUNNER]: 'all', [STOCK]: 'all', [OLD]: 'all', [GONE]: 'all' };
   const GIVEN = { [VIEWER]: ['watch'], [SENDER]: ['watch', 'queue'], [RUNNER]: ['watch', 'queue', 'control'], [STOCK]: ['watch', 'inventory'], [GONE]: ['watch', 'queue', 'control'] };
@@ -171,6 +171,7 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     for (const kind of ['alarms', 'smart-plugs', 'archives']) engine.get(`/api/v1/${kind}/:id`, async (req) => ({ id: Number(req.params.id), printer_id: Number(req.params.id) }));
     engine.get('/api/v1/maintenance/overview', async () => [1, 2].map((n) => ({ printer_id: n, maintenance_items: [{ id: n, printer_id: n }] })));
     engine.post('/api/v1/library/files', async (req) => { seen.push(req.url); sent = req.body.toString('latin1'); return { id: 9, name: 'cube.gcode' }; });
+    engine.post('/api/v1/library/files/add-to-queue', async (req, reply) => { seen.push(`POST ${req.url}`); if (refuse === 500) return reply.code(500).send({}); return refuse ? { added: [], errors: [{ file_id: 9, error: refuse }] } : { ok: true }; });
     engine.setNotFoundHandler(async (req, reply) => { if (req.method !== 'GET') seen.push(`${req.method} ${req.url}`); return reply.code(200).send({ ok: true }); });
     const engineUrl = await engine.listen({ host: '127.0.0.1', port: 0 });
     const port = 20000 + Math.floor(Math.random() * 20000);
@@ -282,6 +283,24 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     assert.equal((await put('ophqk_wrong', '/printhost/api/v1/files/local/a.gcode')).status, 401);
     assert.equal((await put(keys.ext, '/printhost/api/v1/files/local/')).status, 400);
     assert.deepEqual(seen, []);
+  });
+
+  test('a plate the queue refuses is an error in the slicer, not a success', async () => {
+    const send = (path, body) => fetch(base + path, { method: 'POST', headers: { ...as(keys.ext), 'content-type': 'multipart/form-data; boundary=x' }, body, signal: AbortSignal.timeout(20000) });
+    const form = (print) => `--x\r\nContent-Disposition: form-data; name="file"; filename="cube.gcode"\r\n\r\nG28\r\n--x\r\nContent-Disposition: form-data; name="print"\r\n\r\n${print}\r\n--x--\r\n`;
+    refuse = 'Not a sliced file';
+    try {
+      for (const path of ['/printhost/api/files/local', '/printhost/server/files/upload']) {
+        const no = await send(path, form('true')), said = await no.json();
+        assert.equal(no.status, 409, path);
+        assert.equal(said.error, 'cube.gcode is not in the print queue: Not a sliced file. The file is in Loose files.');
+        assert.deepEqual(said.openprinthq, { file_id: 9, queued: false, queue_error: 'Not a sliced file', printer_id: null });
+        assert.equal((await send(path, form('false'))).status, 201, 'only uploaded: nothing was asked of the queue');
+      }
+      refuse = 500;
+      assert.match((await (await send('/printhost/api/files/local', form('true'))).json()).error, /queue rejected \(500\)/);
+    } finally { refuse = null; }
+    assert.equal((await send('/printhost/api/files/local', form('true'))).status, 201);
   });
 
   test('a read key and a feed key send nothing through the print host', async () => {

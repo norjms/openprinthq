@@ -103,6 +103,10 @@
       {#if sent}
         <p class="note ah-muted" data-testid="app-sent">Opening <b>{sent}</b> in {item.label}. It also stays in Files, From the farm.</p>
       {/if}
+      {#if item.shared}
+        <p class="note ah-muted" data-testid="app-shared">Everyone who opens {item.label} here shares this one desktop: you see the same
+          screen and move the same mouse. Ask first if somebody else is working in it.</p>
+      {/if}
       {#if popped}
         <p class="note ah-muted">{item.label} is open in its own window. Resize it as you like; close it to have it here again.</p>
       {:else if away}

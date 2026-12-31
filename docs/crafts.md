@@ -13,7 +13,7 @@ slicing and the farm are the hub's core. The other crafts are optional, chosen o
 A craft that is off is left out of the sidebar for everybody, and out of `GET /api/nav/v1` (`docs/nav-api.md`).
 Turning a craft on installs nothing. Laser Crafting's tools are a separate app, OpenPrintHQ Laser, which the
 OpenPrintHQ installer adds at `/apps/laser` when Laser Crafting is chosen there. On a hub without it, the Laser
-Crafting overview says the tools are not installed.
+Crafting overview says how to add the tools, and the sidebar has no Convert files (the hub looks for the app once a minute).
 
 ## Choosing
 

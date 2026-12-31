@@ -38,6 +38,9 @@ def test_apps_01_names_are_checked():
         with pytest.raises(ValueError):
             apps.normalise(bad)
     assert apps.group("bambustudio") == "bambustudio-users"
+    # Whether everyone uses one desktop of it: said, or not known.
+    assert [a["shared"] for a in apps.normalise([{**BAMBU, "shared": True}, {**XTOOL, "shared": False}])] == [True, False]
+    assert got[0]["shared"] is None
 
 
 def test_apps_02_the_installer_sets_them_and_anyone_signed_in_reads_them(client):
@@ -65,7 +68,21 @@ def test_apps_03_each_app_is_in_its_crafts_sidebar_group(client):
     groups = {g["label"]: g["items"] for g in client.get("/api/nav/v1", headers=_key()).json()["groups"]}
     xtool = groups["Laser Crafting"][-1]
     assert xtool["href"] == "/open/xtoolstudio" and xtool["frame"] == "/apps/xtoolstudio/"
-    assert xtool["experimental"] is True
+    assert xtool["experimental"] is True and "shared" not in xtool
+    _set(apps=[{**BAMBU, "shared": True}])
+    groups = {g["label"]: g["items"] for g in client.get("/api/nav/v1", headers=_key()).json()["groups"]}
+    assert groups["Print"][-1]["shared"] is True
+
+
+def test_apps_05_shared_folders_open_in_any_app_with_a_desktop_each(monkeypatch):
+    """OPHQ-366: OrcaSlicer shared, Bambu Studio a desktop each: that one opens the folders."""
+    from app.config import settings
+    from app.routers import shares
+    monkeypatch.setattr(settings(), "orcaslicer_desktops", "")
+    _set(apps=[{**BAMBU, "shared": True}])
+    assert shares._per_person() is False
+    _set(apps=[{**BAMBU, "shared": False}])
+    assert shares._per_person() is True
 
 
 def test_apps_04_the_owner_gives_an_app_on_people(orca, real_auth):  # noqa: F811

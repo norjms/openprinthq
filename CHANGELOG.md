@@ -537,4 +537,15 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   none until it is connected again, and its person hears by email meanwhile if they have no other phone.
 - Connecting a phone again keeps its notifications on. Two hubs on one phone no longer replace each other's notifications.
 - The pages for connecting a phone and getting the app show the OpenPrintHQ mark, and name the menu that is there: Devices, Phone app, Show QR code.
+- Slicers in the browser: Slicing settings says that only OrcaSlicer sends to the queue, and how to print from the others: export the plate
+  to Send to hub. Before, it gave them an address that refused them.
+- A desktop app that everyone shares says so on its page: whoever opens it sees the same screen and moves the same mouse.
+- People, Shared folders: the text says that every app in the browser opens them, not only OrcaSlicer.
+- Laser Crafting: Convert files is in the menu only where the laser tools are installed, and the overview says where to add them. Falcon
+  Design Space is named with its limit: crystal projects only.
+- PrusaSlicer, OrcaSlicer and others that send to the print address: when the queue refuses a plate, the slicer shows the reason and that the
+  file is in Loose files. Before, it said the plate was sent.
+- The desktop app's links to a project open it on the farm's Projects page. Before, they ended on a page that isn't there.
+- Devices: the Desktop app card has a download link.
+- Slicing settings says "Ready" only while the slicing service answers.
 

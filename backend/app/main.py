@@ -1,4 +1,5 @@
 import logging
+import re
 from pathlib import Path
 from urllib.parse import quote
 
@@ -104,6 +105,9 @@ MOVED = {"team": "/people", "platform": "/people?view=hub", "add-on": "/devices"
 
 
 def moved(path: str, query: str) -> str | None:
+    project = re.fullmatch(r"projects(?:/(\d{1,12}))?", path.strip("/"))
+    if project:         # the desktop app opens a project here; projects are the farm's (OPHQ-365)
+        return "/apps/farm/app/projects" + (f"?project={project[1]}" if project[1] else "")
     target = MOVED.get(path.strip("/"))
     if target is None:
         return None
@@ -132,7 +136,7 @@ def spa(path: str, request: Request):
         return JSONResponse({"detail": "not found"}, status_code=404)
     target = moved(path, request.url.query)
     if target:
-        return RedirectResponse(target, status_code=301)
+        return RedirectResponse(target, status_code=302 if target.startswith("/apps/") else 301)
     # Only files inside STATIC. The path is whatever the browser sent: it can hold "..", and a second slash at the start
     # ("//etc/passwd") makes it absolute, which would take the place of STATIC.
     f = (STATIC / path).resolve()

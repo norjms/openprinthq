@@ -184,6 +184,7 @@
   <section class="ah-glass ah-card" id="desktop" style="flex:none">
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="layers" /></div>
       <div style="flex:1;min-width:0"><h2 class="ah-card-title">Desktop app</h2><div class="ah-muted">Slice on your own computer and send the plates to this hub</div></div>
+      <a class="btn sm" href="https://github.com/norjms/openprinthq-slicer/releases/latest" target="_blank" rel="noopener" data-testid="desktop-download"><Icon name="download" size={16} />Download the app</a>
       {#if computers.length}<span class="chip ok">{computers.length} connected</span>{/if}</div>
     {#if can('api_keys')}
       <p class="ah-secondary">A setup code tells the app which hub this is. It signs nobody in: whoever uses it then signs in as themselves, in their own browser. It works for one computer.</p>

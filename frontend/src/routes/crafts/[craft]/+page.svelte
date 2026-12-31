@@ -9,7 +9,7 @@
   import Machines from '#lib/Machines.svelte';
   const INFO = {
     laser: { id: 'laser', title: 'Laser Crafting', icon: 'laser',
-      text: 'Convert laser projects between Bambu Suite (.lac), xTool Studio (.xcs, .xs), Falcon Design Space (.fds) and SVG, so a model published for one maker’s laser opens in yours.' },
+      text: 'Convert laser projects between Bambu Suite (.lac), xTool Studio (.xcs, .xs), Falcon Design Space (.fds, crystal projects only) and SVG, so a model published for one maker’s laser opens in yours.' },
     sublimation: { id: 'sublimation', title: 'Sublimation', icon: 'shirt',
       text: 'Tools for sublimation printing are coming. There is nothing to set up yet.' },
     'graphic-art': { id: 'graphic_art', title: 'Graphic Art', icon: 'palette',
@@ -43,7 +43,7 @@
         {#if laserApp === true}
           <p><a class="btn primary" href="/apps/laser/" data-sveltekit-reload>Convert files</a></p>
         {:else if laserApp === false}
-          <p class="ah-muted">The laser tools are not installed on this hub. Run the OpenPrintHQ installer again and choose Laser Crafting: it adds them at /apps/laser.</p>
+          <p class="ah-muted">The laser tools are not installed on this hub. The owner adds them in the installer's settings: under Apps and crafts, What your shop makes, tick Laser Crafting and press Apply these crafts.</p>
         {/if}
       {/if}
     {/if}

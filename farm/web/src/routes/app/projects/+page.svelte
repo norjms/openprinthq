@@ -1,7 +1,7 @@
 <script>
   import { base as basePath } from '#lib/base.js';
   import Icon from '#lib/components/AppIcon.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api } from '#lib/api.js';
   import EngineError from '#lib/components/EngineError.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
@@ -48,7 +48,14 @@
     catch (e) { error = e.status === 409 ? 'no-instance' : (e.message || 'engine unreachable'); }
     finally { loading = false; }
   }
-  onMount(load);
+  // ?project=12 opens that one: where the desktop app's links to a project lead.
+  onMount(async () => {
+    await load();
+    const asked = Number(new URL(location.href).searchParams.get('project'));
+    if (!projects.some((p) => p.id === asked) || openId === asked) return;
+    toggleOpen(asked); await tick();
+    document.getElementById(`project-${asked}`)?.scrollIntoView({ block: 'start' });
+  });
 
   async function create() {
     if (!nf.name.trim()) { cErr = 'Name is required.'; return; }
@@ -228,7 +235,7 @@
 {:else}
   <div class="plist">
     {#each projects as p (p.id)}
-      <div class="card proj">
+      <div class="card proj" id="project-{p.id}">
         <button class="phead" onclick={() => toggleOpen(p.id)}>
           <span class="swatch" style="background:{p.color}"></span>
           <span class="pmeta">
