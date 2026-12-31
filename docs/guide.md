@@ -44,9 +44,9 @@ Read these first five in order. At the end your printer has made something.
 | Add a model or a file | [Make your first print](guide-first-print.md), [Models and loose files](files.md) and [Add a model by URL](add-by-url.md) |
 | Find models on the web | [Add a model by URL](add-by-url.md) |
 | Slice a model and start a print | [Make your first print](guide-first-print.md) |
-| Run the print queue | [The print farm](farm.md). A chapter is still to come |
+| Run the print queue | [Run the print queue and look back](guide-queue.md) |
 | Watch, stop, finish or recover a print | [Make your first print](guide-first-print.md) |
-| Look back: history, projects, statistics | Still to come |
+| Look back: history, projects, statistics | [Run the print queue and look back](guide-queue.md#looking-back-at-your-prints) |
 
 ## Filament
 

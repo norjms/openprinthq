@@ -29,7 +29,7 @@ export default defineConfig({
       sidebar: [
         { label: 'All chapters', slug: 'index' },
         { label: 'Start here', items: ['install', 'first-steps', 'add-printer', 'filament', 'first-print'] },
-        { label: 'Keep it running', items: ['cameras', 'printer-care', 'backups'] }
+        { label: 'Keep it running', items: ['queue', 'cameras', 'printer-care', 'backups'] }
       ]
     })
   ]
