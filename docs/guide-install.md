@@ -26,7 +26,7 @@ You need no domain. Pick a private name, such as `hub.home.arpa`. Then:
 - Each device must learn where that name is. DNS is the address book that turns names into addresses. You add the name to your router's DNS, or to a small file on each computer.
 - Each device must also trust the hub's certificate, the proof that it is talking to your hub. You install it once per device.
 
-If you want the phone app, do not choose this: the Android app most likely cannot connect to a home-only hub.
+The phone app works with such a hub while the phone is on your network. Install the certificate on the phone too, and on Android use app 0.34.3 or newer.
 
 ### Away from home too, over the internet
 
@@ -35,6 +35,16 @@ If you want the phone app, do not choose this: the Android app most likely canno
 - Your router must forward ports 80 and 443 to this computer ("port forwarding"). If your internet provider gives you no public address of your own, as is common on mobile internet, choose home only.
 
 If your domain's DNS is at Cloudflare, a free service, the installer creates the DNS record and gets the certificate for you. With another DNS host, add an A record there yourself first: the hub's name, pointing at your public address.
+
+**What the internet can see then.** Only ports 80 and 443 answer, and nearly every page and request there asks for a sign-in first. These answer without one:
+
+- the sign-in page, the page where people get the phone app, and your hub's logo
+- the first step of connecting a phone, a TV or a computer, which leads nowhere without a code from your hub
+- invitations and pictures sent to a store, each by a long address nobody can guess
+- notices from your stores and the farm, which the hub checks before it believes them
+- the farm's numbers for a dashboard, and OpenPrintHQ Link: both only with their key
+
+**If you already run a reverse proxy,** keep it: choose that in the installer, and it shows the lines to add. Your certificate can be of any kind.
 
 ## Start the installer
 
