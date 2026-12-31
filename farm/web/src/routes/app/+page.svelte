@@ -116,14 +116,17 @@
 {:else if needAccount || error === 'no-account'}
   <div class="card card-pad provision">
     <span class="eyebrow">Almost there</span>
-    <h2>Enter your invite code</h2>
-    <p>You are signed in. OpenPrintHQ Farm is invite only: enter the code you were given to create your private HQ.{#if !needsInvite} You are the first user, so no code is needed. Just continue.{/if}</p>
-    {#if needsInvite}
+    {#if !needsInvite}
+      <h2>Set up the farm</h2>
+      <p>You are the first person here, so you become the farm's owner.</p>
+    {:else}
+      <h2>Enter your invite code</h2>
+      <p>You are signed in, but this farm does not know you yet. Enter the code its owner gave you.</p>
       <label class="sr-only" for="claim-code">Invite code</label>
       <input id="claim-code" class="input claim-input" placeholder="Invite code" bind:value={inviteCode} onkeydown={(e) => { if (e.key === 'Enter') claim(); }} />
     {/if}
     {#if claimErr}<p class="err">{claimErr}</p>{/if}
-    <button class="btn btn-primary" onclick={claim} disabled={claiming || (needsInvite && !inviteCode.trim())}>{claiming ? 'Creating your HQ' : 'Create my HQ'}</button>
+    <button class="btn btn-primary" onclick={claim} disabled={claiming || (needsInvite && !inviteCode.trim())}>{claiming ? 'Setting up' : needsInvite ? 'Join the farm' : 'Set up the farm'}</button>
   </div>
 {:else if error === 'no-instance' || instance?.status === 'not_provisioned'}
   <div class="card card-pad provision">
