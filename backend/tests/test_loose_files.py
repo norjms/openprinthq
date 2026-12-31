@@ -122,6 +122,8 @@ def test_upload_goes_to_the_farm(fake):
     c = _client()
     r = c.post("/api/farm/files", files={"file": ("..\\x\\part.stl", STL, "model/stl")})
     assert r.status_code == 200 and r.json()["id"] == "75" and fake.uploaded == [("part.stl", STL)]
+    for name in ("part.bgcode", "part.g"):                                    # as the farm's own Loose files page takes them
+        assert c.post("/api/farm/files", files={"file": (name, b"GCDE", "x/y")}).status_code == 200
     assert c.post("/api/farm/files", files={"file": ("run.exe", b"MZ", "x/y")}).status_code == 400
 
 

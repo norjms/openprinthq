@@ -102,10 +102,10 @@ For a name or an engraving, each order needs its own print file. Tick **Made for
 2. Check the words. The hub warns you when they are too long.
 3. Press **Save it on the order**.
 4. Press the file's name behind **Made:** to download it.
-5. Upload it to **Loose files** and slice it, without the tick that adds it to the queue. See [Let the farm slice it](guide-first-print.md#way-b-let-the-farm-slice-it).
+5. Upload it to **Loose files**, which is a link there, and slice it, without the tick that adds it to the queue. See [Let the farm slice it](guide-first-print.md#way-b-let-the-farm-slice-it).
 6. Back on the order, press **Give it its own file**, choose the sliced file and press **Use this file**.
 
-With **Queue by hand**, press **Send to printers** now. Don't slice the customer's model on the product's tab **Print**: what you approve there is printed for everyone.
+With **Queue by hand**, press **Send to printers** now. The customer's model is also in the product's tab **Files**, but slicing the product leaves it out.
 
 **Without one,** change and slice the model on your computer, upload it to **Loose files** and go on at step 6.
 
@@ -124,7 +124,7 @@ A customer uploads a model in your store and sees a price at once. Only WooComme
 3. Press **Open on the store**.
 4. In WordPress, publish the page "Custom 3D prints".
 
-A paid quote waits on the tab **To review**. Look at the file first. **Approve and print** slices it and puts it in the queue. **Refuse...** sends your reason to the customer. You refund the money in WooCommerce.
+A paid quote waits on the tab **To review**. Look at the file first. **Approve and print** slices it and puts it in the queue. **Refuse...** sends your reason to the customer. An order with nothing else on it is then put on hold. You refund the money in WooCommerce.
 
 The tab **Price calculator** works out a price for any file, for you alone.
 
@@ -155,7 +155,7 @@ Open **Shop** > **Reports** and choose the days at the top.
 | **Unknown SKU** on an order | Press **Say what it is** and choose the product, or the products of a set. |
 | "... has no print-ready file" | Approve a slice for the product, then press **Send it again**. |
 | "... is made for each buyer: give this line its own print file" | See [Text from the customer](#text-from-the-customer). |
-| No **Give it its own file** on such an order | The customer picked and typed nothing. If the usual file will do, untick **Made for each buyer** and send it. |
+| The customer typed nothing | Ask them, or give the order a file without text: **Give it its own file** is there too. |
 | "Sent with the print file's own colors" | The hub can't tell which filament is the ordered color. Check the job before it prints. |
 | "... is paused" when you mark an order shipped | Press **Edit** on the store's card, tick **Sync with this service** and save. |
 | A quote is back in **To review** after you approved it | The reason is on it. Fix that and approve it again. |

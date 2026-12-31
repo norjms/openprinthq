@@ -414,6 +414,7 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
     hub = routing(db) == "hub"
     from ..services import order_make
     made = order_make.scripts(db, rows)
+    each = order_make.made_each(db, rows)
     from ..services import order_steps, stores
     steps = order_steps.named(db)
     from ..services import quotes
@@ -434,7 +435,7 @@ def orders(db: Session = Depends(get_db), _: Principal = Depends(need("read")), 
              "woo_url": f"{_pub('woo', 'url')}/wp-admin/post.php?post={o.woo_order_id}&action=edit"
                         if _pub('woo', 'url') and o.woo_order_id else None,
              "note": (o.raw or {}).get("customer_note") or (o.raw or {}).get("note") or (o.raw or {}).get("message_from_buyer"),
-             "lines": [{"id": ln.id, "options": ln.options or [], "make": order_make.on_line(db, made, ln), "quote": quoted.get(ln.id), "file_id": int(ln.file_ref) if (ln.file_ref or "").isdigit() else None,
+             "lines": [{"id": ln.id, "options": ln.options or [], "make": order_make.on_line(db, made, ln), "made_each": bool(each & order_make.products_of(ln)), "quote": quoted.get(ln.id), "file_id": int(ln.file_ref) if (ln.file_ref or "").isdigit() else None,
                         "parts": [{"sku": (v or p).sku, "title": p.title, "color": v.color_name if v else None, "qty": n, "model_id": p.model_id}
                                   for p, v, n in items_of(db, ln)] if ln.parts else None,
                         "sku": ln.sku, "name": ln.name, "qty": ln.qty, "product_id": ln.product_id,

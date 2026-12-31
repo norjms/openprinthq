@@ -52,7 +52,7 @@
       </div>
       <div><div class="flex items-baseline justify-between gap-2"><label class="lbl" for="s">Summary</label><CopyButton text={f.summary} /></div><textarea id="s" class="input" rows="2" bind:value={f.summary}></textarea></div>
       <div><div class="flex items-baseline justify-between gap-2"><label class="lbl" for="de">Description</label><CopyButton text={f.description} /></div><textarea id="de" class="input" rows="5" bind:value={f.description}></textarea></div>
-      <p class="text-sm muted">License, designer and credit live on the <b>License &amp; credit</b> tab.{#if m.license?.credit_line} The listing description ends with: <i>{m.license.credit_line}</i>{/if}</p>
+      <p class="text-sm muted">License, designer and credit live on the <b>License and credit</b> tab.{#if m.license?.credit_line} The listing description ends with: <i>{m.license.credit_line}</i>{/if}</p>
       <div><div class="flex items-baseline justify-between gap-2"><label class="lbl" for="no">Private notes</label><CopyButton text={f.notes} /></div><textarea id="no" class="input" rows="2" bind:value={f.notes}></textarea></div>
     </div>
     <div class="panel p-5 space-y-3">

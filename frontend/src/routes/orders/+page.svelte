@@ -5,6 +5,7 @@
   import { statusText } from '#lib/statusText.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
+  import { farmPage } from '#lib/nav.svelte.js';
   import NewOrder from '#lib/orders/NewOrder.svelte';
   import OtherSkus from '#lib/orders/OtherSkus.svelte';
   import OwnFile from '#lib/orders/OwnFile.svelte';
@@ -75,10 +76,10 @@
               {:else if l.quote}<div class="text-xs"><a class="underline" href={`/quotes?quote=${l.quote.id}`}>Instant quote #{l.quote.id}</a>{#if l.quote.status === 'ordered'} <span class="chip warn">waits for your review</span>{/if}</div>
               {:else if !l.model_id}<span class="chip bad">Unknown SKU {l.sku || '(none)'}</span>{#if l.sku && can('store')} <button class="btn sm" onclick={() => show('skus', { start: l.sku })}>Say what it is</button>{/if}{/if}
               {#each l.options || [] as x}<div class="text-xs"><span class="muted">{x.name}:</span> {x.value}</div>{/each}
-              {#if l.make?.made}<div class="text-xs">Made: <a class="underline break-all" href={l.make.made.download}>{l.make.made.filename}</a> <a class="underline" href={`/models/${l.make.made.model_id}?tab=files`}>Slice it</a></div>{/if}
+              {#if l.make?.made}<div class="text-xs">Made: <a class="underline break-all" href={l.make.made.download}>{l.make.made.filename}</a>{#if !l.file_id && !l.farm_job_ids.length}<div class="muted">Download it and slice it {#if farmPage('/app/files')}under <a class="underline" href={farmPage('/app/files')} data-sveltekit-reload>Loose files</a> or {/if}on your computer. Then give this line its own file.</div>{/if}</div>{/if}
               {#if l.make?.problem}<div class="text-xs"><span class="chip warn">Text too long</span> {l.make.problem}</div>{/if}
               {#if l.make?.file && can('models') && !l.farm_job_ids.length && !l.file_id && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('make', { order: o, line: l })}>{l.make.made ? 'Make it again' : 'Make it'}</button>{/if}
-              {#if can('store') && !l.farm_job_ids.length && (l.file_id || l.options?.length) && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('file', { order: o, line: l })}>{l.file_id ? 'Has its own file' : 'Give it its own file'}</button>{/if}
+              {#if can('store') && !l.farm_job_ids.length && (l.file_id || l.options?.length || l.made_each) && ['processing', 'on-hold', 'pending'].includes(o.status)}<button class="btn sm" onclick={() => show('file', { order: o, line: l })}>{l.file_id ? 'Has its own file' : 'Give it its own file'}</button>{/if}
             </div>{/each}{#if o.note}<div class="text-xs muted" title="Note from the buyer">"{o.note}"</div>{/if}</td>
           <td class="text-right">{fmtMoney(o.total, o.currency)}{#if o.refunded && o.status !== 'refunded'}<div class="text-xs"><span class="chip warn">{fmtMoney(o.refunded, o.currency)} refunded</span></div>{/if}</td>
           <td class="text-sm">{#if o.print}{#if o.print.printed_at}<span class="chip ok">printed</span>{:else if o.print.jobs}{#each Object.entries(o.print.by_status) as [k, n]}<span class="chip {k === 'completed' ? 'ok' : k === 'failed' ? 'bad' : ''}">{n} {k.replace('_', ' ')}</span> {/each}{:else if o.print.errors.length}<span class="chip bad">not sent</span>{:else}<span class="muted text-xs">not sent</span>{/if}{#if o.print.errors.length}<div class="text-xs" style="color:var(--bad)">{o.print.errors.join('; ')}</div>{/if}{/if}</td>

@@ -49,7 +49,9 @@ KINDS = {
     "alerts": ("Other ways to get alerts", ["ntfy_url", "telegram_chat_id"], ["ntfy_token", "telegram_bot_token", "slack_webhook_url"],
                "The phone app is the normal way and needs nothing here. Alerts can also go to these. ntfy: the full topic URL (https://ntfy.sh/your-topic or your own server) "
                "and an access token if the topic is protected. Telegram: a bot token from @BotFather and your chat id. "
-               "Slack: an incoming webhook URL. Fill in the ones you want; which alerts go where is under Settings, Alerts."),
+               "Slack: an incoming webhook URL. Fill in the ones you want; which alerts go where is under Settings, Alerts. The farm can send print events to "
+               "services of its own too (Settings, Alerts, Print events to other services): use one of the two for each service, "
+               "or you hear about every print twice."),
     "labelprinter": ("Label printers", ["printers"], [],
                      "Network label printers for spool and location labels. printers is a list: name, kind (brother_ql "
                      "or zpl), host, port (9100), model (QL-820NWB, ...), tape (62x29, 62, 62x100, 29x90, 29 or "

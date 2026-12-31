@@ -40,7 +40,7 @@ messages elsewhere too.
 
 | | From the hub | From the farm |
 |---|---|---|
-| Where | **Connections**, the card **Other ways to get alerts** | **Settings**, **Alerts**, **Other ways to get alerts** |
+| Where | **Connections**, the card **Other ways to get alerts** | **Settings**, **Alerts**, **Print events to other services** |
 | Ways | ntfy, Telegram, Slack | Discord, Telegram, ntfy, Pushover, email, a webhook (a web address of your own) |
 | Tells | Everything the hub alerts about, orders too. It keeps the quiet hours. | Printers and prints only |
 | Camera picture | ntfy and Telegram, for a print that finished or failed. Slack gets a link. | Discord, Telegram, ntfy and Pushover |
@@ -60,7 +60,7 @@ Set up a service in one of the two, or you get prints twice.
 **From the farm**, for Discord:
 
 1. In Discord, open your channel's settings and make a webhook. Copy its address.
-2. In **Settings**, **Alerts**, find **Other ways to get alerts** and press **Add another way**.
+2. In **Settings**, **Alerts**, find **Print events to other services** and press **Add another way**.
 3. Type a **Name**, choose the **Type** **Discord** and paste the **Webhook URL**.
 4. Tick what it should tell under **Notify on**, and press **Add channel**.
 5. Press **Test** on its line. A message should arrive.
@@ -130,7 +130,8 @@ read sensors from it, and tells it what your printers do.
 
 You should see "The broker is saved, and the farm is connected to it."
 
-A printer's state is under the topic `bambuddy/printers/`, its serial number and `/status`. Home Assistant doesn't find it by itself:
+All topics begin with `bambuddy/`, the older name of the program that runs the printers. A printer's state is under
+`bambuddy/printers/`, its serial number and `/status`. Home Assistant doesn't find it by itself:
 you make the sensors there.
 
 **A button that says the plate is clear:** tick **A message on this broker may mark a plate as cleared** and save. Then let your button

@@ -63,7 +63,7 @@
         <option value="BY-NC">CC BY-NC (no selling)</option><option value="BY-NC-SA">CC BY-NC-SA (no selling)</option><option value="BY-NC-ND">CC BY-NC-ND (no selling)</option>
         <option value="SDFL">MakerWorld Standard (no selling)</option><option value="UNKNOWN">Unknown</option>
       </select>
-      <p class="text-xs muted mt-1">Attach purchase receipts or permission emails on the model's License tab afterwards.</p></div>
+      <p class="text-xs muted mt-1">Attach purchase receipts or permission emails on the model's tab License and credit afterwards.</p></div>
   </div>
   <div class="panel p-5">
     <Dropzone onfiles={(fs) => (files = [...files, ...fs])} label="Drop photos and model files, or a ZIP of them" />

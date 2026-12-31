@@ -357,7 +357,7 @@ def import_normalized(db: Session, n: dict, profile_id=None, fetch_files=None, p
         model.license_checked_at = datetime.now(timezone.utc)
     elif not model.license_code or model.license_code == "UNKNOWN":
         report["warnings"].append(f"read the license on the model's {PLATFORM_LABEL[platform]} page and set it on the "
-                                  "License tab; until then the model can't be sold")
+                                  "tab License and credit; until then the model can't be sold")
 
     profiles = n.get("profiles") or []
     prof = next((p for p in profiles if profile_id is not None and str(p["id"]) == str(profile_id)), None) \

@@ -145,7 +145,7 @@
         <div style="flex:1;min-width:0"><h2 class="ah-card-title">Browser add-on</h2><div class="ah-muted">Firefox, Chrome and Edge</div></div>
         {#if clipKeys.length}<span class="chip ok">{clipKeys.length} connected</span>{/if}</div>
       <p class="ah-secondary">Puts <b>Add to hub</b> on model pages and in the toolbar. For sites that only let a signed-in browser download (Thangs, MyMiniFactory, Cults3D, paid models anywhere), it sends the files from your browser too. Licenses and the designer's credit always come with the model.</p>
-      <div class="panel" style="padding:10px 14px"><b>1. Install it.</b> <span class="ah-muted">Firefox: the signed file from the hub team (<code>openprinthq-clipper-firefox.xpi</code>), or about:debugging, This Firefox, Load Temporary Add-on. Chrome and Edge: unzip <code>openprinthq-clipper-chromium.zip</code>, open chrome://extensions (edge://extensions), turn on Developer mode and choose Load unpacked. Store listings come later.</span></div>
+      <div class="panel" style="padding:10px 14px"><b>1. Install it.</b> <span class="ah-muted">It isn't in the browsers' stores yet, and this hub has no copy to download, so you need its file from whoever runs OpenPrintHQ for you. Firefox: open <code>openprinthq-clipper-firefox.xpi</code>. Chrome and Edge: unzip <code>openprinthq-clipper-chromium.zip</code>, open chrome://extensions (edge://extensions), turn on Developer mode and choose Load unpacked.</span></div>
       <div class="panel flex flex-col gap-2" style="padding:10px 14px">
         <b>2. Make your key and paste it into the add-on, with this hub's address.</b>
         {#if clipErr}<span class="ah-field-error">{clipErr}</span>{/if}
@@ -223,7 +223,7 @@
       <a class="btn sm" href="/get-app" data-sveltekit-reload><Icon name="download" size={16} />Get the app</a></div>
     {#if can('api_keys')}
       {#if !pair}
-        <p class="ah-secondary">Scan the code with the phone's camera or the OpenPrintHQ app. If the app is not installed yet, the phone offers to install it. The phone shows what it is connecting to and asks you to confirm; only then is a key made, tied to that phone. The code works once, for 10 minutes.</p>
+        <p class="ah-secondary">Scan the code with the phone's camera or the OpenPrintHQ app. If the app is not installed yet, the phone shows how to get it. The phone shows what it is connecting to and asks you to confirm; only then is a key made, tied to that phone. The code works once, for 10 minutes.</p>
         <div class="flex flex-wrap gap-3 items-center">
           <span class="ah-muted">The phone can</span>
           <div class="ah-seg" role="group" aria-label="What the phone can do">{#each [['view', 'View only'], ['act', 'View and act'], ['all', 'Everything I can do']] as [val, label]}<button type="button" aria-pressed={pairAccess === val} onclick={() => (pairAccess = val)}>{label}</button>{/each}</div>

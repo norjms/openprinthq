@@ -89,7 +89,7 @@
       </div>
     {:else}<div class="panel p-6 muted text-center" style="grid-column: 1 / -1">No paid quotes waiting.</div>{/each}
   </div>
-  <p class="text-xs muted mt-3">Approving slices the model again in the customer's material and color, uploads it to {farmName()} and queues the pieces on their order. Refusing puts the order on hold with a note to the customer; refund it in WooCommerce.</p>
+  <p class="text-xs muted mt-3">Approving slices the model again in the customer's material and color, uploads it to {farmName()} and queues the pieces on their order. Refusing sends your reason to the customer, and an order with nothing else on it is put on hold. Refund it in WooCommerce.</p>
 
 {:else if view === 'calculator'}
   <PriceCalculator />

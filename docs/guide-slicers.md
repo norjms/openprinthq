@@ -177,7 +177,8 @@ computer. Bambu Suite and eufyMake Studio send through their maker's cloud, once
 
 ## Sublimation and graphic art
 
-These two crafts have a place in the menu, but no tools of their own yet. eufyMake Studio, if your hub has it, is under **Graphic Art**.
+These two crafts have a place in the menu, but no tools of their own yet. If your hub has eufyMake Studio, it is under **Graphic Art**,
+and the page **Graphic Art tools** opens it too.
 
 ## If something goes wrong
 

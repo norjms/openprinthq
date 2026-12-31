@@ -7,13 +7,14 @@
   import Page from '#lib/Page.svelte';
   import { Icon } from 'openprinthq-ui';
   import Machines from '#lib/Machines.svelte';
+  import { nav } from '#lib/nav.svelte.js';
   const INFO = {
     laser: { id: 'laser', title: 'Laser Crafting', icon: 'laser',
       text: 'Convert laser projects between Bambu Suite (.lac), xTool Studio (.xcs, .xs), Falcon Design Space (.fds, crystal projects only) and SVG, so a model published for one maker’s laser opens in yours.' },
     sublimation: { id: 'sublimation', title: 'Sublimation', icon: 'shirt',
-      text: 'Tools for sublimation printing are coming. There is nothing to set up yet.' },
+      text: 'Tools for sublimation printing are coming.' },
     'graphic-art': { id: 'graphic_art', title: 'Graphic Art', icon: 'palette',
-      text: 'Tools for graphic art are coming. There is nothing to set up yet.' }
+      text: 'Tools of the hub’s own for graphic art are coming.' }
   };
   const info = $derived(INFO[page.params.craft]);
   let crafts = $state(null);
@@ -26,6 +27,8 @@
       laserApp = r.ok && (await r.json()).app === 'openprinthq-laser';
     } catch { laserApp = false; }
   });
+  // The desktop apps of this craft that the installer runs here (docs/apps.md), such as eufyMake Studio.
+  const apps = $derived(nav.groups.find((g) => g.craft === info?.id)?.items.filter((i) => i.id.startsWith('app-')) || []);
   const on = $derived(crafts?.crafts?.find((c) => c.id === info?.id)?.enabled);
 </script>
 
@@ -35,7 +38,10 @@
       <p>There is no craft called {page.params.craft}. <a href="/settings?tab=installation#crafts">See the crafts</a>.</p>
     {:else}
       <h2 class="ah-card-title" style="display:flex;align-items:center;gap:10px"><Icon name={info.icon} size={20} />{info.title}</h2>
-      <p>{info.text}</p>
+      <p>{info.text}{#if info.id !== 'laser' && !apps.length} There is nothing to set up yet.{/if}</p>
+      {#if info.id !== 'laser' && apps.length}
+        <p class="flex flex-wrap gap-2 items-center">Already here: {#each apps as a (a.id)}<a class="btn" href={a.href}>Open {a.label}</a>{/each}</p>
+      {/if}
       {#if crafts && !on}
         <p class="ah-muted">This craft is off, so the sidebar leaves it out. Turn it on in <a href="/settings?tab=installation#crafts">Settings, Crafts</a>.</p>
       {/if}

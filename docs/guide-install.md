@@ -21,6 +21,8 @@ The installer is free for your own hub, or to help a friend with theirs. You nee
 
 ## Decide where people will use the hub
 
+Decide this before you install. You can change the hub's name later, but not from one of these to the other.
+
 ### Only at home or in the workshop
 
 You need no domain. Pick a private name, such as `hub.home.arpa`. Then:

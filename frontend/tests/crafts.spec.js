@@ -39,3 +39,14 @@ test('a craft that is off says so on its page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Sublimation', level: 2 })).toBeVisible();
   await expect(page.getByText('This craft is off')).toBeVisible();
 });
+
+test('Graphic Art names the desktop app that is in its menu, and says so when there is none', async ({ page }) => {
+  await page.goto('/crafts/graphic-art', { waitUntil: 'networkidle' });
+  await expect(page.getByText('There is nothing to set up yet')).toBeVisible();
+  const nav = await (await page.request.get('/api/nav/v1')).json();
+  nav.groups.push({ label: 'Graphic Art', craft: 'graphic_art', items: [{ id: 'graphic-art', label: 'Graphic Art tools', href: '/crafts/graphic-art', icon: 'palette', app: 'hub' }, { id: 'app-eufymake', label: 'eufyMake Studio', href: '/open/eufymake', icon: 'tv', app: 'hub', frame: '/apps/eufymake/' }] });
+  await page.route('**/api/nav/v1', (r) => r.fulfill({ json: nav }));
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('link', { name: 'Open eufyMake Studio' })).toHaveAttribute('href', '/open/eufymake');
+  await expect(page.getByText('There is nothing to set up yet')).toHaveCount(0);
+});

@@ -158,6 +158,25 @@ def test_the_customers_text_from_an_order(file, monkeypatch):
     with session_scope() as db:
         assert db.query(FarmJob).count() == before and not db.get(OrderLine, lids[0]).farm_job_ids                # nothing prints
         assert db.get(OrderLine, lids[0]).file_ref is None
+    # The customer's piece is not the product: slicing the model leaves it out, until someone saves the same piece for the model.
+    from app.services import slicing
+    with session_scope() as db:
+        m = db.query(Model).filter(Model.code == "SCAD-1").one()
+        assert made["id"] in [f.id for f in m.files]
+        try:
+            assert made["id"] not in [f.id for f in slicing.choose_sources(m)]
+        except ValueError:
+            pass                                                              # nothing else in it to slice
+        assert [f.id for f in slicing.choose_sources(m, made["id"])] == [made["id"]]
+    again = c.post(url, json={"values": {"name": "The Millers", "width": 55}, "name": "Millers sign"}).json()
+    assert not again["new"] and again["file"]["id"] == made["id"]
+    with session_scope() as db:
+        assert made["id"] in [f.id for f in slicing.choose_sources(db.query(Model).filter(Model.code == "SCAD-1").one())]
+    # Every line of a product that is made for each buyer waits for its own file, also one whose buyer typed nothing.
+    assert all(x["made_each"] for x in next(x for x in c.get("/api/orders").json() if x["id"] == oid)["lines"])
+    with session_scope() as db:
+        db.query(Product).filter(Product.sku == "SCAD-SIGN").one().personalized = False
+    assert not any(x["made_each"] for x in next(x for x in c.get("/api/orders").json() if x["id"] == oid)["lines"])
     c.put(f"{url}/order-text", json={"name": None})
     assert lines()[1] is None and lines()[0]["file"] is None
     assert c.post(f"/api/orders/{oid}/lines/{lids[1]}/make", json={"values": {}}).status_code == 409

@@ -3,6 +3,7 @@
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import { loadHubNav } from '#lib/hubnav.js';
 
   const TYPES = {
     discord: { label: 'Discord', fields: [['webhook_url', 'Webhook URL', 'text']] },
@@ -48,7 +49,8 @@
     try { providers = await api.notifProviders(); } catch { providers = []; }
     finally { loading = false; }
   }
-  onMount(load);
+  let fromHub = $state(false);       // the hub has ways of its own, under Connections
+  onMount(() => { load(); loadHubNav().then((n) => (fromHub = !!n.fromHub)); });
 
   function edit(p) {
     editing = p.id; adding = true; msg = null;
@@ -97,10 +99,10 @@
 
 <div class="ah-glass ah-card notif">
   <div class="nh">
-    <h2 class="ah-card-title">Other ways to get alerts</h2>
+    <h2 class="ah-card-title">Print events to other services</h2>
     <button class="btn btn-ghost btn-sm" onclick={() => (adding ? close() : (adding = true))}>{adding ? 'Close' : 'Add another way'}</button>
   </div>
-  <p class="ah-muted">The OpenPrintHQ phone app is the normal way to get alerts and needs nothing here. The farm can also send print events to Discord, Telegram, email, Pushover, ntfy or a webhook.</p>
+  <p class="ah-muted">The OpenPrintHQ phone app is the normal way to get alerts and needs nothing here. The farm can also send print events to Discord, Telegram, email, Pushover, ntfy or a webhook.{#if fromHub} ntfy, Telegram and Slack can also be set up under Connections, for everything the hub alerts about. Use one of the two for each service, or you hear about every print twice.{/if}</p>
 
   {#if adding}
     <div class="form">
