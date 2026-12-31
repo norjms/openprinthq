@@ -19,7 +19,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import ApiKey, PushDevice
+from ..models import PushDevice
 from ..tenant import require_team
 from . import printer_access, printer_status, push
 
@@ -166,8 +166,7 @@ def send(db: Session, printers: list[dict] | None = None) -> dict:
     people = {u.id: u for u in push.members(db)}
     sent = failed = 0
     for d in db.execute(select(PushDevice).where(PushDevice.live.is_(True))).scalars().all():
-        key = db.get(ApiKey, d.api_key_id) if d.api_key_id else None
-        if push.choice(people.get(d.user_id)) != "on" or (key is not None and key.revoked):
+        if not push.connected(db, d) or push.choice(people.get(d.user_id)) != "on":
             continue
         rows = status(printer_access.visible(db, {"user_id": d.user_id, "team_id": team}, printers), _job_label)
         if d.platform == "apns":

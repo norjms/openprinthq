@@ -224,3 +224,80 @@ def test_order_and_print_updates(monkeypatch):
     farm.order_alert(None, NS(**{**o.__dict__, "is_test": True, "status": "processing"}), None)
     assert [k for k, _ in seen] == ["order_new", "order_shipped", "order_cancelled"]
     assert seen[0][1] == "New order #1001"
+
+
+# ---------------------------------------------------------------- a phone that is no longer connected
+
+ALERT = {"kind": "alarm", "title": "H2D stopped", "message": "Gear housing", "ref": "who"}
+
+
+def _alert(**more):
+    from app.db import session_scope
+    from app.services import push
+    with session_scope() as db:
+        return push.deliver(db, {**ALERT, **more})
+
+
+def _with_phone(token, scopes=("read", "write", "admin", "api_keys")):
+    """A person with one key and one phone: their id, the key, the client."""
+    uid, _ = _person()
+    raw, c = _key(uid, scopes), _client()
+    r = c.post("/api/mobile/v1/push/devices", headers=H(raw), json={"platform": "fcm", "token": token * 20, "public_key": _phone()[1]})
+    assert r.status_code == 200, r.text
+    return uid, raw, c
+
+
+def _tokens(sent, n=0):
+    return [b["token"][:2] for _, b in sent[n:]]
+
+
+def test_a_disconnected_phone_gets_nothing_more(relay):
+    uid, raw, c = _with_phone("p1")
+    other = _key(uid, ("read", "write", "admin", "api_keys"))
+    c.post("/api/mobile/v1/push/devices", headers=H(other), json={"platform": "fcm", "token": "p2" * 20, "public_key": _phone()[1]})
+    _alert()
+    assert {"p1", "p2"} <= set(_tokens(relay))
+    kid = next(k["id"] for k in c.get("/api/mobile/v1/keys", headers=H(other)).json()["keys"] if k["prefix"] == raw.split("_")[1])
+    assert c.delete(f"/api/mobile/v1/keys/{kid}", headers=H(other)).status_code == 200      # Devices, Disconnect
+    n = len(relay)
+    assert len(c.get("/api/mobile/v1/push/state", headers=H(other)).json()["devices"]) == 1
+    c.post("/api/mobile/v1/push/devices/test", headers=H(other))
+    _alert()
+    assert "p1" not in _tokens(relay, n) and _tokens(relay, n).count("p2") == 2
+    from app.db import session_scope
+    from app.models import PushDevice
+    with session_scope() as db:
+        assert db.query(PushDevice).filter(PushDevice.token == "p1" * 20).count() == 0       # and the hub forgot it
+
+
+def test_a_phone_whose_key_ended_waits_and_goes_on_when_connected_again(relay, mails, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.db import session_scope
+    from app.models import ApiKey, User
+    uid, raw, c = _with_phone("p3")
+    with session_scope() as db:
+        k = db.query(ApiKey).filter(ApiKey.prefix == raw.split("_")[1]).one()
+        k.expires_at, k.instance_id = datetime.now(timezone.utc) - timedelta(minutes=1), "ah-phone-p3"
+        email = db.get(User, uid).email
+    n = len(relay)
+    _alert()
+    assert "p3" not in _tokens(relay, n)
+    assert any(email in to for _, to in mails)                                                # not lost: it comes by email
+    from test_pairing import _make
+    d, code, _ = _make(c, _key(uid, ("read", "write", "api_keys")))
+    r = c.post(f"/api/mobile/v1/pair/{code}/claim", json={"device": "Phone"}, headers={"X-Hub-Instance": "ah-phone-p3"})
+    new = {**H(r.json()["key"]), "X-Hub-Instance": "ah-phone-p3"}
+    st = c.get("/api/mobile/v1/push/state", headers=new).json()
+    assert st["this_device"] and len(st["devices"]) == 1 and st["hub"].startswith("http")
+    n, mails[:] = len(relay), []
+    _alert()
+    assert "p3" in _tokens(relay, n) and not any(email in to for _, to in mails)
+
+
+def test_two_hubs_on_one_phone_do_not_replace_each_other(monkeypatch):
+    from app.config import settings
+    from app.services.push import collapse
+    here = collapse("printer:H2D")
+    monkeypatch.setattr(settings(), "public_url", "https://another.example")
+    assert collapse("printer:H2D") != here and collapse(None) is None
