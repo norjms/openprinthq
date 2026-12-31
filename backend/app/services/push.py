@@ -26,13 +26,13 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..jobs import event
 from ..kv import setting
-from ..models import Membership, PushDevice, User
+from ..models import ApiKey, Membership, PushDevice, User
 
 log = logging.getLogger("hub.push")
 INFO = b"artisanhub-push-v1"
@@ -116,8 +116,9 @@ def message(kind: str, title: str, body: str, link: str | None, ref: str | None,
 
 
 def collapse(ref: str | None) -> str | None:
-    """A newer alert about the same thing replaces the older one on the phone. A hash: the relay sees no names."""
-    return hashlib.sha256(ref.encode()).hexdigest()[:24] if ref else None
+    """A newer alert about the same thing replaces the older one on the phone. A hash: the relay sees no names. With this
+    hub's address in it, so that two hubs on one phone don't take each other's place."""
+    return hashlib.sha256(f"{settings().public_url}|{ref}".encode()).hexdigest()[:24] if ref else None
 
 
 # ---------------------------------------------------------------- settings
@@ -224,6 +225,29 @@ def register(db: Session, user_id: int | None, key_id: int | None, body: dict) -
     return d
 
 
+def standing(db: Session, d: PushDevice) -> str:
+    """Whether this phone or TV may still be told anything: "on", "ended" or "gone". Its key says so: one that was removed
+    (Disconnect, or its person left) is forgotten here, one whose time is up waits until the phone is connected again."""
+    key = db.get(ApiKey, d.api_key_id) if d.api_key_id else None
+    if key is None:                 # registered from the web, without a key of its own
+        return "on"
+    if key.revoked:
+        db.delete(d)
+        return "gone"
+    ends = key.expires_at
+    return "on" if not ends or (ends if ends.tzinfo else ends.replace(tzinfo=timezone.utc)) > now() else "ended"
+
+
+def connected(db: Session, d: PushDevice) -> bool:
+    return standing(db, d) == "on"
+
+
+def reconnected(db: Session, user_id: int | None, instance_id: str, key_id: int):
+    """The same app on the same phone was given a new key: its notifications go on with that one."""
+    old = select(ApiKey.id).where(ApiKey.instance_id == instance_id, ApiKey.user_id == user_id)
+    db.execute(update(PushDevice).where(PushDevice.api_key_id.in_(old), PushDevice.user_id == user_id).values(api_key_id=key_id))
+
+
 def view(d: PushDevice) -> dict:
     iso = lambda t: t.isoformat() if t else None  # noqa: E731
     return {"id": d.id, "platform": d.platform, "label": d.label, "app_version": d.app_version,
@@ -266,7 +290,6 @@ def send_one(url: str, d: PushDevice, sealed: str | None, urgent: bool, ref: str
 def _may_answer(db: Session, d: PushDevice, team: int) -> bool:
     """Whether this phone's person, with this phone's key, may control printers now. Asked again when a button is pressed."""
     from ..auth import _held
-    from ..models import ApiKey
     from .teams import membership, perms_for_scopes
     key = db.get(ApiKey, d.api_key_id) if d.api_key_id else None
     m = membership(db, team, d.user_id) if d.user_id else None
@@ -304,7 +327,11 @@ def deliver(db: Session, p: dict, mailed: list[str] | tuple = ()) -> str:
     email_to = {u.email for u in users if u.email and choice(u) == "off"}
     sent = gone = failed = 0
     if m == "on" and url:
-        phones = [d for d in db.execute(select(PushDevice).where(PushDevice.user_id.in_(on or {0}))).scalars() if not d.tv]
+        known = [(d, standing(db, d)) for d in db.execute(select(PushDevice).where(PushDevice.user_id.in_(on or {0}))).scalars().all() if not d.tv]
+        phones = [d for d, st in known if st == "on"]
+        # Someone whose only phone has a key that ended hears it by email until it is connected again.
+        ended = {d.user_id for d, st in known if st == "ended"} - {d.user_id for d in phones}
+        email_to |= {u.email for u in users if u.email and u.id in ended}
         now_ = _print_now(db, kind, printer) if phones else None
         plain = message(kind, title, body, link, p.get("ref"), p.get("alert_id"), printer, p.get("job_name"))
         buttons = message(kind, title, body, link, p.get("ref"), p.get("alert_id"), printer, p.get("job_name"), now_)
@@ -346,7 +373,7 @@ def deliver(db: Session, p: dict, mailed: list[str] | tuple = ()) -> str:
 
 
 def phones(db: Session, user: User) -> list[PushDevice]:
-    return [d for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars() if not d.tv]
+    return [d for d in db.execute(select(PushDevice).where(PushDevice.user_id == user.id)).scalars().all() if not d.tv and connected(db, d)]
 
 
 def test(db: Session, user: User) -> str:

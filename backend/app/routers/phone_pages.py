@@ -76,6 +76,15 @@ def newest_apk() -> tuple[Path, str] | None:
     return (best[1], best[2]) if best else None
 
 
+# The mark of frontend/static/favicon.svg.
+LOGO = ('<svg class="logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><defs><radialGradient id="page" cx=".55" cy=".35" r=".8">'
+        '<stop offset="0" stop-color="#3f566a"/><stop offset=".5" stop-color="#273642"/><stop offset="1" stop-color="#172028"/>'
+        '</radialGradient></defs><rect width="64" height="64" fill="url(#page)"/>'
+        '<path d="M32 10 L50 20 V44 L32 54 L14 44 V20 Z" stroke="#8fd3ff" stroke-width="2.5" stroke-linejoin="round"/>'
+        '<rect x="22" y="38" width="20" height="4" rx="1.5" fill="#ffb38a"/>'
+        '<rect x="24.5" y="31" width="15" height="4" rx="1.5" fill="#8fd3ff"/>'
+        '<rect x="27" y="24" width="10" height="4" rx="1.5" fill="#8fd3ff" opacity=".75"/></svg>')
+
 CSS = """
 :root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--text:#16181d;--muted:#5d6470;--line:#dde0e6;--accent:#f0612a;--accent-text:#fff;--ok:#1f8a4c;--warn:#b4541a}
 @media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1c1f24;--text:#eceef2;--muted:#a0a7b3;--line:#2d3138;--accent:#ff7440;--accent-text:#16181d;--ok:#4cc683;--warn:#f0a167}}
@@ -83,7 +92,7 @@ CSS = """
 body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
 main{width:100%;max-width:26rem}
 .brand{display:flex;align-items:center;gap:.6rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.95rem;margin:8px 0 20px}
-.logo{width:2rem;height:2rem;border-radius:8px;background:var(--accent);color:var(--accent-text);display:grid;place-items:center;font-weight:800}
+.logo{width:2rem;height:2rem;border-radius:8px;flex:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
 h1{font-size:1.35rem;line-height:1.25;margin:0 0 6px}p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:.875rem}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-weight:600;text-decoration:none;margin-top:12px;padding:0 16px;cursor:pointer}
@@ -110,7 +119,7 @@ def _page(title: str, body: str, head: str = "", script: str = "") -> HTMLRespon
     doc = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>{html.escape(title)}</title>{head}<style>{CSS}</style></head>
-<body><main><div class="brand"><span class="logo">A</span>OpenPrintHQ</div>{body}</main>
+<body><main><div class="brand">{LOGO}OpenPrintHQ</div>{body}</main>
 <script>{PLATFORM_JS}{script}</script></body></html>"""
     return HTMLResponse(doc, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
                                       "X-Robots-Tag": "noindex"})
@@ -141,7 +150,8 @@ def _install_android(code: str | None) -> str:
         return f'<a class="btn primary" href="{html.escape(s.android_store_url)}">Get it on Google Play</a>'
     apk = newest_apk()
     if not apk:
-        return '<p>The Android app is not available to download from this hub right now. Ask whoever runs it.</p>'
+        return ('<p>The Android app is not on Google Play yet, and this hub has no copy of it to download. Until then the hub '
+                'works in the phone\'s browser.</p>')
     after = ('<li>Come back here and tap <b>Open in OpenPrintHQ</b>.</li>' if code else
              '<li>Open OpenPrintHQ and tap <b>Scan QR code</b>.</li>')
     # The version in the address: a cache in front of the hub (Cloudflare keeps .apk files for hours) can't answer with
@@ -226,7 +236,7 @@ def pair_page(request: Request, code: str = "", db: Session = Depends(get_db)):
     team, problem = _check_code(code, request, db)
     if problem:
         body = (f'<div class="card"><h1>This code can\'t be used</h1><p class="err">{html.escape(problem)}</p>'
-                f'<p class="muted small">In the hub: Settings, API keys, Connect a phone, Show QR code.</p></div>')
+                f'<p class="muted small">In the hub: Devices, Phone app, Show QR code.</p></div>')
         return _page("Connect a phone", body)
     app_link = html.escape(_app_link(code))
     intent = html.escape(_intent_link(code))

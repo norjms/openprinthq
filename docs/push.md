@@ -21,7 +21,10 @@ relay ([openprinthq-push-relay](https://github.com/norjms/openprinthq-push-relay
    notification shows; until then it reads "New update from your hub".
 
 The hub keeps each phone's public key and push token (`push_device`) and forgets them when the person turns
-notifications off, removes the phone, or the push service says the token is gone.
+notifications off, removes the phone, or the push service says the token is gone. A phone whose key was removed
+(Devices, Disconnect, or its person left) is forgotten the same way and gets nothing from then on. One whose key has
+ended gets nothing until it is connected again; someone with no other phone gets their alerts by email until then.
+When the same app connects again by QR code, its notifications go on with the new key.
 
 ## Answering a notification
 
@@ -90,7 +93,7 @@ The same routes under `/api/push` (web) and `/api/mobile/v1/push` (apps). A key 
 
 | | |
 |---|---|
-| `GET /state` | the installation's mode and relay, your choice, your phones, `this_device` (the phone the key belongs to), `mapping_in_app`, the disclaimer |
+| `GET /state` | the installation's mode and relay, your choice, your phones, `this_device` (the phone the key belongs to), `hub` (the address its alerts' links begin with, for a phone with several hubs), `mapping_in_app`, the disclaimer |
 | `POST /devices` | `{"platform": "apns"\|"fcm", "token", "public_key", "apns_env", "apns_topic", "label", "app_version", "tv"}`: registers this phone and turns your notifications on. 409 when the installation has them off |
 | `PUT /live` | `{"on": true\|false, "start", "update"}`: the live print status on the phone the key belongs to; the two addresses are an iPhone's, and `"update": ""` says that it is gone from the lock screen. 409 when that phone has no notifications on. `live` in each of `devices` says whether it is on |
 | `DELETE /devices/{id}` | removes one of your phones |

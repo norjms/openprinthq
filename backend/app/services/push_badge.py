@@ -6,7 +6,7 @@ without a word about what the alerts are. 0 takes it away.
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Alert, ApiKey, PushDevice
+from ..models import Alert, PushDevice
 from ..tenant import require_team
 from . import printer_access, push
 from .alert_inbox import INFO, wants
@@ -35,8 +35,8 @@ def send(db: Session) -> dict:
         return {"skipped": "no Apple TV to tell"}
     team, people, sent = require_team(db), {u.id: u for u in push.members(db)}, 0
     for d in db.execute(select(PushDevice).where(PushDevice.tv.is_(True))).scalars().all():
-        key, user = db.get(ApiKey, d.api_key_id) if d.api_key_id else None, people.get(d.user_id)
-        if user is None or (key is not None and key.revoked):
+        user = people.get(d.user_id)
+        if not push.connected(db, d) or user is None:
             continue
         n = count(db, user, team)
         if n == (d.badge or 0) and d.badge is not None:

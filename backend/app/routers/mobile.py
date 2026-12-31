@@ -1474,6 +1474,7 @@ def pair_claim(code: str, body: ClaimIn, request: Request, db: Session = Depends
     """The person confirmed on the phone: make the key, tied to this phone's X-Hub-Instance, and use up the code."""
     from .. import tenant
     from ..models import Membership, PhonePairing
+    from ..services import push
     _pair_limit(request)
     inst = (request.headers.get("x-hub-instance") or "").strip()[:120]
     if len(inst) < 8:
@@ -1496,6 +1497,7 @@ def pair_claim(code: str, body: ClaimIn, request: Request, db: Session = Depends
         out = _make_key(db, kb, pp.team_id, pp.user_id, pp.scopes)
         db.execute(PhonePairing.__table__.update().where(PhonePairing.id == pp.id)
                    .values(device=device, instance_id=inst, key_id=out["id"]))
+        push.reconnected(db, pp.user_id, inst, out["id"])
         event(db, "api", f"Phone '{device}' connected by QR ({ACCESS.get(pp.access, ACCESS['act'])[0].lower()})",
               actor=pp.made_by or "api")
         db.commit()
