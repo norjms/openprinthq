@@ -83,7 +83,7 @@ def main():
         conn("shopify", {"shop": "pebblefork-demo.myshopify.example", "location_id": None}, {"client_id": "demo", "client_secret": "demo", "webhook_secret": "demo"}, "Pebblefork Prints (demo)")
         conn("etsy", {"taxonomy_id": "1", "shipping_profile_id": "1", "return_policy_id": "1", "readiness_state_id": "1", "who_made": "i_did", "when_made": "made_to_order"}, {"keystring": "demo", "shared_secret": "demo", "webhook_secret": "demo"}, "PebbleforkDemo")
         conn("inventree", {"url": "https://parts.pebblefork.example", "host": None, "public_url": None}, {"token": "demo"}, "InvenTree 1.3, 21 parts")
-        for k, v in {"timezone": "America/Chicago", "printer_hourly_rate": 0.6, "material_prices": {"PLA": 21, "PETG": 24, "ABS": 25, "ASA": 29, "TPU": 32}, "plate_checks": True, "order_routing": "hub", "ship_within_days": 4, "turnaround_minutes": 12, "stagger_minutes": 3, "slice_auto_approve_clean": True,
+        for k, v in {"timezone": "America/New_York", "printer_hourly_rate": 0.6, "material_prices": {"PLA": 21, "PETG": 24, "ABS": 25, "ASA": 29, "TPU": 32}, "plate_checks": True, "order_routing": "hub", "ship_within_days": 4, "turnaround_minutes": 12, "stagger_minutes": 3, "slice_auto_approve_clean": True,
                      "etsy_tokens": connections.encrypt({"refresh_token": "demo"}), "etsy_shop": {"shop_id": 1, "shop_name": "PebbleforkDemo"}, "farm_synced_at": ago(seconds=50).isoformat()}.items():
             set_setting(db, k, v)
 

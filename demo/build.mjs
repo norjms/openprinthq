@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { extname, join, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { REFUSALS } from './src/sim.js';
-import { findPrivate } from './tools/private.mjs';
+import { findPrivate, LIBRARY } from './tools/private.mjs';
 import { demoAnswers } from '../farm/web/test/fixtures/filaments.mjs';
 
 const here = new URL('.', import.meta.url).pathname, repo = join(here, '..'), preview = process.argv.includes('--preview');
@@ -69,8 +69,6 @@ for (const f of ['relay.mjs', 'find.mjs', 'worker.mjs']) cpSync(join(here, 'rela
 // Look through everything that would be public.
 const ALLOW = JSON.parse(readFileSync(join(here, 'tools/private-allow.json')));
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-// pdf.js is somebody else's published library, and its packed character tables look like addresses.
-const LIBRARY = /\/pdf\.worker\.min\.[\w-]+\.mjs$/;
 const problems = [], all = walk(dist);
 for (const p of all) {
   const name = relative(dist, p);

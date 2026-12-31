@@ -13,6 +13,8 @@ const RULES = [
   ['an email address', /\b[\w.+-]+@(?![\w.-]*\.example\b)(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi],
   ['a printer serial number', /\b(?:0[0-9][A-Z][0-9A-F]{12}|[0-9]{2}[A-Z][0-9A-Z]{9}\d{3})\b/g]
 ];
+/** pdf.js is somebody else's published library, and its packed character tables look like addresses: files not to look in. */
+export const LIBRARY = /\/pdf\.worker\.min\.[\w-]+\.mjs$/;
 /** Every suspicious piece of a text: "what it is: the piece (its surroundings)". `allow` lists exact pieces that are fine. */
 export function findPrivate(text, allow = []) {
   const out = [];

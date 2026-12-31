@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
-import { findPrivate } from './private.mjs';
+import { findPrivate, LIBRARY } from './private.mjs';
 const [base, dist] = process.argv.slice(2), host = new URL(base).host, allow = JSON.parse(readFileSync(new URL('./private-allow.json', import.meta.url)));
 let bad = 0; const say = (ok, what, got = '') => { if (!ok) bad += 1; console.log(`${ok ? 'ok  ' : 'BAD '} ${what}${got !== '' ? `  (${got})` : ''}`); };
 const ask = async (path, o = {}) => { const r = await fetch(base + path, { redirect: 'manual', ...o }); return { s: r.status, h: r.headers, t: await r.text() }; };
@@ -17,7 +17,7 @@ await Promise.all(Array.from({ length: 12 }, async () => {
     const b = Buffer.from(await r.arrayBuffer());
     if (r.status !== 200) { missing.push(`${f} ${r.status}`); continue; }
     if (!b.equals(readFileSync(join(dist, f)))) differ.push(f);
-    if (['.js', '.mjs', '.css', '.html', '.json', '.txt', '.svg', '.csv', '.md'].includes(extname(f))) { const t = b.toString('utf8'); for (const x of findPrivate(t, allow)) found.push(`${f}: ${x}`); if (/sourceMappingURL=/.test(t)) maps.push(f); }
+    if (['.js', '.mjs', '.css', '.html', '.json', '.txt', '.svg', '.csv', '.md'].includes(extname(f)) && !LIBRARY.test(f)) { const t = b.toString('utf8'); for (const x of findPrivate(t, allow)) found.push(`${f}: ${x}`); if (/sourceMappingURL=/.test(t)) maps.push(f); }
   }
 }));
 say(!missing.length, 'every published file is there', missing.slice(0, 3).join(', ')); say(!differ.length, 'what is served is what was built', differ.slice(0, 5).join(', '));
