@@ -19,6 +19,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - **One Settings page.** The hub's settings, the farm's settings and the ones that were a tab of Farm overview are together under Admin,
   Settings, in groups by what you want to do, with a box to find one. Everyone sees what they may change, as before. Old addresses and
   bookmarks open the right place. A farm without the hub keeps its own page.
+- Other ways to get alerts marks the farm's own link to the hub as This hub again, without a Delete button.
 - Text size, solid cards and the aids for reading are each person's own now and count on every page. Before, they were the farm's, for
   everybody, and the text size did nothing.
 - A print you start again on the printer's own screen is followed like any other: the last one's plate check and alert close, and its
