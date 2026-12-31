@@ -51,6 +51,7 @@ export const JOB_NAMES = {
   'farm.mirror_model': "Copy a model's files to the farm",
   'farm.sync_locations': 'Send storage places to the farm',
   'farm.push_printer_access': 'Tell the farm who may use which printer',
+  'people.owners_group': "Tell the installer who is an owner",
   'farm.webhook': 'Let the farm report to the hub',
   'farm.event': 'Take in news from the farm',
   'farm.watch': 'Watch the running prints',

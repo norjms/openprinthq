@@ -6,7 +6,7 @@
   import { Icon, Toggle } from 'openprinthq-ui';
   import { api, ago } from '#lib/api.js';
   import { attempt, toast } from '#lib/toast.svelte.js';
-  import { session, loadMe, can, ROLE_LABEL, ROLE_HELP } from '#lib/session.svelte.js';
+  import { session, loadMe, can, roleHelp, ROLE_LABEL, ROLE_HELP } from '#lib/session.svelte.js';
   import { withDraft, takeDraft } from '#lib/draft.js';
   import PermPicker from '#lib/PermPicker.svelte';
   import Page from '#lib/Page.svelte';
@@ -30,7 +30,10 @@
 
   async function load() {
     t = await api.get('/api/team'); name = t.name;
-    if (t.role === 'owner') loadPrinters();   // owners hold every permission, People's included
+    if (t.role === 'owner') {
+      loadPrinters();   // owners hold every permission, People's included
+      loadTwoFactor();
+    }
   }
 
   // ---- printers: which of the farm's printers each person uses. Someone new has none until an owner picks them here.
@@ -289,6 +292,10 @@
   });
 </script>
 
+{#snippet ownerCan()}
+  <p class="ah-banner" data-testid="owner-can" style="display:block">An owner has every printer, can do everything in the hub and can make other owners.{#if t?.owners_open_installer}{' '}They can also change the installation itself: its settings, updates, backups and restoring one, the apps it runs, and restarting the machine. Only pick it for someone you trust with all of that.{/if}</p>
+{/snippet}
+
 <Page title="People" description="Everyone who can sign in to this hub, and what they can do.">
   {#snippet actions()}
     {#if owner}
@@ -305,7 +312,7 @@
         <div style="flex:1;min-width:0"><h3 class="ah-widget-title">Roles</h3><div class="ah-muted">What each role can do</div></div></div>
       <div class="ah-table" role="table" aria-label="Roles" style="grid-template-columns:minmax(0,0.6fr) minmax(0,1.6fr)">
         <div role="row"><div role="columnheader">Role</div><div role="columnheader">Can</div></div>
-        {#each [...ROLES].reverse() as r}<div role="row"><div role="cell">{ROLE_LABEL[r]}</div><div role="cell">{ROLE_HELP[r][0].toUpperCase() + ROLE_HELP[r].slice(1)}</div></div>{/each}
+        {#each [...ROLES].reverse() as r}<div role="row"><div role="cell">{ROLE_LABEL[r]}</div><div role="cell">{roleHelp(r, t)[0].toUpperCase() + roleHelp(r, t).slice(1)}</div></div>{/each}
       </div>
     </section>
     {#if view === 'team' && t && can('team')}
@@ -337,7 +344,8 @@
               {#if inv.custom}<PermPicker catalog={t.perm_catalog} bind:value={inv.perms} allowed={mine} />{/if}
             {/if}
           </form>
-          <p class="ah-muted">They get a link. If they don't have a login yet, the link lets them create one first. Invites last 14 days. {inv.role === 'owner' ? 'An owner has every printer.' : 'They start with no printers: pick theirs in the list below once they join.'}</p>
+          <p class="ah-muted">They get a link. If they don't have a login yet, the link lets them create one first. Invites last 14 days. {#if inv.role !== 'owner'}They start with no printers: pick theirs in the list below once they join.{/if}</p>
+          {#if inv.role === 'owner'}{@render ownerCan()}{/if}
           {#if sent}
             <div class="ah-banner ah-banner--live" style="flex-direction:column;align-items:flex-start">
               <div><b>Send them this link</b> <button class="btn sm" onclick={() => copy(sent.link)}>Copy</button></div><code style="word-break:break-all">{sent.link}</code>
@@ -356,7 +364,7 @@
         <table class="grid"><thead><tr><th>Person</th><th>Role</th><th>Print farm</th>{#if farmPrinters?.length}<th>Printers</th>{/if}<th>Signed in</th><th></th></tr></thead><tbody>
           {#each t.members as m}
             <tr>
-              <td>{m.name}{#if m.user_id === meId} <span class="chip">You</span>{/if}{#if m.email}<div class="ah-muted" style="word-break:break-all">{m.email}</div>{/if}</td>
+              <td>{m.name}{#if m.user_id === meId}{' '}<span class="chip">You</span>{/if}{#if m.first_owner}{' '}<span class="chip">First owner</span>{/if}{#if m.email}<div class="ah-muted" style="word-break:break-all">{m.email}</div>{/if}</td>
               <td><span class="chip {m.role === 'owner' ? 'live' : ''}">{ROLE_LABEL[m.role]}</span>{#if m.custom}{' '}<span class="chip warn">Custom</span>{/if}
                 <div class="ah-muted">{m.role === 'owner' ? 'All' : permCount(m)} permissions</div></td>
               <td>{farmText(m)}</td>
@@ -365,7 +373,10 @@
               {/if}
               <td class="ah-muted">{m.last_login_at ? ago(m.last_login_at) : 'Never'}</td>
               <td style="text-align:right">
-                {#if can('people') && m.user_id !== meId && (isOwner || m.role !== 'owner')}
+                {#if isOwner && m.user_id !== meId && twoFactor.on[m.user_id]}
+                  <button class="btn sm ghost" onclick={() => turnOffTwoFactor({ id: m.user_id, name: m.name })} aria-label="Turn off two-factor sign-in for {m.name}">Turn off two-factor</button>
+                {/if}
+                {#if can('people') && m.user_id !== meId && (isOwner || m.role !== 'owner') && (owner || !m.first_owner)}
                   <button class="btn sm ghost" onclick={() => openPerms(m)}>Change role</button>
                   <button class="btn sm danger" onclick={() => remove(m)}>Remove</button>
                 {/if}
@@ -399,6 +410,7 @@
           <label class="flex items-center gap-2"><input type="checkbox" bind:checked={add.custom} onchange={addRoleChanged} /> Choose permissions instead of the role's defaults</label>
           {#if add.custom}<PermPicker catalog={t.perm_catalog} bind:value={add.perms} allowed={Object.keys(t.perm_catalog)} />{/if}
         {/if}
+        {#if add.role === 'owner'}{@render ownerCan()}{/if}
         <button class="btn primary" style="align-self:flex-start" disabled={!canSubmit}>Add and create invite</button>
       </form>
       {#if hubSent}
@@ -536,7 +548,7 @@
           {#each grantable.length ? Array.from(new Set([...grantable, editing.member.role])) : [editing.member.role] as r}<option value={r}>{ROLE_LABEL[r]}: {ROLE_HELP[r]}</option>{/each}
         </select></div>
       {#if editing.role === 'owner'}
-        <p class="ah-muted">Owners can do everything.</p>
+        {@render ownerCan()}
       {:else}
         <label class="flex items-center gap-2"><input type="checkbox" bind:checked={editing.custom} onchange={roleChanged} /> Choose permissions instead of the role's defaults</label>
         <PermPicker catalog={t.perm_catalog} bind:value={editing.perms} allowed={mine} disabled={!editing.custom} />

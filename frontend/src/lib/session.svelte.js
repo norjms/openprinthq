@@ -28,3 +28,6 @@ export const ROLE_HELP = {
   admin: 'also the store, deleting, licenses, settings, connected services and API keys',
   owner: 'everything, including inviting people and setting their permissions'
 };
+// Where the installer opens for every owner (the team's owners_open_installer), the role says so wherever it is picked.
+export const roleHelp = (r, team) => ROLE_HELP[r] + (r === 'owner' && team?.owners_open_installer
+  ? ", and changing the installation's own settings, updates and backups" : '');
