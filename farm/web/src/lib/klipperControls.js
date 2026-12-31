@@ -34,6 +34,12 @@ export function klipperConsoleMacros(kc) {
   ];
 }
 
+// The axes Klipper has not homed, such as 'Z'; '' when all are, or while it has not said (homedAxes null).
+export function homeStillNeeded(homedAxes) {
+  if (homedAxes == null) return '';
+  return ['X', 'Y', 'Z'].filter((a) => !String(homedAxes).toUpperCase().includes(a)).join('');
+}
+
 // Temperature rows for every tool of a multi-extruder printer. extruder is
 // reported as nozzle / nozzle_target, extruder1 as tool1 / tool1_target, ...
 export function klipperToolRows(kc, T, num) {

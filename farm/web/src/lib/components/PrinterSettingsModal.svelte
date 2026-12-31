@@ -16,7 +16,7 @@
     printerId, name = 'Printer', isKlipper = false,
     // The saved printer: its name, address, port, model and kind of connection.
     printer = null,
-    chamberHeater = false, showFilamentPanel = true, showBedEjection = false, canEject = true,
+    showFilamentPanel = true, showBedEjection = false, canEject = true,
     // Klipper: what the printer's own config offers (live status) and the
     // user's saved picks. The light / chamber sensor are only chosen without
     // asking when the config has exactly one; otherwise they are picked here.
@@ -27,7 +27,6 @@
   // Local editable copy, seeded from the record's current values.
   let cfg = $state({
     notes: notes || '',
-    chamberHeater: !!chamberHeater,
     showFilamentPanel: showFilamentPanel !== false,
     showBedEjection: !!showBedEjection,
     light: klipperOverrides?.light || '',
@@ -36,6 +35,7 @@
   // What the farm knows the printer by. The saved access code or key is never shown.
   let conn = $state(connectionForm(printer));
   const fields = $derived(connectionFields(printer));
+  const isBambu = $derived((printer?.connection_type || 'bambu').toLowerCase() === 'bambu');
   let refused = $state('');      // the printer doesn't answer there, or turned the key away
   const kc = $derived(klipperControls);
   const lightOptions = $derived(klipperPickOptions(kc?.light_candidates, 'light'));
@@ -69,7 +69,6 @@
       if (!anyway && (refused = await tryFirst(changes))) return;
       const body = {
         ...(changes || {}),
-        chamber_heater: cfg.chamberHeater,
         show_filament_panel: cfg.showFilamentPanel,
         show_bed_ejection: cfg.showBedEjection,
         notes: cfg.notes.trim() || null
@@ -88,7 +87,7 @@
       onsave?.({
         ...shown, reconnects: reachesAnew(changes) || !!changes?.model,
         notes: body.notes,
-        chamber_heater: cfg.chamberHeater, show_filament_panel: cfg.showFilamentPanel, show_bed_ejection: cfg.showBedEjection,
+        show_filament_panel: cfg.showFilamentPanel, show_bed_ejection: cfg.showBedEjection,
         ...(body.klipper_overrides ? { klipper_overrides: body.klipper_overrides } : {})
       });
       onclose?.();
@@ -185,34 +184,21 @@
         </section>
       {/if}
 
-      {#if !isKlipper}
-      <section>
-        <h4>Hardware</h4>
-        <label class="opt">
-          <input type="checkbox" bind:checked={cfg.chamberHeater} />
-          <span>
-            Chamber heater
-            <span class="muted tiny block">
-              Turn on if this printer has a controllable chamber heater. A chamber
-              temperature control appears below Bed on the Temperatures panel.
-            </span>
-          </span>
-        </label>
-      </section>
-      {/if}
-
+      {#if isBambu || canEject}
       <section>
         <h4>Panels</h4>
+        {#if isBambu}
         <label class="opt">
           <input type="checkbox" bind:checked={cfg.showFilamentPanel} />
           <span>
             Multi-material unit panel
             <span class="muted tiny block">
-              Show the multi-material filament panel (Bambu AMS, Creality CFS, Prusa
-              MMU) when a unit is connected. Hidden automatically if none is detected.
+              Show the AMS and the external spool on this printer's page. Hidden by itself
+              when there is none.
             </span>
           </span>
         </label>
+        {/if}
         {#if canEject}
         <label class="opt">
           <input type="checkbox" bind:checked={cfg.showBedEjection} />
@@ -226,6 +212,7 @@
         </label>
         {/if}
       </section>
+      {/if}
 
       <AutoClear {printerId} onchange={onalerts} />
 

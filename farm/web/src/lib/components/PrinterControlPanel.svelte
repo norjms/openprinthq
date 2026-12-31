@@ -11,7 +11,6 @@
   // its config defines), the wheel, Z, extrude/retract and, when its config has
   // a light the engine found or the user picked in Settings, the lamp.
   import { api } from '#lib/api.js';
-  import { bambuIgnoresControl, UNSIGNED_CONTROL_NOTE } from '#lib/bambuControl.js';
   import PrinterJogWheel from '#lib/components/PrinterJogWheel.svelte';
   import PrintOptionsModal from '#lib/components/PrintOptionsModal.svelte';
   import CalibrationModal from '#lib/components/CalibrationModal.svelte';
@@ -19,11 +18,11 @@
   import PresetSelect from '#lib/components/PresetSelect.svelte';
   import { hotendRequest, hotendOptions, hotendPrompt } from '#lib/hotendPicker.js';
   import MaintenancePanel from '#lib/components/MaintenancePanel.svelte';
-  import { klipperToolRows } from '#lib/klipperControls.js';
+  import { homeStillNeeded, klipperToolRows } from '#lib/klipperControls.js';
 
   let {
     printerId, status = null, meta = null, printing = false,
-    isBambu = true, isKlipper = false, chamberHeater = false,
+    isBambu = true, isKlipper = false,
     homedAxes = null, online = true, refresh = () => {}
   } = $props();
 
@@ -49,10 +48,14 @@
   );
   // What this Klipper printer's config offers (engine services/klipper/controls.py).
   const kc = $derived(isKlipper ? (st.klipper_controls || null) : null);
+  // What the printer's own connection takes (engine printer_capabilities.py): PrusaLink has no moves, heat or G-code,
+  // so those controls are left out rather than answering "not supported" (OPHQ-342).
+  const canHeat = $derived(meta?.controls?.temperature !== false);
+  const canMove = $derived(meta?.controls?.gcode !== false);
   // A Klipper chamber is settable only when it is a heater_generic.
   const canChamber = $derived(
     isBambu
-      ? (!!st.supports_chamber_heater || chamberHeater)
+      ? !!st.supports_chamber_heater
       : String(kc?.chamber || '').startsWith('heater_generic ')
   );
   // No light (or several and none picked yet): no lamp button.
@@ -100,6 +103,7 @@
       rows.push({ key: 'ch', kind: 'chamber', nozzle: 0, badge: '', label: 'Chamber',
                   cur: num(T.chamber), target: 0, max: 0, readonly: true });
     }
+    if (!canHeat) return rows.map((r) => ({ ...r, readonly: true }));
     return rows;
   });
 
@@ -161,22 +165,14 @@
   }
 
   // ---- motion -------------------------------------------------------------
-  // Klipper refuses jogs until it has homed, and the raw error is cryptic, so
-  // the prompt is surfaced before the user hits it.
-  const needsHome = $derived(isKlipper && homedAxes != null && !/x/i.test(homedAxes));
-
-  // A Bambu printer outside Developer Mode drops every unsigned move,
-  // temperature change and print (HMS 0500-0500-0001-0007) while the engine's
-  // endpoints still answer 200, so without a note a jog just looks like nothing
-  // happened. The engine signs those commands when it can (signed_control), and
-  // then the printer accepts them: the note is only for a printer it can't sign
-  // for. See #lib/bambuControl.js.
-  const devModeOff = $derived(bambuIgnoresControl(st, isBambu));
+  // Klipper refuses a move on an axis that is not homed, so the page says it first. Z too: a printer that was moved
+  // by hand, or stopped in the middle of homing, has X and Y but no Z (OPHQ-341).
+  const needsHome = $derived(isKlipper ? homeStillNeeded(homedAxes) : '');
 
   async function jog(dx, dy, mm) {
     acting = `${dx ? (dx > 0 ? 'X' : '-X') : (dy > 0 ? 'Y' : '-Y')}${mm}`; err = null;
     try { await api.xyJog(printerId, dx, dy); await refresh(); }
-    catch (e) { err = needsHome ? 'Home the printer first.' : (e?.message || 'Move failed.'); }
+    catch (e) { err = e?.message || 'Move failed.'; }
     finally { acting = null; }
   }
   // An H3C or P3C homes Z on the hotend and parks it in the rack after a print.
@@ -213,16 +209,30 @@
   }
 
   // ---- extruder -----------------------------------------------------------
-  let side = $state(0);            // 0 = right, 1 = left (engine's indices)
+  // 0 = right, 1 = left (the engine's indices). The printer pushes with the nozzle it has active, so that one is lit;
+  // a pick waits until the printer says that it switched, and nothing is pushed meanwhile (OPHQ-340).
+  const activeSide = $derived(Number(st.active_extruder) === 1 ? 1 : 0);
+  let asked = $state(null);
+  const switching = $derived(canSelectExtruder && asked != null && asked !== activeSide);
+  const side = $derived(switching ? asked : activeSide);
+  let switchTimer;
+  $effect(() => () => clearTimeout(switchTimer));
   let extrudeMm = $state(10);
   async function pickSide(v) {
-    side = v;
-    if (!canSelectExtruder) return;
-    acting = 'side'; err = null;
-    try { await api.selectExtruder(printerId, v); await refresh(); }
-    catch (e) { err = e?.message || 'Could not switch extruder.'; }
+    if (!canSelectExtruder || (v === activeSide && !switching)) return;
+    clearTimeout(switchTimer);
+    asked = v; acting = 'side'; err = null;
+    try {
+      await api.selectExtruder(printerId, v); await refresh();
+      switchTimer = setTimeout(() => {
+        if (switching) err = `The printer still has its ${activeSide === 1 ? 'left' : 'right'} nozzle active.`;
+        asked = null;
+      }, 30000);
+    } catch (e) { asked = null; err = e?.message || 'Could not switch the nozzle.'; }
     finally { acting = null; }
   }
+  const tools = $derived((kc?.extruders || []).length);
+  const activeTool = $derived(tools > 1 && st.active_extruder != null ? `T${Number(st.active_extruder)}` : '');
   async function extrude(sign) {
     const d = sign * Math.abs(Number(extrudeMm) || 0);
     if (!d) return;
@@ -250,19 +260,23 @@
       <button class="pill" onclick={() => (optionsOpen = true)} disabled={!connected}
               data-tip={connected ? 'On-board monitoring while a job runs' : 'The printer is offline'} aria-label="Print options">Print Options</button>
     {/if}
-    <button class="pill" onclick={() => (calibOpen = true)} disabled={!connected}
-            data-tip={connected ? 'Bed levelling, resonance and friends' : 'The printer is offline'} aria-label="Calibration">Calibration</button>
+    {#if isBambu}
+      <button class="pill" onclick={() => (calibOpen = true)} disabled={!connected}
+              data-tip={connected ? 'Bed leveling, vibration, motor noise and nozzle offset' : 'The printer is offline'} aria-label="Calibration">Calibration</button>
+    {/if}
   </div>
 
   {#if printing}
     <p class="note">Manual controls are disabled while a print is running.</p>
   {:else if !connected}
     <p class="note">The printer is offline, controls are disabled.</p>
-  {:else if devModeOff}
-    <p class="note warn">{UNSIGNED_CONTROL_NOTE}</p>
+  {:else if !canMove}
+    <p class="note" data-testid="no-moves">{canHeat
+      ? 'This kind of printer takes no moves and no G-code over the network. Use its own screen for those.'
+      : 'This kind of printer takes no temperatures, moves or G-code over the network. Use its own screen for those. Pause, Resume, Stop and printing work from here.'}</p>
   {:else if needsHome}
     <p class="note warn">
-      Not homed yet, so moves will be refused.
+      {needsHome === 'XYZ' ? 'Not homed yet' : `${needsHome.split('').join(' and ')} not homed yet`}, so moves will be refused.
       <button class="btn btn-ghost btn-xs" onclick={() => home()} disabled={acting === 'home'}>
         {acting === 'home' ? 'Homing' : 'Home now'}
       </button>
@@ -357,6 +371,7 @@
       {/if}
     </div>
 
+    {#if canMove}
     <!-- ============ XY wheel + Z ============ -->
     <div class="col motion">
       <PrinterJogWheel steps={[1, 10]} disabled={disabled} busy={acting}
@@ -372,6 +387,7 @@
         <button class="zb" onclick={() => zJog(1)} disabled={disabled} data-tip="Bed 1 mm away from the nozzle" aria-label="Move the bed down 1 millimeter, away from the nozzle"><Icon name="down" size={14} /> 1</button>
         <button class="zb" onclick={() => zJog(10)} disabled={disabled} data-tip="Bed 10 mm away from the nozzle" aria-label="Move the bed down 10 millimeters, away from the nozzle"><Icon name="down" size={14} /> 10</button>
       </div>
+      {#if isBambu}<p class="zwarn" data-testid="bed-warning">The printer doesn't stop these at the end of its travel. Watch it, and use small steps near the nozzle or the bottom.</p>{/if}
     </div>
 
     <!-- ============ extruder ============ -->
@@ -385,7 +401,7 @@
         </div>
       {/if}
 
-      <button class="eb up" onclick={() => extrude(-1)} disabled={disabled || acting === 'e-1'}
+      <button class="eb up" onclick={() => extrude(-1)} disabled={disabled || switching || acting === 'e-1'}
               data-tip="Retract filament" aria-label="Retract filament">
         <Icon name="up" size={16} />
       </button>
@@ -395,7 +411,7 @@
         <span class="head"></span>
       </div>
 
-      <button class="eb down" onclick={() => extrude(1)} disabled={disabled || acting === 'e1'}
+      <button class="eb down" onclick={() => extrude(1)} disabled={disabled || switching || acting === 'e1'}
               data-tip="Extrude filament" aria-label="Extrude filament">
         <Icon name="down" size={16} />
       </button>
@@ -405,8 +421,9 @@
                disabled={disabled} aria-label="Extrude or retract distance in millimeters" />
         <span class="muted tiny">mm</span>
       </label>
-      <span class="elabel">{kc && (kc.extruders || []).length > 1 ? 'Active tool' : 'Extruder'}</span>
+      <span class="elabel" data-testid="extruder-label">{switching ? 'Switching nozzle' : tools > 1 ? (activeTool ? `Active tool: ${activeTool}` : 'Active tool') : 'Extruder'}</span>
     </div>
+    {/if}
   </div>
 
   {#if homeNote}<p class="hnote-line">{homeNote}</p>{/if}
@@ -442,8 +459,8 @@
                      onclose={() => (optionsOpen = false)} onsaved={refresh} />
 {/if}
 {#if calibOpen}
-  <CalibrationModal printerId={printerId} isBambu={isBambu} connected={connected}
-                    printing={printing} supportsChamber={canChamber}
+  <CalibrationModal printerId={printerId} connected={connected}
+                    printing={printing} supportsChamber={canChamber} {dualNozzle}
                     onclose={() => (calibOpen = false)} />
 {/if}
 
@@ -540,6 +557,7 @@
   .zb:hover:not(:disabled) { border-color: var(--ophq-primary); color: var(--ophq-text); }
   .zb:disabled { opacity: 0.45; cursor: default; }
   .zb:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: 1px; }
+  .zwarn { margin: 0; max-width: 34ch; font-size: 0.78rem; line-height: 1.35; text-align: center; color: var(--ophq-muted); }
   .zlbl { font-size: 0.8rem; color: var(--ophq-muted); padding: 0 0.2rem; }
 
   /* extruder */

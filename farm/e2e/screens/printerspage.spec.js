@@ -2,6 +2,7 @@
 // kind, a printer's note and nozzles, and the camera tab with its zoom and the line under the video.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '@playwright/test';
+import { printers } from './fixtures.mjs';
 
 const BASE = process.env.BASE_PATH || '';
 const HUB = `http://127.0.0.1:${Number(process.env.SCREENS_PORT || 4173) + 1}${BASE}`;
@@ -267,7 +268,7 @@ test("a printer's name, address and access code are changed in its settings", as
 });
 
 test('a tile says what its button could not do, and that the printer is out of service', async ({ page }) => {
-  await page.route(`${E}/printers/`, async (r) => { const got = await r.fetch(); const list = await got.json(); return r.fulfill({ json: list.map((p) => (p.id === 1 ? { ...p, out_of_service: true, out_of_service_reason: 'Waiting for a new hotend' } : p)) }); });
+  await page.route(`${E}/printers/`, (r) => r.fulfill({ json: printers.map((p) => (p.id === 1 ? { ...p, out_of_service: true, out_of_service_reason: 'Waiting for a new hotend' } : p)) }));
   await page.route(`${E}/printers/1/print/pause`, (r) => r.fulfill({ status: 409, json: { detail: 'The printer is in a step that cannot be paused' } }));
   await page.goto(HUB + '/app/printers', { waitUntil: 'networkidle' });
   const tile = page.getByRole('article', { name: 'H2D-01' });

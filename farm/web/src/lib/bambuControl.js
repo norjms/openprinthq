@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Whether a Bambu printer's control card has to warn that the printer will
+// Whether a Bambu printer's page has to warn that the printer will
 // ignore moves, temperature changes and prints sent from the hub.
 //
 // A Bambu printer with Developer Mode off verifies every control command and
@@ -18,7 +18,7 @@ export function bambuIgnoresControl(status, isBambu = true) {
 }
 
 export const UNSIGNED_CONTROL_NOTE =
-  "This printer is not in Developer Mode and the hub can't sign commands for it, so it ignores " +
-  "moves, temperature changes and prints sent from here. To allow them, turn on LAN Only Mode " +
+  "This printer is not in Developer Mode and the hub can't sign commands for it, so it ignores Pause, " +
+  "Stop, moves, temperature changes and prints sent from here. To allow them, turn on LAN Only Mode " +
   "and Developer Mode in the printer's own network settings, then restart it. LAN Only Mode " +
   "turns off Bambu's cloud for that printer.";

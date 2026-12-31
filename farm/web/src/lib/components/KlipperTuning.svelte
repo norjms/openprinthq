@@ -43,20 +43,31 @@
 
   const g = (cmd) => () => api.sendGcode(printerId, cmd);
 
+  // Speed and flow say what was set, and the printer's reason when it did not take it.
+  async function factor(what, code, value) {
+    busy = true; msg = null;
+    try { await api.sendGcode(printerId, `${code} S${value}`); msg = { at: 'factors', kind: 'ok', text: `${what} set to ${value} %.` }; }
+    catch (e) { msg = { at: 'factors', kind: 'err', text: e.message || `${what} was not changed.` }; }
+    finally { busy = false; }
+  }
+
   // Babystep Z is instantaneous & tiny, no confirm, fire directly.
   let zBusy = $state(false);
   async function babystep(delta) {
     zBusy = true; msg = null;
-    try { await api.sendGcode(printerId, `SET_GCODE_OFFSET Z_ADJUST=${delta} MOVE=1`); msg = { kind: 'ok', text: `Z offset ${delta > 0 ? '+' : ''}${delta} mm` }; }
-    catch (e) { msg = { kind: 'err', text: e.message || 'failed' }; }
+    try { await api.sendGcode(printerId, `SET_GCODE_OFFSET Z_ADJUST=${delta} MOVE=1`); msg = { at: 'z', kind: 'ok', text: `Z offset ${delta > 0 ? '+' : ''}${delta} mm` }; }
+    catch (e) { msg = { at: 'z', kind: 'err', text: e.message || 'The Z offset was not changed.' }; }
     finally { zBusy = false; }
   }
 </script>
 
+<!-- What a button did, beside it: the panel is long. -->
+{#snippet said(at)}{#if msg && msg.at === at}<p class={msg.kind === 'ok' ? 'ok-msg' : 'err'} role="status">{msg.text}</p>{/if}{/snippet}
+
 <div class="card card-pad ktune">
   <div class="kh">
     <span class="eyebrow">Klipper tuning</span>
-    {#if printing}<span class="chip warn">printing, tuning disabled</span>{:else if !connected}<span class="chip">offline</span>{/if}
+    {#if printing}<span class="chip warn">printing, only speed, flow and Z offset</span>{:else if !connected}<span class="chip">offline</span>{/if}
   </div>
   <p class="muted intro">Common Klipper calibration routines. Each runs on the printer, watch it while it moves. Persist results with <b>Save config</b> (this restarts firmware).</p>
 
@@ -100,11 +111,12 @@
     <span class="gl">Live factors</span>
     <div class="row">
       <label>Speed <input class="input sm" type="number" min="10" max="300" step="5" bind:value={speedFactor} /> %</label>
-      <button class="btn btn-ghost btn-sm" onclick={() => api.sendGcode(printerId, `M220 S${speedFactor}`)}>Set</button>
+      <button class="btn btn-ghost btn-sm" onclick={() => factor('Speed', 'M220', speedFactor)}>Set</button>
       <label>Flow <input class="input sm" type="number" min="50" max="200" step="1" bind:value={flowFactor} /> %</label>
-      <button class="btn btn-ghost btn-sm" onclick={() => api.sendGcode(printerId, `M221 S${flowFactor}`)}>Set</button>
+      <button class="btn btn-ghost btn-sm" onclick={() => factor('Flow', 'M221', flowFactor)}>Set</button>
     </div>
     <p class="muted tiny">Safe to change while a print is running, both take effect immediately.</p>
+    {@render said('factors')}
   </fieldset>
 
   <fieldset class="grp" disabled={!connected || printing || busy}>
@@ -126,7 +138,8 @@
   </fieldset>
   {/if}
 
-  <fieldset class="grp" disabled={!connected || printing || busy}>
+  <!-- For the first layer of a running print, so open while it prints. -->
+  <fieldset class="grp" disabled={!connected || busy}>
     <span class="gl">Live Z offset (babystep)</span>
     <div class="row zrow">
       <button class="btn btn-ghost btn-sm" onclick={() => babystep(-0.05)} disabled={zBusy}>−0.05</button>
@@ -134,9 +147,10 @@
       <button class="btn btn-ghost btn-sm" onclick={() => babystep(0.01)} disabled={zBusy}>+0.01</button>
       <button class="btn btn-ghost btn-sm" onclick={() => babystep(0.05)} disabled={zBusy}>+0.05</button>
     </div>
+    {@render said('z')}
     {#if zApply}
       <div class="btns">
-        <button class="btn btn-ghost btn-sm" onclick={() => ask(zApply === 'Z_OFFSET_APPLY_PROBE' ? 'Persist Z offset to the probe (then Save config)' : 'Persist Z offset to the endstop (then Save config)', () => api.sendGcode(printerId, zApply))}>{zApply === 'Z_OFFSET_APPLY_PROBE' ? 'Apply Z to probe' : 'Apply Z to endstop'}</button>
+        <button class="btn btn-ghost btn-sm" disabled={printing} onclick={() => ask(zApply === 'Z_OFFSET_APPLY_PROBE' ? 'Persist Z offset to the probe (then Save config)' : 'Persist Z offset to the endstop (then Save config)', () => api.sendGcode(printerId, zApply))}>{zApply === 'Z_OFFSET_APPLY_PROBE' ? 'Apply Z to probe' : 'Apply Z to endstop'}</button>
       </div>
     {/if}
   </fieldset>
@@ -159,7 +173,7 @@
       </div>
     </div>
   {/if}
-  {#if msg}<p class={msg.kind === 'ok' ? 'ok-msg' : 'err'}>{msg.text}</p>{/if}
+  {@render said()}
 </div>
 
 <style>
