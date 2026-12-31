@@ -14,7 +14,7 @@ const person = (user_id, name, role, first_owner = false) => ({ user_id, name, e
 async function standIn(page, { installer = true, on = {}, off = [] } = {}) {
   await page.route('**/api/me', async (r) => {
     const me = await (await r.fetch()).json();
-    await r.fulfill({ json: { ...me, user: { ...me.user, user_id: 2, name: 'Olive Grant', platform_admin: false } } });
+    await r.fulfill({ json: { ...me, two_factor: true, user: { ...me.user, user_id: 2, name: 'Olive Grant', platform_admin: false } } });
   });
   await page.route('**/api/team', (r) => r.fulfill({ json: { id: 1, slug: 'artisan-prints', name: 'Artisan Prints', personal: false, role: 'owner',
     owners_open_installer: installer, my_perms: ALL, perm_catalog: CATALOG,

@@ -45,7 +45,7 @@
       const within = (ms, p) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms))]);
       const taken = new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }));
       // Here before: the worker may be the one of an older version, whose data is gone. Wait for this version's.
-      if (navigator.serviceWorker.controller) { await within(4000, reg.update().catch(() => {})); if (reg.installing || reg.waiting) await within(6000, taken); }
+      if (navigator.serviceWorker.controller) { await within(4000, reg.update().catch(() => {})); if (reg.installing || reg.waiting || reg.active !== navigator.serviceWorker.controller) await within(6000, taken); }
       if (!navigator.serviceWorker.controller) {
         await within(6000, taken);
         // A forced reload loads the page past the worker; an ordinary one brings it back.

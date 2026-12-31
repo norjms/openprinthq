@@ -32,7 +32,8 @@
     t = await api.get('/api/team'); name = t.name;
     if (t.role === 'owner') {
       loadPrinters();   // owners hold every permission, People's included
-      loadTwoFactor();
+      if (!session.me) await loadMe();
+      if (session.me?.two_factor) loadTwoFactor();   // the sign-in service can ask for a code
     }
   }
 
