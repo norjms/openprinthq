@@ -72,6 +72,7 @@ def me(db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
             "team": {"id": p["team_id"], "slug": p.get("team_slug"), "name": p.get("team_name"), "role": p.get("role")},
             "scopes": perms_out(p.get("perms")), "perms": perms_out(p.get("perms")), "teams": teams,
             "no_printers": bool(p.get("no_printers")),   # an owner has not picked any for them yet
+            "time_zone_set": bool(setting(db, "timezone")),
             "links": {"woo": woo + "/wp-admin/" if woo else None, "dam": f"https://{dam}" if dam and "://" not in dam else dam,
                       "models": settings().models_url or None,
                       "manyfold": public_url("manyfold"), "farm": public_url("openprinthq"),
@@ -168,14 +169,13 @@ def stats(db: Session = Depends(get_db), me_: Principal = Depends(need("read")))
 
 
 def _last_done(db: Session, p) -> int | None:
-    """The print that finished last, for the sound in the browser: only for people who turned that on, else None. A
-    page plays it when this changes."""
-    from ..models import FarmJob, User
+    """When a print finished last, however it was started, for the sound in the browser: only for people who turned
+    that on, else None. A page plays it when this changes."""
+    from ..models import User
     u = db.get(User, p["user_id"]) if p.get("user_id") else None
     if not u or not (u.prefs or {}).get("done_sound"):
         return None
-    return db.execute(select(FarmJob.id).where(FarmJob.status == "completed", FarmJob.completed_at.is_not(None))
-                      .order_by(FarmJob.completed_at.desc(), FarmJob.id.desc()).limit(1)).scalar() or 0
+    return setting(db, "farm_last_done") or 0
 
 
 def _quotes_waiting(db: Session) -> int:
@@ -917,6 +917,7 @@ def ship_order(order_id: int, body: ShipIn, db: Session = Depends(get_db), p: Pr
 
 OPHQ_PRINTS = {"print_complete": "queue.job_completed", "print_failed": "queue.job_failed",
                "print_stopped": "queue.job_cancelled"}
+OPHQ_OUTCOMES = {"print_complete": "completed", "print_failed": "failed", "print_stopped": "cancelled"}
 OPHQ_ALERTS = {"printer_offline": "printer.offline", "printer_error": "alarm.raised", "ai_failure_detection": "vision.failure_detected"}
 
 
@@ -965,6 +966,9 @@ async def ophq_hook(request: Request, team_slug: str | None = None, db: Session 
                  "source": "openprinthq"}
         enqueue(db, "slicing.farm_job", ref=f"ophqprint:{pdata['printer_name']}:{pdata['timestamp']}",
                 payload={"event": OPHQ_PRINTS[name], "data": pdata}, delay=5, max_attempts=3)
+        # Later than that: the queue's own job closes first, so a print is told once.
+        enqueue(db, "farm.print_ended", ref=f"ended:{pdata['printer_name']}:{pdata['timestamp']}", delay=20, max_attempts=3,
+                payload={"outcome": OPHQ_OUTCOMES[name], "data": pdata})
     if name in OPHQ_ALERTS:
         # error_detail is the error itself; message is the farm's notification, with the printer's name in it.
         detail = body.get("error_detail")

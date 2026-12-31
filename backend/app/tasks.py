@@ -676,6 +676,20 @@ def _farm_check_opened(db, job):
     return farm.check_opened(db, job.payload["check_id"])
 
 
+@handler("farm.print_over")
+def _farm_print_over(db, job):
+    from .services import farm
+    return farm.over_without_check(db, job.payload or {})
+
+
+@handler("farm.print_ended")
+def _farm_print_ended(db, job):
+    """The farm's own message that a print ended, for the prints that were no job of its queue."""
+    from .services import farm
+    p = job.payload or {}
+    return farm.other_print(db, p.get("outcome") or "completed", p.get("data") or {})
+
+
 @handler("filament.snapshot")
 def _filament_snapshot(db, job):
     """Which spools a job that just started is using."""

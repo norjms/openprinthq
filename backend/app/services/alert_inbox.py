@@ -85,7 +85,8 @@ def expire(db: Session):
     t = now()
     for a in db.execute(select(Alert).where(Alert.state == "open")).scalars():
         age = t - _aware(a.updated_at or a.created_at)
-        if (a.kind in INFO and age > INFO_TTL) or age > OPEN_TTL:
+        told = a.kind in INFO or (a.kind == "print_done" and (a.ref or "").startswith("alert:over:"))
+        if (told and age > INFO_TTL) or age > OPEN_TTL:
             close(db, a, "resolved", "hub", "closed after a while with nothing to do")
 
 

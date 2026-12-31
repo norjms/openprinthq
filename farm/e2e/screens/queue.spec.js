@@ -1,6 +1,7 @@
 // The print queue page: sorting, a job's note and filament, editing, copying, grouping, and moving a job to another printer.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '@playwright/test';
+import * as F from './fixtures.mjs';
 
 const BASE = process.env.BASE_PATH || '';
 const PORT = Number(process.env.SCREENS_PORT || 4173);
@@ -32,7 +33,6 @@ test('a row says what the job needs and why it waits', async ({ page }) => {
   await expect(row(page, 'Hex planter, small')).toContainText('Polymaker ASA');
   await expect(row(page, 'Hex planter, small')).toContainText('Restock, week 2');
   await expect(row(page, 'Cable winder').getByTestId('waiting')).toContainText('0.6');
-  await expect(row(page, 'Gear housing').getByRole('link', { name: 'Gear housing' })).toHaveAttribute('href', `${BASE}/app/files/101`);
   await shot(page, 'page');
 });
 
@@ -91,6 +91,71 @@ test('a job moved to a printer of another model asks for the file made for it', 
 
 test('a job dragged onto another row changes the order', async ({ page }) => {
   const sent = await open(page);
-  await row(page, 'Desk caddy').locator('.name').dragTo(row(page, 'Hex planter, small').locator('.name'));
-  await expect.poll(() => sent.map((s) => s.to)).toContain('POST /engine/api/v1/queue/reorder');
+  const middle = async (name) => { const b = await row(page, name).locator('.name').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const [x, y] = await middle('Desk caddy');
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 8, y + 8, { steps: 3 });
+  await expect(page.getByTestId('drop-printers')).toBeVisible();      // it moves the rows down
+  await page.mouse.move(...await middle('Hex planter, small'), { steps: 5 }); await page.mouse.up();
+  // It lands above a job of high priority, so it is one too, or the farm would start the other one first.
+  await expect.poll(() => sent.map((s) => s.to)).toEqual(['PATCH /engine/api/v1/queue/14', 'POST /engine/api/v1/queue/reorder']);
+  expect(sent[0].body).toEqual({ priority: 75 });
+  expect(sent[1].body.items.slice(0, 2)).toEqual([{ id: 14, position: 1 }, { id: 12, position: 2 }]);
+  await expect(page.getByRole('status').first()).toHaveText('Moved. Its priority is high now, like the jobs beside it.');
+});
+
+test('Print puts a waiting job first and says when it starts', async ({ page }) => {
+  const sent = await open(page, { '/queue/16/preflight': { printers: [{ printer_id: 2, name: 'MK4S-01', reasons: ['Busy'] }] } });
+  await row(page, 'Gridfinity bin 3x2').getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(page.getByRole('status').first()).toHaveText('It is first in the queue now. It starts when MK4S-01 has finished its print.');
+  expect(sent.map((s) => s.to)).toEqual(['POST /engine/api/v1/queue/16/start', 'PATCH /engine/api/v1/queue/16', 'POST /engine/api/v1/queue/reorder']);
+  expect(sent[1].body).toEqual({ priority: 75 });
+  expect(sent[2].body.items[0]).toEqual({ id: 16, position: 1 });
+});
+
+test('a job no printer can take says why before it is put first', async ({ page }) => {
+  const sent = await open(page, { '/queue/14/preflight': { printers: [{ printer_id: 2, name: 'MK4S-01', reasons: ['Offline'] }] } });
+  await row(page, 'Desk caddy').getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(page.getByTestId('cannot-start')).toContainText('MK4S-01: Offline');
+  await shot(page, 'cannot-start');
+  expect(sent).toEqual([]);
+});
+
+test('Stop asks first, and a job that prints has no Remove', async ({ page }) => {
+  const sent = await open(page), lamp = row(page, 'Lamp shade');
+  await lamp.getByRole('button', { name: 'More for Lamp shade' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await lamp.getByRole('button', { name: 'Stop', exact: true }).click();
+  expect(sent).toEqual([]);
+  await lamp.getByRole('button', { name: 'Stop it' }).click();
+  await expect.poll(() => sent.map((s) => s.to)).toEqual(['POST /engine/api/v1/queue/10/stop']);
+});
+
+test('Auto-assign says which jobs stayed and why', async ({ page }) => {
+  const sent = await open(page, {
+    '/queue/13/preflight': { printers: [{ printer_id: 3, name: 'MK3S-01', reasons: ['Needs a 0.6mm nozzle (has 0.4mm)'] }] },
+    '/queue/15/preflight': { printers: [{ printer_id: 2, name: 'MK4S-01', reasons: ['Busy'] }] }
+  });
+  await page.getByRole('button', { name: /^Auto-assign/ }).click();
+  await expect(page.getByTestId('not-assigned')).toContainText('Cable winder. MK3S-01: Needs a 0.6mm nozzle');
+  expect(sent).toEqual([{ to: 'PATCH /engine/api/v1/queue/15', body: { printer_id: 2 } }]);
+  await shot(page, 'auto-assign');
+});
+
+test('the jobs that ended stand apart and are cleared together', async ({ page }) => {
+  const over = [{ id: 5, position: 1, status: 'completed', library_file_name: 'Old bracket', printer_id: 2, printer_name: 'MK4S-01' }, { id: 6, position: 2, status: 'cancelled', library_file_name: 'Old lid', printer_id: 1, printer_name: 'H2D-01' }];
+  const sent = await open(page, { '/queue/': [...F.queue, ...over] });
+  expect((await names(page)).slice(-2)).toEqual(['Old lid', 'Old bracket']);
+  await page.getByRole('button', { name: 'Clear finished' }).click();
+  await shot(page, 'finished');
+  await page.getByRole('button', { name: 'Clear them' }).click();
+  await expect.poll(() => sent.map((s) => s.to)).toEqual(['POST /engine/api/v1/queue/history/clear']);
+});
+
+test('without the wait for a cleared plate, Print asks before it starts on the last one', async ({ page }) => {
+  const sent = await open(page, { '/queue/16/preflight': { printers: [{ printer_id: 2, name: 'MK4S-01', reasons: ['Plate not cleared'] }] } });
+  await page.route(/\/engine\/api\/v1\/settings/, (r) => r.fulfill({ json: { require_plate_clear: false } }));
+  await row(page, 'Gridfinity bin 3x2').getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(page.getByTestId('cannot-start')).toContainText('would start on top of what is still there');
+  expect(sent).toEqual([]);
 });

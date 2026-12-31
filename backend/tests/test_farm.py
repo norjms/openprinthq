@@ -17,8 +17,9 @@ class FakeFarm:
         self.commands.append((printer, command))
         return {"accepted": True}
 
-    def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None):
+    def submit_job(self, file_ref=None, quantity=1, job_name=None, priority=None, again=None):
         self.submitted.append((file_ref, job_name, priority))
+        self.again = again
         return {"job_ids": [901]}
 
     def queue(self, statuses=None, limit=200, offset=0, sort=None):
@@ -119,7 +120,7 @@ def test_fail_with_reprint_and_ready_error(env, farm_fake):
     r = c.post(f"/api/plate-checks/{cid}/fail", json={"reason": "spaghetti", "note": "came loose at layer 20",
                                                       "reprint": True, "set_ready": True}).json()
     assert r["state"] == "failed" and r["reprint_job_id"] == "901"
-    assert farm_fake.submitted == [("uuid-601", "Widget_PLA_1h.gcode", 50)]
+    assert farm_fake.submitted == [("uuid-601", "Widget_PLA_1h.gcode", 50)] and farm_fake.again == "601"
     assert not r["ready_set"] and "STATE_UNKNOWN" in r["ready_error"]      # printer offline: Ready not set, said so
     assert c.post(f"/api/plate-checks/{cid}/retry-ready").json()["ready_set"] is False
 

@@ -968,7 +968,7 @@ def push_info(db: Session = Depends(get_db), p: Principal = Depends(need("view")
 @router.post("/push/test")
 def push_test(p: Principal = Depends(need("farm_control"))):
     from ..services import alerts
-    ok, msg = alerts.send_test()
+    ok, msg = alerts.send_test(user_id=p.get("user_id"))
     if not ok:
         raise HTTPException(400, msg)
     return {"ok": True, "detail": msg}

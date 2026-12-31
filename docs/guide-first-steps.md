@@ -47,7 +47,7 @@ Only prints that go through the hub's print queue make an alert when they finish
 
 ## Set your time zone for alerts
 
-The hub is quiet at night: from 22:00 to 07:00 it sends only urgent alerts to phones and email. Those hours start out in Chicago time, so set your own.
+The hub is quiet at night: from 22:00 to 07:00 it sends only urgent alerts to phones and email. Those hours go by the time zone under Settings, General. A new hub takes it from the browser of the first person who may change settings.
 
 1. Open **Print**, **Farm overview**.
 2. Choose the tab **Settings**.

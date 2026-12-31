@@ -7,7 +7,7 @@
   import { AppShell, Sidebar, Icon, shouldPlay, playDone } from 'openprinthq-ui';
   import { api } from '#lib/api.js';
   import { toasts } from '#lib/toast.svelte.js';
-  import { session, loadMe, ROLE_LABEL } from '#lib/session.svelte.js';
+  import { session, loadMe, can, ROLE_LABEL } from '#lib/session.svelte.js';
   import { initTheme } from '#lib/theme.svelte.js';
   import { shell } from '#lib/shell.svelte.js';
   import { nav, loadNav, isCurrent, where, farmTabs } from '#lib/nav.svelte.js';
@@ -84,10 +84,16 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !bare) { e.preventDefault(); openJump(); }
     if (e.key === 'Escape') { jump = false; userMenu = false; bell = false; }
   }
+  // A new hub doesn't know where it stands. The first person who may change settings tells it, by their browser's clock:
+  // quiet hours and the nightly slicing go by it. Settings, General changes it.
+  function tellZone() {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && session.me?.time_zone_set === false && can('settings')) api.put('/api/settings', { timezone: zone }).catch(() => {});
+  }
   onMount(() => {
     initTheme();
     if (!bare) {
-      loadMe().then(() => initTheme(session.me?.prefs));
+      loadMe().then(() => { initTheme(session.me?.prefs); tellZone(); });
       loadNav();
     }
     refresh();

@@ -248,7 +248,7 @@ def test_an_apple_tv_gets_the_number_of_open_alerts_and_nothing_else(relay):
         with session_scope() as db:
             push_badge.send(db)
     assert [b["badge"] for b in relay[n:]] == [1]
-    with session_scope() as db:
+    with session_scope() as db, pytest.raises(RuntimeError):                 # and nobody here has one, or mail
         push.deliver(db, {"kind": "print_failed", "title": "H2D failed", "message": "", "ref": "tv-1"})
     assert len(relay) == n + 1                                               # the alert itself is for phones
     with session_scope() as db:

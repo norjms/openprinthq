@@ -317,7 +317,8 @@ def print_now(model_id: int, body: PrintNowIn, db: Session = Depends(get_db), wh
     if not printer_access.may_use(db, who, plates_svc.farm_printer_name(prof)):
         raise HTTPException(404, "model or printer not found")
     try:
-        out = farm.print_now(db, m, prof, _actor(who), body.quantity, start=body.start_now)
+        out = farm.print_now(db, m, prof, _actor(who), body.quantity, start=body.start_now,
+                             may_clear="farm_control" in who.get("perms", ()))
     except ValueError as e:
         raise HTTPException(400, str(e))
     except ApiError as e:

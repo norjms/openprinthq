@@ -327,8 +327,8 @@ def test(kind: str) -> tuple[bool, str]:
             bad = [f"{n}: {m}" for n, ok, m in res if not ok]
             return (not bad), ("; ".join(bad) if bad else f"{len(res)} label printer(s) reachable")
         elif kind == "alerts":
-            from .alerts import send_test
-            return send_test()
+            from .alerts import PHONE, send_test
+            return send_test(only=PHONE)
         elif kind == "manyfold":
             if not clients.manyfold().healthy():
                 return False, "Manyfold did not answer"

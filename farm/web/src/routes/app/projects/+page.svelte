@@ -159,25 +159,29 @@
     for (const b of bom) { if (b.complete || b.acquired >= b.needed) done++; cost += (b.unitPrice || 0) * b.needed; }
     return { total: bom.length, done, cost };
   });
+  let bomErr = $state('');
+  const couldNot = (what, e) => { bomErr = `${what}: ${e?.message || 'the farm did not answer'}`; };
   async function addBom() {
     if (!bomForm.name.trim() || bomBusy) return;
-    bomBusy = true;
+    bomBusy = true; bomErr = '';
     try {
       const body = { name: bomForm.name.trim(), quantity_needed: Math.max(1, Number(bomForm.quantity_needed) || 1) };
       if (bomForm.unit_price !== '') body.unit_price = Number(bomForm.unit_price);
       await api.addBomItem(openId, body);
       bomForm = { name: '', quantity_needed: 1, unit_price: '' };
       bom = normBom(await api.projectBom(openId).catch(() => []));
-    } catch { /* ignore */ } finally { bomBusy = false; }
+    } catch (e) { couldNot('The part was not added', e); } finally { bomBusy = false; }
   }
   async function setAcquired(item, delta) {
     const next = Math.max(0, item.acquired + delta);
+    bomErr = '';
     try { await api.updateBomItem(openId, item.id, { quantity_acquired: next }); bom = normBom(await api.projectBom(openId).catch(() => [])); }
-    catch { /* ignore */ }
+    catch (e) { couldNot(`The number of ${item.name} was not saved`, e); }
   }
   async function delBom(item) {
+    bomErr = '';
     try { await api.deleteBomItem(openId, item.id); bom = bom.filter((b) => b.id !== item.id); }
-    catch { /* ignore */ }
+    catch (e) { couldNot(`${item.name} was not taken off`, e); }
   }
 
   const pct = (p) => (p.target && p.target > 0 ? Math.min(100, Math.round((p.completed / p.target) * 100)) : null);
@@ -318,6 +322,7 @@
               {:else}
                 <p class="muted tiny">No parts listed. Add the components this assembly needs.</p>
               {/if}
+              {#if bomErr}<p class="err" role="alert">{bomErr}</p>{/if}
               <div data-needs="queue" class="bomadd">
                 <input class="input" placeholder="Part / component name" bind:value={bomForm.name} onkeydown={(e) => e.key === 'Enter' && addBom()} />
                 <input class="input qi" type="number" min="1" bind:value={bomForm.quantity_needed} title="Quantity needed" />

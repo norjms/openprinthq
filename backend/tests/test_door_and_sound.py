@@ -73,8 +73,10 @@ def test_the_minutes_and_the_filaments_are_settings(door):
 
 def test_the_last_finished_print_is_only_for_who_wants_the_sound():
     from app.db import session_scope
-    from app.models import FarmJob, User, now
+    from app.kv import set_setting
+    from app.models import PlateCheck, User
     from app.routers.ops import _last_done
+    from app.services import farm
     with session_scope() as db:
         u = User(sub="sound-wanted", username="sound-wanted", prefs={})
         db.add(u)
@@ -83,9 +85,11 @@ def test_the_last_finished_print_is_only_for_who_wants_the_sound():
         assert _last_done(db, me) is None and _last_done(db, {}) is None
         u.prefs = {"done_sound": True}
         db.flush()
-        j = FarmJob(external_id="sound-1", status="completed", completed_at=now() + timedelta(days=1))
-        db.add(j)
-        db.flush()
-        assert _last_done(db, me) == j.id
-        db.delete(j)
+        set_setting(db, "farm_last_done", None)
+        assert _last_done(db, me) == 0
+        farm.print_over(db, "SoundPrinter", "print-sound", "cube", None, "failed")
+        assert _last_done(db, me) == 0           # only one that finished
+        farm.print_over(db, "SoundPrinter", "print-sound-2", "cube", None, "completed")
+        assert _last_done(db, me) > 1700000000
+        db.query(PlateCheck).filter_by(printer_name="SoundPrinter").delete()
         db.delete(u)

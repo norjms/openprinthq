@@ -337,8 +337,6 @@ scrape_configs:
 
 {#if $can.owner}<ApiKeys />{/if}
 
-
-
 {#if err}<p class="err">{err}</p>{/if}
 {/if}
 

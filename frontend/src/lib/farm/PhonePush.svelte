@@ -44,7 +44,8 @@
         <h3 class="font-semibold mb-1">For you</h3>
         <div class="flex flex-col gap-1 mb-3">
           <label class="flex items-center gap-2"><input type="radio" name="pushchoice" checked={s.choice === 'on'} disabled={!s.available} onchange={() => choose('on')} /> Phone notifications (turn them on in the app)</label>
-          <label class="flex items-center gap-2"><input type="radio" name="pushchoice" checked={s.choice === 'off'} onchange={() => choose('off')} /> Email instead, and map filament on the web</label>
+          <label class="flex items-center gap-2"><input type="radio" name="pushchoice" checked={s.choice === 'off'} disabled={s.mail === false && s.choice !== 'off'} onchange={() => choose('off')} /> Email instead, and map filament on the web</label>
+          {#if s.mail === false}<p class="text-xs {s.choice === 'off' ? 'bad' : 'muted'}" data-testid="no-mail">This installation has no mail server, so no alert can come by email.</p>{/if}
           <label class="flex items-center gap-2"><input type="radio" name="pushchoice" checked={!s.choice} onchange={() => choose(null)} /> Neither</label>
         </div>
         {#if s.devices.length}
@@ -66,7 +67,7 @@
           <h3 class="font-semibold mt-4 mb-1">This installation</h3>
           <div class="flex gap-2 mb-2">
             <button class="btn sm {s.mode === 'on' ? 'primary' : ''}" disabled={s.mode === 'on'} onclick={() => setMode('on')}>Use the relay</button>
-            <button class="btn sm {s.mode === 'off' ? 'primary' : ''}" disabled={s.mode === 'off'} onclick={() => setMode('off')}>Off: email everyone instead</button>
+            <button class="btn sm {s.mode === 'off' ? 'primary' : ''}" disabled={s.mode === 'off'} onclick={() => setMode('off')}>{s.mail === false ? 'Off' : 'Off: email everyone instead'}</button>
           </div>
           <form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); setRelay(); }}>
             <input class="input" placeholder="https://push.example.com" bind:value={relayEdit} aria-label="Push relay address" />

@@ -40,7 +40,7 @@
     try {
       const [eng, list, printers] = await Promise.all([
         api.engineSettings().catch(() => null),
-        api.archives(80),
+        api.timelapses(),
         api.printers().catch(() => [])
       ]);
       if (eng) recordDefault = !!eng.default_timelapse;
@@ -83,6 +83,7 @@
         <Toggle checked={recordDefault} disabled={savingDefault} label="Record on new prints" onchange={toggleDefault} />
         <span>Record on new prints</span>
       </label>
+      <span class="muted who">Bambu Lab printers make the video. A print sent from a slicer goes by the slicer's own timelapse setting.</span>
       <span class="sp"></span>
       {#if filters.length > 1}
         <div class="ah-seg" role="tablist" aria-label="Printer">
@@ -136,6 +137,7 @@
   .ghead { display: flex; align-items: center; gap: 16px; padding: 16px 18px 12px; flex-wrap: wrap; }
   .ghead h2 { margin: 0; }
   .rec { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ah-text-2); }
+  .who { font-size: 12px; }
   .sp { flex: 1; }
   .tls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); grid-auto-rows: max-content; gap: 14px; padding: 0 18px 18px; overflow: auto; min-height: 0; align-content: start; }
   .tl { border: 1px solid var(--ah-panel-line); border-radius: var(--ah-radius-choice); background: var(--ah-panel); overflow: hidden; }

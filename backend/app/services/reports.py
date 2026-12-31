@@ -45,6 +45,12 @@ def _job_numbers(fj: FarmJob) -> dict:
             "measured": measured is not None}
 
 
+def _rate(d: dict) -> float | None:
+    """Of the prints that ended by themselves, how many came out: the same rule as the farm's own statistics."""
+    ended = d["ok"] + d["failed"]
+    return round(100 * d["ok"] / ended, 1) if ended else None
+
+
 def farm(db: Session, days: int = 30) -> dict:
     from ..kv import read_cache
     with read_cache():
@@ -89,8 +95,11 @@ def _farm(db: Session, days: int) -> dict:
             tot["measured_jobs"] += 1
             tot["measured_g"] += n["grams"]
         m = by_model[fj.model_id] if fj.model_id else None
+        # Canceled by a person: what it used is wasted, but it says nothing about how well the printer prints.
+        stopped = fj.status == "cancelled" and not (chk is not None and chk.state == "failed")
         if m is not None:
             m["jobs"] += 1
+            m["ended"] += not stopped
         if failed:
             if chk is not None and chk.state == "failed":
                 key = FAIL_REASONS.get(chk.reason, chk.reason or "Other")
@@ -103,12 +112,12 @@ def _farm(db: Session, days: int) -> dict:
             r["grams"] += n["grams"]
             r["hours"] += n["hours"]
             for d in (tot, p):
-                d["failed"] += 1
+                d["cancelled" if stopped else "failed"] += 1
                 d["waste_g"] += n["grams"]
                 d["waste_h"] += n["hours"]
                 d["waste_cost"] += cost
             if m is not None:
-                m["failed"] += 1
+                m["failed"] += not stopped
                 m["waste_g"] += n["grams"]
                 m["waste_cost"] += cost
         else:
@@ -119,7 +128,7 @@ def _farm(db: Session, days: int) -> dict:
     out_printers = []
     for name, p in sorted(printers.items()):
         out_printers.append({"printer": name, "jobs": int(p["jobs"]), "ok": int(p["ok"]), "failed": int(p["failed"]),
-                             "success_rate": rnd(100 * p["ok"] / p["jobs"]) if p["jobs"] else None,
+                             "cancelled": int(p["cancelled"]), "success_rate": _rate(p),
                              "print_hours": rnd(p["hours"]), "utilisation": rnd(100 * p["hours"] / period_h),
                              "waste_g": rnd(p["waste_g"]), "waste_hours": rnd(p["waste_h"]), "waste_cost": rnd(p["waste_cost"], 2)})
     out_models = []
@@ -128,12 +137,12 @@ def _farm(db: Session, days: int) -> dict:
             continue
         mm = models.get(mid)
         out_models.append({"model_id": mid, "code": mm.code if mm else None, "name": mm.name if mm else None,
-                           "jobs": int(m["jobs"]), "failed": int(m["failed"]), "failure_rate": rnd(100 * m["failed"] / m["jobs"]),
+                           "jobs": int(m["jobs"]), "failed": int(m["failed"]), "failure_rate": rnd(100 * m["failed"] / m["ended"]) if m["ended"] else None,
                            "waste_g": rnd(m["waste_g"]), "waste_cost": rnd(m["waste_cost"], 2)})
     out_models.sort(key=lambda x: (-x["waste_cost"], -x["failed"]))
     return {"days": days, "since": since.isoformat(),
             "totals": {"jobs": int(tot["jobs"]), "ok": int(tot["ok"]), "failed": int(tot["failed"]),
-                       "success_rate": rnd(100 * tot["ok"] / tot["jobs"]) if tot["jobs"] else None,
+                       "cancelled": int(tot["cancelled"]), "success_rate": _rate(tot),
                        "print_hours": rnd(tot["hours"]), "filament_g": rnd(tot["grams"]), "waste_g": rnd(tot["waste_g"]),
                        "measured_jobs": int(tot["measured_jobs"]), "measured_g": rnd(tot["measured_g"]),
                        "waste_hours": rnd(tot["waste_h"]), "waste_cost": rnd(tot["waste_cost"], 2)},
@@ -361,7 +370,7 @@ CSV = {
     "prints": ("prints", ["at", "name", "model", "printer", "status", "hours", "g", "filaments", "tags", "cost"]),
     "licenses": ("licenses", ["designer", "licenses", "cost", "units", "revenue", "profit", "left"]),
     "printers": ("printers", ["printer", "jobs", "ok", "failed", "success_rate", "print_hours", "utilisation", "waste_g",
-                              "waste_hours", "waste_cost"]),
+                              "waste_hours", "waste_cost", "cancelled"]),
     "reasons": ("reasons", ["reason", "count", "waste_g", "waste_hours"]),
     "models": ("models", ["code", "name", "jobs", "failed", "failure_rate", "waste_g", "waste_cost"]),
     "profit": ("rows", ["sku", "title", "live", "price", "material_cost", "material_estimate", "material_basis", "machine_cost", "parts_cost", "cost", "margin",
