@@ -84,7 +84,7 @@ the page asks for it and comes back:
 - inviting someone, adding someone to the hub, changing someone's role, permissions or printers, and making a
   password link for someone
 - turning two-factor sign-in on or off, for yourself or for someone else, and making new recovery codes
-- on the farm: making any key (API, browser extension, desktop slicer, OrcaSlicer add-on, the read-only token), and
+- on the farm: making any key (API, desktop slicer, OrcaSlicer add-on, the read-only token), and
   changing the engine's own keys and accounts
 
 People and Settings keep what was filled in for such a step (`frontend/src/lib/draft.js`), and show it again after

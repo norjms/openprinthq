@@ -30,7 +30,7 @@ export const GROUPS = [
   { id: 'costs', name: 'Costs', about: 'What filament, printer time and electricity cost you.' },
   { id: 'sensors', name: 'Sensors', about: 'Doors, dry boxes and temperatures, and other dashboards.' },
   { id: 'alerts', name: 'Alerts', about: 'What you and your team are told, and how.' },
-  { id: 'shop', name: 'Shop and orders', about: 'How orders become prints, and your name on what customers see.' },
+  { id: 'shop', name: 'Shop and orders', about: 'How orders become prints, and your name and logo.' },
   { id: 'accounts', name: 'Accounts and model sites', about: 'Sign-ins the hub and the farm use.' },
   { id: 'keys', name: 'Keys and other apps', about: 'Keys for scripts and programs. A key can never do more than you.' },
   { id: 'updates', name: 'Updates and backups', about: 'New versions, and the installer.' },
@@ -78,8 +78,8 @@ export const SECTIONS = [
       ['consume_parts_on_complete', 'Deduct parts when orders complete', 'Removes per-unit parts from InvenTree stock when WooCommerce marks the order completed. Filament is tracked by Spoolman.', 'consume'],
       ['hide_on_license_expiry', 'Hide products when a commercial license ends', 'When a membership you sell under passes its end date, its live products are hidden on the store automatically. Off: you get an email and decide.', 'hide on expiry'],
       ['require_approved_slice', 'Go live only with an approved slice', "A product can't go live on the store until the default printer has an approved print file.", 'require approved slice']] } },
-  { id: 'logo', group: 'shop', title: "Your shop's logo in the phone app", words: 'brand wordmark picture svg png', who: change, part: ShopLogo },
-  { id: 'branding', group: 'shop', title: 'Name and logo on reports', words: 'branding site name tagline trademark contact favicon browser tab report license page', who: owner, farm: () => import('farm-web/components/BrandingEditor.svelte') },
+  { id: 'logo', group: 'shop', title: "Your shop's logo", words: 'brand wordmark picture svg png phone app reports license page', who: change, part: ShopLogo },
+  { id: 'branding', group: 'shop', title: 'Name on reports', words: 'branding site name tagline trademark contact favicon browser tab report license page', who: owner, farm: () => import('farm-web/components/BrandingEditor.svelte') },
 
   { id: 'bambu', group: 'accounts', title: 'Bambu account', words: 'bambu lab cloud sign in access code presets', who: owner, farm: () => import('farm-web/components/BambuAccount.svelte') },
   { id: 'orca-cloud', group: 'accounts', title: 'Orca Cloud account', words: 'orcaslicer orca cloud presets connect sign in', who: owner, farm: () => import('farm-web/components/OrcaCloudAccount.svelte') },
@@ -88,8 +88,7 @@ export const SECTIONS = [
 
   { id: 'api-keys', group: 'keys', title: 'API keys', words: 'hub api key script n8n automation bearer ahk', who: perm('api_keys'), part: ApiKeys },
   { id: 'claude', group: 'keys', title: 'Claude connector', words: 'claude mcp connector ai apps connected', who: perm('api_keys'), part: ClaudeConnector },
-  { id: 'farm-keys', group: 'keys', title: 'Farm keys', words: 'integration keys ophqk scope read submit control status feed n8n script', who: onFarm, farm: () => import('farm-web/components/IntegrationKeys.svelte') },
-  { id: 'extension-keys', group: 'keys', title: 'Browser extension keys', words: 'access key add-on browser extension slicer', who: onFarm, farm: () => import('farm-web/components/AccessKeys.svelte') },
+  { id: 'farm-keys', group: 'keys', title: 'Farm keys', words: 'integration keys access key browser extension add-on download capture tag writer ophqk scope read submit control status feed n8n script', who: onFarm, farm: () => import('farm-web/components/IntegrationKeys.svelte') },
   { id: 'engine-keys', group: 'keys', title: 'Old engine keys', words: 'print engine key revoke', who: owner, farm: () => import('farm-web/components/ApiKeys.svelte') },
 
   { id: 'updates', group: 'updates', title: 'Updates', words: 'version release train beta stable nightly automatic update now check', part: Updates, who: (a) => a.change || a.can('settings'), wide: true },
@@ -124,7 +123,10 @@ export const ELSEWHERE = [
 // Where the tabs of the three old settings pages went.
 const OLD = { general: 'you', look: 'you', crafts: 'installation', system: 'installation', admin: 'installation', sites: 'accounts', printers: 'printing', names: 'printing', discord: 'alerts' };
 
-export const sectionOf = (id) => SECTIONS.find((s) => s.id === id) || null;
+// Cards that are gone, and the one that does their work now.
+export const MOVED = { 'extension-keys': 'farm-keys' };
+
+export const sectionOf = (id) => SECTIONS.find((s) => s.id === (MOVED[id] || id)) || null;
 
 /** The group an address means: its #section says it first, then ?tab=, old names included. */
 export function groupOf(tab, hash) {

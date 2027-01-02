@@ -11,7 +11,7 @@ const SPOOL = {
   tag_uid: '04A1B2C3D4E5F6', archived_at: null
 };
 
-function build({ mode = 'spoolman', kind = 'extension', patchStatus = 200, calls = [] } = {}) {
+function build({ mode = 'spoolman', kind = 'extension', scope = null, patchStatus = 200, calls = [] } = {}) {
   const app = Fastify();
   const fetchImpl = async (url, opts = {}) => {
     calls.push({ url, method: opts.method || 'GET', body: opts.body });
@@ -35,7 +35,7 @@ function build({ mode = 'spoolman', kind = 'extension', patchStatus = 200, calls
     return json(404, { detail: 'nope' });
   };
   registerTagWriterRoutes(app, {
-    resolveToken: async (t) => (t === 'good' ? { userId: 1, email: 'a@b.c', kind } : null),
+    resolveToken: async (t) => (t === 'good' ? { userId: 1, email: 'a@b.c', kind, scope } : null),
     getInstance: async () => ({ subdomain: 'acme' }),
     engineBase: (inst) => `http://ophq-${inst.subdomain}:8000`,
     publicUrl: 'https://openprinthq.com',
@@ -67,6 +67,16 @@ test('slicer tokens cannot touch inventory', async () => {
   const app = build({ kind: 'slicer' });
   const r = await app.inject({ url: '/printhost/tags/spools', headers: { 'x-api-key': 'good' } });
   assert.equal(r.statusCode, 403);
+});
+
+test('a farm key does what its scope allows', async () => {
+  const ask = (scope, method) => build({ kind: 'api', scope }).inject({ method, url: method === 'GET' ? '/printhost/tags/spools' : '/printhost/tags/link',
+    headers: { 'x-api-key': 'good' }, ...(method === 'POST' ? { payload: { spool_id: 7, tag_uid: '04A1B2C3D4E5F6' } } : {}) });
+  for (const [scope, looks, links] of [['control', 200, 200], ['submit', 200, 403], ['read', 200, 403], ['feed', 403, 403], [null, 403, 403]]) {
+    assert.equal((await ask(scope, 'GET')).statusCode, looks, scope);
+    assert.equal((await ask(scope, 'POST')).statusCode, links, scope);
+  }
+  assert.match((await ask('read', 'POST')).json().error, /farm key with the scope Control/);
 });
 
 test('config reports mode and tag url base', async () => {

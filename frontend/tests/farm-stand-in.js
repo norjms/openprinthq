@@ -57,7 +57,6 @@ export async function standIn(page, role = 'owner', { farm = 'here' } = {}) {
     if (p === '/admin/users') return J(r, { users: [{ email: 'sam@example.com', display_name: 'Sam', subdomain: 'workshop', instance_status: 'running', created_at: '2026-07-25T14:14:00Z' }] });
     if (p === '/admin/instances') return J(r, { instances: [{ id: 'a', user_email: 'sam@example.com', subdomain: 'workshop', status: 'running', stats: { printersTotal: 2, printersOnline: 2, activeJobs: 1 }, features: {}, created_at: '2026-07-25T14:14:00Z' }] });
     if (p === '/admin/features') return J(r, { features: [] });
-    if (p === '/access-keys') return J(r, []);
     if (p === '/api-keys') return J(r, m === 'POST' ? { token: 'ophqk_example_not_real', label: body.label, scope: body.scope } : []);
     if (e === '/settings') { if (m === 'PATCH') Object.assign(engine, body); return J(r, engine); }
     if (e === '/printers' || e === '/printers/') return J(r, [{ id: 1, name: 'H2D' }, { id: 2, name: 'MK4S' }]);

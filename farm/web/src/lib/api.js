@@ -294,12 +294,6 @@ export const api = {
   // ---- integrations (Home Assistant / Homepage / Prometheus) ----
   integrationToken: () => req('/integration-token'),
   regenIntegrationToken: () => req('/integration-token/regenerate', { method: 'POST' }),
-  // ---- access keys: durable print-host tokens for the browser extension ----
-  // Control-plane, not engine: these have to resolve to a tenant before any
-  // engine is known, which an engine-held key cannot do.
-  accessKeys: () => req('/access-keys'),
-  createAccessKey: (body) => req('/access-keys', { method: 'POST', body: JSON.stringify(body) }),
-  revokeAccessKey: (id) => req('/access-keys/' + encodeURIComponent(id), { method: 'DELETE' }),
   // Integration keys (control-plane /api/api-keys, ophqk_): read, submit or control over the whole engine API,
   // for the OpenPrintHQ hub, n8n and scripts. Not the engine's own webhook keys (apiKeys above).
   integrationKeys: () => req('/api-keys'),

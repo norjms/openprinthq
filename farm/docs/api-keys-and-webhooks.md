@@ -42,6 +42,10 @@ A browser can also play any of them live: `POST /api/camera/webrtc/{printer_id}?
 | `control` | `submit`, plus every other change a person can make: printer commands, queue edits, settings |
 | `feed` | Only what a status display needs, all `GET`: the printer list, each printer's status and the current print's picture, loaded spools, the farm's totals, the camera list and one still at a time. Nothing else, not even `/api/me`. The public demo's program at home uses it (`docs/demo.md`) |
 
+The Download Capture browser add-on uses a `submit` key, the desktop tag writer (`/printhost/tags`, `/printhost/genfilament`) a
+`control` key. The browser extension keys (`ophqx_...`) that Settings made until January 2027 keep working for both. `GET /api/api-keys`
+lists them, and any other key its person has on the farm, with what the key is for as the `scope`.
+
 In team mode a key also stays within what its person may do on the farm: a `control` key made by someone who has since
 become a viewer only reads, and nobody makes a key with a scope beyond their own permissions
 (`docs/single-tenant.md`). A `read` or `feed` key sends nothing through the print host.

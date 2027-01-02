@@ -708,7 +708,7 @@ export async function countPrintHostTokens(userId, kind) {
 }
 /**
  * Clear a user's tokens of one kind. Defaults to 'slicer', the OrcaSlicer key,
- * so making a new one never revokes the browser extension's.
+ * so making a new one never revokes any other.
  */
 export async function purgePrintHostTokens(userId, kind = 'slicer') {
   await pool.query('DELETE FROM printhost_tokens WHERE user_id = $1 AND kind = $2', [userId, kind]);

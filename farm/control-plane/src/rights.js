@@ -114,7 +114,7 @@ export function engineNeeds(method, path) {
 // The farm's own routes, as they are declared in server.js. 'body' is decided by what the request asks for.
 const FARM = [
   // A person's own keys. What a key can do is capped by its person's rights, and a new one asks for no more.
-  ['POST DELETE', /^\/api\/(access-keys|api-keys)(\/|$)/, WATCH],
+  ['POST DELETE', /^\/api\/api-keys(\/|$)/, WATCH],
   ['POST', /^\/api\/camera\/webrtc\//, WATCH],
 
   ['POST', /^\/api\/slicer\/(printhost-key|addon-key|desktop-connect|desktop-open)$/, QUEUE],

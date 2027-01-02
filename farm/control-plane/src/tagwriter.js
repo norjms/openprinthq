@@ -9,17 +9,19 @@
 // Why /printhost. A desktop app cannot complete Authentik forward-auth, and
 // /printhost/* is already exempt from it at both edges (prod Caddy @public,
 // test reverse-proxy location block) and authenticates with X-Api-Key. Living under
-// it means no edge change, and the existing access-key UI mints the credential.
+// it means no edge change.
 //
-// Scope. Only 'extension' access keys are accepted: those are the long-lived
-// keys a user mints deliberately in Settings. Slicer bootstrap tokens live in a
-// shared desktop image and have no business rewriting inventory.
+// Scope. A farm key (Settings, Keys and other apps) with the scope Control; to look
+// only, Read or Submit will do. The 'extension' keys made before January 2027 keep
+// working. Slicer bootstrap tokens live in a shared desktop image and have no
+// business rewriting inventory.
 //
 // The engine exposes the same spool shape from both backends (built-in
 // /inventory and the tenant's Spoolman /spoolman/inventory) but links tags on
 // different paths, so the mode is resolved per request from the engine's own
 // settings, the same way the web client does it.
 
+import { allows } from './apikeys.js';
 import { spoolCode } from './tagpage.js';
 
 const TAG_UID_RE = /^[0-9A-F]{8,30}$/;
@@ -55,9 +57,9 @@ export function slimSpool(s) {
   };
 }
 
-/// The access-key check shared by every desktop-writer route: a user-minted
-/// 'extension' key and nothing else. Slicer bootstrap tokens live in a shared
-/// Kasm image and have no business here.
+/// The key check shared by every desktop-writer route: a farm key whose scope
+/// covers the request, or an 'extension' key from before. Slicer bootstrap tokens
+/// live in a shared Kasm image and have no business here.
 /// `may(req, reply, who)` holds the key to what its person may do on the farm
 /// (rights.js); it answers the request itself when they may not.
 export function accessKeyUser(resolveToken, may = async () => true) {
@@ -67,8 +69,9 @@ export function accessKeyUser(resolveToken, may = async () => true) {
     if (!key) { reply.code(401).send({ error: 'missing API key' }); return null; }
     const who = await resolveToken(String(key).trim());
     if (!who) { reply.code(401).send({ error: 'invalid or expired API key' }); return null; }
-    if (who.kind !== 'extension') {
-      reply.code(403).send({ error: 'this key cannot manage filament, mint an access key in Settings' });
+    const needs = req.method === 'GET' ? 'read' : 'control';
+    if (who.kind !== 'extension' && !(who.kind === 'api' && allows(who.scope, needs))) {
+      reply.code(403).send({ error: 'This key cannot manage filament. Make a farm key with the scope Control in Settings, Keys and other apps.' });
       return null;
     }
     return (await may(req, reply, who)) ? who : null;

@@ -79,7 +79,7 @@ test('every farm route that changes something is on this list', () => {
     const n = farmNeeds(m === 'all' ? 'POST' : m, route);
     (got[Array.isArray(n) ? n.join('|') : n] ||= []).push(`${m} ${route}`);
   }
-  assert.deepEqual(got.watch.sort(), ['delete /api/access-keys/:id', 'delete /api/api-keys/:id', 'post /api/access-keys', 'post /api/api-keys', 'post /api/camera/webrtc/:printerId']);
+  assert.deepEqual(got.watch.sort(), ['delete /api/api-keys/:id', 'post /api/api-keys', 'post /api/camera/webrtc/:printerId']);
   assert.deepEqual(got.queue.sort(), ['all /api/library/*', 'post /api/batch', 'post /api/batch/:id/advance', 'post /api/batch/:id/cancel', 'post /api/pub/v1/ingest/metadata',
     'post /api/pub/v1/storage/presign', 'post /api/pub/v1/storage/rescan', 'post /api/slicer/addon-key', 'post /api/slicer/desktop-connect', 'post /api/slicer/desktop-open',
     'post /api/slicer/printhost-key', 'post /api/storage/copy', 'post /api/storage/presign', 'post /api/storage/rescan', 'post /printhost/api/files/local',
@@ -189,7 +189,10 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     hubKey = (await (await ask(OWNER, 'POST', '/api/api-keys', { scope: 'control' })).json()).token;
     assert.deepEqual(await (await push(GIVEN)).json(), { rights: true });
     for (const who of [RUNNER, SENDER, GONE]) keys[who] = (await (await ask(who, 'POST', '/api/api-keys', { scope: who === SENDER ? 'submit' : 'control' })).json()).token;
-    keys.ext = (await (await ask(RUNNER, 'POST', '/api/access-keys', { label: 'x' })).json()).token;
+    // A browser extension key, as they were made until January 2027: it keeps working, and is listed with the others.
+    keys.ext = 'ophqx_' + 'e'.repeat(32);
+    const { rows: [runner] } = await sql(url, 'SELECT id FROM users WHERE email = $1', [RUNNER]);
+    await sql(url, "INSERT INTO printhost_tokens (token, user_id, label, kind, token_id) VALUES ($1, $2, 'x', 'extension', 'old-ext')", [keys.ext, runner.id]);
     keys.read = (await (await ask(RUNNER, 'POST', '/api/api-keys', { scope: 'read' })).json()).token;
     keys.feed = (await (await ask(RUNNER, 'POST', '/api/api-keys', { scope: 'feed' })).json()).token;
     for (const [k, v] of Object.entries(keys)) assert.match(String(v), /^ophq/, k);
@@ -263,6 +266,14 @@ describe('the running server', { skip: DB ? false : 'OPHQ_TEST_DATABASE_URL is n
     for (const [method, path] of [['GET', `${E}/printers/`], ['POST', `${E}/printers/1/print/pause`]]) assert.equal((await ask(keys[GONE], method, path)).status, 403);
     await push(GIVEN);
     assert.equal((await ask(keys.ext, 'POST', '/printhost/api/files/local', plate())).status, 201);
+  });
+
+  test('a browser extension key from before is listed with its person\'s keys, and no new one is made', async () => {
+    const listed = await (await ask(RUNNER, 'GET', '/api/api-keys')).json();
+    assert.deepEqual(listed.find((k) => k.id === 'old-ext') && { ...listed.find((k) => k.id === 'old-ext'), createdAt: null, lastUsedAt: null },
+      { id: 'old-ext', label: 'x', scope: 'extension', prefix: 'ophqx_', createdAt: null, lastUsedAt: null, expiresAt: null });
+    assert.ok(!JSON.stringify(listed).includes(keys.ext));
+    assert.equal((await ask(RUNNER, 'POST', '/api/access-keys', { label: 'y' })).status, 404);
   });
 
   test('PrusaSlicer sends to it as to a Prusa printer', async () => {

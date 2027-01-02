@@ -15,7 +15,8 @@
   import EngineError from '#lib/components/EngineError.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import PageHead from '#lib/components/PageHead.svelte';
-  import { branding } from '#lib/stores/appearance.js';
+  import { activeLogo, branding } from '#lib/stores/appearance.js';
+  import { tooLightForPaper } from '#lib/logoInk.js';
 
   const CUR_SYM = { USD: '$', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$', JPY: '¥', CNY: '¥', INR: '₹', BRL: 'R$', MXN: 'MX$', CHF: 'CHF ', SEK: 'kr ', NOK: 'kr ', DKK: 'kr ', PLN: 'zł ', NZD: 'NZ$', ZAR: 'R ' };
 
@@ -31,6 +32,7 @@
 
   let rows = $state([]);
   let generatedAt = $state('');
+  let pale = $state(false);   // the logo is made for a dark page
 
   const sym = $derived(CUR_SYM[settings.currency] || (settings.currency ? settings.currency + ' ' : '$'));
   function money(n) { return sym + (Number(n) || 0).toFixed(2); }
@@ -155,7 +157,7 @@
 {:else}
   <div class="report" id="report">
     <div class="rhead">
-      <div class="brand"><span class="logo">{$branding.siteName}</span><span class="doc">Print-cost report</span></div>
+      <div class="brand">{#if $activeLogo}<img class="mark" class:pale src={$activeLogo} alt={$branding.siteName} onload={(e) => (pale = tooLightForPaper(e.currentTarget))} />{:else}<span class="logo">{$branding.siteName}</span>{/if}<span class="doc">Print-cost report</span></div>
       <div class="meta">
         <div class="pl">{periodLabel}</div>
         <div class="muted sm">{printerFilter ? (printers.find((p) => String(p.id) === String(printerFilter))?.name || 'Printer') : 'All printers'}{#if generatedAt} · generated {generatedAt}{/if}</div>
@@ -232,6 +234,7 @@
   }
   .rhead { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--ophq-primary); padding-bottom: 0.9rem; margin-bottom: 1.3rem; }
   .brand { display: flex; flex-direction: column; }
+  .mark { height: 44px; width: auto; max-width: min(320px, 100%); object-fit: contain; object-position: left center; align-self: flex-start; margin-bottom: 4px; }
   .logo { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.01em; }
   .doc { font-size: 0.82rem; color: var(--ophq-text-2); }
   .meta { text-align: right; }
@@ -260,22 +263,24 @@
   .foot { font-size: 0.76rem; margin-top: 0.8rem; }
 
   @media print {
-    :global(.side) { display: none !important; }
-    :global(.shell) { display: block !important; }
-    :global(.content) { padding: 0 !important; max-width: none !important; }
-    :global(body), .report { background: #fff !important; color: #111 !important; }
-    .no-print { display: none !important; }
+    .report { background: #fff !important; }
+    .no-print, :global(.page-head) { display: none !important; }
     /* Strip the on-screen card frame for a clean printed page. */
     .report { color: #111; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
     .stat, .tbl th, .tbl td { border-color: #ccc !important; }
     .stat.hero { background: #eef !important; }
     .rhead { border-color: #333 !important; }
+    /* A logo made for a dark page keeps a dark ground on paper. */
+    .mark.pale { background: #16181d; padding: 6px 12px; border-radius: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .sec, .doc, .pl, .logo, .stat .v, .tbl td { color: #111 !important; }
     .muted, .stat .k, .stat .sub, .tbl th { color: #555 !important; }
     .cards { grid-template-columns: repeat(4, 1fr) !important; }
     .badge { border-color: #bbb !important; color: #333 !important; }
     .badge.ok { color: #1a7f37 !important; background: #e9f7ee !important; }
     .badge.bad { color: #b3261e !important; background: #fdeceb !important; }
-    table, tr, .stat { break-inside: avoid; }
+    .tbl thead { display: table-header-group; }
+    tr, .stat { break-inside: avoid; }
+    .sec { break-after: avoid; }
     @page { margin: 1.4cm; }
   }
 </style>

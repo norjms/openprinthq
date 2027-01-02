@@ -30,6 +30,13 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - **One Settings page.** The hub's settings, the farm's settings and the ones that were a tab of Farm overview are together under Admin,
   Settings, in groups by what you want to do, with a box to find one. Everyone sees what they may change, as before. Old addresses and
   bookmarks open the right place. A farm without the hub keeps its own page.
+- **One logo**, under Settings, Shop and orders: the phone app, the print reports and the farm's license page all show it. Before, the
+  license page had its own, and reports had none. A hub without a logo takes over the one that was saved for the farm.
+- The PDF of a print report holds the report alone, with headings in dark ink and the jobs from the first page on. Before, the hub's top bar
+  was on it, some headings were too pale to read, and a long list left most of the first page empty. The printed filament list is alone on
+  its paper too.
+- Browser extension keys are gone from Settings. The Download Capture add-on and the tag writer take a farm key now: Submit for the
+  add-on, Control for the tag writer. A key you made before keeps working, and is listed with your farm keys, where you can revoke it.
 - Other ways to get alerts marks the farm's own link to the hub as This hub again, without a Delete button.
 - Text size, solid cards and the aids for reading are each person's own now and count on every page. Before, they were the farm's, for
   everybody, and the text size did nothing.

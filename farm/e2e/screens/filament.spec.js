@@ -288,3 +288,16 @@ test('a spool without a storage location: someone picks one, or none', async ({ 
   await box.getByRole('button', { name: 'Remove' }).click();
   await expect.poll(() => sent.map(([m, to]) => [m, to])).toEqual([['DELETE', '/inventory/assignments/1/0/1']]);
 });
+
+test('the printed list is alone on the paper', async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => { window.printed = true; }; });
+  await page.goto(at(''), { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Print list' }).click();
+  await expect.poll(() => page.evaluate(() => window.printed)).toBe(true);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.paper tbody tr').first()).toBeVisible();
+  await expect(page.locator('.ah-sidebar')).toBeHidden();
+  await expect(page.locator('.ah-header')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Print list' })).toBeHidden();
+  if (SHOTS) await page.pdf({ path: `${SHOTS}/filament-list.pdf`, format: 'Letter' });
+});

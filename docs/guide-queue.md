@@ -171,6 +171,8 @@ The top shows all prints together: how many, the success rate without canceled p
 1. Choose the **Period** and the **Printer**. **Custom range** lets you pick the days.
 2. Press **Download PDF**. Your browser's print window opens: choose to save as PDF there.
 
+Your logo is at the top, once you've [added it](guide-first-steps.md#make-it-your-shop). Without one, your farm's name is.
+
 A star after a cost marks an estimate from the filament's weight. A print without a weight has no filament cost. That happens when a file
 goes straight from a slicer to a Bambu Lab printer.
 

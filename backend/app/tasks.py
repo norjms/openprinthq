@@ -284,6 +284,13 @@ def _owners_group(db, job):
     return owners.follow(db)
 
 
+@handler("brand.from_farm")
+def _brand_from_farm(db, job):
+    from .clients import openprinthq
+    from .services import brand
+    return brand.from_farm(openprinthq())
+
+
 @handler("alert.out_of_supplies")
 def _alert(db, job):
     p = db.get(Product, job.payload["product_id"])
@@ -1055,6 +1062,12 @@ def _ophq_farm(team):
     return farm_library(team.id)
 
 
+def _farm_logo(team):
+    # The installation's first team, like the logo itself; once.
+    from .services import brand
+    return team.id == 1 and brand.ask_farm() and _ophq_farm(team)
+
+
 def _spool_library(team):
     """The team has a filament library: the farm's (OpenPrintHQ) or its own Spoolman."""
     from .services.connections import is_connected
@@ -1187,6 +1200,7 @@ every("push.badge", 30, needs=_phones("push_badge", farm=False))
 every("farm.watch", 30, needs=_farm)
 every("farm.webhook", 600, needs=_ophq_farm)
 every("farm.error_texts", 6 * 3600, needs=_ophq_farm)
+every("brand.from_farm", 3600, needs=_farm_logo)
 every("farm.sync_locations", 300, needs=_ophq_farm)
 every("farm.plate_scan", 60, needs=_ophq_farm)
 every("maint.check", 3600, needs=_has_maint)

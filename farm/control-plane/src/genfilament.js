@@ -8,7 +8,7 @@
 //
 // GenFilament has no authentication of its own and is not on the public edge,
 // so the desktop app never talks to it directly: these routes sit next to the
-// other /printhost/tags endpoints, take the same access key, and forward to
+// other /printhost/tags endpoints, take the same key, and forward to
 // OPHQ_GENFILAMENT_API_URL. That also means the workflow works away from the
 // LAN, which a direct connection to the service would not.
 

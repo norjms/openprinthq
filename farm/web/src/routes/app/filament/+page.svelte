@@ -410,10 +410,9 @@
   /* What goes on paper: hidden on the screen, alone on the page when printing. */
   .paper { display: none; }
   @media print {
-    :global(.side) { display: none !important; } :global(.shell) * { visibility: hidden !important; }
-    .paper, .paper * { visibility: visible !important; } .paper { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; color: #111; background: #fff; }
+    .paper { display: block !important; color: #111; background: #fff; }
     .no-print { display: none !important; } @page { margin: 1cm; }
-    h1 { font-size: 16pt; margin: 0; } p { font-size: 9pt; margin: 2mm 0 4mm; }
+    .paper h1 { font-size: 16pt; margin: 0; color: #111; } .paper p { font-size: 9pt; margin: 2mm 0 4mm; color: #111; }
     table { width: 100%; border-collapse: collapse; font-size: 9pt; } th { text-align: left; } th, td { border-bottom: 0.2mm solid #999; padding: 1.4mm 1mm; } thead { display: table-header-group; } tr { break-inside: avoid; }
     td i { width: 3.4mm; height: 3.4mm; border: 0.2mm solid #333; print-color-adjust: exact; -webkit-print-color-adjust: exact; } td:last-child { min-width: 22mm; }
   }
