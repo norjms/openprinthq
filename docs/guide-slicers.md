@@ -64,6 +64,28 @@ them from the filament, process or printer that the file names. What the file do
 
 **A lost computer:** on **Devices**, press **Disconnect** beside it. It is signed out at once.
 
+### Build plates by other makers
+
+The plate picker on **Prepare** also lists build plates by BIQU and Darkmoon. Pick one, and the bed gets the temperature that the plate's maker
+recommends for your material.
+
+- **Only the plates you own:** press the plate picker, then **My plates and defaults...**, and untick the rest.
+- **Your own temperatures:** from version 0.2.0, open the filament's settings with the pencil beside it. Under **Bed temperature**, below the
+  standard plates, is a line for each plate on your list, with a number for the first layer and one for the other layers. Change a number and save
+  the filament. The next slice uses it.
+
+![Bed temperature in a filament's settings, with plates by BIQU and Darkmoon below the standard ones](guide/slicers-plate-temperatures.jpg)
+
+The small line under each plate says where its numbers come from:
+
+| It says | That means |
+|---|---|
+| "Darkmoon's numbers." | They come from what the plate's maker recommends for this material. |
+| "The filament's own numbers." | They fit the maker's range, or the maker gives none for this material. |
+| "Your own numbers." | You changed them. They stay with this filament, also in a project you save. |
+
+The arrow beside a number takes the recommended one back. **Show all plates** lists the ones you don't own too.
+
 ### Keep the app up to date
 
 From version 0.1.6 the app can update itself. The Windows installer asks once whether it may, and which versions it takes. On a Mac and on
