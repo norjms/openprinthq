@@ -139,6 +139,9 @@ Your phone talks straight to your hub. So it works elsewhere only if the hub can
 - The hub has a name under a domain you own, such as `hub.example.com`, that points at your internet connection.
 - Your router forwards ports 80 and 443 to the hub's computer.
 
+If your router can't do that, or your internet provider gives you no public address of your own, the app works only on your home
+network. That is common on mobile internet.
+
 [Install OpenPrintHQ](guide-install.md#away-from-home-too-over-the-internet) has each of these in detail, and says what strangers can see then.
 
 **Try it:** turn Wi-Fi off on the phone and open a printer's camera in the app. If the picture comes, the phone reaches your hub. The

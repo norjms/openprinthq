@@ -154,7 +154,23 @@ router. It must be able to open the hub's address.
 
 You should see "Connected:" and the printers it found. Further down on the page, press **Add** beside each one.
 
-To end it, remove those printers from the farm. Then uninstall Link on that computer. On a Mac, type `sudo openprinthq-link uninstall` in Terminal.
+### Remove a printer site
+
+Do this when the computer there is lost, stolen or no longer used. Until you do, it can still reach your hub.
+
+1. As an owner, open your hub's address followed by `/manage`, and choose **Printers**.
+2. Under **Printer sites**, press **Remove** beside the site. The page names the printers of your farm that are there.
+3. Press **Remove** and the site's name.
+
+You should see that the site "no longer reaches this hub". The computer is cut off at once, and its key and its pairing code no
+longer work, whoever has it.
+
+The printers of that site stay in the farm with their history, but show as offline. Further down on the page, **Remove** takes them
+out. A print that is running there goes on, and the farm no longer follows it.
+
+To connect that place again, make a new pairing code, as above. Then remove its printers from the farm and add them again.
+
+If you still have the computer, uninstall Link on it too. On a Mac, type `sudo openprinthq-link uninstall` in Terminal.
 
 ## Keys for your own programs
 
