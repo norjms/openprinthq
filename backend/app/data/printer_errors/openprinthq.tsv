@@ -1,0 +1,2 @@
+match	code	severity	title	detail	action
+code	0500050000010007	serious	The printer refused a command	It could not verify who sent it: this hub, or another app such as Bambu Studio or Bambu Handy. A print that is on goes on.	Try again what you pressed. If this stays, open the printer's page: it says when the hub can't sign commands for this printer, and what to turn on. If you also use Bambu Studio or Bambu Handy, update them.

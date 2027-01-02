@@ -248,7 +248,8 @@ def _alarm(db: Session, a: Alert) -> dict:
             again = paused.steps(_client().status_of(name))[0]["label"]
         except Exception:  # noqa: BLE001
             pass
-    return {"summary": [["Printer", name or ""], ["What it means", e["message"]], ["Now", st],
+    said = e["message"] in (a.message or "")               # the page and the app show the alert's own words above this
+    return {"summary": [["Printer", name or ""], ["What it means", "" if said else e["message"]], ["Now", st],
                         ["Print", (fj.name if fj else "") or ""], ["Code", e["code"] or ""]],
             "photos": [], "camera": name,
             "paths": [

@@ -69,7 +69,7 @@ You see only what you may change, so your list can be shorter than this one.
 
 A printer error, or a printer that drops off the network, becomes an alert under the bell. The hub sets this up with the farm by itself, within ten minutes after the install.
 
-An error that is gone on the printer closes in the hub too, a few minutes later.
+An error that is gone on the printer closes in the hub too, about a minute later.
 
 Every print that ends makes an alert, also one you start at the printer or send from a slicer on your computer. If you print again on the printer's own screen, the alert of the last print closes by itself.
 

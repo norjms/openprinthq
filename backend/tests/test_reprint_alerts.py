@@ -84,7 +84,7 @@ def test_an_alarm_the_printer_no_longer_reports_closes(farm, clean, clock):  # n
     from app.services.alerts import notify
     ref = f"alert:alarm:{farm.name}:07028028"
     with session_scope() as s:
-        notify(s, "alarm", "runout", "", ref=ref, subject={"printer": farm.name, "code": "0702_8028", "alarm_code": "0702200000020001"})
+        notify(s, "alarm", "runout", "", ref=ref, subject={"printer": farm.name, "code": "0702_8028"})
     farm.alarm_rows = []
     _look()
     assert _states(ref) == ["open"]                # the farm's list may be a moment behind
@@ -99,6 +99,21 @@ def test_an_alarm_the_printer_no_longer_reports_closes(farm, clean, clock):  # n
     assert _states(ref) == ["open"]
     farm.now["connected"] = True
     farm.alarm_rows = [{**row, "code": "0300_4000"}]   # another one is no reason to keep it
+    assert _look()["alarms_over"] == 1
+    assert _states(ref) == ["resolved"]
+
+
+def test_an_alarm_the_list_had_closes_as_soon_as_it_is_gone_from_it(farm, clean):  # noqa: F811
+    from app.db import session_scope
+    from app.services.alerts import notify
+    ref = f"alert:alarm:{farm.name}:07028028"
+    with session_scope() as s:
+        notify(s, "alarm", "runout", "", ref=ref, subject={"printer": farm.name, "code": "0702_8028", "alarm_code": "0702200000020001"})
+    row = {"id": 9, "printer_id": farm.pid, "source": "bambu", "code": "0702_8028", "full_code": "0702200000020001", "severity": "serious", "message": "x", "active": True}
+    farm.alarm_rows = [row]
+    _look()
+    assert _states(ref) == ["open"]
+    farm.alarm_rows = []
     assert _look()["alarms_over"] == 1
     assert _states(ref) == ["resolved"]
 

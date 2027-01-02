@@ -39,7 +39,7 @@ COMMON = "common"
 
 # Which lists to look in for each way the farm connects to a printer (the engine's connection types and alarm sources).
 LISTS = {
-    "bambu": ("bambu",),
+    "bambu": ("openprinthq", "bambu"),         # ours first: codes whose own text sends people to Bambu's apps
     "klipper": ("klipper", "snapmaker_u1", "creality"),
     "moonraker": ("klipper", "snapmaker_u1", "creality"),
     "prusalink": ("prusa", "marlin"),
@@ -283,6 +283,8 @@ def _model_row(by: dict, model: str | None) -> dict | None:
 
 def _by_code(tables: dict, lists, code: str, model) -> tuple[dict | None, int | None]:
     u = U1.fullmatch(code)
+    if "openprinthq" in lists and (by := tables["codes"].get(("bambu", code))) and (row := _model_row(by, model))["origin"] == "team":
+        return row, None                                                   # what the team wrote itself
     for src in lists:
         if u and src == "snapmaker_u1":
             _, mod, idx, num = u.groups()
