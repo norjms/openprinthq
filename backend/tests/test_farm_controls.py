@@ -115,9 +115,15 @@ def test_clearing_a_plate_closes_its_alert_everywhere(ctl, monkeypatch):
             return db.get(Alert, aid).state
     for path in ("/api/farm/printers/Voron01/command", "/api/mobile/v1/printers/Voron01/command"):
         aid, other = raised("Voron01"), raised("H2D")
+        with session_scope() as db:
+            from app.kv import set_setting
+            set_setting(db, "farm_ready_alerts", {n: {"since": 1, "sent": True} for n in ("Voron01", "H2D")})
         assert c.post(path, json={"command": "pause"}).status_code == 200 and state(aid) == "open"
         assert c.post(path, json={"command": "set_ready"}).status_code == 200
         assert state(aid) == "resolved" and state(other) == "open"
+        with session_scope() as db:
+            from app.kv import setting
+            assert setting(db, "farm_ready_alerts") == {"H2D": {"since": 1, "sent": True}}     # the next full plate is told again
     aid = raised("Voron01")
     with session_scope() as db:
         from app.kv import set_setting
