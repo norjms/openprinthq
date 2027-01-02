@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Everyone on a hub can connect their own phone**, whatever their role. Before, it took the right to create API keys. The phone does
+  what its person may do, on the printers picked for them, and stops when they leave. Devices shows each person their own phones, and
+  shows owners and admins whose each one is.
 - Adding a printer profile with a name that is taken says so. Before, it only failed.
 - **Release all looks before it releases**, as Release does. A job that no printer can take, or that would start on a plate nobody marked
   as cleared, stays held with the reason under it. Before, all of them went out.

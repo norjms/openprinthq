@@ -13,7 +13,7 @@ OPEN = re.compile(r"(models|files|images|products|designers|categories|inventory
 
 ADMIN = re.compile(r"(team(?!/leave)|platform|connections|stores|ai|import-language|import-blocklist|keys|settings|apps/v1|brand/v1|crafts/v1"
                    r"|clip/v1/(keys|sites)|oauth/connections|actions|jobs|account/password-link"
-                   r"|mobile/v1/(keys|pairings|desktop/codes|desktop/computers|tv/approve))(/|$)")
+                   r"|mobile/v1/(keys|devices|pairings|desktop/codes|desktop/computers|tv/approve))(/|$)")
 
 
 class WebPages:

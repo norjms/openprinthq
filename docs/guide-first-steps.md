@@ -110,6 +110,8 @@ They open the link, press **Create login**, choose a password, go back to the fi
 
 They start with no printers. Once they have joined, press **None yet** on their row, pick what they may use, and press **Save printers**. Until then **Printers** and **Print queue** open, and are empty.
 
+Everyone connects their own phone, on **Admin**, **Devices**, also with the role Viewer. The phone can do what its person can, and no more: [Use the phone and TV apps](guide-phone.md#connect-your-phone).
+
 To send an invite again, invite the same email once more. The new link takes the place of the old one.
 
 **Pick Owner only for someone you trust with everything.** An owner uses every printer, makes and removes other owners, and can change the installation itself: its settings, updates, backups and restoring one, the apps it runs, and restarting the machine. If you change their role or remove them, that ends at once. You installed the hub, so you are its first owner: nobody else can change your role or remove you.

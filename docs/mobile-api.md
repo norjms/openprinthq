@@ -298,15 +298,19 @@ The key itself never appears on a screen. The panel's **Copy link** gives the sa
 
 | Call | Auth | What |
 |---|---|---|
-| `POST /pairings` `{"access": "act", "days": 90}` | api_keys permission | Start: returns `id`, `url`, `qr_svg`, `expires_at` |
-| `GET /pairings/{id}` | api_keys | `waiting`, `connected` (with the phone's name), `expired` or `cancelled` |
-| `DELETE /pairings/{id}` | api_keys | Cancel a code that has not been used |
+| `POST /pairings` `{"access": "act", "days": 90}` | anybody signed in to the hub's pages; a key needs api_keys | Start: returns `id`, `url`, `qr_svg`, `expires_at` |
+| `GET /pairings/{id}` | who made the code, or api_keys | `waiting`, `connected` (with the phone's name), `expired` or `cancelled` |
+| `DELETE /pairings/{id}` | who made the code, or api_keys | Cancel a code that has not been used |
+| `GET /devices` | view | Connected phones and TVs: one's own, or everybody's with api_keys. `choices` is the `access` a phone of this person can have, empty for a key without api_keys |
+| `DELETE /devices/{id}` | whose phone it is, or api_keys | Disconnect it |
 | `GET /pair/{code}` | none (the code) | Preview for the confirmation screen: hub, team, who made it, what the phone can do, how long, the hub's accent colors. Uses nothing up |
 | `POST /pair/{code}/claim` `{"device": "iPhone"}` | none (the code) + `X-Hub-Instance` | Makes the key tied to that install and uses the code up; returns the key once |
 
 - Only a hash of the code is stored. Two phones racing for one code: the first wins, the other gets 410.
+- The phone is always its maker's: a code can't connect it as anybody else. Each request is held to what that person may do
+  at that moment, their printers included, and ends with a 401 when they leave the team.
 - A pairing never grants more than its maker holds; "Everything" leaves out the owner scope, raw relay and the
-  permission to make keys.
+  permission to make keys. So a phone can't connect another phone. Somebody who may only look gets "view".
 - Unauthenticated pairing calls are limited to 30 a minute per address.
 - Errors the app shows as they come: 404 (not from this hub), 410 (used, canceled or expired), 429 (too many tries).
 
