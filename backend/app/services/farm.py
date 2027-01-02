@@ -546,6 +546,9 @@ def plate_cleared(db: Session, printer: str):
     """Somebody marked this printer's plate clear: the alert that asked for it closes now, not at the next ready check."""
     from .alert_inbox import resolve
     resolve(db, f"alert:ready:{printer}", f"{printer} is ready")
+    state = dict(setting(db, "farm_ready_alerts") or {})
+    if state.pop(printer, None) is not None:        # so that the next full plate is told again, however soon
+        set_setting(db, "farm_ready_alerts", state)
 
 
 def _set_ready(db: Session, c: PlateCheck):
