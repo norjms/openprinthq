@@ -179,6 +179,8 @@ def test_alarm_resume_clear_and_mute(setup):
     a, paths = _paths(c, h, aid)
     assert paths["resume"]["off"] is None and paths["task"]["open"]["app"] == "farm:maintenance"
     assert ["What it means", "The nozzle is covered with filament, or the build plate is crooked."] in a["context"]["summary"]
+    told = _alert("alarm", "H2C alarm", "alert:alarm:H2C:told", sub, "The nozzle is covered with filament, or the build plate is crooked.")
+    assert "What it means" not in dict(_paths(c, h, told)[0]["context"]["summary"])       # its message says so above
     assert c.post(f"/api/alerts/{aid}/do/task", headers=h, json={}).status_code == 400     # a link, not an action
     r = c.post(f"/api/alerts/{aid}/do/resume", headers=h, json={}).json()
     assert r["closed"] and ("command", "H2C", "resume") in f.calls

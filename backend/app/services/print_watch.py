@@ -134,7 +134,7 @@ def over(db: Session, name: str | None) -> None:
         resolve(db, f"alert:door:{name}", "the print ended")
 
 
-# The farm's message of an alarm can be ahead of its list of them.
+# The farm's message of an alarm can be ahead of its list of them. An alert with an alarm_code was in the list when it came.
 ALARM_SETTLES = timedelta(minutes=2)
 
 
@@ -146,7 +146,7 @@ def alarms_over(db: Session, feed: dict[str, list]) -> int:
     for a in db.execute(select(Alert).where(Alert.kind == "alarm", Alert.state == "open")).scalars():
         s = a.subject or {}
         rows = feed.get(s.get("printer"))
-        if rows is None or now() - _aware(a.updated_at or a.created_at) < ALARM_SETTLES:
+        if rows is None or (not s.get("alarm_code") and now() - _aware(a.updated_at or a.created_at) < ALARM_SETTLES):
             continue
         norm = printer_status.norm
         codes = {norm(c) for c in (s.get("code"), s.get("alarm_code")) if norm(c)}

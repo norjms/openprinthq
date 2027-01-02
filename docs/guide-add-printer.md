@@ -152,6 +152,7 @@ doesn't accept them. Set those on the printer's screen.
 | "or as any other printer connection. Check the printer is on and the address is right." | Nothing answers at that address. Correct it and press **Add printer** again. Don't use **Add anyway** for this. |
 | A Bambu Lab printer goes **Offline** after you switched a mode on its screen | It has a new access code. Open the printer, press **Settings** and type the new one under **Name and connection**. |
 | **Offline** after the printer's address changed | Open the printer. The page looks for it on the network. Bambu Lab and Klipper printers are recognized and offered as **Relink to** the new address. For other makes it lists the printers of that kind that aren't in the farm yet, and you say which one it is. You can also type the new address there. |
+| "The printer refused a command" | Bambu Lab. A command from the hub, or from an app such as Bambu Studio, could not be verified. The hub tells you only when the printer still says so after half a minute. Try again what you pressed. If it stays, open the printer's page and read the message at the top: without Developer Mode, the hub may not be able to control this printer ([Bambu Lab](#bambu-lab)). If you use Bambu Studio or Bambu Handy too, update them. |
 | "Camera not answering" on a Bambu Lab printer | Press the eye button above the picture if it is crossed out. If the printer has a setting **LAN Only Liveview**, turn it on. |
 
 Name, address, access code, password and model can be changed later: open the printer, press **Settings** and look under

@@ -63,7 +63,7 @@ text or a switch), whether it asks first, and why it can't be used right now. `P
 a page has `open` (`web` path, `app` place) instead.
 
 Alerts close by themselves when the problem goes away elsewhere: a plate check done on the farm page, an alarm the
-printer no longer reports (the hub compares with the farm's list every 30 seconds), a printer back online, a maintenance task done or dismissed, an order sent to the farm, a quote
+printer no longer reports (the farm waits 30 seconds, since some errors come and go, and the hub compares with its list every 30 seconds), a printer back online, a maintenance task done or dismissed, an order sent to the farm, a quote
 approved or refused, a print that ends after the camera saw a failure.
 
 Updates (print started, order shipped, ...) have no fix: **Fix it** opens the page where they are dealt with.

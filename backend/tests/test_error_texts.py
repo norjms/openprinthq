@@ -166,6 +166,19 @@ def test_bambus_newer_words_replace_the_shipped_ones(db, monkeypatch):
     et.forget()
 
 
+def test_a_refused_command_says_what_it_means_for_a_hub(db):
+    for model in (None, "P3C", "H2D"):
+        e = et.explain("bambu", "0500050000010007", "MQTT Command verification failed, please update Studio or Handy.", model, db=db)
+        assert e["title"] == "The printer refused a command" and "sign commands" in e["action"] and e["code"] == "0500-0500-0001-0007"
+    row = db.scalar(select(PrinterErrorText).where(PrinterErrorText.source == "bambu", PrinterErrorText.code == "0500050000010007"))
+    row.title, row.origin = "Our own words", "team"
+    db.flush()
+    et.forget()
+    assert et.explain("bambu", "0500050000010007", None, None, db=db)["title"] == "Our own words"
+    db.rollback()
+    et.forget()
+
+
 def test_an_alarm_row_reads_as_words_and_keeps_its_code(db):
     a = et.alarm({"id": 3, "printer_id": 1, "printer_name": "Voron", "source": "klipper", "code": "print_error", "full_code": None,
                   "message": "!! Extrude below minimum temp\nSee the 'min_extrude_temp' config option for details", "fault_model": "Voron 2.4"}, db)

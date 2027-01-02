@@ -29,6 +29,9 @@ A printer can keep its last code for weeks; once it stops reporting it, the hub 
   (`unexplained`). It does not call the code the reason: a printer can show one for weeks, through prints that go well.
 - A print that the queue sent and the printer has not started after 90 seconds is an alert (`print_not_started`) until the
   printer starts one.
+- "The printer refused a command" (Bambu's `0500-0500-0001-0007`) counts once the printer has reported it for 30 seconds, or again
+  within five minutes: it is about one command, and the printer takes it back with the next one that passes. Every other error
+  counts at once.
 - An error someone hid, and a maintenance reminder, is not an error.
 
 ## The tables
@@ -59,6 +62,7 @@ next version. Those rows have origin `bambu`.
 | List | Printers | What it covers |
 |---|---|---|
 | `bambu` | Bambu Lab | Bambu's own public list, the one OrcaSlicer's `resources/hms` is filled from, and the choices the printer's window offers. OrcaSlicer has no error list for any other brand |
+| `openprinthq` | Bambu Lab | Looked in before `bambu`, in our own words: codes whose own text only sends people to Bambu's apps. A row the team wrote for `bambu` still comes first |
 | `prusa` | Prusa (PrusaLink), MMU | The numbers Prusa printers show, in our own words |
 | `klipper` | Voron, Qidi, Sovol, Elegoo Neptune, Snapmaker U1, Creality and everything else on Klipper | The messages in Klipper's source |
 | `creality` | Creality K1, K2, Hi, Ender-3 V3 | The `key` codes of Creality's Klipper |
