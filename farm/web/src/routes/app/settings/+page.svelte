@@ -24,7 +24,6 @@
   import BambuAccount from '#lib/components/BambuAccount.svelte';
   import OrcaCloudAccount from '#lib/components/OrcaCloudAccount.svelte';
   import IntegrationKeys from '#lib/components/IntegrationKeys.svelte';
-  import AccessKeys from '#lib/components/AccessKeys.svelte';
   import ApiKeys from '#lib/components/ApiKeys.svelte';
   import LookAndFeel from '#lib/components/LookAndFeel.svelte';
   import SystemPanel from '#lib/components/SystemPanel.svelte';
@@ -80,7 +79,7 @@
   {:else if tab === 'accounts'}
     <BambuAccount /><OrcaCloudAccount />
   {:else if tab === 'keys'}
-    <IntegrationKeys /><AccessKeys />
+    <IntegrationKeys />
     {#if $can.owner}<ApiKeys />{/if}
   {:else if tab === 'look'}
     <LookAndFeel />

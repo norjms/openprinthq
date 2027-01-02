@@ -1,18 +1,24 @@
 """The shop's own logo (docs/brand.md): a wordmark the owner uploads in Settings, kept in the hub's data folder and
 served at /api/brand/v1/wordmark, so it survives updates and needs nothing from whoever installed the hub.
 
-The phone apps draw it (services.look); without one they draw HUB_WORDMARK, the OpenPrintHQ wordmark by default.
+The phone apps draw it (services.look); without one they draw HUB_WORDMARK, the OpenPrintHQ wordmark by default. The
+farm's printed reports and its license page draw it too. They had a logo of their own until January 2027: a hub without
+one takes that over, once (from_farm).
 SVG or PNG, at most 256 KB. An SVG is refused when it could run anything or load anything: scripts, event
 handlers, foreignObject, or links and styles that reach outside the file. It is also served with a policy that
 lets it run and load nothing, in case a browser opens it on its own.
 """
 
+import base64
 import hashlib
+import io
+import logging
 import re
 from pathlib import Path
 
 from ..config import settings
 
+log = logging.getLogger(__name__)
 MAX_BYTES = 256 * 1024
 TYPES = {"image/svg+xml": "svg", "image/png": "png"}
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -84,6 +90,56 @@ def save(data: bytes, media: str) -> str:
 def remove() -> None:
     for ext in TYPES.values():
         (folder() / f"wordmark.{ext}").unlink(missing_ok=True)
+
+
+def _asked() -> Path:
+    return folder() / ".asked-farm"
+
+
+def ask_farm() -> bool:
+    return not _asked().exists()
+
+
+def _as_png(data: bytes) -> bytes:
+    """Any picture as a PNG that fits."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(data))
+    if im.width * im.height > 40_000_000:
+        raise BadLogo("the picture is too large")
+    im = im.convert("RGBA")
+    for width in (1024, 700, 480, 320, 200):
+        small = im.copy()
+        small.thumbnail((width, width))
+        out = io.BytesIO()
+        small.save(out, "PNG", optimize=True)
+        if out.tell() <= MAX_BYTES:
+            return out.getvalue()
+    raise BadLogo("the picture is too detailed")
+
+
+def from_farm(client) -> dict:
+    """Take over the logo that was saved for the farm's license page, when the hub has none. It is asked once: a logo that
+    is removed later stays away. The farm keeps its copy."""
+    found = (client.get("/api/pub/branding") or {}).get("branding") or {}
+    logos = found.get("logos") or {}
+    uri = next((u for u in (logos.get("dark"), logos.get("light"), logos.get("accessible"), found.get("logo"))
+                if isinstance(u, str) and u.startswith("data:image/") and ";base64," in u), None)
+    out = {"taken": False}
+    if uri and not current():
+        head, body = uri.split(";base64,", 1)
+        media = head.removeprefix("data:").split(";")[0].lower()
+        try:
+            data = base64.b64decode(body)
+            if media != "image/svg+xml" and (media != "image/png" or len(data) > MAX_BYTES):
+                data, media = _as_png(data), "image/png"
+            save(data, media)
+            out = {"taken": True}
+        except (ValueError, OSError) as e:      # BadLogo is one: nobody is told off for a picture that stays where it is
+            log.warning("the farm's logo was not taken over: %s", e)
+            out["why"] = str(e)[:200]
+    folder().mkdir(parents=True, exist_ok=True)
+    _asked().touch()
+    return out
 
 
 def url() -> str | None:

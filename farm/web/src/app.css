@@ -283,3 +283,12 @@ html.may-not-spools [data-needs='spools'] { display: none !important; }
 html.may-not-spools [data-lacks='spools'] { display: revert !important; }
 html.may-not-owner [data-needs='owner'] { display: none !important; }
 html.may-not-owner [data-lacks='owner'] { display: revert !important; }
+
+/* On paper: the page alone, on white, as long as it is. The menu and the top bar stay on the screen. */
+@media print {
+  .ah-shell__side, .ah-shell .ah-header { display: none !important; }
+  html, body, .ah-page, .ah-shell, .ah-shell__main, .ah-shell .content {
+    display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+    overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111;
+  }
+}

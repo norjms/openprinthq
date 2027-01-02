@@ -9,7 +9,7 @@
 
   const SCOPES = [
     { key: 'read', label: 'Read', help: 'See printers, the queue, files, spools and history. Changes nothing.' },
-    { key: 'submit', label: 'Submit', help: 'Read, plus upload files and add or reprint jobs.' },
+    { key: 'submit', label: 'Submit', help: 'Read, plus upload files and add or reprint jobs. What the Download Capture add-on needs.' },
     { key: 'control', label: 'Control', help: 'Submit, plus printer commands, queue changes and settings. What the hub needs.' },
     { key: 'feed', label: 'Status feed', help: 'Only printer status, loaded spools, totals and camera stills. For a status display or the public demo.' }
   ];
@@ -57,7 +57,9 @@
   }
 
   const fmt = (d) => (d ? new Date(d).toLocaleDateString() : 'never');
-  const scopeLabel = (s) => SCOPES.find((x) => x.key === s)?.label || s;
+  // Keys that were not made here are listed as well, with what they are for.
+  const OTHERS = { extension: 'Browser extension', slicer: 'OrcaSlicer', vault: 'Model library' };
+  const scopeLabel = (s) => SCOPES.find((x) => x.key === s)?.label || OTHERS[s] || s;
 </script>
 
 <div class="ah-glass ah-card">

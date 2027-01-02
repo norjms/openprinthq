@@ -83,3 +83,67 @@ def test_brand_04_only_the_owner_or_a_first_team_admin_changes_it(client, monkey
     monkeypatch.setattr(settings(), "dev_auth_bypass", False)
     assert client.put("/api/brand/v1/wordmark", files={"file": ("l", SVG, "image/svg+xml")}).status_code == 401
     assert client.get("/api/brand/v1").status_code == 200
+
+
+class FarmStandIn:
+    def __init__(self, **branding):
+        self.branding = branding
+
+    def get(self, path, **kw):
+        assert path == "/api/pub/branding"
+        return {"branding": self.branding}
+
+
+def _uri(data, media):
+    import base64
+    return f"data:{media};base64,{base64.b64encode(data).decode()}"
+
+
+@pytest.fixture
+def unasked(client):
+    from app.services import brand
+    brand._asked().unlink(missing_ok=True)
+    yield brand
+    brand._asked().unlink(missing_ok=True)
+
+
+def test_brand_takes_over_the_farms_logo_once(client, unasked):
+    """One logo: a hub without one takes the one saved for the farm's license page, and never brings it back once removed."""
+    brand = unasked
+    assert brand.ask_farm()
+    farm = FarmStandIn(siteName="Example", logos={"light": "", "dark": _uri(SVG, "image/svg+xml"), "accessible": ""})
+    assert brand.from_farm(farm) == {"taken": True}
+    assert client.get("/api/brand/v1/wordmark").content == SVG
+    assert not brand.ask_farm()
+    brand.remove()
+    assert not brand.ask_farm()
+
+
+def test_brand_keeps_the_hubs_own_logo(client, unasked):
+    brand = unasked
+    assert _put(client, SVG, "image/svg+xml").status_code == 200
+    assert brand.from_farm(FarmStandIn(logo=_uri(PNG, "image/png"))) == {"taken": False}
+    assert client.get("/api/brand/v1/wordmark").content == SVG
+
+
+def test_brand_turns_the_farms_webp_into_a_png(client, unasked):
+    import io
+
+    from PIL import Image
+    brand = unasked
+    b = io.BytesIO()
+    Image.new("RGBA", (1400, 300), (90, 120, 150, 128)).save(b, "WEBP")
+    assert brand.from_farm(FarmStandIn(logos={"dark": _uri(b.getvalue(), "image/webp")})) == {"taken": True}
+    r = client.get("/api/brand/v1/wordmark")
+    assert r.headers["content-type"] == "image/png"
+    im = Image.open(io.BytesIO(r.content))
+    assert im.size[0] == 1024 and im.mode == "RGBA"
+
+
+@pytest.mark.parametrize("uri", ["", "https://elsewhere.example/logo.png", "data:image/webp;base64,AAAA",
+                                 _uri(b"<svg xmlns='x'><script>1</script></svg>", "image/svg+xml")])
+def test_brand_leaves_what_it_cannot_take(client, unasked, uri):
+    brand = unasked
+    assert brand.from_farm(FarmStandIn(logo=uri))["taken"] is False
+    assert client.get("/api/brand/v1").json() == {"wordmark": None}
+    assert not brand.ask_farm()

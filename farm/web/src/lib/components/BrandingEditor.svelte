@@ -1,13 +1,17 @@
 <script>
-  // Settings, Shop and orders: the name and pictures on printed reports, the browser tab and the license page. They are kept
-  // in the farm's saved appearance, whose other parts (the printer page's order, for one) stay as they are. Owners only.
+  // Settings, Shop and orders: the name on printed reports, the browser tab and the license page. It is kept in the farm's
+  // saved appearance, whose other parts (the printer page's order, for one) stay as they are. Owners only. The logo is set
+  // here on a farm of its own only: under a hub there is one logo, the hub's.
   // SPDX-License-Identifier: AGPL-3.0-or-later
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import { base } from '#lib/base.js';
+  import { underHub } from '#lib/settingsHome.js';
   import { normalizeConfig } from '#lib/theme.js';
 
   /** Called with the farm's whole saved appearance after a save. */
   let { onsaved = () => {} } = $props();
+  const hub = underHub(base);
   let draft = $state(null);
   let saved = null;              // the branding as it was last saved, for Revert
   let saving = $state(false);
@@ -126,8 +130,8 @@
 <section class="ah-glass ah-card" data-testid="branding">
   <div class="be-head">
     <div>
-      <h2 class="ah-card-title">Name and logo on reports</h2>
-      <p class="ah-muted">The name stands on printed reports, in the browser tab of the farm's pages and at the foot of the license page, and the logo on the license page. The phone app has a logo of its own.</p>
+      <h2 class="ah-card-title">{hub ? 'Name on reports' : 'Name and logo on reports'}</h2>
+      <p class="ah-muted">{hub ? "The name stands in the browser tab of the farm's pages, at the foot of the license page, and on printed reports when there is no logo." : "The name stands in the browser tab and at the foot of the license page. The logo is on printed reports and on the license page; without one, the name is."}</p>
     </div>
     <div class="be-actions">
       <button class="btn btn-ghost btn-sm" onclick={revert} disabled={!dirty || saving}>Revert</button>
@@ -163,7 +167,7 @@
              oninput={(e) => setBrand('contact', e.target.value)} placeholder="support@yourfarm.example" />
     </div>
 
-    <div class="field">
+    {#if !hub}<div class="field">
       <span class="flabel">Logo <span class="muted">(PNG or SVG, shown on the dark glass; large images are resampled to fit)</span></span>
       <div class="upload">
         <span class="logoprev">
@@ -174,7 +178,7 @@
           {#if logoNow}<button class="btn btn-ghost btn-sm" onclick={() => setLogo('')}>Remove</button>{/if}
         </div>
       </div>
-    </div>
+    </div>{/if}
     <div class="field">
       <span class="flabel">Favicon <span class="muted">(resampled to fit)</span></span>
       <div class="upload">

@@ -20,11 +20,11 @@ const parts = (page) => page.locator('[data-part]:visible').evaluateAll((els) =>
 const ALL = ['Just for you', 'Printing', 'Slicing', 'Costs', 'Sensors', 'Alerts', 'Shop and orders', 'Accounts and model sites', 'Keys and other apps', 'Updates and backups', 'This installation'];
 // What each role may change, group by group. Whoever may control the farm but not the hub gets the farm's part and no more.
 const SEES = {
-  owner: { groups: ALL, printing: ['plate-checks', 'print-warnings', 'no-new-jobs', 'power-circuits', 'finish-photo', 'failure-watch', 'printer-names'], accounts: ['bambu', 'orca-cloud', 'site-accounts', 'license-watch'], alerts: ['phone-alerts', 'alert-ways', 'farm-alerts', 'discord'], keys: ['api-keys', 'claude', 'farm-keys', 'extension-keys'], installation: ['time-zone', 'crafts', 'machine', 'camera-relay', 'logs', 'farm-accounts'] },
-  admin: { groups: ALL, printing: ['plate-checks', 'print-warnings', 'no-new-jobs', 'finish-photo', 'failure-watch'], accounts: ['site-accounts', 'license-watch'], alerts: ['phone-alerts', 'alert-ways', 'farm-alerts'], keys: ['api-keys', 'claude', 'farm-keys', 'extension-keys'], installation: ['time-zone', 'crafts', 'machine'] },
-  member: { groups: ['Just for you', 'Printing', 'Costs', 'Sensors', 'Alerts', 'Keys and other apps', 'This installation'], printing: ['no-new-jobs', 'finish-photo', 'failure-watch'], alerts: ['phone-alerts', 'farm-alerts'], keys: ['farm-keys', 'extension-keys'], installation: ['machine'] },
-  'farm control only': { groups: ['Just for you', 'Printing', 'Costs', 'Sensors', 'Alerts', 'Keys and other apps', 'This installation'], printing: ['no-new-jobs', 'finish-photo', 'failure-watch'], alerts: ['phone-alerts', 'farm-alerts'], keys: ['farm-keys', 'extension-keys'], installation: ['machine'] },
-  viewer: { groups: ['Just for you', 'Alerts', 'Keys and other apps'], alerts: ['phone-alerts'], keys: ['farm-keys', 'extension-keys'] }
+  owner: { groups: ALL, printing: ['plate-checks', 'print-warnings', 'no-new-jobs', 'power-circuits', 'finish-photo', 'failure-watch', 'printer-names'], accounts: ['bambu', 'orca-cloud', 'site-accounts', 'license-watch'], alerts: ['phone-alerts', 'alert-ways', 'farm-alerts', 'discord'], keys: ['api-keys', 'claude', 'farm-keys'], installation: ['time-zone', 'crafts', 'machine', 'camera-relay', 'logs', 'farm-accounts'] },
+  admin: { groups: ALL, printing: ['plate-checks', 'print-warnings', 'no-new-jobs', 'finish-photo', 'failure-watch'], accounts: ['site-accounts', 'license-watch'], alerts: ['phone-alerts', 'alert-ways', 'farm-alerts'], keys: ['api-keys', 'claude', 'farm-keys'], installation: ['time-zone', 'crafts', 'machine'] },
+  member: { groups: ['Just for you', 'Printing', 'Costs', 'Sensors', 'Alerts', 'Keys and other apps', 'This installation'], printing: ['no-new-jobs', 'finish-photo', 'failure-watch'], alerts: ['phone-alerts', 'farm-alerts'], keys: ['farm-keys'], installation: ['machine'] },
+  'farm control only': { groups: ['Just for you', 'Printing', 'Costs', 'Sensors', 'Alerts', 'Keys and other apps', 'This installation'], printing: ['no-new-jobs', 'finish-photo', 'failure-watch'], alerts: ['phone-alerts', 'farm-alerts'], keys: ['farm-keys'], installation: ['machine'] },
+  viewer: { groups: ['Just for you', 'Alerts', 'Keys and other apps'], alerts: ['phone-alerts'], keys: ['farm-keys'] }
 };
 
 for (const role of Object.keys(ROLES)) {
@@ -94,6 +94,9 @@ test("the farm's settings are saved to the farm", async ({ page }) => {
 
   // The name on reports is kept in the farm's saved look: the rest of that stays as it was.
   await page.goto('/settings?tab=shop');
+  await expect(part(page, 'branding').getByRole('heading', { name: 'Name on reports' })).toBeVisible();
+  await expect(part(page, 'branding').getByText('Favicon')).toBeVisible();
+  await expect(part(page, 'branding').locator('input[type=file]')).toHaveCount(1);      // the favicon; the one logo is the card above
   await part(page, 'branding').getByLabel('Site name').fill('Example Prints');
   await part(page, 'branding').getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => kept.appearance.branding.siteName).toBe('Example Prints');
@@ -127,6 +130,8 @@ test("the hub's settings are saved to the hub, one at a time, and stay", async (
   const kg = page.getByLabel('Filament price per kg'), before = await kg.inputValue();
   await kg.fill('24.5'); await kg.blur();
   await expect.poll(() => sent.at(-1)?.[2]).toEqual({ default_material_price: 24.5 });
+  await page.reload();
+  await expect(kg).toHaveValue('24.5');
   // Put back, and waited for, so that the next run finds it as this one did.
   await kg.fill(before); await kg.blur();
   await expect.poll(() => sent.at(-1)?.[2]).toEqual({ default_material_price: Number(before) });
@@ -195,7 +200,7 @@ test('old addresses lead to the right place', async ({ page }) => {
   await standIn(page);
   for (const [old, group, card] of [
     ['/settings?tab=general', 'Just for you', 'appearance'], ['/settings?tab=sites', 'Accounts and model sites', 'site-accounts'], ['/settings?tab=crafts', 'This installation', 'crafts'],
-    ['/settings?tab=shop', 'Shop and orders', 'logo'], ['/settings#logo', 'Shop and orders', 'logo'], ['/settings#crafts', 'This installation', 'crafts'],
+    ['/settings?tab=shop', 'Shop and orders', 'logo'], ['/settings#logo', 'Shop and orders', 'logo'], ['/settings#extension-keys', 'Keys and other apps', 'farm-keys'], ['/settings#crafts', 'This installation', 'crafts'],
     ['/settings?tab=printing#orca-cloud', 'Accounts and model sites', 'orca-cloud'], ['/farm?view=settings', 'Alerts', 'alert-ways'], ['/settings?tab=nonsense', 'Just for you', 'appearance']]) {
     await page.goto(old);
     await expect(groups(page).filter({ hasText: new RegExp(`^${group}$`) }), old).toHaveAttribute('aria-current', 'page');

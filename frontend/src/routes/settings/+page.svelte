@@ -9,7 +9,7 @@
   import { session, can } from '#lib/session.svelte.js';
   import { attempt } from '#lib/toast.svelte.js';
   import { access, againFarm, loadAccess, loadRules, loadSettings } from '#lib/settings/store.svelte.js';
-  import { GROUPS, SECTIONS, find, groupOf, mine } from '#lib/settings/sections.js';
+  import { GROUPS, SECTIONS, find, groupOf, mine, sectionOf } from '#lib/settings/sections.js';
   import FarmPart from '#lib/settings/FarmPart.svelte';
 
   const who = $derived({ can, change: access.change, installer: access.installer, farm: access.farm, twoFactor: !!session.me?.two_factor });
@@ -38,7 +38,7 @@
   // The section an address names is brought into view and marked for a moment, also once the cards above it have loaded.
   let marked = $state('');
   $effect(() => {
-    const id = page.url.hash.slice(1);
+    const id = sectionOf(page.url.hash.slice(1))?.id;
     if (!id || !access.ready || !parts.some((s) => s.id === id)) return;
     marked = id;
     let stopped = false;

@@ -32,6 +32,54 @@ test('a custom period is the days picked, and canceled prints are counted apart'
   await shot(page, 'history-reports');
 });
 
+const svg = (ink) => `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="64" viewBox="0 0 420 64"><text x="4" y="46" font-family="sans-serif" font-size="40" font-weight="700" fill="${ink}">EXAMPLE PRINTS</text></svg>`;
+for (const [kind, ink, pale] of [['mid', '#6b83a3', false], ['light', '#ffffff', true]]) {
+  // Under a hub there is one logo, the hub's; a farm on its own has its own.
+  test(`a report carries the shop's logo in place of the name, and a ${kind} one reads on paper`, async ({ page }) => {
+    await page.route('**/engine/api/v1/print-log/**', (r) => r.fulfill({ json: { items: RUNS, total: 4 } }));
+    const own = { config: { branding: { siteName: 'Example Prints', logos: { light: '', dark: BASE ? 'data:image/svg+xml;base64,AAAA' : `data:image/svg+xml,${encodeURIComponent(svg(ink))}`, accessible: '' } } } };
+    await page.route(`**${BASE}/api/appearance`, (r) => r.fulfill({ json: own }));
+    await page.route(ORIGIN + '/api/brand/v1', (r) => r.fulfill({ json: { wordmark: '/api/brand/v1/wordmark?v=abc' } }));
+    await page.route(ORIGIN + '/api/brand/v1/wordmark?v=abc', (r) => r.fulfill({ contentType: 'image/svg+xml', body: svg(ink) }));
+    await page.goto(ORIGIN + BASE + '/app/reports', { waitUntil: 'networkidle' });
+    const mark = page.getByRole('img', { name: 'Example Prints' });
+    await expect(mark).toBeVisible();
+    if (BASE) await expect(mark).toHaveAttribute('src', '/api/brand/v1/wordmark?v=abc');
+    await expect(page.locator('.rhead .logo')).toHaveCount(0);
+    expect(await mark.evaluate((i) => i.naturalWidth)).toBe(420);
+    await shot(page, `history-logo-${kind}`);
+    await page.emulateMedia({ media: 'print' });
+    const ground = await mark.evaluate((i) => getComputedStyle(i).backgroundColor);
+    expect(ground).toBe(pale ? 'rgb(22, 24, 29)' : 'rgba(0, 0, 0, 0)');
+    await shot(page, `history-logo-${kind}-paper`);
+    await page.emulateMedia({ media: null });
+    await page.goto(ORIGIN + BASE + '/legal', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('img', { name: 'Example Prints' }).first()).toBeVisible();
+    await shot(page, `history-logo-${kind}-license`);
+  });
+}
+
+test('a report is printed on its own, in dark ink, over as many pages as it needs', async ({ page }) => {
+  const many = Array.from({ length: 120 }, (_, i) => ({ ...RUNS[0], id: 100 + i, print_name: `Part ${i + 1}` }));
+  await page.route('**/engine/api/v1/print-log/**', (r) => r.fulfill({ json: { items: many, total: 120 } }));
+  await page.goto(ORIGIN + BASE + '/app/reports', { waitUntil: 'networkidle' });
+  await expect(page.getByText('Part 120', { exact: true })).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.ah-sidebar')).toBeHidden();
+  await expect(page.locator('.ah-header')).toBeHidden();
+  const ink = await page.locator('.report .sec, .report .doc, .report .logo, .report td, .report .v').evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
+  expect(ink).toEqual(['rgb(17, 17, 17)']);
+  // Nothing scrolls inside the page: what is below the first sheet goes on the next one.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(3000);
+  if (SHOTS) await page.pdf({ path: `${SHOTS}/history-report.pdf`, format: 'Letter', printBackground: false });
+});
+
+test('without a logo a report carries the name', async ({ page }) => {
+  await page.route('**/engine/api/v1/print-log/**', (r) => r.fulfill({ json: { items: RUNS, total: 4 } }));
+  await page.goto(ORIGIN + BASE + '/app/reports', { waitUntil: 'networkidle' });
+  await expect(page.locator('.rhead .logo')).toHaveText('OpenPrintHQ Farm');
+});
+
 test('statistics say reasons in words and show every color', async ({ page }) => {
   await page.route('**/engine/api/v1/print-log/**', (r) => {
     const s = new URL(r.request().url()).searchParams.get('status');

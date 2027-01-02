@@ -9,6 +9,8 @@
 
 import { writable, derived, get } from 'svelte/store';
 import { api } from '#lib/api.js';
+import { base } from '#lib/base.js';
+import { underHub } from '#lib/settingsHome.js';
 import {
   DEFAULT_A11Y, DEFAULT_CONFIG, DEFAULT_BRANDING, normalizeConfig,
   applyAppearance, writeAppearanceCookie, resolveLogo
@@ -16,8 +18,20 @@ import {
 
 export const appearance = writable(normalizeConfig(DEFAULT_CONFIG));
 export const branding = derived(appearance, ($a) => $a.branding || { ...DEFAULT_BRANDING });
-// The uploaded logo, if any.
-export const activeLogo = derived(appearance, ($a) => resolveLogo($a.branding));
+// The shop's logo. Under a hub there is one, the hub's (Settings, Shop and orders): the phone app, the printed reports
+// and the license page all show it. A farm on its own keeps its own, in its saved look.
+const hubLogo = writable('');
+export const activeLogo = underHub(base) ? derived(hubLogo, (l) => l) : derived(appearance, ($a) => resolveLogo($a.branding));
+let askedHub = false;
+export async function loadHubLogo() {
+  if (!underHub(base) || askedHub) return;
+  askedHub = true;
+  try {
+    const r = await fetch('/api/brand/v1');   // anyone may read it
+    const src = r.ok ? (await r.json()).wordmark : '';
+    if (typeof src === 'string' && src.startsWith('/api/brand/')) hubLogo.set(src);
+  } catch { /* the name stands in its place */ }
+}
 
 let loaded = false;
 // What this person chose in the hub's Settings, Just for you (the hub's list of pages brings it, `look`): it goes

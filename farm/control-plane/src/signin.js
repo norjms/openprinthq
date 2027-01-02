@@ -13,7 +13,6 @@ export const FRESH_SECONDS = 600;
 
 const STEPS = [
   ['POST', '/api/api-keys', 'make a key'],
-  ['POST', '/api/access-keys', 'make a key'],
   ['POST', '/api/integration-token/regenerate', 'make a new key'],
   ['POST', '/api/slicer/addon-key', 'make a key'],
   ['POST', '/api/slicer/printhost-key', 'make a key']

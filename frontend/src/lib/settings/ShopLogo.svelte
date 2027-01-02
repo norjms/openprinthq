@@ -1,5 +1,6 @@
 <script>
-  // The shop's own logo (docs/brand.md): the phone app draws it in place of the OpenPrintHQ wordmark.
+  // The shop's own logo (docs/brand.md), the only one there is: the phone app draws it in place of the OpenPrintHQ wordmark,
+  // and the farm's printed reports and license page in place of the name.
   import { onMount } from 'svelte';
   import Card from './Card.svelte';
   import { api } from '#lib/api.js';
@@ -22,10 +23,10 @@
       logo = r.wordmark;
     } catch {}  // attempt already said what went wrong
   }
-  async function remove() { if (confirm('Remove the logo? The phone app goes back to the OpenPrintHQ wordmark.')) { try { await attempt(() => api.del('/api/brand/v1/wordmark'), 'Logo removed'); logo = null; } catch {} } }
+  async function remove() { if (confirm('Remove the logo? The phone app goes back to the OpenPrintHQ wordmark, and reports show your name.')) { try { await attempt(() => api.del('/api/brand/v1/wordmark'), 'Logo removed'); logo = null; } catch {} } }
 </script>
 
-<Card id="logo" title="Your shop's logo in the phone app" about="Everyone's. The phone app shows it in place of the OpenPrintHQ wordmark. An SVG or PNG, wide rather than tall, at most 256 KB.">
+<Card id="logo" title="Your shop's logo" about="One logo for the phone app, the print farm's reports and its license page. An SVG or PNG, wide rather than tall, at most 256 KB.">
   <div class="ah-kv" style="gap:16px;flex-wrap:wrap">
     <div class="panel" style="width:320px;max-width:100%;height:64px;flex:0 1 auto;display:grid;place-items:center;padding:8px">
       {#if logo}<img src={logo} alt="Your shop's logo" style="max-width:100%;max-height:48px" />{:else}<span class="ah-muted">No logo yet</span>{/if}

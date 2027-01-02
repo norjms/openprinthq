@@ -14,6 +14,7 @@ export const JOB_NAMES = {
   'shopify.poll_orders': 'Look for Shopify orders',
   'etsy.poll_orders': 'Look for Etsy orders',
   'order.ingest': 'Take in an order',
+  'brand.from_farm': "Take over the farm's logo",
   'order.consume': "Take an order's parts out of stock",
   'quote.slice': 'Slice a quote',
   'quote.produce': 'Print an accepted quote',

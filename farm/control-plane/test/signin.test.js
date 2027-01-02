@@ -6,7 +6,7 @@ import { handsOut, typedLately } from '../src/signin.js';
 import { engineReads } from '../src/team.js';
 
 test('what hands out access', () => {
-  for (const r of ['/api/api-keys', '/api/access-keys', '/api/slicer/addon-key', '/api/slicer/printhost-key', '/api/integration-token/regenerate']) {
+  for (const r of ['/api/api-keys', '/api/slicer/addon-key', '/api/slicer/printhost-key', '/api/integration-token/regenerate']) {
     assert.ok(handsOut('POST', r), r);
     assert.equal(handsOut('GET', r), null, r);
   }
@@ -35,6 +35,6 @@ test('every way to make a key in the server is on the list', () => {
   const src = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   const made = [...src.matchAll(/app\.post\('([^']+)'[^\n]*\n([\s\S]*?)\n\}\);/g)]
     .filter(([, , body]) => /createPrintHostToken\(|replaceLabelledKey\(|setIntegrationToken\(/.test(body)).map(([, r]) => r);
-  assert.ok(made.length >= 5, String(made));
+  assert.ok(made.length >= 4, String(made));
   assert.deepEqual(made.filter((r) => !handsOut('POST', r)), []);
 });

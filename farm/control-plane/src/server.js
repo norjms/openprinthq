@@ -259,7 +259,7 @@ async function heldToRights(req, reply, user) {
   }
   return user;
 }
-// The same for a key that stands for its person: a print host's, the browser extension's, the tag writer's.
+// The same for a key that stands for its person, such as a print host's.
 async function keyMayDo(req, reply, who) {
   if (!teamMode()) return true;
   const user = await getUserById(who.userId);
@@ -1952,78 +1952,17 @@ app.post('/api/integration-token/regenerate', async (req, reply) => {
   return { token };
 });
 
-// ---- durable access keys (browser extension, scripts) --------------------
-// The same print-host token a slicer session gets, but minted by the user and
-// with no session to expire with. It is the credential the browser extension
-// holds, and it is deliberately the SAME kind of credential rather than a new
-// one: it reaches the same three things (presign, rescan, print-host upload),
-// so a second token type would only mean two things to revoke.
-//
-// Kept apart from slicer tokens by `kind`, because the slicer bootstrap purges
-// a user's tokens on every session start.
-//
-// The secret is stored as written, matching the existing print-host and
-// integration tokens. Hashing at rest is the right end state and is a change to
-// make for all three at once, not one that should land here and leave the table
-// half one scheme and half the other.
-const MAX_EXT_KEYS = 10;
-
-app.get('/api/access-keys', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  // API keys have their own list (/api/api-keys) with scopes; this one is the extension, slicer and library keys.
-  const rows = (await listPrintHostTokens(actorOf(user).id)).filter((r) => r.kind !== 'api');
-  return rows.map((r) => ({
-    id: r.token_id,
-    label: r.label,
-    kind: r.kind,
-    prefix: r.token_prefix,
-    createdAt: r.created_at,
-    lastUsedAt: r.last_used_at,
-    expiresAt: r.expires_at
-  }));
-});
-
-app.post('/api/access-keys', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  const label = String(req.body?.label || '').trim().slice(0, 80) || 'Browser extension';
-  // A cap, because there is no reason for an account to hold dozens and an
-  // unbounded list is how a leaked session quietly mints a permanent foothold.
-  if (await countPrintHostTokens(actorOf(user).id, 'extension') >= MAX_EXT_KEYS) {
-    return reply.code(409).send({ error: 'key limit reached, revoke one first' });
-  }
-  // Optional expiry in days. No default: a key the user has to re-issue on a
-  // schedule they did not ask for is a key they will paste into a text file.
-  const days = Number(req.body?.expiresInDays || 0);
-  const expiresAt = days > 0 ? new Date(Date.now() + days * 86400000) : null;
-  const secret = 'ophqx_' + randomBytes(24).toString('base64url');
-  const { token, tokenId } = await createPrintHostToken(actorOf(user).id, secret, label, expiresAt, 'extension');
-  req.log.info({ userId: user.id, label }, 'access key minted');
-  // The only time the secret is ever returned.
-  return reply.code(201).send({
-    token,
-    id: tokenId,
-    label,
-    expiresAt: expiresAt ? expiresAt.toISOString() : null
-  });
-});
-
-app.delete('/api/access-keys/:id', async (req, reply) => {
-  const user = await requireUser(req, reply); if (!user) return;
-  const ok = await revokePrintHostToken(actorOf(user).id, String(req.params.id));
-  if (!ok) return reply.code(404).send({ error: 'no such key' });
-  req.log.info({ userId: user.id }, 'access key revoked');
-  return { revoked: true };
-});
-
 // ---- scoped API keys (apikeys.js): programs, not browsers ------------------
 // Managed only from a signed-in session: a key can never list, mint or revoke keys.
 const MAX_API_KEYS = 20;
 
 app.get('/api/api-keys', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
-  const rows = (await listPrintHostTokens(actorOf(user).id)).filter((r) => r.kind === 'api');
+  // The other keys a person has on the farm are listed too, with what they are for in place of a scope: a slicer's, and
+  // the browser extension keys that were made here until January 2027. They can be revoked here like the rest.
+  const rows = await listPrintHostTokens(actorOf(user).id);
   return rows.map((r) => ({
-    id: r.token_id, label: r.label, scope: r.scope, prefix: r.token_prefix,
+    id: r.token_id, label: r.label, scope: r.kind === 'api' ? r.scope : r.kind, prefix: r.token_prefix,
     createdAt: r.created_at, lastUsedAt: r.last_used_at, expiresAt: r.expires_at
   }));
 });

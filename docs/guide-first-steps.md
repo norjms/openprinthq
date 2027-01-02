@@ -88,7 +88,7 @@ You should see "Saved" after each change. The bell shows every alert, quiet hour
 ## Make it your shop
 
 1. Open **Admin**, **Settings**, and choose **Shop and orders**.
-2. Under **Your shop's logo in the phone app**, press **Upload a logo**. It must be an SVG or PNG picture, wide rather than tall, at most 256 KB. The phone app shows it. The hub's own pages show your shop's name.
+2. Under **Your shop's logo**, press **Upload a logo**. It must be an SVG or PNG picture, wide rather than tall, at most 256 KB. The phone app shows it, and so do your [print reports](guide-queue.md#print-reports). The hub's own pages show your shop's name.
 3. Choose **This installation**. Under **Crafts**, turn on what your shop does. A craft that is off stays out of everybody's menu. Laser Crafting's tools come from the installer: open your hub's address followed by `/manage`, then **Apps and crafts**.
 4. Choose **Just for you**. Under **Your sidebar**, take out the pages you do not use. This is only for you.
 
