@@ -27,6 +27,7 @@ class MapIn(BaseModel):
     printer_id: int
     slots: list[Slot] = Field(min_length=1, max_length=64)
     remember: bool = True
+    reslice: bool | None = None                  # for another material: slice again first, or print as sliced; none: if it can be
 
 
 class LevelIn(BaseModel):
@@ -77,15 +78,15 @@ def get_options(job_id: int, all_printers: bool = False, db: Session = Depends(g
 
 
 def post_mapping(job_id: int, body: MapIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_queue"))):
-    """Print the job with the chosen mapping: it starts, or the hub reslices it first when the mapping changes the
-    material or the printer model."""
+    """Print the job with the chosen mapping: it starts, or the hub reslices it first for another printer model, or for
+    another material when asked to."""
     _my_job(db, p, job_id)
     c = farm._client()
     opts = _mine(db, p, _call(lambda: fmap.options(db, c, job_id, all_printers=True)))
     if not any(r.get("printer_id") == body.printer_id for r in opts["printers"]):
         raise HTTPException(404, "Printer not found")
     out = _call(lambda: fmap.apply(db, c, job_id, body.printer_id, [s.model_dump() for s in body.slots],
-                                   body.remember, _actor(p)))
+                                   body.remember, _actor(p), body.reslice))
     db.commit()
     return out
 

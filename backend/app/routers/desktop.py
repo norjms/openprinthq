@@ -292,6 +292,7 @@ def about(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     return {"api": VERSION, "hub": _hub(), "name": p.get("team_name"), "person": _person(db, p.get("user_id")), "pages": bool(_computer(db, p)),
             "spools": True,                      # /jobs takes the loaded spools someone picked
             "settings": True,                    # and hotends, settings, and one spool for several filaments
+            "any_spool": True,                   # a picked spool may be of another material than the file asks for
             "may": {"save": "farm_queue" in (p.get("perms") or []), "queue": "farm_queue" in (p.get("perms") or [])}}
 
 

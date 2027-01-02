@@ -107,7 +107,7 @@ def test_the_spools_somebody_picked(c, farm):  # noqa: F811
     assert r.status_code == 200 and farm.jobs()[-1]["ams_mapping"] == [0]
     assert r.json()["spools"] == [{"slot": 1, "label": "A1", "type": "PLA", "name": "PLA Basic", "color": "#2030C0"}]
     r = _send(c, printer_id=20, plates=[1], spools=[{"slot": 1, "key": "0:2"}])
-    assert r.status_code == 409 and "can't print from" in r.json()["detail"]
+    assert r.status_code == 200 and farm.jobs()[-1]["ams_mapping"] == [2], "another material is theirs to pick"
     assert _send(c, plates=[1], spools=[{"slot": 1, "key": "0:0"}]).status_code == 400, "spools are a printer's"
 
 
