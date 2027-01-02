@@ -57,6 +57,11 @@ version 0.2.0 any loaded spool will do, also one of another material: the window
 the temperatures and speeds it was sliced with, so check that your filament can take them. With no spool picked, a plate in the queue waits
 until the filament it asks for is loaded.
 
+**Open a project that something else wrote:** some project files name a filament and leave out its settings. From version 0.2.0 the app takes
+them from the filament, process or printer that the file names. What the file does set stays. If the app doesn't have one of them, the window
+**Settings are missing** says which. Pick each one from its list on **Prepare** before you slice. Until then it has basic settings, such as
+200 °C at the nozzle and no weight.
+
 **A lost computer:** on **Devices**, press **Disconnect** beside it. It is signed out at once.
 
 ### Keep the app up to date
@@ -233,6 +238,7 @@ and the page **Graphic Art tools** opens it too.
 | "Almost connected." on the tab **Settings** | Quit OrcaSlicer in its desktop with **File**, **Quit**. It opens again, connected. |
 | The slicer says that the queue refused the plate | Read the reason. The file is in **Loose files**, so you don't have to send it again. |
 | The desktop app says it couldn't open your project after an update | Its copy is still there, and the message says where. Open it with **File** > **Open project**. |
+| A plate in the desktop app is sliced and weighs 0 g | Its filament has no settings. On **Prepare**, pick the filament again from its list and slice again. |
 | Windows asks for permission at each update of the desktop app | It is installed for everyone on that computer. Say yes, or install it for yourself only. |
 | The desktop app says that part of the setup code is missing or wrong | Copy the whole code again, from OPHQ1 to its end. |
 | "Nothing at ... answers as an xTool." | Turn the machine on, and check its address and that it is on the hub's network. |
