@@ -11,7 +11,7 @@ such as Bambu Suite for a laser.
 | Way | Good for | What you need |
 |---|---|---|
 | In the hub | A model that lies right and needs no fine work. It works from a tablet too. | Nothing more. See [Make your first print](guide-first-print.md#way-b-let-the-farm-slice-it) and [Keep your models](guide-models.md#slice-and-print-a-model). |
-| On your computer, with the OpenPrintHQ desktop app | Turning, painting, supports, many plates. You see every printer of the farm and what it has loaded. | A Windows computer or a Mac with Apple silicon |
+| On your computer, with the OpenPrintHQ desktop app | Turning, painting, supports, many plates. You see every printer of the farm and what it has loaded. | A Windows or Linux computer, or a Mac with Apple silicon |
 | On your computer, with the slicer you have | Staying with what you know | A key from the hub |
 | In the browser | The same slicer on any computer, with nothing to install on it | The owner adds it to the hub |
 
@@ -49,6 +49,40 @@ an empty plate no window opens, and your list becomes what is loaded.
 - **Project only** saves it in the hub and prints nothing.
 
 **A lost computer:** on **Devices**, press **Disconnect** beside it. It is signed out at once.
+
+### Keep the app up to date
+
+From version 0.1.6 the app can update itself. The Windows installer asks once whether it may, and which versions it takes. On a Mac and on
+Linux, and on a computer that had an older version, the app asks at its next start.
+
+To change it later, open **Preferences** > **Online** > **Updates** in the app:
+
+- **Update by itself** on: it looks about every hour and installs when nobody has used the app for 15 minutes. It never does so while it
+  slices, exports, sends a plate or waits for your answer. It keeps a copy of what is open, saved or not, restarts and opens it again. Slice
+  the plate again afterwards.
+- **Update by itself** off: it looks when you open the app, and asks you.
+- **Versions**: which ones this computer gets, see below.
+- **Look now**: looks at once.
+
+**When it asks**, you choose:
+
+- **Install now** restarts the app and opens your project again.
+- **Install at a set time** takes a day and an hour. If the app is closed then, it installs the next time you open it.
+- **Skip this version** doesn't offer that one again, unless you press **Look now**.
+- **Not now** asks again the next time you open the app.
+
+**Which versions.** The number says what a version is:
+
+| | Numbers | What you get |
+|---|---|---|
+| **Release** | 1.0.0, 2.0.0 | Finished versions. There is none yet. |
+| **Beta** | 0.2.0, 0.3.0 | New features, tried first. You get Releases too. |
+| **Nightly** | 0.1.7, 0.1.8 | The newest code, tested by machine only. You get Betas and Releases too. |
+
+If you go from Nightly to Beta, the computer keeps the version it has until a newer Beta is out.
+
+**If a new version doesn't start,** Windows and Linux go back to the one before it by themselves. A Mac keeps the old app until the new one
+is in place.
 
 ## The slicer you already have
 
@@ -189,6 +223,8 @@ and the page **Graphic Art tools** opens it too.
 | "Your desktop could not start" | Ask an owner to check the app on **People**. |
 | "Almost connected." on the tab **Settings** | Quit OrcaSlicer in its desktop with **File**, **Quit**. It opens again, connected. |
 | The slicer says that the queue refused the plate | Read the reason. The file is in **Loose files**, so you don't have to send it again. |
+| The desktop app says it couldn't open your project after an update | Its copy is still there, and the message says where. Open it with **File** > **Open project**. |
+| Windows asks for permission at each update of the desktop app | It is installed for everyone on that computer. Say yes, or install it for yourself only. |
 | The desktop app says that part of the setup code is missing or wrong | Copy the whole code again, from OPHQ1 to its end. |
 | "Nothing at ... answers as an xTool." | Turn the machine on, and check its address and that it is on the hub's network. |
 | "The machine is busy with another program." | Close xTool Studio and try again. |

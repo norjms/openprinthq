@@ -31,6 +31,8 @@ had before, and goes on to the page.
 - Somebody who leaves the team, or is removed, is not signed in any more.
 - Steps that ask for the password again (`docs/sign-in.md`) ask for it in the app too, however short ago it was connected.
 
+The app's own updates are in [the user guide](guide-slicers.md#keep-the-app-up-to-date).
+
 ## Calls
 
 Under `/api/mobile/v1/desktop`, with the key as `Authorization: Bearer` and the installation's id as `X-Hub-Instance`.

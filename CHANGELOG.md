@@ -51,6 +51,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   write tags, dry a spool and use the external one.
 - Guide: Use the phone and TV apps, and Connect other services.
 - Guide: Slicers, maker apps and lasers says how the desktop app's sync matches a project's colors to what a printer has loaded.
+- Guide: Slicers says how the desktop app keeps itself up to date, from its version 0.1.6 on.
 - Slice, on the farm's files: it works for Prusa, Voron and Snapmaker printers. Before, every slice for them was refused, and most single
   models for a Bambu Lab printer failed on the wrong build plate. The window asks which plate is on a Bambu Lab printer, and OBJ files work.
 - Slice knows the Prusa MINI, XL and CORE One L, the Voron 0.1, 0.2, Trident and Switchwire, and the Snapmaker J1 and Artisan. For a printer it
