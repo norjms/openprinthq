@@ -65,13 +65,6 @@ def test_some_sites_are_searched_by_the_person(api, platform, label):
     assert not asked
 
 
-@pytest.mark.parametrize("platform", ["thangs", "myminifactory"])
-def test_a_site_nobody_may_search_for_you_says_so(api, platform):
-    c, _ = api
-    r = c.get(f"/api/sources/search?platform={platform}&q=desk")
-    assert r.status_code == 400 and "only people do" in r.json()["detail"]
-
-
 def test_a_personal_use_model_is_not_sold(env):
     from app.db import session_scope
     from app.models import Model

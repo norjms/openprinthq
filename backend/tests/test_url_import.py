@@ -129,6 +129,12 @@ def test_a_short_link_to_a_site_only_a_person_reads():
     assert by_hand.parse_id("https://notthangs.com/m/1") is None
 
 
+@pytest.mark.parametrize("platform", ["thangs", "myminifactory"])
+def test_a_site_nobody_searches_for_you_says_so(no_network, platform):
+    r = _client().get(f"/api/sources/search?platform={platform}&q=desk")
+    assert r.status_code == 400 and "only people do" in r.json()["detail"]
+
+
 def test_thingiverse_fixture(monkeypatch):
     from app.sources import thingiverse
     d = fx("thingiverse_763622.json")
