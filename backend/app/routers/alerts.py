@@ -63,7 +63,7 @@ def _alert(db: Session, aid: int) -> Alert:
     return a
 
 
-def _context(db: Session, a: Alert) -> dict:
+def _context(db: Session, a: Alert, p: Principal) -> dict:
     """What a guided fix needs to start: the job or the printer the alert is about, as things stand now."""
     from ..services import farm
     s = a.subject or {}
@@ -84,7 +84,7 @@ def _context(db: Session, a: Alert) -> dict:
                 "waiting": [farm.job_dict(j, {}) for j in jobs]}
     if kind == "guided":
         from ..services import alert_fixes
-        return alert_fixes.describe(db, a)
+        return alert_fixes.for_person(a, alert_fixes.describe(db, a), p.get("perms"))
     return {"kind": None}
 
 
@@ -107,7 +107,7 @@ def _counts(db: Session = Depends(get_db), p: Principal = Depends(need("view")))
 
 def _get(aid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
     a = _alert(db, aid)
-    return {**inbox.view(a, full=True), "context": _context(db, a)}
+    return {**inbox.view(a, full=True), "context": _context(db, a, p)}
 
 
 def _more_than_watching(p: Principal):
@@ -135,10 +135,12 @@ def _fixed(aid: int, body: FixedIn, db: Session = Depends(get_db), p: Principal 
     return inbox.view(a, full=True)
 
 
-def _do(aid: int, pid: str, body: DoIn, db: Session = Depends(get_db), p: Principal = Depends(need("farm_control"))):
-    """Carry out one of the ways a guided fix offers (services/alert_fixes.py)."""
+def _do(aid: int, pid: str, body: DoIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Carry out one of the ways a guided fix offers (services/alert_fixes.py), which says what right each one takes."""
     from ..services import alert_fixes, printer_access
     a = _alert(db, aid)
+    if not alert_fixes.allowed(a.kind, pid, p.get("perms")):
+        raise HTTPException(403, alert_fixes.NOT_YOURS[alert_fixes.NEEDS.get((a.kind, pid), "farm_control")])
     name = (a.subject or {}).get("printer")
     if name and not printer_access.may_use(db, p, name):
         raise HTTPException(404, "no such alert")
@@ -148,7 +150,7 @@ def _do(aid: int, pid: str, body: DoIn, db: Session = Depends(get_db), p: Princi
         db.rollback()
         raise HTTPException(400, str(e)) from None
     db.commit()
-    return {**out, "alert": {**inbox.view(a, full=True), "context": _context(db, a)}}
+    return {**out, "alert": {**inbox.view(a, full=True), "context": _context(db, a, p)}}
 
 
 def _choices(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):

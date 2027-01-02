@@ -20,7 +20,7 @@ def clean(env):
             for t in (SpoolCache, SpoolMark, OwnCode, FarmJob):
                 db.query(t).delete()
             db.query(Alert).filter(Alert.kind.in_(("filament_low", "filament_short"))).delete()
-            for k in ("filament_told", "filament_wanted", "filament_low_g", "label_address", "spool_archive", "spools_archived"):
+            for k in ("filament_told", "filament_wanted", "filament_low_g", "label_address", "spool_archive", "spools_archived", "filament_low_quiet"):
                 set_setting(db, k, None)
     wipe()
     yield
@@ -297,3 +297,114 @@ def test_the_archive_rule_is_a_setting(clean, key):
     assert s["spool_archive"] is True and s["spool_archive_g"] == 12
     assert c.put("/api/farm/settings", json={"spool_archive_g": 500}).status_code == 400
     assert c.put("/api/farm/settings", json={"spool_archive": False}).json()["spool_archive_g"] == 12
+
+
+def _low_alert(slots=None):
+    """A low roll in a printer, and the id of its alert."""
+    from app.db import session_scope
+    from app.kv import set_setting
+    from app.services import filament_stock as fs
+    with session_scope() as db:
+        set_setting(db, "filament_told", {})
+        fs.check(db, slots or [{"spool_id": 21, "printer": "H2D", "slot": "AMS A slot 2"}])
+        return _alerts(db, "filament_low")[0].id
+
+
+def test_a_low_roll_goes_on_the_shopping_list(clean):
+    from app.db import session_scope
+    from app.services import filament_stock as fs
+    from app.models import FilamentCatalog
+    with session_scope() as db:
+        db.query(FilamentCatalog).filter(FilamentCatalog.filament_id.in_((910, 911))).delete()
+        db.add_all([_spool(21, 60, fid=910, name="PLA Matte", hx="#223344"), FilamentCatalog(filament_id=910, vendor="Acme", name="PLA Matte", material="PLA", color_hex="#223344"),
+                    FilamentCatalog(filament_id=911, vendor="Else", name="PLA Basic", material="PLA", color_hex="#223344")])
+    try:
+        c, aid = _client(), _low_alert()
+        a = c.get(f"/api/alerts/{aid}").json()
+        assert a["fixable"] == "guided" and ["Left", "60 g"] in a["context"]["summary"] and ["Filament", "Acme PLA Matte (S21)"] in a["context"]["summary"]
+        assert [(p["id"], p["button"], p["allowed"], p["off"]) for p in a["context"]["paths"]] == [
+            ("want", "Add to shopping list", True, None), ("archive", "Archive the roll", True, None), ("quiet", "Dismiss for good", True, None), ("load", "Open Filament", True, None)]
+        r = c.post(f"/api/alerts/{aid}/do/want", json={})
+        assert r.status_code == 200 and r.json()["closed"] and r.json()["alert"]["fix"] == "on the shopping list", r.text
+        row, = [f for f in c.get("/api/planner").json()["filament"] if any("H2D AMS A slot 2" in (w["for"] or "") for w in f["wanted"])]
+        assert row["label"] == "Matte PLA" and row["buy_spools"] >= 1 and row["catalog"]["filament_id"] == 910      # the very same filament, not the nearest
+        with session_scope() as db:
+            fs.check(db, [{"spool_id": 21, "printer": "H2D", "slot": "AMS A slot 2"}])
+            assert _alerts(db, "filament_low") == []                # taken care of: it isn't told again
+        again = c.get(f"/api/alerts/{_low_alert()}").json()["context"]["paths"][0]
+        assert again["id"] == "want" and "already" in again["off"]
+    finally:
+        with session_scope() as db:
+            db.query(FilamentCatalog).filter(FilamentCatalog.filament_id.in_((910, 911))).delete()
+
+
+def test_dismissed_for_good_is_never_told_again_until_someone_undoes_it(clean):
+    from app.db import session_scope
+    from app.services import filament_stock as fs
+    slots = [{"spool_id": 21, "printer": "H2D", "slot": "AMS A slot 2"}, {"spool_id": 22, "printer": "H2D", "slot": "AMS A slot 3"}]
+    with session_scope() as db:
+        db.add_all([_spool(21, 60), _spool(22, 800, name="Red", hx="#FF0000")])
+    c, aid = _client(), _low_alert(slots)
+    assert c.post(f"/api/mobile/v1/alerts/{aid}/do/quiet", json={}).json()["closed"]
+    with session_scope() as db:
+        for g in (900, 40, 900, 20):                                 # filled and low again, twice
+            db.query(type(_spool(1, 1))).filter_by(spool_id=21).one().remaining_g = g
+            db.flush()
+            fs.check(db, slots)
+        assert _alerts(db, "filament_low") == []
+        db.query(type(_spool(1, 1))).filter_by(spool_id=22).one().remaining_g = 30
+        db.flush()
+        fs.check(db, slots)
+        assert [a.subject["spool"] for a in _alerts(db, "filament_low")] == [22]                 # only that roll
+    s = c.get("/api/farm/settings").json()["filament_low_quiet"]
+    assert [(x["spool"], x["what"]) for x in s] == [(21, "Acme PLA Black")]
+    assert c.put("/api/farm/settings", json={"filament_low_again": 21}).json()["filament_low_quiet"] == []
+    with session_scope() as db:
+        fs.check(db, slots)
+        assert sorted(a.subject["spool"] for a in _alerts(db, "filament_low")) == [21, 22]
+        # A roll that is gone leaves nothing to the next one with its number, and an empty list of spools says nothing.
+        fs.set_quiet(db, 21, True, "Ann")
+        rows = db.query(type(_spool(1, 1)))
+        rows.delete()
+        db.flush()
+        fs.check(db, slots)
+        assert list(fs.quiet(db)) == [21]
+        db.add(_spool(22, 30))
+        db.flush()
+        fs.check(db, slots)
+        assert fs.quiet(db) == {}
+
+
+def test_a_low_roll_goes_to_the_archive(farm, key, clean):  # noqa: F811
+    from app.db import session_scope
+    from app.services import spool_library as lib
+    c, (_, fake) = _client(), farm
+    fake.spools[21]["weight_used"] = 950
+    with session_scope() as db:
+        lib.refresh_cache(db)
+    aid = _low_alert()
+    p = next(x for x in c.get(f"/api/alerts/{aid}").json()["context"]["paths"] if x["id"] == "archive")
+    assert "50 g" in p["confirm"] and "put it back" in p["detail"]
+    r = c.post(f"/api/alerts/{aid}/do/archive", json={})
+    assert r.status_code == 200 and r.json()["closed"], r.text
+    assert fake.spools[21]["archived_at"]
+    with session_scope() as db:
+        assert db.query(type(_spool(1, 1))).filter_by(spool_id=21).count() == 0
+    with session_scope() as db:                                      # an alert that is still open after the roll has gone
+        from app.services import alerts
+        alerts.notify(db, "filament_low", "old", "old", subject={"printer": "H2D", "spool": 21})
+        old = _alerts(db, "filament_low")[0].id
+    ctx = c.get(f"/api/alerts/{old}").json()["context"]
+    assert ctx["paths"] == [] and "no longer in stock" in ctx["note"] and c.post(f"/api/alerts/{old}/do/archive", json={}).status_code == 400
+
+
+def test_each_way_takes_its_own_right():
+    from types import SimpleNamespace
+    from app.services import alert_fixes as f
+    low = SimpleNamespace(kind="filament_low")
+    ways = lambda: {"paths": [{"id": i, "open": None, "off": None} for i in ("want", "archive", "quiet")] + [{"id": "load", "open": {"web": "/x"}, "off": None}]}  # noqa: E731
+    may = lambda *p: [x["id"] for x in f.for_person(low, ways(), p)["paths"] if x["allowed"]]  # noqa: E731
+    assert may("view") == ["load"] and may("view", "orders") == ["want", "quiet", "load"]
+    assert may("view", "inventory") == ["want", "archive", "quiet", "load"] and may("view", "farm_control") == ["want", "quiet", "load"]
+    assert f.for_person(low, ways(), ("view",))["paths"][1]["off"] == "Your role may not change the stock."
+    assert not f.allowed("alarm", "clear", ("view", "inventory")) and f.allowed("alarm", "clear", ("view", "farm_control"))

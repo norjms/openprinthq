@@ -142,6 +142,41 @@ def queue_short(db: Session) -> list[dict]:
     return sorted(out, key=lambda x: -x["short_g"])
 
 
+# ---------------------------------------------------------------- what someone decided about a low spool
+
+def wanted_item(s: SpoolCache) -> dict:
+    """What goes on the shopping list for one more roll of this spool's filament. The name without the material, as the
+    list shows both."""
+    material, name = (s.material or "PLA").strip(), (s.name or "").strip()
+    if name.lower().startswith(material.lower()):
+        name = name[len(material):].strip()
+    return {"material": material, "color": norm_hex(s.color_hex) or "", "name": name or None, "filament_id": s.filament_id,
+            "grams": None, "spool": s.spool_id}
+
+
+def quiet(db: Session) -> dict[int, dict]:
+    """The rolls nobody wants to hear about again: {spool id: {what, by, at}}."""
+    return {int(k): v for k, v in (setting(db, "filament_low_quiet") or {}).items()}
+
+
+def set_quiet(db: Session, spool_id: int, on: bool, actor: str = "") -> None:
+    now = {k: v for k, v in quiet(db).items() if k != spool_id}
+    if on:
+        s = db.execute(select(SpoolCache).where(SpoolCache.spool_id == spool_id)).scalar()
+        now[spool_id] = {"what": _what(s) if s else f"spool S{spool_id}", "by": actor, "at": datetime.now(timezone.utc).isoformat()}
+    set_setting(db, "filament_low_quiet", {str(k): v for k, v in now.items()})
+
+
+def _forget_gone(db: Session, hushed: dict[int, dict]) -> dict[int, dict]:
+    """Without the rolls that were archived or deleted: another roll may get the number, and one that is put back in
+    stock counts again. Nothing is forgotten while the hub knows no spools at all."""
+    here = set(db.execute(select(SpoolCache.spool_id).where(SpoolCache.archived.is_(False))).scalars())
+    if here and not set(hushed) <= here:
+        hushed = {k: v for k, v in hushed.items() if k in here}
+        set_setting(db, "filament_low_quiet", {str(k): v for k, v in hushed.items()})
+    return hushed
+
+
 # ---------------------------------------------------------------- the alerts
 
 def _grams(g: float) -> str:
@@ -149,7 +184,9 @@ def _grams(g: float) -> str:
 
 
 def _what(s) -> str:
-    return " ".join(x for x in (s.vendor, s.material, s.name if (s.name or "") != (s.material or "") else None) if x) or f"spool S{s.spool_id}"
+    """Maker, material and name, the material once: "Acme PLA Matte", not "Acme PLA PLA Matte"."""
+    material, name = (s.material or "").strip(), (s.name or "").strip()
+    return " ".join(x for x in (s.vendor, None if name.lower().startswith(material.lower()) else material, name) if x) or f"spool S{s.spool_id}"
 
 
 def check(db: Session, slots: list[dict] | None = None) -> dict:
@@ -162,7 +199,8 @@ def check(db: Session, slots: list[dict] | None = None) -> dict:
     told = dict(before or {})
     out = {"low": [], "short": []}
     if slots is not None:
-        low = {s.spool_id: s for s in low_spools(db)}
+        hushed = _forget_gone(db, quiet(db))
+        low = {s.spool_id: s for s in low_spools(db) if s.spool_id not in hushed}
         now_low = {f"low:{x['spool_id']}": x for x in slots if x["spool_id"] in low}
         for ref, x in now_low.items():
             out["low"].append(x["spool_id"])

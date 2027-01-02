@@ -14,12 +14,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..jobs import event
-from ..models import Alert, FarmJob, MaintTask, Order, PlateCheck, Quote
+from ..kv import set_setting, setting
+from ..models import Alert, FarmJob, MaintTask, Order, PlateCheck, Quote, SpoolCache
 from . import alert_inbox as inbox
 
 KINDS = ("print_done", "print_failed", "failure_detected", "alarm", "printer_offline", "maintenance_due",
          "order_problem", "order_late", "quote_ordered", "update_ready",
-         "backup_failed")
+         "backup_failed", "filament_low")
 
 
 class FixError(Exception):
@@ -30,7 +31,7 @@ def _path(pid: str, title: str, detail: str, icon: str, button: str, *, closes: 
           confirm: str | None = None, fields: list | None = None, open: dict | None = None,
           off: str | None = None) -> dict:
     """One way to fix it. `icon` is a name both clients know (check, report, play, pause, stop, refresh, move,
-    wrench, mute, clear, calendar, flag, open, thumbs_up, thumbs_down). `open` makes it a link: {"web": path,
+    wrench, mute, clear, calendar, flag, open, thumbs_up, thumbs_down, cart, archive). `open` makes it a link: {"web": path,
     "app": "printer:<name>" | "farm:<tab>" | "store:<tab>"}. `off` says why it can't be used right now."""
     return {"id": pid, "title": title, "detail": detail, "icon": icon, "button": button, "closes": closes,
             "confirm": confirm, "fields": fields or [], "open": open, "off": off}
@@ -664,13 +665,87 @@ def _backup_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[s
     return "Put away; the next backup that fails tells you again", "not now"
 
 
+# ---------------------------------------------------------------- a spool that runs low
+
+def _low_spool(db: Session, a: Alert) -> SpoolCache | None:
+    sid = (a.subject or {}).get("spool")
+    return db.execute(select(SpoolCache).where(SpoolCache.spool_id == int(sid), SpoolCache.archived.is_(False))).scalar() if sid else None
+
+
+def _low(db: Session, a: Alert) -> dict:
+    from . import filament_stock as fs
+    s, sp = a.subject or {}, _low_spool(db, a)
+    out = {"summary": [["Printer", s.get("printer") or ""], ["Slot", s.get("slot") or ""],
+                       ["Filament", f"{fs._what(sp)} (S{sp.spool_id})" if sp else ""],
+                       ["Left", fs._grams(sp.remaining_g or 0) if sp else ""]],
+           "photos": [], "camera": None, "paths": []}
+    if not sp:
+        out["note"] = "This roll is no longer in stock. Nothing is left to do here."
+        return out
+    what, code = fs._what(sp), f"S{sp.spool_id}"
+    listed = any(w.get("spool") == sp.spool_id for w in setting(db, "filament_wanted") or [])
+    out["paths"] = [
+        _path("want", "Add it to the shopping list", f"One roll of {what} goes on Shop, Shopping list, and this alert closes.", "cart",
+              "Add to shopping list", off="It is on the shopping list already." if listed else None),
+        _path("archive", "The roll is used up", f"{code} leaves your stock and its slot. Its history stays, and Filament, Archive can put it "
+              "back in stock.", "archive", "Archive the roll",
+              confirm=f"Archive {code}, {what}? The hub counts {fs._grams(sp.remaining_g or 0)} left on it."),
+        _path("quiet", "Never alert about this roll again", f"Nobody gets this alert for {code} again, whatever is left on it. Undo it in "
+              "Settings, Printing, Warnings during a print.", "mute", "Dismiss for good"),
+        _path("load", "Load another roll", "The farm's Filament page says which roll is in which slot.", "open", "Open Filament", closes=False,
+              open={"web": "/apps/farm/app/filament", "app": f"printer:{s.get('printer')}"}),
+    ]
+    return out
+
+
+def _low_run(db: Session, a: Alert, pid: str, v: dict, actor: str) -> tuple[str, str | None]:
+    from . import filament_stock as fs
+    from . import spool_library as lib
+    sp = _low_spool(db, a)
+    if not sp:
+        raise FixError("This roll is no longer in stock.")
+    what, code = fs._what(sp), f"S{sp.spool_id}"
+    if pid == "want":
+        item = {**fs.wanted_item(sp), "alert_id": a.id, "for": a.title, "by": actor, "at": inbox.now().isoformat()}
+        set_setting(db, "filament_wanted", [*(setting(db, "filament_wanted") or []), item][-100:])
+        return f"{what} is on the shopping list", "on the shopping list"
+    if pid == "quiet":
+        fs.set_quiet(db, sp.spool_id, True, actor)
+        return f"No more alerts for {code}", f"no more alerts for {code}"
+    try:
+        lib.archive(db, sp.spool_id)
+    except Exception as e:  # noqa: BLE001
+        raise FixError(f"The roll wasn't archived: {getattr(e, 'detail', None) or getattr(e, 'message', None) or e}"[:300]) from None
+    event(db, "spools", f"Spool #{sp.spool_id} archived from its alert", actor=actor)
+    return f"{code} is in the archive. Filament, Archive can put it back.", f"{code} archived"
+
+
 PLAYBOOKS = {
     "print_done": (_plate, _plate_run), "print_failed": (_plate, _plate_run),
     "failure_detected": (_vision, _vision_run), "alarm": (_alarm, _alarm_run),
     "printer_offline": (_offline, _offline_run), "maintenance_due": (_maint, _maint_run),
     "order_problem": (_route, _route_run), "order_late": (_late, _late_run), "quote_ordered": (_review, _review_run),
-    "update_ready": (_update, _update_run), "backup_failed": (_backup, _backup_run),
+    "update_ready": (_update, _update_run), "backup_failed": (_backup, _backup_run), "filament_low": (_low, _low_run),
 }
+
+# Who may take a way: control of the printers, unless it is about something else. "change" is any right but looking.
+NEEDS = {("filament_low", "want"): "change", ("filament_low", "quiet"): "change", ("filament_low", "archive"): "inventory"}
+NOT_YOURS = {"farm_control": "Your role may not control the printers.", "inventory": "Your role may not change the stock.",
+             "change": "Your role may only look."}
+
+
+def allowed(kind: str, pid: str, perms) -> bool:
+    need, have = NEEDS.get((kind, pid), "farm_control"), set(perms or [])
+    return bool(have - {"view"}) if need == "change" else need in have
+
+
+def for_person(a: Alert, ctx: dict, perms) -> dict:
+    """The ways as this person has them: `allowed`, and why not. A way that only opens a page is open to everyone."""
+    for p in ctx.get("paths") or []:
+        p["allowed"] = bool(p.get("open")) or allowed(a.kind, p["id"], perms)
+        if not p["allowed"]:
+            p["off"] = NOT_YOURS[NEEDS.get((a.kind, p["id"]), "farm_control")]
+    return ctx
 
 
 def describe(db: Session, a: Alert) -> dict:

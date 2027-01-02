@@ -4,6 +4,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **A "filament is running low" alert can be dealt with right there**: add the same filament to the shopping list, archive the roll when it is
+  used up (it asks first, and the archive can put it back), or dismiss it for good, for that roll only. Settings, Printing lists those rolls
+  and turns their alerts on again. In the hub, the farm's pages and the phone app, also one that isn't updated. Before, it could only be dismissed.
 - **Everyone on a hub can connect their own phone**, whatever their role. Before, it took the right to create API keys. The phone does
   what its person may do, on the printers picked for them, and stops when they leave. Devices shows each person their own phones, and
   shows owners and admins whose each one is.

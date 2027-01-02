@@ -28,7 +28,7 @@ INFO = {"print_started", "print_paused", "sensor_alert", "order_new", "order_pri
 FIXES = {"waiting_filament": "filament", "waiting_ready": "ready",
          **{k: "guided" for k in ("print_done", "print_failed", "failure_detected", "alarm", "printer_offline",
                                   "maintenance_due", "order_problem", "order_late", "quote_ordered",
-                                  "update_ready", "backup_failed")}}
+                                  "update_ready", "backup_failed", "filament_low")}}
 INFO_TTL = timedelta(days=1)
 OPEN_TTL = timedelta(days=14)
 

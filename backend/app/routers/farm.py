@@ -150,6 +150,7 @@ class FarmSettings(BaseModel):
     turnaround_minutes: float | None = None
     max_retries: int | None = None
     filament_low_g: float | None = None
+    filament_low_again: int | None = None     # a spool that was dismissed for good and counts again
     spool_archive: bool | None = None
     spool_archive_g: float | None = None
     door_minutes: int | None = None
@@ -161,6 +162,7 @@ def _settings_view(db) -> dict:
     from ..services import alerts, filament_stock, print_watch, schedule
     door = print_watch.door_rule(db)
     return {"door_minutes": door["minutes"], "door_materials": door["materials"], "filament_low_g": filament_stock.low_g(db),
+            "filament_low_quiet": [{"spool": k, **v} for k, v in filament_stock.quiet(db).items()],
             "spool_archive": filament_stock.archive_rule(db)["on"], "spool_archive_g": filament_stock.archive_rule(db)["g"], "plate_checks": farm.gate_on(db), "stagger_minutes": float(setting(db, "stagger_minutes", 3) or 0),
             "order_routing": farm.routing(db), "route_test_orders": bool(setting(db, "route_test_orders", False)),
             "alert_rules": alerts.rules(db), "alert_events": {k: v[0] for k, v in alerts.EVENTS.items()},
@@ -201,6 +203,9 @@ def farm_settings(body: FarmSettings, db: Session = Depends(get_db), p: Principa
         if not 0 <= body.filament_low_g <= 5000:
             raise HTTPException(400, "low filament is 0 to 5000 g")
         set_setting(db, "filament_low_g", body.filament_low_g)
+    if body.filament_low_again is not None:
+        from ..services import filament_stock
+        filament_stock.set_quiet(db, body.filament_low_again, False)
     if body.spool_archive is not None or body.spool_archive_g is not None:
         from ..services import filament_stock
         was = filament_stock.archive_rule(db)
