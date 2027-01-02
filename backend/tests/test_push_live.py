@@ -28,7 +28,7 @@ def relay(monkeypatch):
     from app.models import PushDevice
     from app.services import push
     monkeypatch.setattr(push.httpx, "post", post)
-    monkeypatch.setattr(push, "relay_status", lambda url, fresh=False: {"reachable": True, "features": ["live", "badge"]})
+    monkeypatch.setattr(push, "relay_status", lambda url, fresh=False: {"reachable": True, "features": ["live", "badge", "car"]})
     with session_scope() as db:
         set_setting(db, "push_relay_url", RELAY)
         set_setting(db, "push_mode", "on")
@@ -217,6 +217,85 @@ def test_an_older_relay_gets_no_live_activity(relay, monkeypatch):
     _put(c, raw, on=True, start=START)
     assert _send([printing()])["sent"] == 0 and not relay
     assert c.put("/api/mobile/v1/push/live", headers=H(raw), json={"on": True, "start": "no address"}).status_code == 422
+
+
+# ---------------------------------------------------------------- an alert on a car's screen
+
+def _car(c, raw, monkeypatch, printers, **kw):
+    from app.services import push_live
+    monkeypatch.setattr(push_live, "_farm", lambda db: printers)
+    return c.post("/api/mobile/v1/push/car", headers=H(raw), json={"text": "H2D finished a print", **kw})
+
+
+def test_an_alert_comes_up_on_the_cars_screen_and_goes_again(relay, monkeypatch):
+    from app.services import push_live
+    raw = _key(_person()[0])
+    c = _client()
+    priv, pub = _phone()
+    assert _car(c, raw, monkeypatch, []).status_code == 409                   # no notifications on this phone
+    _iphone(c, raw, pub, "0f" * 32)
+    assert _car(c, raw, monkeypatch, []).json()["ok"] is False and not relay  # the live status is off
+    _put(c, raw, on=True)
+    assert _car(c, raw, monkeypatch, []).json()["ok"] is False and not relay  # the phone has not said where it is
+    _put(c, raw, on=True, start=START, update=FIRST)
+    assert _send([printing()])["sent"] == 1
+
+    now_ = push_live.time.time()
+    monkeypatch.setattr(push_live.time, "time", lambda: now_)
+    r = _car(c, raw, monkeypatch, [printing(), IDLE], bad=True, sound="0123456789abcdef")
+    assert r.json() == {"ok": True, "detail": "sent"}
+    b = relay[-1]
+    assert b["token"] == FIRST and b["urgent"] and "H2D" not in json.dumps(b) and "finished" not in json.dumps(b)
+    assert b["live"]["event"] == "update" and b["live"]["alert"] is True and b["live"]["sound"] == "0123456789abcdef.caf"
+    m = _open(priv, b["sealed"])
+    assert m["c"] == {"t": "H2D finished a print", "bad": True} and [x["n"] for x in m["p"]] == ["H2D"]
+
+    assert _send([printing(state="pause")])["sent"] == 0                      # it may be read first
+    monkeypatch.setattr(push_live.time, "time", lambda: now_ + 60)
+    assert _send([printing()])["sent"] == 1                                   # then the prints are back, without a sound
+    m = _open(priv, relay[-1]["sealed"])
+    assert "c" not in m and m["p"] and relay[-1]["urgent"] is False and "alert" not in relay[-1]["live"]
+    assert _send([printing()])["sent"] == 0
+
+
+def test_an_alert_starts_one_when_nothing_prints_and_it_ends_again(relay, monkeypatch):
+    from app.services import push_live
+    raw = _key(_person()[0])
+    c = _client()
+    priv, pub = _phone()
+    _iphone(c, raw, pub, "1a" * 32)
+    _put(c, raw, on=True, start=START)
+    now_ = push_live.time.time()
+    monkeypatch.setattr(push_live.time, "time", lambda: now_)
+    assert _car(c, raw, monkeypatch, [IDLE]).json()["ok"] is True
+    assert relay[-1]["token"] == START and relay[-1]["live"]["event"] == "start" and relay[-1]["live"]["sound"] is None
+    assert _open(priv, relay[-1]["sealed"])["p"] == []
+    _put(c, raw, on=True, update=SECOND)
+    monkeypatch.setattr(push_live.time, "time", lambda: now_ + 60)
+    assert _send([IDLE])["sent"] == 1
+    assert relay[-1]["token"] == SECOND and relay[-1]["live"]["event"] == "end"
+    n = len(relay)
+    assert _send([IDLE])["sent"] == 0 and len(relay) == n
+    assert _send([printing()])["sent"] == 1 and relay[-1]["live"]["event"] == "start"     # the next print starts another
+
+
+def test_an_alert_for_a_car_goes_out_without_the_farm_and_not_through_an_older_relay(relay, monkeypatch):
+    from app.services import push, push_live
+    raw = _key(_person()[0])
+    c = _client()
+    _, pub = _phone()
+    _iphone(c, raw, pub, "1b" * 32)
+    _put(c, raw, on=True, start=START, update=FIRST)
+
+    def away(db):
+        raise RuntimeError("the farm is away")
+    monkeypatch.setattr(push_live, "_farm", away)
+    assert c.post("/api/mobile/v1/push/car", headers=H(raw), json={"text": "H2D went offline"}).json()["ok"] is True
+    for wrong in ({"text": ""}, {"text": "x" * 161}, {"text": "x", "sound": "H2D finished"}):
+        assert c.post("/api/mobile/v1/push/car", headers=H(raw), json=wrong).status_code == 422
+    monkeypatch.setattr(push, "relay_status", lambda url, fresh=False: {"reachable": True, "features": ["live", "badge"]})
+    n = len(relay)
+    assert c.post("/api/mobile/v1/push/car", headers=H(raw), json={"text": "x"}).json()["ok"] is False and len(relay) == n
 
 
 # ---------------------------------------------------------------- an Apple TV's number
