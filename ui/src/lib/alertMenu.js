@@ -9,7 +9,7 @@
 const STAYS = {
   door_open: 'It closes by itself when the door is shut or the print ends.',
   spool_missing: 'It closes by itself when a spool is set for that slot.',
-  filament_low: 'Load or order filament. Dismissing it only takes it off this list.',
+  filament_low: 'Dismiss closes it this time. Dismiss for good: never again for this roll.',
   filament_short: 'Load a spool with enough on it. Dismissing it only takes it off this list.',
   sensor_alert: 'The hub can\'t clear this: the sensor has to read within its limit again.',
   printer_offline: 'Check that the printer is switched on and connected to the network.'
@@ -31,7 +31,8 @@ export function alertMenu(a, may = {}, act = {}) {
   else if (ctx.kind === 'guided') {
     if (ctx.note) lines.push({ text: ctx.note });
     for (const p of ctx.paths || []) {
-      if (!may.control) continue;
+      if (!(p.allowed ?? may.control)) continue;       // the hub says who may take each way; a hub before that, the printers' right
+      if (a.kind === 'filament_low' && p.open?.web) { add({ label: p.button, href: p.open.web }); continue; }
       if (p.off || p.open || p.fields?.length) { more ||= !p.off; continue; }
       const run = () => act.way(p.id);
       add(p.confirm ? { label: p.button, tone: p.id === 'stop' ? 'danger' : undefined, ask: { question: p.confirm, choices: [{ label: p.button, tone: p.id === 'stop' ? 'danger' : 'primary', run }] } }

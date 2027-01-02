@@ -151,6 +151,20 @@ If a print feeds from a slot with no spool set, the hub makes a yellow alert: ".
 spool before the print ends and all of it is counted. If the print ended first, a second alert says that its filament was not counted.
 Then take the grams off by hand. The holder outside an AMS is a slot too, and easy to forget.
 
+### When a roll runs low
+
+When a loaded roll has less than 150 g left and no sealed roll of it is on the shelf, the hub makes an alert: "... filament is running
+low". Press its label under the bell or on **Alerts**, or open it on your phone. Then choose:
+
+- **Add to shopping list:** one more roll of the same filament goes on **Shop** > **Shopping list**, and the alert closes.
+- **Archive the roll:** for a roll that is used up. It asks first. The roll leaves your stock and its slot, and keeps its history. To take it
+  back, open **Filament**, switch to **Archive** and press **Put back**.
+- **Dismiss for good:** no more of these alerts for this roll. To undo it, press **Alert again** under **Admin** > **Settings**,
+  **Printing**, **Warnings during a print**. The 150 g are set there too.
+- **Dismiss:** closes the alert this time.
+
+You see only what your role may do. Archiving needs the right to change the stock.
+
 ## Dry filament
 
 A Bambu Lab AMS that can heat dries the spools in it.

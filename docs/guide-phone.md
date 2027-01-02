@@ -122,7 +122,8 @@ You should get a message within some seconds. After that you hear about prints, 
 the kinds, tap **What I get alerted for**. The hub is quiet at night unless something is urgent:
 [Set your time zone for alerts](guide-first-steps.md#set-your-time-zone-for-alerts).
 
-- **Tap a message** to open the alert. **Fix it** takes you through what to do.
+- **Tap a message** to open the alert. **Fix it** takes you through what to do. For a roll that runs low that is the shopping list, the
+  archive, or no more alerts for it: [When a roll runs low](guide-filament.md#when-a-roll-runs-low).
 - **Pause, Resume and Stop** are on messages about a print that is on its printer now, if you and this phone may control printers.
   Stop asks once more.
 - **Nobody on the way can read a message.** The hub locks it for your phone. A relay, a small service, then passes it to Apple or

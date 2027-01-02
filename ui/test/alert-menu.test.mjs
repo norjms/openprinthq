@@ -38,4 +38,17 @@ test('the ways of a guided fix: a question first where the hub has one, the page
   assert.equal(m.lines[0].text, 'The door is open.');
 });
 
+test('a roll that runs low: the shopping list, the archive after a question, or never again', () => {
+  const ways = [{ id: 'want', button: 'Add to shopping list', allowed: true }, { id: 'archive', button: 'Archive the roll', confirm: 'Archive S21?', allowed: true },
+    { id: 'quiet', button: 'Dismiss for good', allowed: true }, { id: 'load', button: 'Open Filament', allowed: true, open: { web: '/apps/farm/app/filament' } }];
+  const low = (paths) => ({ id: 11, kind: 'filament_low', title: 'H2D AMS A slot 2: filament is running low', message: '60 g left', state: 'open', link: '/apps/farm/app/filament', context: { kind: 'guided', paths } });
+  const log = [], m = alertMenu(low(ways), { control: false, close: true }, acts(log));
+  assert.deepEqual(labels(m), ['Add to shopping list', 'Archive the roll', 'Dismiss for good', 'Open Filament', 'Dismiss']);
+  m.items[0].run(); m.items[2].run(); assert.equal(m.items[1].run, undefined); assert.equal(m.items[1].ask.question, 'Archive S21?'); m.items[1].ask.choices[0].run();
+  assert.deepEqual(log, ['way want', 'way quiet', 'way archive']);
+  assert.equal(m.items[3].href, '/apps/farm/app/filament');
+  const looking = low(ways.map((w) => ({ ...w, allowed: w.id === 'load', off: w.id === 'load' ? null : 'Your role may only look.' })));
+  assert.deepEqual(labels(alertMenu(looking, {}, acts([]))), ['Open Filament']);
+});
+
 test('a closed alert offers nothing', () => assert.deepEqual(alertMenu({ ...ready, state: 'fixed', context: {} }, all, acts([])).items, []));

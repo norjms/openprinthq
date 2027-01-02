@@ -306,10 +306,10 @@ def _asked_for(db: Session, fil_req: dict, fil_info: dict) -> dict[str, list[dic
     from ..kv import setting
     out: dict[str, list[dict]] = {}
     for i, w in enumerate(setting(db, "filament_wanted") or []):
-        need = FilamentNeed(w.get("material") or "PLA", None, norm_hex(w.get("color")), None)
+        need = FilamentNeed(w.get("material") or "PLA", w.get("name"), norm_hex(w.get("color")), w.get("filament_id"))
         key = need.key
         if key not in fil_info and need.color_hex:
-            kinds = filament_kinds(need.material)
+            kinds = filament_kinds(need.material, need.color_name)
             key = next((k for k, n in fil_info.items() if norm_hex(n.color_hex) and same_material(need.material, n.material)
                         and hex_dist(need.color_hex, norm_hex(n.color_hex)) <= HEX_TOLERANCE
                         and filament_kinds(n.material, n.color_name) == kinds), key)

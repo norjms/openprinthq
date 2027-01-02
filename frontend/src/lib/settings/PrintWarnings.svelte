@@ -9,6 +9,13 @@
   {#if st}
     <Amount before="Say a loaded spool is low at" after="g" max={5000} step={10} value={st.filament_low_g} onsave={(n) => putRules({ filament_low_g: n })} />
     <p class="ah-muted">Not while a sealed roll of it is on the shelf.</p>
+    {#if st.filament_low_quiet?.length}
+      <div class="ah-field" data-testid="low-quiet"><span class="font-medium">Rolls dismissed for good</span>
+        {#each st.filament_low_quiet as s (s.spool)}
+          <div class="flex items-center gap-3"><span class="mr-auto">{s.what} (S{s.spool})</span>
+            <button class="ah-btn ah-btn--sm ah-btn--secondary" aria-label="Alert again for {s.what} (S{s.spool})" onclick={() => putRules({ filament_low_again: s.spool })}>Alert again</button></div>
+        {/each}</div>
+    {/if}
     {#if st.door_materials}
       <Amount before="Say a printer's door is open after" after="minutes" max={240} value={st.door_minutes} onsave={(n) => putRules({ door_minutes: n })} />
       <div class="ah-field"><label for="door-filaments">Filaments that need the door shut</label>
