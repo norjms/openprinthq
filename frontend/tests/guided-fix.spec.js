@@ -89,3 +89,37 @@ test('a finished print: fail the plate check with a reason', async ({ page }, in
   await expect.poll(() => posted.length).toBe(1);
   expect(posted[0]).toEqual(['fail', { values: { reason: 'layer_shift', note: 'Shifted at layer 40', reprint: true } }]);
 });
+
+const LOW = { ...base, id: 23, urgent: false, kind: 'filament_low', title: 'H2D AMS A slot 2: filament is running low', message: '60 g of Acme PLA Black left, and there is no sealed roll of it.',
+  link: '/apps/farm/app/filament', subject: { printer: 'H2D', slot: 'AMS A slot 2', spool: 21 },
+  context: { kind: 'guided', note: null, camera: null, photos: [], summary: [['Printer', 'H2D'], ['Slot', 'AMS A slot 2'], ['Filament', 'Acme PLA Black (S21)'], ['Left', '60 g']],
+    paths: [
+      { id: 'want', title: 'Add it to the shopping list', detail: 'One roll goes on the list.', icon: 'cart', button: 'Add to shopping list', closes: true, fields: [], open: null, off: null, allowed: true },
+      { id: 'archive', title: 'The roll is used up', detail: 'S21 leaves your stock and its slot.', icon: 'archive', button: 'Archive the roll', closes: true, confirm: 'Archive S21, Acme PLA Black? The hub counts 60 g left on it.', fields: [], open: null, off: null, allowed: true },
+      { id: 'quiet', title: 'Never alert about this roll again', detail: 'Nobody gets this alert for S21 again.', icon: 'mute', button: 'Dismiss for good', closes: true, fields: [], open: null, off: null, allowed: true },
+      { id: 'load', title: 'Load another roll', detail: 'Which roll is in which slot.', icon: 'open', button: 'Open Filament', closes: false, fields: [], open: { web: '/apps/farm/app/filament', app: 'printer:H2D' }, off: null, allowed: true },
+    ] } };
+
+test('a roll that runs low: its steps in the small menu on the list, and the archive asks first', async ({ page }, info) => {
+  const posted = [];
+  await page.route('**/api/alerts?*', (r) => r.fulfill({ json: { alerts: [LOW], open: 1, urgent: 0 } }));
+  await page.route('**/api/alerts/23', (r) => r.fulfill({ json: LOW }));
+  await page.route('**/api/alerts/23/do/*', (r) => { posted.push(r.request().url().split('/do/')[1]); return r.fulfill({ json: { message: 'Done', closed: true, alert: { ...LOW, state: 'fixed' } } }); });
+  await page.goto('/alerts');
+  const open = () => page.getByRole('button', { name: `${LOW.title}: Open` }).first().click();
+  await open();
+  const box = page.getByRole('dialog').filter({ hasText: '60 g of Acme PLA Black left' });
+  for (const b of ['Add to shopping list', 'Archive the roll', 'Dismiss for good', 'Dismiss']) await expect(box.getByRole('button', { name: b, exact: true })).toBeVisible();
+  await expect(box.getByRole('link', { name: 'Open Filament' })).toHaveAttribute('href', '/apps/farm/app/filament');
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/low-roll-${info.project.name}.png` });
+  await box.getByRole('button', { name: 'Archive the roll' }).click();
+  const ask = page.getByRole('dialog').filter({ hasText: 'The hub counts 60 g left on it.' });
+  await expect(ask).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/low-roll-archive-${info.project.name}.png` });
+  expect(posted).toEqual([]);
+  await ask.getByRole('button', { name: 'Archive the roll' }).click();
+  await expect.poll(() => posted).toEqual(['archive']);
+  await open();
+  await page.getByRole('dialog').getByRole('button', { name: 'Dismiss for good' }).click();
+  await expect.poll(() => posted).toEqual(['archive', 'quiet']);
+});

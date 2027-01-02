@@ -321,7 +321,7 @@ def test_a_low_roll_goes_on_the_shopping_list(clean):
     try:
         c, aid = _client(), _low_alert()
         a = c.get(f"/api/alerts/{aid}").json()
-        assert a["fixable"] == "guided" and ["Left", "60 g"] in a["context"]["summary"] and ["Filament", "Acme PLA PLA Matte (S21)"] in a["context"]["summary"]
+        assert a["fixable"] == "guided" and ["Left", "60 g"] in a["context"]["summary"] and ["Filament", "Acme PLA Matte (S21)"] in a["context"]["summary"]
         assert [(p["id"], p["button"], p["allowed"], p["off"]) for p in a["context"]["paths"]] == [
             ("want", "Add to shopping list", True, None), ("archive", "Archive the roll", True, None), ("quiet", "Dismiss for good", True, None), ("load", "Open Filament", True, None)]
         r = c.post(f"/api/alerts/{aid}/do/want", json={})

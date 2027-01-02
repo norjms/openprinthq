@@ -184,7 +184,9 @@ def _grams(g: float) -> str:
 
 
 def _what(s) -> str:
-    return " ".join(x for x in (s.vendor, s.material, s.name if (s.name or "") != (s.material or "") else None) if x) or f"spool S{s.spool_id}"
+    """Maker, material and name, the material once: "Acme PLA Matte", not "Acme PLA PLA Matte"."""
+    material, name = (s.material or "").strip(), (s.name or "").strip()
+    return " ".join(x for x in (s.vendor, None if name.lower().startswith(material.lower()) else material, name) if x) or f"spool S{s.spool_id}"
 
 
 def check(db: Session, slots: list[dict] | None = None) -> dict:
