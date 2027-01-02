@@ -18,6 +18,7 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - `.bgcode` and `.g` files are taken by Upload files on Models and as an order's own file, as Loose files takes them.
 - Pages that said more than they do say what they do: printer groups, print reports, instant quotes, the browser add-on, Graphic Art and the
   message broker. The farm's own alert card is called Print events to other services, so that it isn't taken for the one on Connections.
+- The iPhone and iPad app is in the App Store: Get the app, the guide and openprinthq.com lead to it.
 - The guide and openprinthq.com say what the installer is free for: your own hub, and helping a friend with theirs. Paid setup and
   hosting for others aren't included; for those, the hub and the farm can be installed by hand.
 - **An owner you add can change the installation too**: its settings, updates and backups. Before, only whoever installed the hub could.

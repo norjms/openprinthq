@@ -189,5 +189,5 @@ All off until set.
 | `HUB_ANDROID_APK_DIR` | empty | Folder holding `openprinthq-<version>.apk` files to offer for download (builds from before the rename are named `artisan-hub-<version>.apk`; both are found). |
 | `HUB_ANDROID_STORE_URL` | empty | Play listing. When set it replaces the APK download. |
 | `HUB_IOS_TEAM_ID` | empty | Apple Developer team id. With `HUB_APP_ID` it turns on Universal Links. |
-| `HUB_IOS_STORE_URL` | empty | TestFlight or App Store link for the install page. |
+| `HUB_IOS_STORE_URL` | empty | Another App Store or TestFlight link for the install page. Empty means the app's page in the App Store. |
 | `HUB_IOS_APP_STORE_ID` | empty | Numeric App Store id, for Safari's Smart App Banner. |

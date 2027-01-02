@@ -212,7 +212,7 @@ This needs the phone app, connected to your hub. You can scan three things: the 
 
 ### Tags and codes you already have
 
-Scan it on the tab **Scan**. On an iPhone, press **Tag** first. If the hub doesn't know it, the app asks what it is on:
+Scan it on the tab **Scan**. On an iPhone, press **Tag** first (app version 0.33.0 or newer). If the hub doesn't know it, the app asks what it is on:
 
 - **A spool**
 - **A printer slot**

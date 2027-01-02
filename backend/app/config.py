@@ -135,7 +135,7 @@ class Settings(BaseSettings):
     android_apk_dir: str = ""                    # folder holding openprinthq-<version>.apk files (artisan-hub-<version>.apk before the rename); empty = none
     android_store_url: str = ""                    # Play listing; when set it replaces the APK download
     ios_team_id: str = ""                          # Apple Developer team id; turns on Universal Links (paid program only)
-    ios_store_url: str = ""                        # TestFlight or App Store link; when set the install page offers it
+    ios_store_url: str = ""                        # another App Store or TestFlight link for the install page; empty = the app's own
     ios_app_store_id: str = ""                     # numeric App Store id, for Safari's Smart App Banner
 
 

@@ -152,7 +152,7 @@ def test_get_app_page_and_apk(tmp_path, monkeypatch):
     monkeypatch.setattr(settings(), "android_apk_dir", str(tmp_path))
     c = _client()
     r = c.get("/get-app?code=" + "a" * 32)
-    assert r.status_code == 200 and "version 0.10.1" in r.text and "App Store yet" in r.text
+    assert r.status_code == 200 and "version 0.10.1" in r.text and "apps.apple.com/app/openprinthq" in r.text
     assert "intent://pair?" in r.text                                   # back to the app after installing
     # no cache between the hub and a phone may hand out the version before: a new address for each, and never kept
     assert '/get-app/openprinthq.apk?v=' in r.text
