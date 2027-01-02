@@ -9,7 +9,7 @@
   let { alert, ctx, onfixed } = $props();
   const job = ctx.job;
   const PATHS = [
-    ['use', 'Use what is loaded', 'Pick a loaded filament for each of the model\'s filaments. Another material is resliced first.'],
+    ['use', 'Use what is loaded', 'Pick a loaded filament for each of the model\'s filaments. Another material prints as sliced, or is resliced first.'],
     ['load', 'Load the right filament', 'See which printer and slot to load it into, then check again.'],
     ['wrong', 'The hub has it wrong', 'The right filament is loaded but the printer reports something else: correct the slot.'],
     ['file', 'Use a different file', 'Print another sliced file of the model, or slice it again.'],
@@ -117,7 +117,7 @@
     {:else if !o}<p class="muted">Loading</p>
     {:else if path === 'use'}
       <h3 class="font-semibold mb-2">Use what is loaded</h3>
-      <p class="mb-3">Choose which loaded filament prints each of the model's filaments. Same material on the same printer model starts at once; another material is resliced, then starts.</p>
+      <p class="mb-3">Choose which loaded filament prints each of the model's filaments. On the same printer model it starts at once, with the temperatures it was sliced with. For another material you can have it resliced first.</p>
       <a class="btn primary" href={`/farm/jobs/${encodeURIComponent(job)}/filament?alert=${alert.id}`}>Choose the filament</a>
     {:else if path === 'load'}
       <h3 class="font-semibold mb-2">Load the right filament</h3>
@@ -146,7 +146,7 @@
       {#if checked && !checked.ok}<p class="mt-2 warn">Saved, but it still doesn't match. Check the material and color the model wants.</p>{/if}
     {:else if path === 'file'}
       <h3 class="font-semibold mb-2">Use a different file</h3>
-      <p class="mb-3">To print with what is loaded, "Use what is loaded" reslices the plate for you. To pick or slice another file of the model, open the model.</p>
+      <p class="mb-3">To print with what is loaded, "Use what is loaded" can reslice the plate for you. To pick or slice another file of the model, open the model.</p>
       {#if ctx.model_id}<a class="btn primary" href={`/models/${ctx.model_id}`}>Open the model</a>
       {:else}<p class="muted">This job's file isn't linked to a model in the library, so use "Use what is loaded" or slice it again in OrcaSlicer.</p>{/if}
     {:else if path === 'move'}

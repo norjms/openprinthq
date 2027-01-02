@@ -7,6 +7,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 - **Everyone on a hub can connect their own phone**, whatever their role. Before, it took the right to create API keys. The phone does
   what its person may do, on the printers picked for them, and stops when they leave. Devices shows each person their own phones, and
   shows owners and admins whose each one is.
+- **Any loaded spool can print any filament**, when you pick it yourself: in the app's Send to hub and on Map filament. PLA for a PA11-CF
+  plate is fine, and so is a spool the printer calls by another name. You are told, and nothing is refused or held: the file says how hot
+  and how fast it prints. The pick stays with the job through a release, a retry and a reprint. Before, only the same material could be picked.
 - Adding a printer profile with a name that is taken says so. Before, it only failed.
 - **A plate, an alert or an alarm is cleared with a click where you see it.** Press "Needs the plate cleared", an error or an alert, on any
   page, and a small box clears it: cameras, the timeline, alarms, the bell, the queue and the phone apps, as the printer cards already

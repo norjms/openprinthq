@@ -61,6 +61,18 @@ test('a printed job goes behind the others, and its spools and hotends are match
   assert.deepEqual([b.library_file_id, b.printer_id, b.insert_at_top, b.ams_mapping, b.nozzle_rack_choice, b.skip_filament_check], [60, 10, undefined, undefined, undefined, undefined]);
 });
 
+test('a spool picked although the printer calls it something else goes along, and is checked again after a print', () => {
+  const PLA = [{ slot_id: 1, tray: 8, wants: 'PA11-CF', has: 'PLA' }], q = { ...FAILED, filament_confirmed: true, filament_accepted: PLA };
+  const failed = requeueBody(q), printed = requeueBody({ ...q, status: 'completed' });
+  assert.deepEqual([failed.ams_mapping, failed.filament_accepted, failed.filament_confirmed], [[8, 1], PLA, undefined]);
+  assert.deepEqual([printed.ams_mapping, printed.filament_accepted, printed.filament_confirmed], [[8, 1], PLA, false]);
+  assert.equal(requeueBody(q, 4).filament_accepted, undefined);
+  // Its own printer isn't said to miss the material that was replaced on purpose; another one that is missing still is.
+  const rows = (...reasons) => [{ printer_id: 10, reasons }];
+  assert.deepEqual(stopsNow(q, rows('missing filament: PA11-CF')), { why: [], hard: false });
+  assert.deepEqual(stopsNow(q, rows('missing filament: PA11-CF, PETG')).why, ['It has no PA11-CF, PETG.']);
+});
+
 test('a file that is gone or has changed prints from the copy of the job on a Bambu Lab printer, and only from Files on others', async () => {
   const gone = async () => { throw Object.assign(new Error('no'), { status: 404 }); };
   const file = (file_hash) => async () => ({ file_hash }), kept = async () => ({ content_hash: 'a' });

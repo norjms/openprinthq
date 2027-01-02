@@ -5,11 +5,12 @@ next job can't start because of filament, the engine marks it unmatched; the hub
 and alerts (services/farm.py). The mapping screen (web and phone) shows what the job needs and what each printer
 has loaded, and the person picks which loaded filament prints each of the model's filaments.
 
-- Same printer model and, for every filament, the same material group: the engine pins the job to the printer
-  with that mapping and it starts.
-- Another material, or a printer of another model: the hub reslices the model from its source for that printer
-  with the loaded filaments (the plate reslicer's cache, keyed by the filaments), then swaps the file in and maps
-  it. A reslice with warnings stops in Slicing review and alerts.
+- Same printer model: the engine pins the job to the printer with that mapping and it starts, with the temperatures
+  and speeds the file was sliced with. That holds for another material too: the person picked it, so it is said and
+  never refused.
+- A printer of another model, or another material when the person asks for a reslice: the hub reslices the model from
+  its source for that printer with the loaded filaments (the plate reslicer's cache, keyed by the filaments), then
+  swaps the file in and maps it. A reslice with warnings stops in Slicing review and alerts.
 """
 from __future__ import annotations
 
@@ -84,7 +85,7 @@ def options(db: Session, c, ext_id, all_printers: bool = False) -> dict:
 
 
 def plan(opts: dict, printer_id: int, slots: list[dict]) -> dict:
-    """Whether the chosen mapping prints as sliced or needs a reslice, and what each slot would print with."""
+    """What each slot would print with, which of them in another material, and whether the file must be sliced again."""
     row = next((p for p in opts.get("printers") or [] if p.get("printer_id") == printer_id), None)
     if row is None:
         raise MappingError(404, "That printer can't take this job")
@@ -109,7 +110,7 @@ def plan(opts: dict, printer_id: int, slots: list[dict]) -> dict:
     if not row.get("same_model", True):
         reasons.append(f"{row.get('name')} is a {row.get('model')}, the file was sliced for "
                        f"{opts.get('sliced_for_model')}")
-    return {"printer": row, "materials": materials, "reslice": bool(reasons), "why": reasons}
+    return {"printer": row, "materials": materials, "other_model": not row.get("same_model", True), "why": reasons}
 
 
 # How the engine and the printers number a loaded slot (utils/tray_ids.py there): by the AMS unit's type, an AMS HT by
@@ -126,8 +127,9 @@ def external_trays(status: dict) -> list[dict]:
     return [trays] if isinstance(trays, dict) else trays
 
 
-def spools(status: dict) -> dict[tuple[int, int], dict]:
-    """What a printer has loaded, by (ams_id, tray_id) as /loaded names a slot: its global tray id and its material."""
+def spools(status: dict, unnamed: bool = False) -> dict[tuple[int, int], dict]:
+    """What a printer has loaded, by (ams_id, tray_id) as /loaded names a slot: its global tray id and its material.
+    unnamed: the external holders nobody has told the printer about too, without a material: it can't tell they are empty."""
     out = {}
     for unit in status.get("ams") or []:
         ams, kind = int(unit.get("id") or 0), unit.get("ams_type")
@@ -138,23 +140,23 @@ def spools(status: dict) -> dict[tuple[int, int], dict]:
                 out[(ams, slot)] = {"gid": gid, "type": t["tray_type"]}
     for t in external_trays(status):
         gid = int(t.get("id") if t.get("id") is not None else 254)
-        if t.get("tray_type"):
-            out[(255, gid - 254 if gid >= 254 else gid - 245)] = {"gid": gid, "type": t["tray_type"]}
+        if t.get("tray_type") or unnamed:
+            out[(255, gid - 254 if gid >= 254 else gid - 245)] = {"gid": gid, "type": t.get("tray_type") or ""}
     return out
 
 
 def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks: list[dict], tool_map: bool = False) -> list[int]:
     """The engine's ams_mapping for the spools someone picked before queueing: a loaded spool for each filament the plate
-    uses, of the same material, that reaches the nozzle the filament was sliced for. Filaments may share a spool, as in
-    OrcaSlicer. On a printer with several toolheads (`tool_map` in /loaded) the numbers are toolheads."""
-    have, reach = spools(status), {(s.get("ams_id"), s.get("tray_id")): s.get("extruders") or [] for s in slots}
+    uses, that reaches the nozzle the filament was sliced for. What the printer calls its material doesn't matter: the file
+    sets the temperatures, and the app said so at the pick. Filaments may share a spool, as in OrcaSlicer. On a printer with several toolheads (`tool_map` in /loaded) the numbers are toolheads."""
+    have, reach = spools(status, unnamed=True), {(s.get("ams_id"), s.get("tray_id")): s.get("extruders") or [] for s in slots}
     heads = {(s["ams_id"], s["tray_id"]): s for s in slots if s.get("ams_type") == "Toolhead"}
     for at, s in heads.items():
         kind = (s.get("live") or {}).get("tray_type") or (None if s.get("live") else (s.get("assignment") or {}).get("material"))
         reach.pop(at)                            # which toolhead prints it is what is being picked
         have.pop(at, None)
-        if kind:
-            have[at] = {"gid": at[1], "type": kind}
+        if kind or not s.get("live") or s["live"].get("exists"):     # filament nobody has named, or no word of any
+            have[at] = {"gid": at[1], "type": kind or ""}
     picked = {p["slot"]: (p["ams_id"], p["tray_id"]) for p in picks}
     needs = {int(n["slot_id"]): n for n in needs if n.get("slot_id")}
     if not needs:
@@ -172,8 +174,6 @@ def chosen(name: str, needs: list[dict], status: dict, slots: list[dict], picks:
                                     "Pick a spool in an AMS")
         if not spool:
             raise MappingError(409, f"{name} no longer has the spool picked for the {need.get('type')} loaded")
-        if _group(need.get("type")) != _group(spool["type"]):
-            raise MappingError(409, f"The {need.get('type')} can't print from {name}'s {spool['type']}")
         nozzles = reach.get(picked[sid])
         if nozzles and need.get("nozzle_id") is not None and need["nozzle_id"] not in nozzles:
             raise MappingError(409, f"The spool picked for the {need.get('type')} doesn't reach the nozzle it was sliced for")
@@ -211,8 +211,10 @@ def nozzle_problem(name: str, needs: list[dict], hardware: dict, size: float | N
     return None
 
 
-def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: bool, actor: str) -> dict:
-    """Map the job's filaments to a printer: start it, or reslice first when the mapping needs it."""
+def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: bool, actor: str,
+          reslice: bool | None = None) -> dict:
+    """Map the job's filaments to a printer: start it, or reslice first. Another printer model needs that; for another
+    material it is the person's choice (reslice), and without one it is resliced where it can be."""
     from ..jobs import enqueue, event
     opts = options(db, c, ext_id, all_printers=True)
     if opts.get("status") not in (None, "pending"):
@@ -221,15 +223,16 @@ def apply(db: Session, c, ext_id, printer_id: int, slots: list[dict], remember: 
     name = opts.get("job_name") or f"job {ext_id}"
     pname = p["printer"].get("name")
     fj = farm_job(db, ext_id)
-    if not p["reslice"]:
+    first = p["other_model"] or bool(p["why"] and (bool(opts.get("can_reslice") and fj) if reslice is None else reslice))
+    if not first:
         c.filament_map(ext_id, printer_id, slots, remember=remember, by=actor)
         _release(c, fj)
         if fj:
             fj.printer_name = pname
             fj.plate_reslice = {"state": "mapped", "kind": "filament", "at": _now(), "printer": pname}
-        event(db, "farm", f"{name}: filament mapped on {pname}", actor=actor)
+        event(db, "farm", f"{name}: filament mapped on {pname}" + (f" as sliced ({'; '.join(p['why'])})" if p["why"] else ""), actor=actor)
         db.flush()
-        return {"ok": True, "started": True, "reslice": False, "printer": pname}
+        return {"ok": True, "started": True, "reslice": False, "printer": pname, "why": p["why"]}
     if not opts.get("can_reslice") or not fj:
         raise MappingError(409, "This mapping needs the file sliced again, and " + (opts.get("reslice_unavailable") or
                                                                                    "the job isn't in the hub"))
