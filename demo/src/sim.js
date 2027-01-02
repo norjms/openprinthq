@@ -312,6 +312,7 @@ export function createSim(data) {
     if (path === '/api/machines/v1') return json(machines());
     if (path === `${M}/desktop/computers`) return json(computers());
     if (path === `${M}/desktop/codes`) return json({ codes: [] });
+    if (path === `${M}/devices`) return json({ choices: ['view', 'act', 'all'], devices: [] });
     if (path.startsWith(`${M}/desktop/signin/`)) return json({ detail: 'In your own hub, the desktop app opens this page to be allowed in. There is no computer to connect in the demo.' }, 404);
     if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/auto-clear$`)))) { const bambu = ['bambu'].includes(data.recorded.printers.find((p) => p.n === Number(m[1]))?.connection_type); return json(bambu ? AUTO_CLEAR : { ...AUTO_CLEAR, choices: [], kept_out: [] }); }
     if (path === `${F}/filaments/slots`) return json({ filaments: SLOT_FILAMENTS });

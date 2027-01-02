@@ -1106,6 +1106,58 @@ def unbind_key(key_id: int, db: Session = Depends(get_db), p: Principal = Depend
     return _key_dict(k)
 
 
+# ---------------------------------------------------------------- phones and TVs: everybody's own (2027-01-02)
+
+def _manages_keys(p: Principal) -> bool:
+    return "api_keys" in (p.get("perms") or [])
+
+
+def _own_phone(p: Principal) -> bool:
+    """May this caller connect a phone? Everybody signed in to the hub may, for themselves. A key may only with the right
+    to make keys, so a phone or a TV never connects another one."""
+    return p.get("kind") == "user" or _manages_keys(p)
+
+
+def _device(k: ApiKey) -> str | None:
+    """What a key is for, when it belongs to one phone or TV. The desktop app and the browser add-on have lists of their own."""
+    if k.revoked or k.note == "desktop app" or "clip" in (k.scopes or []):
+        return None
+    if (k.name or "").startswith("TV: "):
+        return "tv"
+    return "phone" if k.instance_id or k.bind_instance else None
+
+
+@router.get("/devices")
+def devices(db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Connected phones and TVs: everybody's for those who manage keys, else the caller's own. "choices" is what a phone
+    of theirs may be connected for; empty when this caller can't connect one."""
+    from ..models import User
+    rows = []
+    if _manages_keys(p) or (p.get("kind") == "user" and p.get("user_id")):
+        q = select(ApiKey).where(ApiKey.team_id == p.team_id, ApiKey.revoked.is_(False)).order_by(ApiKey.id)
+        if not _manages_keys(p):
+            q = q.where(ApiKey.user_id == p["user_id"])
+        rows = [k for k in db.execute(q).scalars() if _device(k)]
+    people = {u.id: u.name or u.email for u in db.execute(select(User).where(User.id.in_({k.user_id for k in rows}))).scalars()} if rows else {}
+    return {"choices": _phone_choices(p) if _own_phone(p) else [],
+            "devices": [{"id": k.id, "kind": _device(k), "name": (k.name or "").removeprefix("TV: "), "person": people.get(k.user_id),
+                         "mine": bool(k.user_id and k.user_id == p.get("user_id")), "last_used_at": _iso(k.last_used_at),
+                         "expires_at": _iso(k.expires_at)} for k in rows]}
+
+
+@router.delete("/devices/{key_id}")
+def disconnect_device(key_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Disconnect a phone or a TV: one's own, or anybody's for those who manage keys."""
+    k = db.get(ApiKey, key_id)
+    own = bool(k and p.get("kind") == "user" and k.user_id and k.user_id == p.get("user_id"))
+    if not k or k.team_id != p.team_id or not _device(k) or not (own or _manages_keys(p)):
+        raise HTTPException(404)
+    k.revoked = True
+    event(db, "api", f"'{k.name}' disconnected", actor=_actor(p))
+    db.commit()
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- owner: provisioning
 
 def _owner(p: Principal):
@@ -1341,6 +1393,41 @@ ACCESS = {
                              "Pass and fail plates, run printer commands, and change the queue, stock, products and quotes"]),
     "all": ("Everything you can do", ["Everything you can do in the hub, including its settings"]),
 }
+
+
+def _hands_on(p: Principal) -> set[str]:
+    """What a phone may be given of its person's rights. Somebody still without printers keeps the farm's part: their
+    phone gets to use it the moment an owner picks some, as they do (auth.current holds each request to what they may do then)."""
+    return set(p.get("given") or p.get("perms") or []) - {"api_keys"}
+
+
+def _phone_choices(p: Principal) -> list[str]:
+    """The kinds of access that differ for this person: somebody who may only look is offered no more than that."""
+    from ..models import SCOPE_PERMS
+    have = _hands_on(p)
+    acts = have & set(SCOPE_PERMS["write"]) - {"view"}
+    return ["view", *(["act"] if acts else []), *(["all"] if have - {"view"} else [])]
+
+
+def _listed(words: list[str], last: str = " and ") -> str:
+    return ", ".join(words[:-1]) + (last if len(words) > 2 else " and ") + words[-1] if len(words) > 1 else "".join(words)
+
+
+def _phone_can(access: str, perms: set[str]) -> list[str]:
+    """What the phone's confirmation says it may do, in the words of ACCESS, less what its person may not do."""
+    lines = list(ACCESS[access][1])
+    if access == "act":
+        what = [w for perm, w in (("farm_queue", "the queue"), ("inventory", "stock"), ("models", "products"), ("farm_queue", "quotes")) if perm in perms]
+        does = ["pass and fail plates", "run printer commands"] if "farm_control" in perms else []
+        if what:
+            does.append("change " + _listed(what))
+        text = _listed(does, ", and ")
+        lines[1:] = [text[0].upper() + text[1:]] if text else []
+    elif access == "all" and "settings" not in perms:
+        lines = ["Everything you can do in the hub"]
+    return lines
+
+
 _pair_hits: dict = {}
 
 
@@ -1393,22 +1480,29 @@ class PairingIn(BaseModel):
 
 
 @router.post("/pairings")
-def make_pairing(body: PairingIn, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys")),
+def make_pairing(body: PairingIn, db: Session = Depends(get_db), p: Principal = Depends(need("view")),
                  _: None = Depends(signin.recent("add a phone"))):
-    """Start pairing a phone: returns a QR code (SVG) the OpenPrintHQ app scans. It works once, for 10 minutes."""
+    """Start pairing a phone: returns a QR code (SVG) the OpenPrintHQ app scans. It works once, for 10 minutes. Everybody
+    signed in to the hub may, and the phone is always theirs: it acts as whoever made the code, never as somebody else."""
     import secrets
     from ..models import PhonePairing
     if body.access not in ACCESS:
         raise HTTPException(400, "access is view, act or all")
     if body.days is not None and not 1 <= body.days <= 3650:
         raise HTTPException(400, "days is 1 to 3650, or null for no expiry")
+    if not _own_phone(p):
+        raise HTTPException(403, "only somebody signed in to the hub can connect a phone")
     if body.access == "view":
         scopes = ["read"]
     elif body.access == "act":
         scopes = ["read", "write"]
     else:
-        scopes = sorted(set(p.get("perms") or []) - {"api_keys"}) or ["read"]
-    scopes = check_scopes(scopes, p, db)
+        scopes = sorted(_hands_on(p)) or ["read"]
+    if p.get("kind") == "user":      # a part of what "act" covers is enough: each request is held to the person's own rights
+        if body.access == "act" and "act" not in _phone_choices(p):
+            raise HTTPException(403, "you can look at this hub but not change anything, so your phone can't either: choose View only")
+    else:
+        scopes = check_scopes(scopes, p, db)
     code = secrets.token_urlsafe(24)
     pp = PhonePairing(code_hash=_code_hash(code), team_id=p.team_id, user_id=p.get("user_id"), made_by=_actor(p),
                       access=body.access, scopes=scopes, key_days=body.days,
@@ -1422,23 +1516,27 @@ def make_pairing(body: PairingIn, db: Session = Depends(get_db), p: Principal = 
     return out
 
 
-@router.get("/pairings/{pid}")
-def pairing_status(pid: int, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))):
-    """For the hub page that shows the QR: waiting, connected (with the phone's name), expired or cancelled."""
+def _own_pairing(db: Session, pid: int, p: Principal):
+    """One's own code, or anybody's for those who manage keys."""
     from ..models import PhonePairing
     pp = db.get(PhonePairing, pid)
-    if not pp or pp.team_id != p.team_id:
+    own = bool(pp and p.get("kind") == "user" and pp.user_id and pp.user_id == p.get("user_id"))
+    if not pp or pp.team_id != p.team_id or not (own or _manages_keys(p)):
         raise HTTPException(404)
+    return pp
+
+
+@router.get("/pairings/{pid}")
+def pairing_status(pid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """For the hub page that shows the QR: waiting, connected (with the phone's name), expired or cancelled."""
+    pp = _own_pairing(db, pid, p)
     return {"id": pp.id, "state": _pairing_state(pp), "device": pp.device, "key_id": pp.key_id,
             "expires_at": _iso(pp.expires_at), "connected_at": _iso(pp.claimed_at)}
 
 
 @router.delete("/pairings/{pid}")
-def cancel_pairing(pid: int, db: Session = Depends(get_db), p: Principal = Depends(need("api_keys"))):
-    from ..models import PhonePairing
-    pp = db.get(PhonePairing, pid)
-    if not pp or pp.team_id != p.team_id:
-        raise HTTPException(404)
+def cancel_pairing(pid: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    pp = _own_pairing(db, pid, p)
     if not pp.claimed_at:
         pp.cancelled = True
         db.commit()
@@ -1465,7 +1563,7 @@ def pair_preview(code: str, request: Request, db: Session = Depends(get_db)):
     """What the phone shows before you confirm: which hub and team, who made the code, what the phone may do and
     for how long. No key is made and nothing is used up."""
     from ..config import settings
-    from ..models import Team, User
+    from ..models import Membership, Team, User
     from ..services import look as looks
     _pair_limit(request)
     pp = _open_pairing(db, code)
@@ -1481,7 +1579,9 @@ def pair_preview(code: str, request: Request, db: Session = Depends(get_db)):
         sl = looks.skin_look(css, skin)
         accent = {"skin": skin, "dark": sl["colors"]["dark"].get("accent"), "light": sl["colors"]["light"].get("accent"),
                   "dark_text": sl["colors"]["dark"].get("accent_text"), "light_text": sl["colors"]["light"].get("accent_text")}
-    label, can = ACCESS.get(pp.access, ACCESS["act"])
+    access = pp.access if pp.access in ACCESS else "act"
+    m = db.execute(select(Membership).where(Membership.team_id == pp.team_id, Membership.user_id == pp.user_id)).scalar() if pp.user_id else None
+    label, can = ACCESS[access][0], _phone_can(access, set(m.effective_perms)) if m else ACCESS[access][1]
     return {"hub": settings().public_url.rstrip("/"), "team": team.name if team else "", "made_by": pp.made_by,
             "access": pp.access, "access_label": label, "can": can, "days": pp.key_days,
             "expires_at": _iso(pp.expires_at), "look": accent}

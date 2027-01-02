@@ -16,18 +16,27 @@
   let clipName = $state('Browser add-on');
   let clipErr = $state('');
   let showSites = $state(false);
-  // Keys for phones and TVs (API keys tied to a device)
-  let keys = $state([]);
+  // Phones and TVs: everybody's for who manages keys, else one's own. choices: what a phone of theirs may be connected for.
+  let phones = $state([]);
+  let choices = $state(null);
   async function load() {
     try { clipKeys = (await api.get('/api/clip/v1/keys')).keys; clipErr = ''; } catch (e) { clipKeys = []; clipErr = e.message || String(e); }
     try { sites = (await api.get('/api/clip/v1/sites')).sites; } catch { sites = []; }
-    try { keys = (await api.get('/api/mobile/v1/keys')).keys; } catch { keys = []; }
+    await loadPhones();
     try { computers = (await api.get('/api/mobile/v1/desktop/computers')).computers; } catch { computers = []; }
     if (can('api_keys')) { try { codes = (await api.get('/api/mobile/v1/desktop/codes')).codes; } catch { codes = []; } }
   }
+  async function loadPhones() {
+    try { const d = await api.get('/api/mobile/v1/devices'); phones = d.devices; choices = d.choices; } catch { phones = []; choices ??= []; }
+    if (choices.length && !choices.includes(pairAccess)) pairAccess = choices[0];
+  }
   async function makeClip() { const r = await attempt(() => api.post('/api/clip/v1/keys', { name: clipName || 'Browser add-on' })); clipCreated = r.key; load(); }
   async function revokeClip(k) { if (confirm(`Disconnect ${k.name}? The add-on using its key stops working.`)) { await api.del(`/api/clip/v1/keys/${k.id}`); load(); } }
-  async function revokeKey(k) { if (confirm(`Disconnect ${k.name}? It stops working until it is connected again.`)) { await api.del(`/api/keys/${k.id}`); load(); } }
+  async function disconnectPhone(d) {
+    if (!confirm(`Disconnect ${d.name}? It stops working until it is connected again.`)) return;
+    try { await attempt(() => api.del(`/api/mobile/v1/devices/${d.id}`), `${d.name} is disconnected`); } catch { return; }
+    load();
+  }
   async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch { toast('Select it and copy it'); } }
 
   // The desktop app: a setup code tells it which hub this is; whoever uses it then signs in as themselves.
@@ -110,16 +119,17 @@
   }
   $effect(() => () => stopTimer());
 
-  onMount(() => {
+  onMount(async () => {
     const q = new URLSearchParams(location.search);
     const c = q.get('code');   // a TV's QR code opens /tv?code=..., which lands here
     if (c) tvCode = tidy(c);
-    if (q.get('add') === 'phone' && can('api_keys')) {    // back from typing the password: carry on where they were
-      if (['view', 'act', 'all'].includes(q.get('access'))) pairAccess = q.get('access');
+    if (q.get('add') === 'phone') {    // back from typing the password: carry on where they were
+      await loadPhones();
+      if (choices.includes(q.get('access'))) pairAccess = q.get('access');
       if (['30', '90', '365', 'never'].includes(q.get('days'))) pairDays = q.get('days');
       history.replaceState(history.state, '', '/devices#phone');
       document.getElementById('phone')?.scrollIntoView();
-      startPair();
+      if (choices.length) startPair();
     }
     if (q.get('add') === 'computer' && can('api_keys')) {
       if (['1', '24', '168'].includes(q.get('hours'))) codeHours = q.get('hours');
@@ -130,10 +140,9 @@
     load();
   });
 
-  const kindOf = (k) => (k.name || '').startsWith('TV: ') ? 'TV, view only' : 'Phone app';
+  const ACCESS = { view: 'View only', act: 'View and act', all: 'Everything I can do' };
   const devices = $derived([
-    ...keys.filter((k) => k.note !== 'desktop app').filter((k) => !k.revoked && (k.name || '').startsWith('TV: ') || (!k.revoked && k.instance !== 'any'))
-      .map((k) => ({ key: k, name: (k.name || '').replace(/^TV: /, ''), kind: kindOf(k), seen: k.last_used_at, revoke: () => revokeKey(k) })),
+    ...phones.map((d) => ({ key: d, name: d.name, person: d.person, kind: d.kind === 'tv' ? 'TV, view only' : 'Phone app', seen: d.last_used_at, revoke: () => disconnectPhone(d) })),
     ...clipKeys.map((k) => ({ key: k, name: k.name, kind: 'Browser add-on', seen: k.last_used_at, revoke: () => revokeClip(k) }))
   ]);
 </script>
@@ -219,18 +228,20 @@
 
   <section class="ah-glass ah-card" id="phone" style="flex:none">
     <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="scan" /></div>
-      <div style="flex:1;min-width:0"><h2 class="ah-card-title">Phone app</h2><div class="ah-muted">Scan spools and parts, watch printers, take orders</div></div>
+      <div style="flex:1;min-width:0"><h2 class="ah-card-title">Phone app</h2><div class="ah-muted">Watch printers, scan spools and parts, take orders</div></div>
       <a class="btn sm" href="/get-app" data-sveltekit-reload><Icon name="download" size={16} />Get the app</a></div>
-    {#if can('api_keys')}
+    {#if choices?.length}
       {#if !pair}
-        <p class="ah-secondary">Scan the code with the phone's camera or the OpenPrintHQ app. If the app is not installed yet, the phone shows how to get it. The phone shows what it is connecting to and asks you to confirm; only then is a key made, tied to that phone. The code works once, for 10 minutes.</p>
+        <p class="ah-secondary">This connects your own phone: it does what you may do here, and nothing more. Scan the code with the phone's camera or the OpenPrintHQ app. If the app is not installed yet, the phone shows how to get it. The phone shows what it is connecting to and asks you to confirm; only then is a key made, tied to that phone. The code works once, for 10 minutes.</p>
         <div class="flex flex-wrap gap-3 items-center">
-          <span class="ah-muted">The phone can</span>
-          <div class="ah-seg" role="group" aria-label="What the phone can do">{#each [['view', 'View only'], ['act', 'View and act'], ['all', 'Everything I can do']] as [val, label]}<button type="button" aria-pressed={pairAccess === val} onclick={() => (pairAccess = val)}>{label}</button>{/each}</div>
+          {#if choices.length > 1}
+            <span class="ah-muted">The phone can</span>
+            <div class="ah-seg" role="group" aria-label="What the phone can do">{#each choices as val (val)}<button type="button" aria-pressed={pairAccess === val} onclick={() => (pairAccess = val)}>{ACCESS[val]}</button>{/each}</div>
+          {:else}<span class="ah-muted">The phone can look at everything you see, and change nothing,</span>{/if}
           <span class="ah-muted">for</span>
           <div class="ah-seg" role="group" aria-label="For how long">{#each [['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['never', 'No expiry']] as [val, label]}<button type="button" aria-pressed={pairDays === val} onclick={() => (pairDays = val)}>{label}</button>{/each}</div>
           <button class="btn primary" onclick={startPair}>Show QR code</button>
-          <button class="btn ghost" onclick={mkPhone} title="Read and write, 90 days, tied to the first phone that uses it">Make a key to paste</button>
+          {#if can('api_keys')}<button class="btn ghost" onclick={mkPhone} title="Read and write, 90 days, tied to the first phone that uses it">Make a key to paste</button>{/if}
         </div>
         {#if created}<div class="ah-banner ah-banner--live" style="flex-wrap:wrap;word-break:break-all"><b>Copy it now, it is shown once:</b><button class="btn sm" onclick={() => copy(created)}>Copy</button><code style="width:100%">{created}</code><span>Paste it into the OpenPrintHQ app with this address: {origin}. It works for 90 days and only on the first phone that uses it.</span></div>{/if}
       {:else}
@@ -242,7 +253,7 @@
               <p class="ah-muted">{pair.access}, {pair.days ? `${pair.days} days` : 'no expiry'}</p>
             {:else if pair.state === 'connected'}
               <p class="chip ok" style="align-self:flex-start">{pair.device} is connected</p>
-              <p class="ah-muted">Its key is in the list below, tied to that phone.</p>
+              <p class="ah-muted">It is in the list below. Disconnect it there if you lose the phone.</p>
             {:else}
               <p><b>This code {pair.state === 'expired' ? 'has expired' : 'was canceled'}.</b></p>
             {/if}
@@ -258,16 +269,16 @@
           </div>
         </div>
       {/if}
-    {:else}<p class="ah-muted">Connecting a phone needs the permission to create API keys.</p>{/if}
+    {:else if choices}<p class="ah-muted">Open this page in a browser to connect a phone: an app can't connect another one.</p>{/if}
   </section>
 
   <section class="ah-glass ah-card" style="flex:1 0 auto;min-height:180px">
     <h2 class="ah-card-title">Connected devices</h2>
-    <table class="grid"><thead><tr><th>Device</th><th>Kind</th><th>Last seen</th><th></th></tr></thead><tbody>
+    <table class="grid"><thead><tr><th>Device</th>{#if can('api_keys')}<th>Whose</th>{/if}<th>Kind</th><th>Last seen</th><th></th></tr></thead><tbody>
       {#each devices as d (d.kind + d.key.id)}
-        <tr><td>{d.name}</td><td>{d.kind}</td><td class="ah-muted">{d.seen ? ago(d.seen) : 'Not yet'}{d.key.expires_at ? `, until ${new Date(d.key.expires_at).toLocaleDateString()}` : ''}</td>
+        <tr><td>{d.name}</td>{#if can('api_keys')}<td class="ah-muted">{d.person || ''}</td>{/if}<td>{d.kind}</td><td class="ah-muted">{d.seen ? ago(d.seen) : 'Not yet'}{d.key.expires_at ? `, until ${new Date(d.key.expires_at).toLocaleDateString()}` : ''}</td>
           <td style="text-align:right"><button class="btn sm danger" onclick={d.revoke}>Disconnect</button></td></tr>
-      {:else}<tr><td colspan="4" class="ah-muted">No devices yet.</td></tr>{/each}
+      {:else}<tr><td colspan={can('api_keys') ? 5 : 4} class="ah-muted">No devices yet.</td></tr>{/each}
     </tbody></table>
   </section>
 </Page>

@@ -3,9 +3,9 @@
 At the end of this chapter your phone shows your printers, tells you when a print ends or fails, and works away from home if your
 hub does.
 
-You need a hub you can sign in to ([Sign in and look around](guide-first-steps.md)). To connect a phone or a TV you need the
-right "Create API keys and see connected apps". Owners and people with the role Admin have it. An owner can tick it for somebody
-else on **People**.
+You need a hub you can sign in to ([Sign in and look around](guide-first-steps.md)). Everyone on the hub can connect their own
+phone. To connect a TV you need the right "Create API keys and see connected apps". Owners and people with the role Admin have it,
+and an owner can tick it for somebody else on **People**.
 
 ## Get the app
 
@@ -29,8 +29,9 @@ There is an app for Apple TV as well, but the page doesn't offer it. There is no
 
 ## Connect your phone
 
-Each person connects their own phone with a code they made themselves. The phone acts as the person who made the code, with that
-person's printers and alerts.
+Each person connects their own phone with a code they made themselves, whatever their role. The phone acts as the person who made
+the code, with that person's rights, printers and alerts, and never more. When an owner changes your role or your printers, your phone
+follows at once. When you leave the hub, it stops working.
 
 1. On a computer, open **Admin** > **Devices** and find **Phone app**.
 2. Beside **The phone can**, choose what it may do:
@@ -38,8 +39,10 @@ person's printers and alerts.
    | Choice | What the phone may do |
    |---|---|
    | **View only** | See everything you see, and change nothing |
-   | **View and act** | Also run printers, pass or fail plates, and change the queue, stock, products and quotes |
-   | **Everything I can do** | All your rights, settings included, except making keys |
+   | **View and act** | Also run printers, pass or fail plates, and change the queue, stock, products and quotes, as far as you may |
+   | **Everything I can do** | All your rights, settings included if you may change them, except making keys |
+
+   With the role Viewer there is nothing to choose: your phone looks, as you do.
 
 3. Beside **for**, choose how long: **30 days**, **90 days**, **1 year** or **No expiry**.
 4. Press **Show QR code**. If you are asked to sign in again, do so. The code comes up by itself afterward.
@@ -49,7 +52,8 @@ person's printers and alerts.
 You should see "Connected to" and your hub's name on the phone. On the computer it says that the phone is connected, and the phone is
 in the list **Connected devices**.
 
-The code works once, for 10 minutes. **Copy link** is for a phone that can't scan: open the link on that phone.
+The code works once, for 10 minutes. **Copy link** is for a phone that can't scan: open the link on that phone. Don't make a code for
+somebody else: their phone would act as you. They sign in to the hub and make their own.
 
 ![The Phone app card on Devices: what the phone can do, for how long, and Show QR code](guide/phone-connect.jpg)
 
@@ -153,7 +157,8 @@ the installation, and can't be switched afterward yet.
 ## Take a phone or TV off again
 
 1. Open **Admin** > **Devices**.
-2. Under **Connected devices**, find the phone or TV and press **Disconnect**. Confirm.
+2. Under **Connected devices**, find the phone or TV and press **Disconnect**. Confirm. You see your own phones there. Owners and
+   admins see everybody's, and whose each one is.
 
 It stops working at once, and its messages end. Do this first when a phone is lost.
 
@@ -167,7 +172,8 @@ When a phone's time is nearly up, the app says so 14 days before. Connect it aga
 
 | What you see | What to do |
 |---|---|
-| "Connecting a phone needs the permission to create API keys." | Ask an owner to tick it for you on **People**, then make your own code. A code that the owner makes connects the phone as the owner. |
+| "Connecting a phone needs the permission to create API keys." | The hub is older than January 2027. Ask whoever runs it to update it. Then everyone connects their own phone. |
+| "Open this page in a browser to connect a phone ..." | You are on the hub's page inside the app. Open your hub's address in a browser, on a computer or on the phone itself. |
 | "This QR code has expired" or "was already used" | Press **Make a new code**. |
 | "This phone doesn't trust the hub's certificate yet." | Install the hub's certificate on the phone, then try again. |
 | "Cannot reach the hub. This address works only at home ..." | Join your own Wi-Fi. On an iPhone, look in the Settings app under Privacy & Security, Local Network: OpenPrintHQ must be on. |
