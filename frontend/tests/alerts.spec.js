@@ -47,7 +47,8 @@ test('the inbox lists open alerts and opens one', async ({ page }, info) => {
   const list = page.getByTestId('alert-list');
   await expect(list.getByText('H2D alarm: nozzle clog')).toBeVisible();
   await expect(list.getByText('Urgent')).toBeVisible();
-  await expect(list.getByText('Fix it')).toHaveCount(2);
+  // Its label is a button that fixes or closes it right here (clear-anywhere.spec.js); the words open the alert.
+  await expect(list.getByRole('button', { name: /: (Open|Urgent)$/ })).toHaveCount(3);
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/alerts-inbox-${info.project.name}.png` });
   await list.getByText('Filament needs mapping: Planter').click();
   await expect(page).toHaveURL(/\/alerts\/11$/);

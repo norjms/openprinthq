@@ -114,22 +114,6 @@
     if (!p.live.connected) return 'offline';
     return (p.live.state || 'idle').toString().toLowerCase();
   }
-  // Card status chip: an idle printer with a clear plate reads "ready" (not the
-  // last job's failed/finished). After a print it prompts to clear the plate.
-  function dispOf(p) {
-    const l = p.live;
-    // Online with hysteresis first: a momentary connected=false (MQTT flap) still
-    // reads online if the printer was connected within the grace window; a cached
-    // last-online makes a fresh reload show the true state instead of "offline".
-    const online = l ? (l.connected || recentlyOnline(p.id)) : recentlyOnline(p.id);
-    if (!l && !online) return { label: 'Checking', tone: '' };
-    if (!online) return { label: 'Offline', tone: 'danger' };
-    const s = (l?.state || '').toString().toLowerCase();
-    if (/run|print/.test(s)) return { label: 'Printing', tone: 'live' };
-    if (/pause/.test(s)) return { label: 'Paused', tone: 'warn' };
-    if (l?.awaiting_plate_clear) return { label: 'Clear plate', tone: 'warn', clear: true };
-    return { label: 'Ready', tone: 'ok' };
-  }
   // ---- per-card print controls ----
   let acting = $state({});        // `${id}:${key}` -> true (in-flight)
   let confirmStop = $state({});   // id -> true (awaiting stop confirmation)
@@ -151,14 +135,7 @@
   const askStop = (p) => (confirmStop = { ...confirmStop, [p.id]: true });
   const cancelStop = (p) => (confirmStop = { ...confirmStop, [p.id]: false });
 
-  let clearing = $state({});
-  async function clearPlate(p, e) {
-    e.preventDefault(); e.stopPropagation();
-    clearing = { ...clearing, [p.id]: true }; say(p);
-    try { await api.clearPlate(p.id); await load(false); }
-    catch (err) { say(p, err, 'The plate could not be marked as clear.'); }
-    finally { clearing = { ...clearing, [p.id]: false }; }
-  }
+  const again = async () => { await load(false); await loadAlarms(); };   // after a step in a printer's menu
   function tone(s) {
     if (/run|print/.test(s)) return 'primary';
     if (/pause/.test(s)) return 'accent';
@@ -257,23 +234,18 @@
       <div class="printers" class:one={tiles.across === 1}>
         {#each shown as p (p.id)}
           {@const st = statusOf(p)}
-          {@const d = wrong(p) && !dispOf(p).clear ? { label: 'Error', tone: 'danger' } : dispOf(p)}
           <article class="printer" aria-label={p.name}>
             <div class="p-top">
               <a class="cardlink" href="{basePath}/app/printers/{p.id}"><h3>{p.name}</h3></a>
-              {#if d.clear}
-                <button data-needs="control" class="chip warn clearchip" onclick={(e) => clearPlate(p, e)} disabled={clearing[p.id]}>
-                  {clearing[p.id] ? 'Clearing' : 'Clear plate'}
-                </button>
-                <span class="chip warn" data-lacks="control">{d.label}</span>
-              {:else}
-                <PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} onchange={async () => { await load(false); await loadAlarms(); }} />
-              {/if}
+              <PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} onchange={again} />
             </div>
+            {#if wrong(p)}
+              <PrinterStatus id={p.id} name={p.name} live={p.live} alerts={alarms[p.id] || []} label={wrong(p).title} onchange={again}>
+                <span class="wrong"><Icon name="alert" size={14} /><span>{wrong(p).title}</span></span></PrinterStatus>
+            {/if}
             <a class="cardlink body" href="{basePath}/app/printers/{p.id}">
               {#if has.has('model')}<div class="meta">{printerLabel(p.vendor, p.model)}</div>{/if}
               {#if p.out != null}<div class="wrong" data-testid="out-of-service" title={p.out}><Icon name="wrench" size={14} /><span>Out of service{p.out ? `: ${p.out}` : ', it gets no new jobs'}</span></div>{/if}
-              {#if wrong(p)}<div class="wrong" title={[wrong(p).title, wrong(p).more].filter(Boolean).join('. ')}><Icon name="alert" size={14} /><span>{wrong(p).title}</span></div>{/if}
               {#if has.has('note') && p.notes}<div class="note" title={p.notes}>{p.notes}</div>{/if}
               {#if p.live?.connected || recentlyOnline(p.id)}
                 {#if has.has('picture')}
@@ -420,8 +392,6 @@
   .cbtn:disabled { opacity: 0.4; cursor: default; }
   .cardbtns.confirm { align-items: center; }
   .cf-q { flex: 1; font-size: calc(13px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); }
-  .clearchip { cursor: pointer; font: inherit; font-size: calc(12px * var(--ophq-text-scale, 1)); }
-  .clearchip:disabled { opacity: 0.6; cursor: default; }
   .none { grid-column: 1 / -1; }
 
   .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }

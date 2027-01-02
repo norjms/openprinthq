@@ -91,3 +91,43 @@ def test_job_priority_and_cancel(ctl):
     assert ("cancel_queued", "fc-1") in f.calls
     with session_scope() as db:
         assert db.query(FarmJob).filter(FarmJob.external_id == "fc-1").one().priority == 75
+
+
+def test_clearing_a_plate_closes_its_alert_everywhere(ctl, monkeypatch):
+    """OPHQ-383: the alert about a full plate closes with the click, on the web and on the phone, not two minutes later."""
+    from app.db import session_scope
+    from app.models import Alert, PlateCheck
+    from app.services import farm
+    from app.services.alert_inbox import now
+    c, f = ctl
+    monkeypatch.setattr("app.routers.mobile._farm", lambda: f)
+
+    def raised(name):
+        with session_scope() as db:
+            a = Alert(kind="waiting_ready", title=f"{name}: 1 job waiting", message="", ref=f"alert:ready:{name}", state="open",
+                      subject={"printer": name}, created_at=now(), updated_at=now())
+            db.add(a)
+            db.flush()
+            return a.id
+
+    def state(aid):
+        with session_scope() as db:
+            return db.get(Alert, aid).state
+    for path in ("/api/farm/printers/Voron01/command", "/api/mobile/v1/printers/Voron01/command"):
+        aid, other = raised("Voron01"), raised("H2D")
+        assert c.post(path, json={"command": "pause"}).status_code == 200 and state(aid) == "open"
+        assert c.post(path, json={"command": "set_ready"}).status_code == 200
+        assert state(aid) == "resolved" and state(other) == "open"
+    aid = raised("Voron01")
+    with session_scope() as db:
+        from app.kv import set_setting
+        set_setting(db, "stagger_minutes", 0)
+        check = PlateCheck(printer_name="Voron01", external_job_id="9", job_name="Lid", job_outcome="completed", state="waiting")
+        db.add(check)
+        db.flush()
+        cid = check.id
+    assert c.post(f"/api/mobile/v1/plate-checks/{cid}/pass", json={"set_ready": True}).json()["ready_set"]
+    assert state(aid) == "resolved"
+    monkeypatch.setattr(f, "command", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
+    aid = raised("Voron01")
+    assert c.post("/api/farm/printers/Voron01/command", json={"command": "set_ready"}).status_code == 502 and state(aid) == "open"

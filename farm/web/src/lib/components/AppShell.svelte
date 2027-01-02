@@ -7,14 +7,15 @@
   import { base as basePath } from '#lib/base.js';
   import { page } from '$app/state';
   import { onMount, tick } from 'svelte';
-  import { shouldPlay, playDone } from 'openprinthq-ui';
+  import { AlertList, shouldPlay, playDone } from 'openprinthq-ui';
+  import { askHub } from '#lib/hub.js';
   import Icon from '#lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
   import { api } from '#lib/api.js';
   import { branding, useLook } from '#lib/stores/appearance.js';
   import { crumbDetail } from '#lib/stores/crumb.js';
   import { queueCount } from '#lib/stores/queueCount.js';
-  import { withoutPrinters } from '#lib/rights.js';
+  import { can, withoutPrinters } from '#lib/rights.js';
   import { liveFeed } from '#lib/stores/feed.js';
   import { firstNav, hubPageOf, loadHubNav, farmGroups, farmCurrent, FARM_PAGES, GENFILAMENT_PAGE } from '#lib/hubnav.js';
 
@@ -31,6 +32,7 @@
   let me = $state(null);
   let stats = $state(null);       // the farm's counts
   let hubStats = $state(null);    // the hub's counts, by the names its list gives each badge
+  let readHub = () => {};
   onMount(() => {
     // Only now: a first draw that differs from the server's keeps the server's icons.
     nav = firstNav();
@@ -43,11 +45,11 @@
     const every = setInterval(counts, 30 * 1000);
     document.addEventListener('visibilitychange', counts);
     // The hub's counts, also while the page is in the background: the sound for a finished print is for then.
-    const hub = () => fetch('/api/stats', { credentials: 'include', headers: { accept: 'application/json' } })
+    readHub = () => fetch('/api/stats', { credentials: 'include', headers: { accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
       .then((s) => { if (!s) return; const was = hubStats?.last_done; hubStats = s; if (shouldPlay(was, s.last_done)) playDone(); }).catch(() => {});
-    hub();
-    const everyHub = setInterval(hub, 30 * 1000);
+    readHub();
+    const everyHub = setInterval(() => readHub(), 30 * 1000);
     // Session keep-alive: every 15 min, re-run forward-auth in a hidden iframe so
     // the proxy cookie is refreshed (through the still-valid SSO session) before
     // it expires. Background fetches cannot follow the sign-in redirect, but an
@@ -117,6 +119,8 @@
     [count('licenses_attention'), 'licenses need attention', '/licenses'],
     [count('live_out_of_supplies'), 'live products out of supplies', '/planner']
   ].filter((a) => a[0]));
+  // What this person may do with an alert, in the hub's words.
+  const hubPerms = $derived(['view', $can.control && 'farm_control', $can.queue && 'farm_queue', $can.spools && 'inventory'].filter(Boolean));
   const alertTotal = $derived(alerts.reduce((a, b) => a + b[0], 0));
 
   // Everything the palette can jump to: the sidebar, then the farm's own pages.
@@ -214,6 +218,7 @@
           </button>
           {#if bellOpen}
             <div class="menu" role="menu">
+              {#if count('alerts_open')}<AlertList ask={askHub} perms={hubPerms} onchange={readHub} ongo={() => (bellOpen = false)} />{/if}
               {#each alerts as [n, label, href]}
                 <a role="menuitem" {href} data-sveltekit-reload><span class="chip {href === '/alerts' ? alertTone : 'warn'}">{n}</span>{label}</a>
               {:else}

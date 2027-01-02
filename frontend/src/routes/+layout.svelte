@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { onMount, tick } from 'svelte';
-  import { AppShell, Sidebar, Icon, shouldPlay, playDone } from 'openprinthq-ui';
+  import { AlertList, AppShell, Sidebar, Icon, shouldPlay, playDone } from 'openprinthq-ui';
   import { api } from '#lib/api.js';
   import { toasts } from '#lib/toast.svelte.js';
   import { session, loadMe, can, ROLE_LABEL } from '#lib/session.svelte.js';
@@ -24,6 +24,8 @@
   let jq = $state('');
   let jumpInput = $state();
 
+  // What the alerts under the bell ask the hub with.
+  const ask = (method, path, body) => (method === 'GET' ? api.get(path) : api.post(path, body));
   // Counts from /api/stats, by the name nav.json gives each badge.
   function count(key) {
     const v = stats?.[key];
@@ -145,6 +147,7 @@
           onclick={() => { bell = !bell; userMenu = false; }}><Icon name="bell" size={17} />{#if alerts.length}<span class="ah-badge ah-badge--{alertTone}" style="position:absolute;top:-4px;right:-6px;margin:0">{alerts.reduce((a, b) => a + b[0], 0)}</span>{/if}</button>
         {#if bell}
           <div class="ah-glass ah-menu" role="menu">
+            {#if count('alerts_open')}<AlertList {ask} perms={me?.perms || []} onchange={refresh} ongo={() => (bell = false)} />{/if}
             {#each alerts as [n, label, href]}<a {href} onclick={() => (bell = false)}><span class="chip {href === '/alerts' ? alertTone : 'warn'}">{n}</span>{label}</a>
             {:else}<span class="ah-muted" style="padding:8px 10px">Nothing needs you right now.</span>{/each}
             <a href="/alerts" onclick={() => (bell = false)}>All alerts</a>

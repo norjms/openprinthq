@@ -34,7 +34,7 @@ test('every kind of printer says what is wrong in words', async ({ page }, info)
   await expect(page.getByText('The printer needs attention')).toBeVisible();
   await expect(page.getByText('Unknown error (code KEY999)')).toBeVisible();
   expect(await page.locator('main, body').first().innerText()).not.toMatch(NUMBER);
-  await page.getByRole('button', { name: /H2C.*AMS C slot 1/s }).click();
+  await page.getByRole('button', { name: 'H2C', exact: true }).click();
   const box = page.getByRole('alert').filter({ hasText: 'AMS C slot 1' });
   await expect(box).toContainText('Please reduce the feed resistance');
   await expect(box).toContainText('Code 0702-2000-0002-0025');

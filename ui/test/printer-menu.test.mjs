@@ -27,7 +27,7 @@ test('an error says what it is and what can be done, and a paused print goes on 
   assert.deepEqual(labels(m), ['Resume', 'Cancel print', 'Clear alert', 'Never show this error again on this printer']);
   assert.deepEqual(m.lines, [{ text: 'Lid, 42% done.' }, { title: FEED.title, text: 'Reduce the feed resistance.', code: FEED.code }]);
   const stop = m.items[1]; assert.equal(stop.run, undefined); assert.match(stop.ask.question, /^Stop Lid\?/);
-  assert.deepEqual(labels(printerMenu({ status: 'error', needsPlate: true, problems: [FEED, FEED] }, all())), ['Plate is clear', 'Clear alerts', 'Never show this error again on this printer']);
+  assert.deepEqual(labels(printerMenu({ status: 'error', needsPlate: true, problems: [FEED, FEED] }, all())), ['Clear alerts', 'Plate is clear', 'Never show this error again on this printer']);
 });
 
 test('clearing the error of a paused print asks whether to go on, with the steps the printer has for it', () => {
@@ -82,4 +82,9 @@ test('an alert that can clear by itself offers that, names it among several, and
   assert.ok(!labels(on).some((l) => /Always/.test(l)));
   const still = printerMenu({ status: 'paused', paused: true, problems: [{ title: 'Nozzle Camera is malfunctioning', more: '', clearsItself: true, stopsNothing: true }] }, act);
   assert.equal(still.lines[0].text, 'OpenPrintHQ clears this one by itself, but the print stands still and the printer gives no other reason.');
+});
+
+test('an error on a printer whose plate is full says what "Plate is clear" sets off', () => {
+  const m = printerMenu({ status: 'error', needsPlate: true, problems: [FEED] }, all());
+  assert.match(m.lines.at(-1).text, /Take the last print off first/);
 });

@@ -19,6 +19,7 @@
   import { againSteps, watchPaused } from '#lib/paused.svelte.js';
   import ClearAlertsDialog from '#lib/components/ClearAlertsDialog.svelte';
   import PrinterStatus from '#lib/components/PrinterStatus.svelte';
+  import { clearPlate as markClear } from '#lib/plateChecks.js';
 
   import CameraImg from '#lib/components/CameraImg.svelte';
   import PrinterCameraPanel from '#lib/components/PrinterCameraPanel.svelte';
@@ -276,7 +277,7 @@
   }
   async function clearPlate() {
     acting = 'clear';
-    try { await api.clearPlate(id); await loadStatus(false); }
+    try { await markClear(st?.name, () => api.clearPlate(id)); await loadStatus(false); }
     catch (e) { notice = e.message || 'The plate could not be marked as clear.'; }
     finally { acting = null; }
   }

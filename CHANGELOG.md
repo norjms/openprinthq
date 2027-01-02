@@ -8,6 +8,9 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   what its person may do, on the printers picked for them, and stops when they leave. Devices shows each person their own phones, and
   shows owners and admins whose each one is.
 - Adding a printer profile with a name that is taken says so. Before, it only failed.
+- **A plate, an alert or an alarm is cleared with a click where you see it.** Press "Needs the plate cleared", an error or an alert, on any
+  page, and a small box clears it: cameras, the timeline, alarms, the bell, the queue and the phone apps, as the printer cards already
+  did. Cleared in one place, its alert closes everywhere. An Apple TV now says which plate to clear, where it said "ready".
 - **Release all looks before it releases**, as Release does. A job that no printer can take, or that would start on a plate nobody marked
   as cleared, stays held with the reason under it. Before, all of them went out.
 - **Release in the phone app asks the same questions** as the hub's. The hub checks them too, so an app that isn't updated yet can't start a

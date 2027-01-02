@@ -383,6 +383,9 @@ def printer_command(name: str, body: CommandIn, db: Session = Depends(get_db), p
         out = _farm().command(name, body.command, body.args, confirm=body.confirm)
     except Exception as e:  # noqa: BLE001
         _err(e)
+    if body.command == "set_ready":
+        from ..services import farm
+        farm.plate_cleared(db, name)
     event(db, "farm", f"{name}: {body.command} from the mobile API", actor=_actor(p))
     db.commit()
     return {"ok": True, "result": out}

@@ -68,7 +68,7 @@ something are left out. To let it do more later, connect it again with another c
 ## Connect an Apple TV
 
 The TV becomes a wall display: your printers with their progress, and how many jobs, plate checks, low spools and open orders there
-are. It can't change anything.
+are. It can't change anything. A printer whose plate is full says **clear the plate**: do that on a phone or in the hub.
 
 1. On the TV, open OpenPrintHQ, type your hub's address and choose **Show a code**.
 2. In the hub, open **Admin** > **Devices** and find **Connect a TV**.
@@ -90,6 +90,10 @@ code filled in. It works for 10 minutes.
 | **Stock** | **Spools**, **Parts** and **Places**. Add spools, say which printer one is in, weigh it, or print its **Label**. |
 
 On **Printers**, **Cameras** shows all cameras at once.
+
+**Clear a plate or an alert where you see it.** When a printer says **Clear plate**, **Error**, **Paused** or **Offline**, tap those
+words. A small page opens with what it is about and the button for it, such as **Plate is clear** or **Clear alert**. This needs app
+version 0.36.0. In an older app, open the printer first. On the lock screen and the widget, a tap opens the app.
 
 A job that waits for your go is marked in **Queue**. Tap it, then **Release**. As in the hub, you are asked first when no printer can
 take it now, when too little filament is loaded, or when it would start on a plate that isn't marked as cleared. **Keep it waiting**

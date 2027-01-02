@@ -127,6 +127,9 @@ If the printer refuses, the page says so. Then use the printer's own screen.
 2. Open **Print** > **Farm overview**. On the tab **Plate checks**, find your print.
 3. If the part is good, press **Passed, set Ready**. If it isn't, press **Failed...**, choose what went wrong and press **Record failure**.
 
+There is a shorter way. Wherever your printer shows **Needs the plate cleared**, press those words, then **Print is good, plate is clear**
+or **Print failed...**. See [Clear what needs you, where you see it](guide-first-steps.md#clear-what-needs-you-where-you-see-it).
+
 If there is no plate check, open the printer's page. It says **Print finished** and "Clear the build plate, then mark it clear." Press **Clear plate**.
 
 Your printer shows **Ready** again. Your first print is done.

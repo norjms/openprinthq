@@ -39,7 +39,7 @@ test('a finished print: the plate is marked clear from the label', async ({ page
 test('stopping a paused print asks first', async ({ page }) => {
   const { sent } = await printer(page, { state: 'PAUSE', subtask_name: 'Lid', progress: 41 });
   await page.goto(at('/app/printers'));
-  const chip = page.getByRole('article', { name: 'H2D-01' }).getByRole('button', { name: /^H2D-01:/ });
+  const chip = page.getByRole('article', { name: 'H2D-01' }).getByRole('button', { name: /^H2D-01:/ }).first();
   await chip.click();
   const menu = page.locator('.ah-status-menu:popover-open');
   await menu.getByRole('button', { name: 'Cancel print' }).click();
@@ -99,4 +99,40 @@ test('a print the printer did not start is an alert that leads to the queue', as
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/status-menu-not-started.png` });
   await menu.getByRole('button', { name: 'Open the print queue' }).click();
   await expect(page).toHaveURL(/\/app\/queue$/);
+});
+
+// OPHQ-383: the words clear a plate wherever they show.
+test('the printer page title and the camera page clear the plate too', async ({ page }) => {
+  const { now, sent } = await printer(page, { state: 'FINISH', awaiting_plate_clear: true, subtask_name: 'Raizer_BL' });
+  for (const where of ['/app/printers/1', '/app/printers/1/camera']) {
+    now.awaiting_plate_clear = true;
+    await page.goto(at(where));
+    await page.getByRole('button', { name: /^H2D-01: / }).first().click();
+    const menu = page.locator('.ah-status-menu:popover-open');
+    await expect(menu).toContainText('Raizer_BL is finished.');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/status-menu${where.replaceAll('/', '-')}.png` });
+    await menu.getByRole('button', { name: 'Plate is clear' }).click();
+    await expect(menu).toBeHidden();
+  }
+  expect(sent).toEqual(['clear-plate', 'clear-plate']);
+});
+
+test('an error comes off first, and the full plate under it second', async ({ page }) => {
+  const { sent } = await printer(page, { state: 'FAILED', awaiting_plate_clear: true, hms_errors: [{ full_code: '0500060000020006', description: null, severity: 2 }] });
+  await page.route('**/api/farm/alarms?state=active', (r) => r.fulfill({ json: { alarms: [{ id: 21, printer_id: 1, source: 'bambu', code: 'unexplained', severity: 'serious',
+    first_seen: '2026-12-25T20:34:12Z', error_code: '0500-0600-0002-0006', title: 'The printer ended the print and did not say why', detail: '', action: '' }] } }));
+  await page.route('**/engine/api/v1/alarms/21/dismiss', (r) => { sent.push('dismiss'); return r.fulfill({ json: { dismissed: 1 } }); });
+  await page.goto(at('/app/printers'));
+  // The label says the plate, the line under it the error: each opens with what it says.
+  const card = page.getByRole('article', { name: 'H2D-01' }), menu = page.locator('.ah-status-menu:popover-open');
+  await card.getByRole('button', { name: 'H2D-01: Clear plate' }).click();
+  await expect(menu.getByRole('button').first()).toHaveText('Plate is clear');
+  await page.keyboard.press('Escape');
+  await card.getByRole('button', { name: 'H2D-01: The printer ended the print and did not say why' }).click();
+  await expect(menu).toContainText('Its plate needs clearing too.');
+  const names = (await menu.getByRole('button').allInnerTexts()).map((t) => t.trim());
+  expect(names.slice(0, 2)).toEqual(['Clear alert', 'Plate is clear']);
+  await menu.getByRole('button', { name: 'Clear alert' }).click();
+  await expect.poll(() => sent).toEqual(['hms/clear', 'dismiss']);
 });

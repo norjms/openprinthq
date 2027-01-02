@@ -2,13 +2,9 @@
 // /api/farm/printers/{name}, services/paused.py). Without the hub there is only a plain resume.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-async function ask(url, body) {
-  const r = await fetch(url, { method: body ? 'POST' : 'GET', credentials: 'include', redirect: 'manual',
-    headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  const d = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : "The printer didn't take that. Try again, or use its own screen.");
-  return d;
-}
+import { askHub } from '#lib/hub.js';
+
+const ask = (url, body) => askHub(body ? 'POST' : 'GET', url, body, "The printer didn't take that. Try again, or use its own screen.");
 const at = (name) => `/api/farm/printers/${encodeURIComponent(name)}`;
 
 /** Take one of the steps. clear takes the printer's other alerts off the list too. */

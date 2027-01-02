@@ -73,6 +73,19 @@ An error that is gone on the printer closes in the hub too, a few minutes later.
 
 Every print that ends makes an alert, also one you start at the printer or send from a slicer on your computer. If you print again on the printer's own screen, the alert of the last print closes by itself.
 
+### Clear what needs you, where you see it
+
+A printer that waits for you says so in words: **Needs the plate cleared**, an error, **Paused** or **Offline**. Press those words
+and a small box opens, with what it is about and the button that clears it. You don't have to find the right page first.
+
+1. Press the words: on a printer's card, a camera, the timeline, the list of alarms, or the alert under the bell.
+2. Read what it says. For a finished print, take it off the plate first. A waiting job can start as soon as the plate is marked clear.
+3. Press the button, such as **Plate is clear** or **Clear alert**.
+
+Cleared in one place is cleared everywhere, on phones and the TV too. Some things can't be cleared from here, such as a sensor past
+its limit or a door that is open. The box then says what to do about it. If you may look at the printers but not run them, you see
+the words without a button.
+
 ## Set your time zone for alerts
 
 The hub is quiet at night: from 22:00 to 07:00 it sends only urgent alerts to phones and email. Those hours go by the hub's time zone. A new hub takes it from the browser of the first person who may change settings.

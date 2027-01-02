@@ -2,12 +2,13 @@
   import ProgressBar from './ProgressBar.svelte';
   /** What a printer is doing, in one line under its video: its name and state, the job, how far it is, the time left
    *  and the temperatures.
-   *  @type {{ name: string, state?: string, tone?: string, job?: string, progress?: number | null, left?: string, layer?: string, temps?: string[] }} */
-  let { name, state: doing = '', tone = 'neutral', job = '', progress = null, left = '', layer = '', temps = [] } = $props();
+   *  @type {{ name: string, state?: string, tone?: string, job?: string, progress?: number | null, left?: string, layer?: string, temps?: string[],
+   *  status?: import('svelte').Snippet }} status takes the place of the state's label. */
+  let { name, state: doing = '', tone = 'neutral', job = '', progress = null, left = '', layer = '', temps = [], status } = $props();
 </script>
 
 <div class="line" data-testid="print-line">
-  <div class="who"><b>{name}</b>{#if doing}<span class="chip {tone === 'neutral' ? '' : tone}">{doing}</span>{/if}
+  <div class="who"><b>{name}</b>{#if status}{@render status()}{:else if doing}<span class="chip {tone === 'neutral' ? '' : tone}">{doing}</span>{/if}
     {#if job}<span class="job" title={job}>{job}</span>{/if}</div>
   {#if progress != null}
     <div class="bar"><ProgressBar value={progress} label="{name} progress" /><span class="num">{Math.round(progress)}%</span></div>

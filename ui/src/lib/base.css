@@ -51,6 +51,8 @@
 /* A status label that opens a menu (StatusMenu). The menu is in the top layer, so it sets its own place and text color. */
 .ah-status { cursor: pointer; font-family: var(--ah-font-sans); font-weight: inherit; gap: 4px; }
 .ah-status:hover, .ah-status[aria-expanded='true'] { border-color: currentColor; }
+.ah-status-line { display: inline; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.ah-status-line:hover { text-decoration: underline; }
 .ah-status-menu { position: fixed; inset: auto; margin: 0; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 14px; border: 1px solid var(--ah-glass-line); border-radius: var(--ah-radius-choice); background: var(--ah-solid-panel); color: var(--ah-text); font: 13px/1.45 var(--ah-font-sans); text-align: left; white-space: normal; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
 .ah-status-menu:popover-open { display: flex; flex-direction: column; gap: 10px; }
 .ah-status-menu > b { font-size: calc(14px * var(--ophq-text-scale, 1)); font-weight: 600; }
