@@ -9,7 +9,9 @@ and an owner can tick it for somebody else on **People**.
 
 ## Get the app
 
-The app isn't in a store yet. What your hub can give you is on its own page:
+**iPhone and iPad:** buy [OpenPrintHQ in the App Store](https://apps.apple.com/app/openprinthq/id6839428487).
+
+**Android:** the app isn't on Google Play yet. Your hub may have a copy, on a page of its own. That page leads to the App Store too:
 
 1. In the hub, open **Admin** > **Devices**.
 2. Find the card **Phone app** and press **Get the app**. You can also open your hub's address followed by `/get-app` on the phone.
@@ -17,11 +19,11 @@ The app isn't in a store yet. What your hub can give you is on its own page:
 | Phone | What the page offers |
 |---|---|
 | Android 8 or newer | **Download the app**, if whoever runs the hub put a copy there. If not, it says "this hub has no copy of it to download". A new hub has none. |
-| iPhone and iPad | A button if the hub has a link to the app. If not, it says that the app comes through Apple's TestFlight, by invitation. |
+| iPhone and iPad | **Get OpenPrintHQ for iPhone and iPad**, which opens the App Store. An older hub says that the app isn't there yet: use the link above. |
 
 For the Android download, open the file. If Android asks, turn on **Allow from this source**, go back and tap **Install**.
 
-There is an app for Apple TV as well, but the page doesn't offer it. There is none for Android TV.
+There is an app for Apple TV as well, but it isn't in the App Store yet. There is none for Android TV.
 
 **No app for you today?** Open your hub's address in the phone's browser and sign in. The hub's pages work there too.
 
@@ -68,7 +70,7 @@ something are left out. To let it do more later, connect it again with another c
 ## Connect an Apple TV
 
 The TV becomes a wall display: your printers with their progress, and how many jobs, plate checks, low spools and open orders there
-are. It can't change anything.
+are. It can't change anything. A printer whose plate is full says **clear the plate**: do that on a phone or in the hub.
 
 1. On the TV, open OpenPrintHQ, type your hub's address and choose **Show a code**.
 2. In the hub, open **Admin** > **Devices** and find **Connect a TV**.
@@ -90,6 +92,10 @@ code filled in. It works for 10 minutes.
 | **Stock** | **Spools**, **Parts** and **Places**. Add spools, say which printer one is in, weigh it, or print its **Label**. |
 
 On **Printers**, **Cameras** shows all cameras at once.
+
+**Clear a plate or an alert where you see it.** When a printer says **Clear plate**, **Error**, **Paused** or **Offline**, tap those
+words. A small page opens with what it is about and the button for it, such as **Plate is clear** or **Clear alert**. This needs app
+version 0.36.0. In an older app, open the printer first. On the lock screen and the widget, a tap opens the app.
 
 A job that waits for your go is marked in **Queue**. Tap it, then **Release**. As in the hub, you are asked first when no printer can
 take it now, when too little filament is loaded, or when it would start on a plate that isn't marked as cleared. **Keep it waiting**

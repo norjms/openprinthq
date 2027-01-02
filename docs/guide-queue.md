@@ -79,7 +79,8 @@ The farm holds a job itself when too little filament is left on the spool, and s
 ## Wait for a cleared plate
 
 The last part may still be on the plate. So the next job waits until the plate is marked as cleared: press **Passed, set Ready** at the
-[plate check](guide-first-print.md#when-it-is-finished), or **Clear plate** on the printer's page.
+[plate check](guide-first-print.md#when-it-is-finished), or **Clear plate** on the printer's page. In the queue itself, press the words
+that say why a job waits. Everywhere else, press **Needs the plate cleared**, then **Plate is clear**.
 
 **Look once whether this is on.** It is on in a new hub. An older hub keeps what it had, which can be off. Then the next job starts on
 top of what is still on the plate.
@@ -115,17 +116,22 @@ already runs goes on.
 ## When the filament doesn't match
 
 **Match**, at the top of the page, says how close the loaded color must be: **Exact color**, **Close color**, **Same color family** or
-**Any color**. **Edit** can set it for one job. The material must fit either way.
+**Any color**. **Edit** can set it for one job. By itself the farm only takes a spool of a material that fits. A spool that you pick
+yourself can be any material.
 
 If nothing fits, the job says **Filament doesn't match on** the printer. On a printer you chose yourself, it also stops the jobs behind it.
 
 1. Press **Map filament** under the job's status.
-2. In each row, choose the loaded spool that takes the place of the model's filament. Each filament needs a spool of its own.
+2. In each row, choose the loaded spool that takes the place of the model's filament. Each filament needs a spool of its own. Another
+   material is fine too: the page says so and doesn't stop you.
 3. Leave **Remember this mapping for the same filaments** ticked if you want the same choice next time.
 4. Press **Start**.
 
-**Reslice and start** means that the file must be sliced again for that material or printer. The hub does that, if the job comes
-from one of its models. See [Filament mapping](filament-mapping.md).
+**Start** prints with the temperatures and speeds the file was sliced with, whatever you loaded. **Reslice first** makes a new slice for the
+filament you picked, and **Reslice and start** one for another printer model. The hub can do that if the job comes from one of its models.
+See [Filament mapping](filament-mapping.md).
+
+Your pick stays with the job when you release it, try it again or print it again, as long as that filament is still in the slot.
 
 ## Printer groups
 

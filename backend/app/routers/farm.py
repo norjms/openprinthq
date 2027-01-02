@@ -696,6 +696,8 @@ def farm_printer_command(name: str, body: FarmCommandIn, db: Session = Depends(g
         out = farm._client().command(name, body.command, body.args, confirm=body.confirm)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, (getattr(e, "message", None) or str(e))[:300])
+    if body.command == "set_ready":
+        farm.plate_cleared(db, name)
     event(db, "farm", f"{name}: {body.command} from the Farm page", actor=_actor(p))
     db.commit()
     return {"ok": True, "result": out}

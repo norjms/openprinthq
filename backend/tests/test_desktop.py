@@ -388,9 +388,13 @@ def test_queueing_with_the_spools_someone_picked(c, farm):
     assert send((1, 2, 1), (3, 0, 0)).status_code == 200
     assert farm.calls[-1][2] == {"library_file_id": 6, "quantity": 1, "insert_at_top": True, "ams_mapping": [9, -1, 0], "printer_id": 11}
     assert send((1, 128, 0), (3, 0, 0)).status_code == 200 and farm.calls[-1][2]["ams_mapping"] == [128, -1, 0]
-    # Every filament needs a spool that is loaded, is the same material and reaches its nozzle.
-    for spools, said in [([(1, 2, 1)], "Pick a loaded spool for the PLA"), ([(1, 2, 1), (3, 2, 1)], "can't print from"), ([(1, 2, 1), (3, 0, 1)], "no longer has"),
-                         ([(1, 0, 0), (3, 2, 1)], "can't print from"), ([(1, 255, 0), (3, 0, 0)], "doesn't reach the nozzle")]:
+    # Another material is theirs to pick: the app warned, and the file says how it prints.
+    assert c.get(D).json()["any_spool"] is True
+    assert send((1, 2, 1), (3, 2, 1)).status_code == 200 and farm.calls[-1][2]["ams_mapping"] == [9, -1, 9]
+    assert send((1, 0, 0), (3, 2, 1)).status_code == 200 and farm.calls[-1][2]["ams_mapping"] == [0, -1, 9]
+    # Every filament needs a spool that is loaded and reaches its nozzle.
+    for spools, said in [([(1, 2, 1)], "Pick a loaded spool for the PLA"), ([(1, 2, 1), (3, 0, 1)], "no longer has"),
+                         ([(1, 255, 0), (3, 0, 0)], "doesn't reach the nozzle")]:
         r = send(*spools)
         assert r.status_code in (400, 409) and said in r.json()["detail"]
     assert send((1, 2, 1), (3, 0, 0), printer_id=None).status_code == 400

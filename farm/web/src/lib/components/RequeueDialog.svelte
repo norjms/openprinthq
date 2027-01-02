@@ -5,6 +5,7 @@
   import { api } from '#lib/api.js';
   import ModalShell from '#lib/components/ModalShell.svelte';
   import PlateQuestion from '#lib/components/PlateQuestion.svelte';
+  import { clearPlate } from '#lib/plateChecks.js';
   import { checkBody, elsewhere, notClear, requeueBody } from '#lib/requeue.js';
 
   /** job is the engine's queue item; from the copy of its file to print (requeue.js, copyToPrint); printers [{id, name, kind}];
@@ -33,7 +34,7 @@
   }
   async function answered(what) {
     const { p, plates } = asked;
-    if (what === 'clear') for (const x of plates) await api.clearPlate(x.id);
+    if (what === 'clear') for (const x of plates) await clearPlate(x.name, () => api.clearPlate(x.id));
     await queue(p, what === 'hold');
     if (err) throw new Error(err);
   }

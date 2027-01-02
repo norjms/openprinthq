@@ -44,9 +44,15 @@ export function requeueBody(q, printerId = null, held = false, from = fileThere(
   else {
     body.printer_id = q.printer_id;
     // The spools and hotends somebody picked for it. A match the farm made itself is made again, and so is every one of a job
-    // that was printed: that can be weeks ago, with other spools in the same slots.
+    // that was printed: that can be weeks ago, with other spools in the same slots. What was picked although the printer calls
+    // it another material goes along either way: the farm takes it while that same filament is in the slot.
+    const sure = q.filament_confirmed && !wasPrinted(q);
+    if (q.ams_mapping?.length && (sure || q.filament_accepted?.length)) {
+      body.ams_mapping = q.ams_mapping;
+      if (q.filament_accepted?.length) body.filament_accepted = q.filament_accepted;
+      if (!sure) body.filament_confirmed = false;
+    }
     if (!wasPrinted(q)) {
-      if (q.filament_confirmed && q.ams_mapping?.length) body.ams_mapping = q.ams_mapping;
       if (q.nozzle_rack_choice) body.nozzle_rack_choice = q.nozzle_rack_choice;
       if (q.skip_filament_check) body.skip_filament_check = true;
     }
@@ -93,10 +99,12 @@ const words = (x) => x.replace(/^needs /i, 'It needs ').replace(/^missing filame
 
 /** What has changed on a job's own printer since, that stops it there now: { why: [sentences], hard }. hard: a nozzle or a plate,
  *  which the farm doesn't wait for by itself; a spool can still be loaded, or be there without the farm knowing. rows is the
- *  engine's check of the file on every printer. A job for any printer of a model is fine when one of them can take it. */
+ *  engine's check of the file on every printer. A material somebody replaced with another one on purpose isn't missed. A job for any printer of a model is fine when one of them can take it. */
 export function stopsNow(q, rows) {
+  const taken = new Set((q.filament_accepted || []).map((x) => (x.wants || '').toUpperCase()));
+  const picked = (x) => /^missing filament: /i.test(x) && x.slice(18).split(',').every((t) => taken.has(t.trim().toUpperCase()));
   const own = (rows || []).filter((r) => (q.target_model ? r.model === q.target_model : !q.target_group_id && r.printer_id === q.printer_id));
-  const all = own.map((r) => (r.reasons || []).filter((x) => !WAITS.test(x)));
+  const all = own.map((r) => (r.reasons || []).filter((x) => !WAITS.test(x) && !picked(x)));
   if (!all.length || all.some((x) => !x.length)) return { why: [], hard: false };
   const least = all.sort((a, b) => a.length - b.length)[0];
   return { why: least.map(words), hard: least.some((x) => !/^missing filament/i.test(x)) };

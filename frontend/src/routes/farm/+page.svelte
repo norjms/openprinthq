@@ -17,6 +17,8 @@
   import Alarms from '#lib/farm/Alarms.svelte';
   import CameraFull from '#lib/farm/CameraFull.svelte';
   import CameraTile from '#lib/farm/CameraTile.svelte';
+  import PrinterStatus from '#lib/farm/PrinterStatus.svelte';
+  import { printerState } from '#lib/farm/printerState.js';
   import NoPrinters from '#lib/farm/NoPrinters.svelte';
 
   const VIEWS = { printers: ['Printers', 'Every printer in the farm. Click one to control it.'], cameras: ['Cameras', "A picture from each printer's camera, refreshed every 2 seconds."],
@@ -156,6 +158,11 @@
   const outcomeCls = (s) => (s === 'completed' ? 'ok' : s === 'failed' ? 'bad' : 'warn');
 
   let big = $state(null);      // the camera shown full screen
+  // What a printer's status label needs beside the printer.
+  const forStatus = $derived({ checks: d?.checks || [], reasons: d?.reasons, capabilities: d?.capabilities || [], onchange: load });
+  // The printers whose plate or error keeps a waiting job from starting: its own, or any for a job that may go anywhere.
+  const inTheWay = (j) => d.printers.filter((p) => (j.printer ? p.name === j.printer : /not set Ready|plate check/.test(j.blocked || '')) && ['clear', 'error', 'paused'].includes(printerState(p).key));
+  const show = (p) => (sel = sel === p.name ? null : p.name);
   const bigOne = $derived(big && d ? d.printers.find((p) => p.name === big) : null);
 
   onMount(() => {
@@ -170,7 +177,7 @@
 </script>
 
 {#if bigOne}
-  <CameraFull printer={bigOne} {tick} onclose={() => (big = null)} />
+  <CameraFull printer={bigOne} {tick} onclose={() => (big = null)} farm={forStatus} />
 {/if}
 
 <Page title={VIEWS[view]?.[0] || 'Farm overview'} description={VIEWS[view]?.[1] || `${d?.farm_label || 'The farm'}'s queue as the hub sees it, and a plate check after every print. Passing a plate sets the printer Ready in ${farmName}. Click a printer to control it.`}>
@@ -189,10 +196,8 @@
   {#if session.me?.no_printers}<div class="ah-banner" role="status">{NO_PRINTERS}</div>{/if}
   <div class="flex flex-wrap gap-2">
     {#each d.printers as p}
-      <button class="chip {p.out_of_service ? 'bad' : p.busy ? 'live' : !p.online ? '' : p.ready ? 'ok' : 'warn'} {sel === p.name ? 'ring-2' : ''}" title={p.error ? p.error_message : p.state}
-              onclick={() => (sel = sel === p.name ? null : p.name)}>
-        {p.name}: {!p.online ? 'offline' : p.error ? 'error' : p.busy ? `printing${p.progress != null ? ` ${Math.round(p.progress)}%` : ''}` : p.ready ? 'Ready' : 'needs plate cleared'}{p.out_of_service ? ', out of service' : ''}{#if p.mx_due?.length}<span title="Maintenance due: {p.mx_due.map((m) => m.message).join('; ')}"><Glyph name="wrench" size={13} label="Maintenance due" /></span>{/if}
-      </button>
+      {@const st = printerState(p)}
+      <span class="inline-flex items-center gap-1 {sel === p.name ? 'ring-2 rounded-full' : ''}"><PrinterStatus {p} {...forStatus} oncontrols={() => show(p)} label="{p.name}: {st.key === 'printing' && p.progress != null ? `Printing ${Math.round(p.progress)}%` : st.label}" />{#if p.mx_due?.length}<span title="Maintenance due: {p.mx_due.map((m) => m.message).join('; ')}"><Glyph name="wrench" size={13} label="Maintenance due" /></span>{/if}</span>
     {/each}
     {#if d.printers_error}<span class="chip bad">Printers: {d.printers_error}</span>{/if}
   </div>
@@ -201,21 +206,21 @@
     {#if d.printers_error}<div class="ah-banner ah-banner--bad">Printers: {d.printers_error}</div>{/if}
     <div class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
       {#each d.printers as p (p.name)}
-        {@const st = p.out_of_service ? ['bad', 'Out of service'] : !p.online ? ['', 'Offline'] : p.error ? ['bad', 'Error'] : p.busy ? ['live', (p.state || '').includes('pause') ? 'Paused' : 'Printing'] : p.ready ? ['ok', 'Ready'] : ['warn', 'Needs the plate cleared']}
-        <button class="ah-glass ah-card" style="text-align:left;cursor:pointer;color:inherit;font:inherit;{sel === p.name ? 'border-color:var(--ah-accent)' : ''}" onclick={() => (sel = sel === p.name ? null : p.name)}>
+        {@const attention = ['clear', 'paused'].includes(printerState(p).key)}
+        <div class="ah-glass ah-card pcard" style={sel === p.name ? 'border-color:var(--ah-accent)' : ''}>
           <div class="flex items-center gap-[10px]"><div class="ah-icon-tile"><Icon name="printer" /></div>
-            <div style="flex:1;min-width:0"><div class="ah-card-title">{p.name}</div><div class="ah-muted">{printerModel(p)}</div></div>
-            <span class="chip {st[0]}">{st[1]}</span></div>
+            <div style="flex:1;min-width:0"><button type="button" class="ah-card-title popen" aria-expanded={sel === p.name} onclick={() => show(p)}>{p.name}</button><div class="ah-muted">{printerModel(p)}</div></div>
+            <span class="pstatus"><PrinterStatus {p} {...forStatus} /></span></div>
           {#if p.error}<div class="text-sm" style="color:var(--ah-chip-bad-text)">{p.error}</div>{/if}
           <div class="flex items-center gap-[10px] ah-muted"><span class="truncate">{p.busy ? p.job || 'Printing' : p.ready ? 'Ready for the next job' : !p.online ? 'Not reachable' : 'Waiting for the plate to be cleared'}</span>
             <span class="ah-num" style="margin-left:auto">{p.busy && p.progress != null ? `${Math.round(p.progress)}%` : ''}</span></div>
-          <div class="ah-progress{st[0] === 'warn' ? ' ah-progress--attention' : ''}"><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
+          <div class="ah-progress{attention ? ' ah-progress--attention' : ''}"><i style="width:{p.busy ? Math.round(p.progress || 0) : 0}%"></i></div>
           <div class="flex gap-4 ah-muted ah-num">
             {#if p.nozzle_temp != null}<span>Nozzle {Math.round(p.nozzle_temp)}°C</span>{/if}
             {#if p.bed_temp != null}<span>Bed {Math.round(p.bed_temp)}°C</span>{/if}
             {#if p.busy && p.eta_minutes != null}<span style="margin-left:auto">{fmtTime(p.eta_minutes * 60)} left</span>{/if}
           </div>
-        </button>
+        </div>
       {:else}<div class="panel ah-muted" style="padding:24px;grid-column:1/-1;text-align:center"><NoPrinters /></div>{/each}
     </div>
   {:else if view === 'cameras'}
@@ -223,7 +228,7 @@
       {#each d.printers as p (p.name)}
         <section class="ah-glass ah-card">
           <div class="flex items-center gap-[10px]"><span class="ah-card-title" style="flex:1">{p.name}</span>
-            <span class="chip {p.busy ? 'live' : p.online ? 'ok' : ''}">{p.busy ? `Printing${p.progress != null ? ` ${Math.round(p.progress)}%` : ''}` : p.online ? 'Idle' : 'Offline'}</span></div>
+            <PrinterStatus {p} {...forStatus} label={printerState(p).key === 'printing' && p.progress != null ? `Printing ${Math.round(p.progress)}%` : ''} /></div>
           <div class="panel" style="padding:0;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center">
             <button type="button" class="cam-open" aria-label="Open the camera on {p.name} full screen" onclick={() => (big = p.name)}><CameraTile name={p.name} {tick} /></button>
           </div>
@@ -245,6 +250,7 @@
       <div class="flex flex-wrap items-baseline gap-3">
         <b class="text-base">{p.name}</b>
         <span class="muted text-sm">{printerModel(p)}</span>
+        <PrinterStatus {p} {...forStatus} />
         <span class="text-sm">{!p.online ? 'Offline' : p.busy ? `${paused ? 'Paused' : 'Printing'}${p.job ? `: ${p.job}` : ''}` : p.ready ? 'Ready for the next job' : 'Waiting for the plate to be cleared'}</span>
         <button class="btn sm ml-auto" onclick={() => (sel = null)}>Close</button>
       </div>
@@ -375,9 +381,9 @@
     {#if d.plate_checks_on && can('settings')}<p class="text-xs muted mt-4">Plate checks are on. <button class="underline" onclick={toggleGate}>Turn off</button>. More about them in <a class="underline" href="/settings?tab=printing#plate-checks">Settings</a>.</p>{/if}
 
   {:else if view === 'alarms'}
-    <Alarms onchange={loadAlarmSummary} />
+    <Alarms printers={d.printers} farm={forStatus} onchange={load} />
   {:else if view === 'timeline'}
-    <Timeline />
+    <Timeline printers={d.printers} farm={forStatus} />
   {:else if view === 'maintenance'}
     <Maintenance />
   {:else if view === 'plates'}
@@ -415,7 +421,7 @@
               <td>{j.priority ?? ''}</td>
               <td class="text-sm">{fmtTime(j.est_time_s)}</td>
               <td class="text-sm" title={j.used_source ? `Used ${Math.round(j.used_g)} g (${j.used_source}); slicer estimate ${Math.round(j.filament_g || 0)} g` : ''}>{#if j.used_g != null && (j.used_source === 'printer' || j.used_source === 'weighed')}{Math.round(j.used_g)} g <span class="chip ok" style="font-size: .62rem">{j.used_source === 'printer' ? 'measured' : 'weighed'}</span>{:else}{j.filament_g ? `${Math.round(j.used_g ?? j.filament_g)} g` : ''}{/if} {j.material || ''}</td>
-              <td class="text-sm">{#if view === 'queue'}{#if j.blocked}<span class="text-amber-600">{j.blocked}</span>{:else}<span class="muted text-xs">{ago(j.created_at)}</span>{/if}{#if j.plate_reslice?.msg}<div class="text-xs {j.plate_reslice.state === 'swapped' ? 'muted' : 'text-amber-600'}">Plate: {j.plate_reslice.msg}</div>{/if}{#if can(j.status === 'printing' ? 'farm_control' : 'farm_queue') && !['completed', 'failed', 'cancelled'].includes(j.status)}
+              <td class="text-sm">{#if view === 'queue'}{#if j.blocked}<span class="text-amber-600">{j.blocked}</span>{#each inTheWay(j) as p (p.name)}{' '}<PrinterStatus {p} {...forStatus} label="{p.name}: {printerState(p).label}" />{/each}{:else}<span class="muted text-xs">{ago(j.created_at)}</span>{/if}{#if j.plate_reslice?.msg}<div class="text-xs {j.plate_reslice.state === 'swapped' ? 'muted' : 'text-amber-600'}">Plate: {j.plate_reslice.msg}</div>{/if}{#if can(j.status === 'printing' ? 'farm_control' : 'farm_queue') && !['completed', 'failed', 'cancelled'].includes(j.status)}
                   <span class="inline-flex gap-1 ml-1">
                     {#if has('priority') && j.status !== 'printing'}<select class="input" style="width: 6.5rem; padding: 2px 4px" value={String(j.priority ?? 50)} onchange={(e) => setPriority(j, e.currentTarget.value)} title="Priority">
                       {#each [['25', 'Low'], ['50', 'Normal'], ['75', 'High'], ['100', 'Urgent']] as [v, l]}<option value={v}>{l}</option>{/each}
@@ -444,5 +450,9 @@
 </Page>
 
 <style>
+  .pcard { position: relative; }
+  .popen { padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .popen::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }      /* the whole card opens the controls */
+  .pstatus { position: relative; z-index: 1; }
   .cam-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }
 </style>

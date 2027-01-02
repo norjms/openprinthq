@@ -5,6 +5,13 @@
   import { attempt, toast } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
 
+  import PrinterStatus from './PrinterStatus.svelte';
+  import { printerState } from './printerState.js';
+
+  /** printers as GET /api/farm has them, and farm: what PrinterStatus takes beside one. */
+  let { printers = [], farm = {} } = $props();
+  const laneOf = (l) => printers.find((p) => p.name === l.printer);
+
   let tl = $state(null);
   async function load() { tl = await api.get('/api/farm/timeline'); }
   onMount(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); });
@@ -53,6 +60,8 @@
 
 <svelte:window bind:innerWidth={width} />
 
+{#snippet state(l)}{@const p = laneOf(l)}{#if p}<PrinterStatus {p} {...farm} label={printerState(p).key === 'clear' ? 'Clear plate' : ''} />{:else}<span class="text-xs muted">{l.online ? (l.state || '') : 'offline'}</span>{/if}{/snippet}
+
 {#if !tl}<p class="muted">Loading...</p>{:else}
   <p class="text-sm muted mb-3">An estimate: printers free up when {farmName()} says their print ends, plus {Math.round(tl.turnaround_minutes)} minutes to clear the plate; waiting jobs go highest priority first, oldest first, to the printer that is free soonest and has an approved slice of the model. The farm makes the real choice.</p>
 
@@ -81,7 +90,7 @@
     <div class="lanes" style="--lanes: {tl.lanes.length}">
       <div></div>
       {#each tl.lanes as l}
-        <div class="lane-name"><b>{l.printer}</b><span class="text-xs muted">{l.online ? (l.state || '') : 'offline'}</span></div>
+        <div class="lane-name"><b>{l.printer}</b>{@render state(l)}</div>
       {/each}
       <div class="relative" style="height: {tall}px">
         {#each ticks as t}<span class="absolute text-xs muted" style="top: {(t.left / 100) * tall}px; transform: translateY(-50%)">{t.label}</span>{/each}
@@ -101,14 +110,14 @@
   {:else}
   <div class="panel p-4 scroll-x">
     <div style="min-width: 720px">
-      <div class="relative h-6 ml-28 text-xs muted">
+      <div class="relative h-6 ml-36 text-xs muted">
         {#each ticks as t}<span class="absolute" style="left: {t.left}%; transform: translateX(-50%)">{t.label}</span>{/each}
       </div>
       {#each tl.lanes as l}
         <div class="flex items-center gap-2 py-1.5 border-t line">
-          <div class="shrink-0 text-sm" style="width: 6.5rem">
+          <div class="shrink-0 text-sm" style="width: 8.5rem">
             <div class="font-medium">{l.printer}</div>
-            <div class="text-xs muted">{l.online ? (l.state || '') : 'offline'}</div>
+            {@render state(l)}
           </div>
           <div class="relative flex-1 h-9 rounded" style="background: var(--panel-2)">
             {#each ticks as t}<div class="absolute top-0 bottom-0" style="left: {t.left}%; border-left: 1px dashed var(--line)"></div>{/each}
@@ -135,6 +144,6 @@
 {/if}
 
 <style>
-  .lanes { display: grid; grid-template-columns: 44px repeat(var(--lanes), minmax(96px, 1fr)); gap: 6px; }
+  .lanes { display: grid; grid-template-columns: 44px repeat(var(--lanes), minmax(112px, 1fr)); gap: 6px; }
   .lane-name { display: flex; flex-direction: column; min-width: 0; font-size: calc(13px * var(--ophq-text-scale, 1)); line-height: 1.25; overflow-wrap: anywhere; }
 </style>

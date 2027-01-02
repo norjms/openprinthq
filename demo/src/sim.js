@@ -317,7 +317,7 @@ export function createSim(data) {
     if ((m = path.match(new RegExp(`^${E}/printers/(\\d+)/auto-clear$`)))) { const bambu = ['bambu'].includes(data.recorded.printers.find((p) => p.n === Number(m[1]))?.connection_type); return json(bambu ? AUTO_CLEAR : { ...AUTO_CLEAR, choices: [], kept_out: [] }); }
     if (path === `${F}/filaments/slots`) return json({ filaments: SLOT_FILAMENTS });
     if (/^\/api\/products\/\d+\/shelf$/.test(path)) return json(raw(path) || shelf(path));
-    if (path === '/api/alerts') { const d = raw(key); if (d) return json(d); }
+    if (path === '/api/alerts') { const d = raw(`/api/alerts?state=${q.get('state') || 'open'}`), list = d?.alerts || []; if (d) return json({ ...d, alerts: list.slice(0, Number(q.get('limit')) || list.length) }); }
 
     const v = raw(key);
     if (v !== undefined) return json(v);

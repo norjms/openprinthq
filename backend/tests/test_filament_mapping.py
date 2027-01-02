@@ -123,17 +123,48 @@ def test_mistakes_are_refused(fake, people, real_auth):
     r = c.post("/api/farm/jobs/17/filament", json={"printer_id": 1, "slots": twice})
     assert r.status_code == 400 and "one of the model" in r.json()["detail"]
     assert c.post("/api/farm/jobs/17/filament", json={"printer_id": 9, "slots": one}).status_code == 404
-    # A material change needs a reslice, and this job has no model in the hub.
+    # Another material may be resliced for, but this job has no model in the hub. Another printer model has to be.
     pla_for_petg = one + [{"slot_id": 2, "global_tray_id": 1}]
-    r = c.post("/api/farm/jobs/17/filament", json={"printer_id": 1, "slots": pla_for_petg})
-    assert r.status_code == 409 and "sliced again" in r.json()["detail"]
+    for body in ({"printer_id": 1, "slots": pla_for_petg, "reslice": True},
+                 {"printer_id": 2, "slots": [{"slot_id": 1, "global_tray_id": 4}, {"slot_id": 2, "global_tray_id": 5}], "reslice": False}):
+        r = c.post("/api/farm/jobs/17/filament", json=body)
+        assert r.status_code == 409 and "sliced again" in r.json()["detail"]
     assert fake.maps == []
     # viewers can look but not map
     assert as_user(people["viewer"]).post("/api/farm/jobs/17/filament",
                                           json={"printer_id": 1, "slots": twice}).status_code == 403
 
 
-def test_a_material_change_reslices_first(fake, people, real_auth, monkeypatch):
+@pytest.mark.parametrize("source,reslice", [(False, None), (False, False), (True, False)])
+def test_another_material_prints_as_sliced(fake, people, real_auth, monkeypatch, source, reslice):
+    """PLA for the PETG: the person picked it, and the file says how hot it prints. It is named, and nothing refuses it."""
+    from app.services import slicing
+    monkeypatch.setattr(slicing, "choose_sources", lambda model, file_id=None: [])
+    ext = f"4{int(source)}{int(reslice is None)}"
+    _job(ext, model=source)
+    slots = [{"slot_id": 1, "global_tray_id": 0}, {"slot_id": 2, "global_tray_id": 1}]
+    r = as_user(people["owner"]).post(f"/api/farm/jobs/{ext}/filament", json={"printer_id": 1, "slots": slots, **({} if reslice is None else {"reslice": reslice})})
+    assert r.status_code == 200, r.text
+    assert r.json()["started"] is True and r.json()["why"] == ["filament 2 prints in PLA instead of PETG"]
+    assert fake.maps == [(int(ext), 1, slots, True, None)]
+
+
+@pytest.mark.parametrize("reslice", [None, True])
+def test_another_material_is_resliced_when_asked(fake, people, real_auth, monkeypatch, reslice):
+    """An app that doesn't ask yet gets what it got before."""
+    from types import SimpleNamespace
+    from app.services import plate_reslice, slicing
+    monkeypatch.setattr(slicing, "choose_sources", lambda model, file_id=None: [])
+    monkeypatch.setattr(plate_reslice, "profile_for", lambda db, name: SimpleNamespace(id=42, name=name))
+    ext = f"5{int(reslice is None)}"
+    _job(ext, model=True)
+    r = as_user(people["owner"]).post(f"/api/farm/jobs/{ext}/filament", json={
+        "printer_id": 1, "slots": [{"slot_id": 1, "global_tray_id": 0}, {"slot_id": 2, "global_tray_id": 1}], "reslice": reslice})
+    assert r.status_code == 200, r.text
+    assert r.json()["reslice"] is True and fake.maps == []
+
+
+def test_another_printer_model_reslices_first(fake, people, real_auth, monkeypatch):
     from types import SimpleNamespace
     from app.db import session_scope
     from app.models import FarmJob, Job
@@ -265,14 +296,30 @@ def test_picking_the_toolhead_for_each_filament():
     pick = lambda heads, tool_map=True, s=slots: fm.chosen("U1", needs, {}, s, [{"slot": n["slot_id"], "ams_id": 255, "tray_id": h}  # noqa: E731
                                                                               for n, h in zip(needs, heads)], tool_map)
     assert pick([2, 0, 1]) == [2, 0, -1, 1] and pick([2, 2, 1]) == [2, 2, -1, 1]
-    for heads, said in (([1, 0, 1], "can't print from"), ([3, 0, 1], "no longer has")):
-        with pytest.raises(fm.MappingError, match=said):
-            pick(heads)
+    assert pick([1, 0, 1]) == [1, 0, -1, 1]       # PLA from the toolhead with PETG: theirs to pick
+    with pytest.raises(fm.MappingError, match="no longer has"):
+        pick([3, 0, 1])
+    unnamed = [*slots[:3], {**head(3, None), "live": {"tray_type": None, "exists": True}}]
+    assert pick([3, 0, 1], True, unnamed) == [3, 0, -1, 1]      # filament in it that nobody named on the printer's screen
     # One that takes no map prints each on its own toolhead. It reports no filament either, so the spools the hub has there count.
     own = [head(0, "PLA", False), head(1, "PLA", False), head(2, "PLA", False), head(3, "PETG", False)]
     assert pick([0, 1, 3], False, own) == [0, 1, -1, 3]
     with pytest.raises(fm.MappingError, match="the toolhead it was sliced for"):
         pick([1, 0, 3], False, own)
+
+
+def test_any_loaded_spool_prints_any_filament():
+    """James's H3C: the plate asks for PA11-CF and the printer calls the spool in it PA-CF. And PLA, where somebody wants that."""
+    status = {"ams": [{"id": 32, "ams_type": 6, "tray": [{"id": 0, "tray_type": "PA-CF"}, {"id": 1, "tray_type": "PLA"}, {"id": 2, "tray_type": ""}]}],
+              "vt_tray": [{"id": 254, "tray_type": ""}]}
+    slots = [{"ams_id": 32, "tray_id": i, "extruders": [0]} for i in range(3)] + [{"ams_id": 255, "tray_id": 0, "extruders": [0]}]
+    pick = lambda ams, tray, nozzle=0: fm.chosen("H3C", [{"slot_id": 1, "type": "PA11-CF", "nozzle_id": nozzle}], status, slots, [{"slot": 1, "ams_id": ams, "tray_id": tray}])  # noqa: E731
+    assert pick(32, 0) == [28] and pick(32, 1) == [29]
+    assert pick(255, 0) == [254]                  # an external holder nobody told the printer about
+    with pytest.raises(fm.MappingError, match="no longer has"):
+        pick(32, 2)                               # an AMS slot it says is empty
+    with pytest.raises(fm.MappingError, match="doesn't reach the nozzle"):
+        pick(32, 0, nozzle=1)
 
 
 def test_filaments_may_share_a_spool():

@@ -52,6 +52,11 @@ an empty plate no window opens, and your list becomes what is loaded.
 press **Plate is clear**. A job that waits for the printer can start right away. If the hub asks how the print came out, choose **Print is good,
 plate is clear** or **Print failed**. Without a button, your account may not control the printers.
 
+**Pick the spools:** under **Filament**, each box is a filament of the plate with the spool it prints from. Press it to pick another one. From
+version 0.2.0 any loaded spool will do, also one of another material: the window warns you and sends it all the same. The plate prints with
+the temperatures and speeds it was sliced with, so check that your filament can take them. With no spool picked, a plate in the queue waits
+until the filament it asks for is loaded.
+
 **Open a project that something else wrote:** some project files name a filament and leave out its settings. From version 0.2.0 the app takes
 them from the filament, process or printer that the file names. What the file does set stays. If the app doesn't have one of them, the window
 **Settings are missing** says which. Pick each one from its list on **Prepare** before you slice. Until then it has basic settings, such as

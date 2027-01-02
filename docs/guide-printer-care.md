@@ -79,7 +79,8 @@ A sensor can watch a printer's enclosure or a dry box. It comes from Home Assist
 
 When the value goes past the limit, the hub's **Alerts** shows it and your phone gets it. Which channels get it is under
 **Settings**, **Alerts**, in the line **Sensor past its limit**. You get one message each time it goes past the limit, not one
-for every reading.
+for every reading. The hub can't clear this alert for you: the sensor has to read within its limit again. **Dismiss** only takes it
+off the list.
 
 For a printer's sensor you can also tick **Hold this printer's jobs until it is over**.
 

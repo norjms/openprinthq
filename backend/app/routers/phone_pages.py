@@ -3,8 +3,8 @@
 - /pair?code=...   What a Connect a phone QR code opens. Any camera can read it (it is a plain https link). The page
                    opens the OpenPrintHQ app straight on the confirmation, or offers to install it. Nothing is used up
                    here: only the app's Connect button makes a key.
-- /get-app         Install page: the Android APK (or the Play listing once there is one) and the iPhone app (TestFlight
-                   or App Store link once there is one).
+- /get-app         Install page: the Android APK (or the Play listing once there is one) and the iPhone app's
+                   page in the App Store.
 - /get-app/openprinthq.apk   The newest APK from android_apk_dir (also at /get-app/artisan-hub.apk, its address before
                              the rename, for links already sent).
 - /.well-known/assetlinks.json                Android App Links, for an app built with this hub's address in it (the
@@ -76,6 +76,9 @@ def newest_apk() -> tuple[Path, str] | None:
     return (best[1], best[2]) if best else None
 
 
+# The app in the App Store. It names no country, so Apple opens the visitor's own store.
+APP_STORE = "https://apps.apple.com/app/openprinthq/id6839428487"
+
 # The mark of frontend/static/favicon.svg.
 LOGO = ('<svg class="logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><defs><radialGradient id="page" cx=".55" cy=".35" r=".8">'
         '<stop offset="0" stop-color="#3f566a"/><stop offset=".5" stop-color="#273642"/><stop offset="1" stop-color="#172028"/>'
@@ -134,14 +137,10 @@ def _ios_head(code: str | None) -> str:
 
 
 def _install_ios() -> str:
-    s = settings()
-    if s.ios_store_url:
-        return (f'<a class="btn primary" href="{html.escape(s.ios_store_url)}">Get OpenPrintHQ for iPhone</a>'
-                '<p class="muted small" style="margin-top:10px">After it installs, come back to this page and tap '
-                '<b>Open in OpenPrintHQ</b>, or scan the code again.</p>')
-    return ('<p>The iPhone app is not in the App Store yet. For now it comes through Apple\'s TestFlight, so ask '
-            'whoever runs this hub to invite you.</p>'
-            '<p class="muted small">Once it is installed, scan the code again or tap <b>Open in OpenPrintHQ</b>.</p>')
+    url = settings().ios_store_url or APP_STORE
+    return (f'<a class="btn primary" href="{html.escape(url)}">Get OpenPrintHQ for iPhone and iPad</a>'
+            '<p class="muted small" style="margin-top:10px">After it installs, come back to this page and tap '
+            '<b>Open in OpenPrintHQ</b>, or scan the code again.</p>')
 
 
 def _install_android(code: str | None) -> str:

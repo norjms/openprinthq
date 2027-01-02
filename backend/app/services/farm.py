@@ -542,10 +542,17 @@ def ready_alerts(db: Session, at: float | None = None) -> dict:
 
 # ---------- plate checks ----------
 
-def _set_ready(c: PlateCheck):
+def plate_cleared(db: Session, printer: str):
+    """Somebody marked this printer's plate clear: the alert that asked for it closes now, not at the next ready check."""
+    from .alert_inbox import resolve
+    resolve(db, f"alert:ready:{printer}", f"{printer} is ready")
+
+
+def _set_ready(db: Session, c: PlateCheck):
     try:
         _client().command(c.printer_name, "set_ready")
         c.ready_set, c.ready_error, c.ready_due = True, None, None
+        plate_cleared(db, c.printer_name)
     except Exception as e:  # noqa: BLE001
         msg = getattr(e, "message", None) or str(e)
         c.ready_set, c.ready_error = False, msg[:500]
@@ -563,7 +570,7 @@ def request_ready(db: Session, c: PlateCheck) -> PlateCheck:
     stagger window (the next free slot after every Ready already planned)."""
     gap = stagger(db)
     if not gap:
-        _set_ready(c)
+        _set_ready(db, c)
         return c
     t = now()
     marks = [ts(setting(db, "farm_last_start")), ts(setting(db, "farm_last_ready"))]
@@ -575,7 +582,7 @@ def request_ready(db: Session, c: PlateCheck) -> PlateCheck:
         if m + gap > slot and m - gap < slot:
             slot = m + gap
     if slot <= t + timedelta(seconds=5):
-        _set_ready(c)
+        _set_ready(db, c)
         if c.ready_set:
             set_setting(db, "farm_last_ready", t.isoformat())
         return c
@@ -590,7 +597,7 @@ def ready_due(db: Session, cid: int) -> dict:
     c = db.get(PlateCheck, cid)
     if not c or c.ready_set or not c.ready_due:
         return {"skipped": True}
-    _set_ready(c)
+    _set_ready(db, c)
     if c.ready_set:
         set_setting(db, "farm_last_ready", now().isoformat())
     else:

@@ -1,7 +1,8 @@
 <script>
   // Map a waiting job's filament: the model's filaments on the left, a picker of the printer's loaded filament for
-  // each. The alert for an unmatched job opens this page. Same material on the same printer model starts at once;
-  // another material or another printer model is resliced first (services/filament_mapping.py).
+  // each. The alert for an unmatched job opens this page. On the same printer model any loaded filament prints it, as
+  // sliced: another material is said, and can be resliced for. Another printer model is resliced first
+  // (services/filament_mapping.py).
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { api } from '#lib/api.js';
@@ -22,7 +23,7 @@
   const LEVEL = { exact: 'Exact', close: 'Close', family: 'Color family', any: 'Any color' };
   const GRADE = { same: ['Same', 'ok'], close: ['Close color', 'ok'], family: ['Same color family', 'warn'],
     material: ['Same material', 'warn'], different_colour: ['Different color', 'warn'],
-    different_material: ['Different material: reslice', 'bad'], none: ['Nothing loaded', 'bad'] };
+    different_material: ['Different material', 'warn'], none: ['Nothing loaded', 'bad'] };
 
   async function load() {
     err = '';
@@ -53,14 +54,15 @@
   }
   const rows = $derived((o?.requirements || []).map((r) => ({ r, ...rowFor(r) })));
   const dupes = $derived(new Set(Object.values(choice).filter((v, i, a) => v >= 0 && a.indexOf(v) !== i)));
-  const reslice = $derived(!!printer && (!printer.same_model || rows.some((x) => x.grade === 'different_material')));
+  const reslice = $derived(!!printer && !printer.same_model);
+  const differs = $derived(rows.filter((x) => x.grade === 'different_material'));
   const ready = $derived(!!printer && rows.length > 0 && rows.every((x) => x.t) && dupes.size === 0);
 
-  async function go() {
+  async function go(again = false) {
     busy = true;
     try {
       const slots = rows.map((x) => ({ slot_id: x.r.slot_id, global_tray_id: choice[x.r.slot_id] }));
-      const r = await attempt(() => api.post(`/api/farm/jobs/${id}/filament`, { printer_id: pid, slots, remember }));
+      const r = await attempt(() => api.post(`/api/farm/jobs/${id}/filament`, { printer_id: pid, slots, remember, ...(differs.length && !reslice ? { reslice: again } : {}) }));
       if (r) {
         done = r;
         // Opened from an alert's Fix it: that alert is fixed.
@@ -133,13 +135,17 @@
           <div class="panel p-4 text-sm">Each filament of the model needs a loaded one of its own here. To print two of them from one spool, give them that filament in the slicer and send the job again.</div>
         {/if}
         {#if reslice}
-          <div class="panel p-4 text-sm">{o.can_reslice ? `This needs the file sliced again for ${printer.name} with the loaded filament. The hub does that, then starts it.` : `This needs the file sliced again, but ${o.reslice_unavailable}. Pick the same material, or load it.`}</div>
+          <div class="panel p-4 text-sm">{o.can_reslice ? `This needs the file sliced again for ${printer.name} with the loaded filament. The hub does that, then starts it.` : `This needs the file sliced again, but ${o.reslice_unavailable}. Pick a ${o.sliced_for_model || 'printer of the model it was sliced for'}.`}</div>
+        {:else if differs.length}
+          <div class="panel p-4 text-sm" role="status">{#each differs as x (x.r.slot_id)}<div>Filament {x.r.slot_id} was sliced for <b>{x.r.type}</b>, and {x.t?.label} holds <b>{x.t?.type}</b>.</div>{/each}
+            <div class="muted mt-1">Start prints it with the temperatures and speeds it was sliced with.{o.can_reslice ? ' Reslice first makes a new slice for the filament you picked.' : ''}</div></div>
         {/if}
         <div class="flex flex-wrap items-center gap-3">
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={remember} /> Remember this mapping for the same filaments</label>
           <a class="btn ml-auto" href="/farm">Later</a>
           {#if can('farm_queue')}
-            <button class="btn primary" disabled={!ready || busy || (reslice && !o.can_reslice)} onclick={go}>{reslice ? 'Reslice and start' : 'Start'}</button>
+            {#if differs.length && !reslice && o.can_reslice}<button class="btn" disabled={!ready || busy} onclick={() => go(true)}>Reslice first</button>{/if}
+            <button class="btn primary" disabled={!ready || busy || (reslice && !o.can_reslice)} onclick={() => go()}>{reslice ? 'Reslice and start' : 'Start'}</button>
           {/if}
         </div>
       {/if}
