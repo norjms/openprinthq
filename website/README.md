@@ -4,7 +4,7 @@ The product site for [OpenPrintHQ](https://github.com/norjms/openprinthq), serve
 
 ## What is where
 
-- `index.html`, `privacy.html` (the privacy policy), `support.html` (the support page), `favicon.svg`: plain files, no
+- `index.html`, `privacy.html` (the privacy policy; each earlier version that still counts is beside it, by its date), `support.html` (the support page), `favicon.svg`: plain files, no
   build step. The app stores link to `/privacy` and `/support`, so those addresses stay.
 - `pictures/`: pages of the demo with its example shop, and the phone app's example shop. They never show a real
   installation.
