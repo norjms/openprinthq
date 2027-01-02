@@ -58,7 +58,7 @@ GENERIC = {"PRINTER_ERROR", "PRINT_ERROR", "ATTENTION", "KLIPPY_SHUTDOWN", "KLIP
 # The engine's own stand-ins for those codes, which add nothing to the table's wording.
 STAND_INS = re.compile(r"^(the printer reports an error|the printer needs attention|klipper reports \w+: the firmware)", re.I)
 
-U1 = re.compile(r"\b(\d{4})-(05\d\d|2052)-(\d{4})-(\d{4})\b")
+U1 = re.compile(r"\b(\d{4})-(05[1-9]\d|2052)-(\d{4})-(\d{4})\b")          # not 0500: Bambu writes 0500-0500-0001-0007
 HEX = re.compile(r"\b(?:HMS|PRINT_ERR|ERR)?[_\s-]?((?:[0-9A-F]{4}[_-]?){1,3}[0-9A-F]{4})\b", re.I)
 VENDOR = re.compile(r"\b(key\d{1,4}|QDE_\d{3}_\d{3}|E\d{4})\b", re.I)
 FILLER = {"hms", "error", "err", "code", "printer", "print", "alarm", "fault", "unknown", "reported", "msg", "message", "the"}

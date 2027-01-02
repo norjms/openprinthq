@@ -168,8 +168,9 @@ def test_bambus_newer_words_replace_the_shipped_ones(db, monkeypatch):
 
 def test_a_refused_command_says_what_it_means_for_a_hub(db):
     for model in (None, "P3C", "H2D"):
-        e = et.explain("bambu", "0500050000010007", "MQTT Command verification failed, please update Studio or Handy.", model, db=db)
-        assert e["title"] == "The printer refused a command" and "sign commands" in e["action"] and e["code"] == "0500-0500-0001-0007"
+        for code in ("0500050000010007", "0500-0500-0001-0007", "0500_0500_0001_0007"):
+            e = et.explain("bambu", code, "MQTT Command verification failed, please update Studio or Handy.", model, db=db)
+            assert e["title"] == "The printer refused a command" and "sign commands" in e["action"] and e["code"] == "0500-0500-0001-0007"
     row = db.scalar(select(PrinterErrorText).where(PrinterErrorText.source == "bambu", PrinterErrorText.code == "0500050000010007"))
     row.title, row.origin = "Our own words", "team"
     db.flush()
