@@ -5,7 +5,8 @@
 //    that print did not finish; reasons is {key: label} for a failed plate check; why is what paused the print
 //    ([{title, more, code, cleared}]), also when its alert is off the list.
 // act: the steps this person may take here, each a function. One that is missing is not offered: clearPlate,
-//    passCheck, failCheck(reason), resume, pause, cancel, openQueue, clearAlerts, hideError, reconnect, backInService.
+//    passCheck, failCheck(reason), resume, pause, cancel, openQueue, clearAlerts, hideError, reconnect, backInService, controls
+//    (shows the printer's other controls).
 //    again is [{label, run(clear)}], the printer's own steps for the error that paused it, in place of resume; clear
 //    takes its alerts off the list too. clearItself lets the printer clear one of these alerts without anybody
 //    (the first problem whose clearsItself is false; true is one it clears already; stopsNothing is one that is
@@ -35,6 +36,16 @@ export function printerMenu(s, act = {}) {
   const itself = (p) => (!p.clearsItself ? '' : p.stopsNothing ? "OpenPrintHQ clears this one by itself, but the print stands still and the printer gives no other reason." : 'OpenPrintHQ clears this one by itself at the start of a print.');
   const tell = (list) => { for (const p of list) lines.push({ title: p.title, text: [sentence(p.more), itself(p)].filter(Boolean).join(' '), code: p.code || '' }); };
   const main = { tone: 'primary' };
+  // What else there is to do on a printer that shows an error. It comes after clearing that error, which is what the label says.
+  let more = s.status === 'error' || s.status === 'paused';
+  const rest = () => {
+    if (!more) return;
+    more = false;
+    if (s.printing && !s.paused) { offer(act.pause, 'Pause'); stop(); }
+    if (!s.needsPlate) return;
+    lines.push({ text: 'Its plate needs clearing too. Take the last print off first: a waiting job can start as soon as the plate is marked clear.' });
+    plate(items.length ? {} : main);
+  };
   let title = '';
 
   if (s.status === 'service') {
@@ -62,8 +73,7 @@ export function printerMenu(s, act = {}) {
       if (act.again?.length) act.again.forEach((x, i) => offer(() => x.run(false), x.label, i ? {} : main));
       else offer(act.resume, 'Resume', main);
       stop();
-    } else if (s.printing) { offer(act.pause, 'Pause'); stop(); }
-    if (s.needsPlate) plate(s.paused ? {} : main);
+    }
   } else if (s.status === 'printing') {
     title = 'Printing';
     lines.push({ text: `${s.job || 'A print'}${s.progress != null ? `, ${Math.round(s.progress)}% done` : ''}${s.left ? `, ${s.left} left` : ''}.` });
@@ -80,9 +90,12 @@ export function printerMenu(s, act = {}) {
     const clear = problems.length > 1 ? 'Clear alerts' : 'Clear alert';
     if (act.clearAlerts && s.paused && (act.again?.length || act.resume)) items.push({ label: clear, ask: clearAsk(act) });
     else offer(act.clearAlerts, clear, items.length ? {} : main);
+    rest();
     const easy = problems.find((p) => p.clearsItself === false);
     if (easy) offer(act.clearItself, problems.length > 1 ? `Always clear "${easy.title}" for me` : 'Always clear this alert for me');
     if (s.status === 'error' || s.status === 'paused') offer(act.hideError, 'Never show this error again on this printer');
   }
+  rest();
+  offer(act.controls, 'Show its controls');
   return { title, lines, items };
 }

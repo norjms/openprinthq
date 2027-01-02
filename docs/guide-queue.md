@@ -79,7 +79,8 @@ The farm holds a job itself when too little filament is left on the spool, and s
 ## Wait for a cleared plate
 
 The last part may still be on the plate. So the next job waits until the plate is marked as cleared: press **Passed, set Ready** at the
-[plate check](guide-first-print.md#when-it-is-finished), or **Clear plate** on the printer's page.
+[plate check](guide-first-print.md#when-it-is-finished), or **Clear plate** on the printer's page. In the queue itself, press the words
+that say why a job waits. Everywhere else, press **Needs the plate cleared**, then **Plate is clear**.
 
 **Look once whether this is on.** It is on in a new hub. An older hub keeps what it had, which can be off. Then the next job starts on
 top of what is still on the plate.

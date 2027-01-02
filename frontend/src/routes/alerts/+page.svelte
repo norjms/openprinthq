@@ -6,6 +6,8 @@
   import { goto } from '$app/navigation';
   import { api, ago } from '#lib/api.js';
   import { attempt } from '#lib/toast.svelte.js';
+  import { AlertStatus } from 'openprinthq-ui';
+  import { session } from '#lib/session.svelte.js';
   import Page from '#lib/Page.svelte';
 
   const TABS = [['open', 'Open'], ['closed', 'Closed'], ['choices', 'What I get']];
@@ -26,10 +28,10 @@
 
   async function toggle(k, on) { choices = await attempt(() => api.put('/api/alerts/choices', { on: { [k]: on } })); }
   async function group(g, on) { choices = await attempt(() => api.put('/api/alerts/choices', { on: Object.fromEntries(g.kinds.map((k) => [k.kind, on])) })); }
-  const STATE = { open: ['Open', 'warn'], fixed: ['Fixed', 'ok'], dismissed: ['Dismissed', ''], resolved: ['Cleared up', 'ok'] };
+  const ask = (method, path, body) => (method === 'GET' ? api.get(path) : api.post(path, body));
 </script>
 
-<Page title="Alerts" description="What the hub has raised. Open one to fix it or dismiss it.">
+<Page title="Alerts" description="What the hub has raised. Press an alert's label to fix or dismiss it right here, or open it to see more.">
   <div class="ah-seg mb-4" role="tablist" aria-label="Alerts">
     {#each TABS as [k, l]}<button type="button" role="tab" aria-selected={tab === k} aria-pressed={tab === k} onclick={() => pick(k)}>{l}{#if k === 'open' && list?.open} ({list.open}){/if}</button>{/each}
   </div>
@@ -62,16 +64,15 @@
     {:else}
       <div class="panel" data-testid="alert-list">
         {#each list.alerts as a (a.id)}
-          <a class="flex items-center gap-3 px-4 py-3 border-b alert-row" href={`/alerts/${a.id}`}>
-            <span class="chip {a.urgent && a.state === 'open' ? 'bad' : STATE[a.state]?.[1] || ''}">{a.urgent && a.state === 'open' ? 'Urgent' : STATE[a.state]?.[0] || a.state}</span>
-            <span class="mr-auto min-w-0">
+          <div class="flex items-center gap-3 px-4 py-3 border-b line alert-row">
+            <AlertStatus {a} {ask} perms={session.me?.perms || []} onchange={load} />
+            <a class="mr-auto min-w-0 plain" href={`/alerts/${a.id}`}>
               <span class="font-medium block truncate">{a.title}</span>
               {#if a.message}<span class="text-xs muted block truncate">{a.message}</span>{/if}
-            </span>
-            {#if a.fixable && a.state === 'open'}<span class="chip ok">Fix it</span>{/if}
+            </a>
             {#if a.count > 1}<span class="text-xs muted">{a.count} times</span>{/if}
             <span class="text-xs muted whitespace-nowrap">{ago(a.updated_at)}</span>
-          </a>
+          </div>
         {/each}
       </div>
     {/if}
@@ -80,5 +81,6 @@
 
 <style>
   .alert-row:hover { background: var(--ah-row-hover, rgba(255,255,255,0.04)); }
-  .alert-row:last-child { border-bottom: none; }
+  .alert-row:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+  .alert-row:last-child { border-bottom: none; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
 </style>

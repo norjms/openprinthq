@@ -3,10 +3,14 @@
   // OpenPrintHQ Farm, standalone fullscreen camera view, opened in its own tab: the live stream, which can be zoomed
   // into, and under it what the printer is doing. A double-click leaves full screen, or closes the tab.
   // SPDX-License-Identifier: AGPL-3.0-or-later
+  import { onMount } from 'svelte';
+  import { base as basePath } from '#lib/base.js';
   import { page } from '$app/state';
   import { ZoomStage, PrintLine } from 'openprinthq-ui';
   import { api } from '#lib/api.js';
   import { displayState, jobOf } from '#lib/printerState.js';
+  import PrinterStatus from '#lib/components/PrinterStatus.svelte';
+  import { printerAlarms } from '#lib/printerErrors.js';
   import CameraStream from '#lib/components/CameraStream.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
   import { printerCameras } from '#lib/printerCameras.svelte.js';
@@ -30,9 +34,12 @@
   let live = $state(null);
   let label = $state('');
   let whole = $state(false);     // the browser itself is full screen
+  let alarms = $state({});
+  const read = () => { const pid = id; return api.printerStatus(pid).then((s) => { if (pid === id) live = s; }).catch(() => {}); };
+  const readAlarms = async () => { alarms = await printerAlarms(basePath); };
+  onMount(() => { readAlarms(); const t = setInterval(readAlarms, 15000); return () => clearInterval(t); });
   $effect(() => {
     const pid = id;
-    const read = () => api.printerStatus(pid).then((s) => { live = s; }).catch(() => {});
     api.printer(pid).then((p) => { label = p?.name || ''; }).catch(() => {});
     read();
     const t = setInterval(read, 10000);
@@ -81,10 +88,12 @@
   {/if}
   </div>
   {#if live}
-    <PrintLine name={live.name || label || 'Printer'} state={doing.label} tone={doing.tone} job={working ? job.name : ''}
+    <PrintLine name={live.name || label || 'Printer'} job={working ? job.name : ''}
                progress={working ? job.progress : null} left={working && job.eta ? `${job.eta} left` : ''}
                layer={working && live.total_layers ? `Layer ${live.layer_num ?? 0} of ${live.total_layers}` : ''}
-               temps={[deg('Nozzle', live.temperatures?.nozzle), deg('Bed', live.temperatures?.bed), deg('Chamber', live.temperatures?.chamber)]} />
+               temps={[deg('Nozzle', live.temperatures?.nozzle), deg('Bed', live.temperatures?.bed), deg('Chamber', live.temperatures?.chamber)]} >
+      {#snippet status()}<PrinterStatus {id} name={live.name || label} {live} alerts={alarms[id] || []} onchange={() => { read(); readAlarms(); }} />{/snippet}
+    </PrintLine>
   {/if}
 </div>
 

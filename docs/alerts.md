@@ -6,6 +6,35 @@ to. A notification, an email or the bell opens the alert at `/alerts/{id}`: what
 (the job stops waiting for filament, the printer becomes ready); updates that need nothing close after a day, and
 anything left open after two weeks.
 
+## Cleared where it shows
+
+The words that say a plate needs clearing, or that name an alert, an error or an alarm, are a button everywhere. They open a small
+menu with the steps for it (`StatusMenu` in `ui/`; what it offers is in `printerMenu.js` and `alertMenu.js`, and
+`lib/screens/status_tap.dart` in the phone app). The step that is about the words comes first: an error is cleared before the plate
+under it. Clearing a plate takes that second press, because the next job can start at once. A button that is named **Clear plate**
+acts at once.
+
+| Where | What a press does |
+|---|---|
+| Farm overview: the line of printers on top, Printers, Cameras, one camera over the whole window, Timeline | The printer's menu |
+| Farm overview, Alarms | Clears that one alarm |
+| The bell, and the rows on Alerts | The alert's menu: clear the plate, the guided ways that need no answer, Dismiss |
+| Models: the Printers card | The printer's menu |
+| The farm's Overview, Printers, a printer's page, its camera, and the reason a job waits in the queue | The printer's menu |
+| Send to hub in the desktop slicer (0.2.0), and OpenPrintHQ's panel in the slicer in the browser | The plate |
+| Phone and tablet: Home, Printers, Cameras, one camera, the queue board | The same steps, on a small page |
+
+Not there, and why:
+
+- **Apple TV:** nobody is signed in at a TV, and its key may only look. It says which plate to clear.
+- **Lock screen and widget:** a tap opens the app, so that a locked phone in a pocket can't start a print.
+- **Use another printer:** the printers listed there are choices for a job. A press picks one.
+- **A sensor past its limit, an open door, low filament, a slot without a spool:** still so after a click. The menu says what ends it.
+
+The hub decides who may do it, not the page: `farm_control` for plates, alarms and the guided ways. Someone without it sees the words
+and what they mean, without the button. Clearing a plate anywhere closes the alerts about it within the same request
+(`farm.plate_cleared`), and every open page shows it at its next refresh.
+
 ## Guided fixes
 
 | Alert | Ways to fix it |

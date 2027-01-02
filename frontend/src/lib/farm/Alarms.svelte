@@ -5,7 +5,11 @@
   import { attempt } from '#lib/toast.svelte.js';
   import { can } from '#lib/session.svelte.js';
 
-  let { onchange = () => {} } = $props();
+  import PrinterStatus from './PrinterStatus.svelte';
+
+  /** printers as GET /api/farm has them, and farm: what PrinterStatus takes beside one. */
+  let { printers: known = [], farm = {}, onchange = () => {} } = $props();
+  const words = (s) => s ? s[0].toUpperCase() + s.slice(1) : 'Alarm';
   let rows = $state(null);
   let history = $state(false);
   let printer = $state('');
@@ -43,7 +47,7 @@
     {#each printers as n}<option>{n}</option>{/each}
   </select>
   {#if printer && can('farm_control')}<button class="btn sm" onclick={() => ackPrinter(printer)}>Acknowledge all on {printer}</button>{/if}
-  <span class="muted text-xs ml-auto">An alarm clears by itself when the printer stops reporting it. Acknowledging marks it seen.</span>
+  <span class="muted text-xs ml-auto">Press an alarm's label to clear it. It also clears by itself when the printer stops reporting it. Acknowledging only marks it seen.</span>
 </div>
 {#if err}<div class="panel p-4 text-sm text-red-600">{err}</div>
 {:else if rows === null}<div class="muted text-sm">Loading...</div>
@@ -54,8 +58,10 @@
       <thead><tr><th>Severity</th><th>Printer</th><th>Alarm</th><th>Since</th><th></th></tr></thead>
       <tbody>
         {#each rows as a (a.id)}
+          {@const p = a.active && known.find((x) => x.name === a.printer_name)}
           <tr class={a.active ? '' : 'muted'}>
-            <td><span class="chip {a.active ? sevCls(a.severity) : ''}">{a.severity}</span></td>
+            <td>{#if p}<PrinterStatus {p} {...farm} only={a} label={words(a.severity)} tone={sevCls(a.severity)} onchange={async () => { await load(); await onchange(); }} />
+              {:else}<span class="chip {a.active ? sevCls(a.severity) : ''}">{words(a.severity)}</span>{/if}</td>
             <td>{a.printer_name || `printer ${a.printer_id}`}</td>
             <td><b>{a.title || a.message}</b>{#if a.title && (a.detail || a.action)}<div>{[a.detail, a.action].filter(Boolean).join(' ')}</div>{/if}{#if a.error_code}<div class="text-xs muted">Code {a.error_code}</div>{/if}</td>
             <td class="text-xs">{ago(a.first_seen)}{#if !a.active}<div class="muted">cleared {ago(a.cleared_at)}</div>{/if}</td>

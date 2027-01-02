@@ -66,7 +66,7 @@ Make keys in the hub (Settings, Keys and other apps) or with `POST /keys`:
 | Push | `GET /push`, `POST /push/test` |
 | Keys | `GET /keys`, `POST /keys`, `DELETE /keys/{id}`, `POST /keys/{id}/unbind` |
 
-Printer commands: `set_ready`, `clear_ready`, `pause`, `resume`, `cancel`, `stop`, `home`, `light_on`,
+Printer commands (`set_ready` also closes the open alert about that plate): `set_ready`, `clear_ready`, `pause`, `resume`, `cancel`, `stop`, `home`, `light_on`,
 `light_off`, `set_temperature`, `preheat`, `cooldown` (what each farm maps: see Mobile control, Printers).
 
 Each printer in `GET /printers` and `GET /printers/{name}` may carry `commands`, the ones its connection

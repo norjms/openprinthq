@@ -3,6 +3,8 @@
   import Icon from '#lib/components/AppIcon.svelte';
   import { onMount } from 'svelte';
   import { api } from '#lib/api.js';
+  import PrinterStatus from '#lib/components/PrinterStatus.svelte';
+  import { clearPlate } from '#lib/plateChecks.js';
   import { statusText } from '#lib/statusText.js';
   import EngineError from '#lib/components/EngineError.svelte';
   import PageTitle from '#lib/components/PageTitle.svelte';
@@ -416,7 +418,7 @@
     finally { asking = false; }
   }
   async function platesAnswered(what) {
-    if (what === 'clear') for (const p of ask.plates) await api.clearPlate(p.id);
+    if (what === 'clear') for (const p of ask.plates) await clearPlate(p.name, () => api.clearPlate(p.id));
     await queueAgain(ask, what === 'hold');
   }
   async function moved(p, held) {
@@ -426,6 +428,13 @@
   }
 
   // quiet: read the list again in the background, leaving what is on the screen until the answer is there.
+  // The printers whose plate keeps their next job waiting: { id: { name, live } }.
+  let plates = $state({});
+  async function readPlates() {
+    const ids = [...new Set(items.filter((q) => isPending(q.status) && q.printerId != null && /plate/i.test(q.waiting || '')).map((q) => q.printerId))];
+    const got = await Promise.all(ids.map((id) => api.printerStatus(id).catch(() => null)));
+    plates = Object.fromEntries(ids.map((id, i) => [id, { name: printers.find((p) => p.id === id)?.name || '', live: got[i] }]).filter(([, x]) => x.live?.awaiting_plate_clear));
+  }
   async function load(quiet = false) {
     quiet = quiet === true;
     if (!quiet) { loading = true; error = null; }
@@ -433,6 +442,7 @@
       const [q, pr] = await Promise.all([api.queue(), api.printers().catch(() => [])]);
       items = norm(q).sort(queueOrder);
       if (pr.length || !quiet) printers = normPrinters(pr);
+      readPlates();
       queueCount.set(items.filter((q) => isPending(q.status)).length);
       error = null;
     } catch (e) {
@@ -736,6 +746,7 @@
           {#if fromHub}<a data-needs="queue" href="/farm/jobs/{q.id}/filament" data-sveltekit-reload>Map filament</a>{:else}Load the right filament, or map it in the hub.{/if}
         </span>
       {:else if q.waiting}<span class="sub" data-testid="waiting">{q.waiting}</span>{/if}
+      {#if plates[q.printerId]}<PrinterStatus id={q.printerId} name={plates[q.printerId].name} live={plates[q.printerId].live} onchange={() => load(true)} />{/if}
     </span>
     <span class="num cell">{fmtTime(q.timeSec)}</span>
     <span class="num cell">{fmtWeight(q.grams)}</span>
