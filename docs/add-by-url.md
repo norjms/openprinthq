@@ -36,8 +36,7 @@ web app, the phone and the add-on.
 | Any other link | WEB- | A direct model file (STL, 3MF, STEP, OBJ, ZIP...) is downloaded; a page gives its OpenGraph/JSON-LD title, description, photos, author, license and up to 10 linked model files | Hub downloads (public hosts only) | Nothing |
 
 "Browser" means the import brings details, photos and the license, marks the model `files_in_browser`, and the
-files arrive later from a browser that is signed in to the site: the add-on's **Send files** (it tries the site's
-download endpoint with your sign-in, then falls back to picking the files you downloaded), or dropping them on the
+files arrive later: you download them on the site, then pick them in the add-on's **Send files** or drop them on the
 model's Files tab.
 
 Paid models anywhere are the same: the hub imports the details; you buy and download, then send the files.
