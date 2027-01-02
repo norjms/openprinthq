@@ -22,8 +22,8 @@ All of them can put the plate in the same print queue. A plate sent straight fro
 OpenPrintHQ for the desktop is a slicer made from OrcaSlicer. It works with one hub and never talks to a printer itself.
 
 1. In the hub, open **Admin** > **Devices**. Under **Desktop app**, press **Download the app** and install it.
-2. The first start takes one more step, because Apple and Microsoft haven't approved the app yet. On a Mac, open it once, then go to **System
-   Settings** > **Privacy & Security** and press **Open Anyway**. On Windows, press **More info**, then **Run anyway**.
+2. On Windows the installer takes one more step: when Windows says that it protected your PC, press **More info**, then **Run anyway**. See
+   [Check a download](#check-a-download) for why. A Mac opens the app without a question, because Apple has checked it.
 3. The app asks for your hub. Type its address, such as `hub.example.com`, or paste a setup code, and press **Continue**. Then press **Connect**.
 4. Your browser opens. Sign in, read **Connect this computer?** and press **Allow**.
 
@@ -86,6 +86,31 @@ The small line under each plate says where its numbers come from:
 
 The arrow beside a number takes the recommended one back. **Show all plates** lists the ones you don't own too.
 
+### If the app doesn't trust your hub
+
+The app says "This computer doesn't trust your hub's certificate yet." The hub answers, but the proof that it is your hub comes from somebody
+this computer doesn't know. A hub that is used only at home makes its own, and each computer needs it once:
+
+1. Get the certificate and install it on this computer, as in "Open the hub" in [Install OpenPrintHQ](guide-install.md#open-the-hub). The
+   installer has the steps for Windows, Mac and Linux.
+2. Close the app, open it and connect again.
+
+If you didn't expect this for a hub on the internet, stop and ask the person who runs it. Somebody else could be answering in its place.
+
+| The app says | What it means |
+|---|---|
+| The certificate has run out | The hub has to renew it. A wrong date on this computer looks the same. |
+| The certificate isn't valid yet | This computer's date or time is wrong. |
+| The certificate is for another name | You typed another address than the one the hub is known by, such as its number. Use the one your browser shows. |
+| Something answers, but not over a secure connection | The port is wrong, or the address starts with `http://` in your browser. Type it that way here too. |
+
+### Check a download
+
+From version 0.2.0 the project signs each Beta and Release with a certificate of its own. Windows doesn't know it, so it warns before you run the
+installer. The [code signing policy](https://github.com/norjms/openprinthq-slicer/blob/main/CODE_SIGNING.md) has the certificate's
+fingerprint and the commands that show that a file is ours and unchanged, for Windows, Mac and Linux. You don't have to do this for updates:
+the app checks each new version before it installs it.
+
 ### Keep the app up to date
 
 From version 0.1.6 the app can update itself. The Windows installer asks once whether it may, and which versions it takes. On a Mac and on
@@ -113,7 +138,7 @@ To change it later, open **Preferences** > **Online** > **Updates** in the app:
 |---|---|---|
 | **Release** | 1.0.0, 2.0.0 | Finished versions. There is none yet. |
 | **Beta** | 0.2.0, 0.3.0 | New features, tried first. You get Releases too. |
-| **Nightly** | 0.1.7, 0.1.8 | The newest code, tested by machine only. You get Betas and Releases too. |
+| **Nightly** | 0.2.1, 0.2.2 | The newest code, tested by machine only. You get Betas and Releases too. |
 
 If you go from Nightly to Beta, the computer keeps the version it has until a newer Beta is out.
 
