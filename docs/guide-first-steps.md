@@ -47,7 +47,7 @@ All settings are on one page: open **Admin**, **Settings**. They are in groups o
 
 | Group | What you set there |
 |---|---|
-| **Just for you** | Text size, solid cards instead of glass, help with reading, the sound when a print is done, and your own menu |
+| **Just for you** | Your own colors, text size, solid cards instead of glass, help with reading, the sound when a print is done, and your own menu |
 | **Printing** | Plate checks, warnings during a print, hours without new jobs, power circuits, the photo at the end, and failure detection |
 | **Slicing** | When new models are sliced, and which slices wait for your look |
 | **Costs** | Your currency and the prices of filament, printer time and electricity |
@@ -64,6 +64,22 @@ Not sure where something is? Type a word in **Find a setting**, such as "breaker
 You see only what you may change, so your list can be shorter than this one.
 
 ![Settings: the groups on the left, and the cards of the group Printing](guide/settings.jpg)
+
+## Choose your own colors
+
+You can give every page a color of your own. Only you see it, on each device you sign in on.
+
+1. Open **Admin**, **Settings**, and choose **Just for you**.
+2. Under **Appearance**, press a color next to **Accent**. Buttons, links, progress bars and what you selected take it at once.
+3. Press a color under **Background**. Pages take its tone and stay dark.
+4. For any other color, press **Your own**. The page changes while you try colors, and keeps the one you end with.
+
+The farm's pages and Laser take your colors too, also where they are already open in this browser. The phone app keeps its own.
+
+If a color would make words hard to read, the hub uses a lighter or darker version of it and says so under the colors. The green,
+orange and red of a printer's status never change. **Reset to default** brings the usual color back.
+
+![Settings, Just for you: the accent Violet and the background Navy](guide/settings-colors.jpg)
 
 ## Alerts from your printers
 

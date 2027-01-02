@@ -103,6 +103,9 @@ class PrefsIn(BaseModel):
     # Text size, 1 for 100%, and the accessibility aids that are on (services/themes.py). The list replaces the one before.
     text_scale: float | None = Field(None, ge=themes.TEXT_SCALE[0], le=themes.TEXT_SCALE[1])
     a11y: list[Literal["underline", "focus", "targets", "font", "motion"]] | None = Field(None, max_length=5)
+    # Their own accent and background color, #rrggbb, or empty for the theme's own (services/themes.py).
+    accent: str | None = Field(None, pattern=themes.COLOR)
+    tint: str | None = Field(None, pattern=themes.COLOR)
     # Sent by apps from before themes (a skin and a light/dark mode). Accepted and ignored: every look is a theme now.
     skin: str | None = None
     mode: str | None = None
@@ -110,7 +113,7 @@ class PrefsIn(BaseModel):
 
 @router.put("/api/me/prefs")
 def set_prefs(body: PrefsIn, db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
-    """The person's own look: a theme and whether to reduce transparency. API keys have none to keep."""
+    """The person's own look: a theme, their colors, whether to reduce transparency and the rest. API keys have none to keep."""
     from ..models import User
     if body.theme is not None and body.theme not in themes.THEMES:
         raise HTTPException(400, "theme is one of: " + ", ".join(themes.THEMES))
@@ -137,6 +140,9 @@ def set_prefs(body: PrefsIn, db: Session = Depends(get_db), p: Principal = Depen
         prefs["text_scale"] = round(body.text_scale, 2)
     if body.a11y is not None:
         prefs["a11y"] = [k for k in themes.A11Y if k in body.a11y]
+    for k in themes.COLORS:
+        if getattr(body, k) is not None:
+            prefs[k] = themes.color(getattr(body, k))
     u.prefs = prefs
     db.commit()
     return {"saved": True, "prefs": prefs}

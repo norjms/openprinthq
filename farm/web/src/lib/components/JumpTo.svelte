@@ -69,7 +69,7 @@
 {/if}
 
 <style>
-  .jt-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(12, 20, 26, 0.45); }
+  .jt-backdrop { position: fixed; inset: 0; z-index: 90; background: rgb(from var(--ah-panel) r g b / 0.45); }
   .jt { position: fixed; z-index: 91; top: 12vh; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); max-height: 70vh; display: flex; flex-direction: column; overflow: hidden; background: var(--ah-solid-panel); }
   .jt-search { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--ah-row-line); color: var(--ah-text-2); }
   .jt-search input { flex: 1; height: 40px; border: 0; background: transparent; color: var(--ah-text); font: 16px var(--ah-font-sans); outline: none; }

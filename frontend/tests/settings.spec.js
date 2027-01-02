@@ -249,7 +249,7 @@ test('text size and the aids are shown at once, saved together, and there again 
   await page.getByLabel(/Text size/).fill('1.25');
   await expect.poll(size).toBeCloseTo(small * 1.25, 1);
   await page.getByLabel('Underline all links').check();
-  await expect.poll(() => prefs).toEqual({ theme: 'glass-dark', reduce_transparency: 'auto', text_scale: 1.25, a11y: ['underline'] });
+  await expect.poll(() => prefs).toEqual({ theme: 'glass-dark', reduce_transparency: 'auto', text_scale: 1.25, a11y: ['underline'], accent: '', tint: '' });
   await expect(page.locator('html')).toHaveAttribute('data-a11y-underline', 'on');
   await page.getByRole('button', { name: 'Back to 100%' }).click();
   await page.getByLabel('Underline all links').uncheck();

@@ -178,7 +178,7 @@
 
 <style>
   .crumbs { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
-  .crumb { background: none; border: 0; color: var(--ophq-primary); cursor: pointer; padding: 0.1rem 0.2rem; font: inherit; }
+  .crumb { background: none; border: 0; color: var(--ophq-primary-text); cursor: pointer; padding: 0.1rem 0.2rem; font: inherit; }
   .crumb:disabled { color: var(--ophq-text); cursor: default; }
   .sep { color: var(--ophq-muted); }
   .spacer { flex: 1 1 auto; }
@@ -203,7 +203,7 @@
   .up { color: var(--ophq-muted); }
   .ftype {
     text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.05em;
-    color: var(--ophq-primary); min-width: 3.2rem;
+    color: var(--ophq-primary-text); min-width: 3.2rem;
   }
   .fname { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fsize { font-size: 0.8rem; }

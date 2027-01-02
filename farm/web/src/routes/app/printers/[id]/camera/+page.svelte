@@ -118,19 +118,19 @@
   .cam-x {
     position: fixed; top: 1rem; right: 1rem; z-index: 101;
     width: 44px; height: 44px; border-radius: 50%;
-    background: rgba(20, 30, 38, 0.7); color: var(--ah-text); border: 1px solid var(--ah-field-line);
+    background: rgb(from var(--ah-field) r g b / 0.7); color: var(--ah-text); border: 1px solid var(--ah-field-line);
     font-size: 1.2rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
     backdrop-filter: blur(6px);
   }
   .cam-x:hover { border-color: rgba(255, 255, 255, 0.5); }
   .cam-sw {
     position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 101; display: flex; gap: 2px; padding: 3px;
-    border-radius: 999px; background: rgba(20, 30, 38, 0.7); border: 1px solid var(--ah-field-line); backdrop-filter: blur(6px);
+    border-radius: 999px; background: rgb(from var(--ah-field) r g b / 0.7); border: 1px solid var(--ah-field-line); backdrop-filter: blur(6px);
   }
   .cam-sw button { border: 0; background: transparent; color: var(--ah-text-2); font: inherit; font-size: calc(13px * var(--ophq-text-scale, 1)); font-weight: 600;
                    padding: 4px 12px; border-radius: 999px; cursor: pointer; }
-  .cam-sw button.on { background: var(--ah-accent); color: var(--ah-on-accent); }
+  .cam-sw button.on { background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
   .cam-msg.over { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 101; border-radius: 999px;
-                  background: rgba(20, 30, 38, 0.7); border: 1px solid var(--ah-field-line); }
+                  background: rgb(from var(--ah-field) r g b / 0.7); border: 1px solid var(--ah-field-line); }
   .cam-msg { color: var(--ah-text-2); font-size: calc(15px * var(--ophq-text-scale, 1)); padding: 16px 22px; text-align: center; }
 </style>

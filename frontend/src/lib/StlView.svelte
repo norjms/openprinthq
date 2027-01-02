@@ -26,15 +26,15 @@
         const b = g.boundingBox, size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());
         g.translate(-mid.x, -mid.y, -b.min.z);
         const first = !mesh; drop(mesh); drop(bed);
-        const accent = getComputedStyle(host).getPropertyValue('--ah-accent').trim();
-        const color = new THREE.Color(); try { color.set(accent || '#7fc4ee'); } catch { color.set('#7fc4ee'); }
-        mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6 })); scene.add(mesh);
+        mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: getComputedStyle(host).getPropertyValue('--ah-accent').trim(), roughness: 0.6 })); scene.add(mesh);
         const most = Math.max(size.x, size.y, size.z, 1), side = Math.ceil((most * 1.6) / 10) * 10;
         bed = new THREE.GridHelper(side, side / 10, 0x8899aa, 0x8899aa); bed.rotation.x = Math.PI / 2; bed.material.transparent = true; bed.material.opacity = 0.35; scene.add(bed);
         if (first) camera.position.set(most * 0.9, -most * 1.7, most * 1.2);
         controls.target.set(0, 0, size.z / 2); controls.update(); fit();
         onsize?.([size.x, size.y, size.z].map((x) => Math.round(x * 10) / 10));
       },
+      // The person picked another accent (openprinthq-ui, colors.js).
+      recolor() { if (mesh) { mesh.material.color.set(getComputedStyle(host).getPropertyValue('--ah-accent').trim()); draw(); } },
       end() { ro.disconnect(); controls.dispose(); drop(mesh); drop(bed); renderer.dispose(); renderer.forceContextLoss?.(); },
     };
   }
@@ -43,9 +43,12 @@
     start().then((s) => { if (over) s?.end(); else { made = s; scene3 = s; if (data) s?.show(data); } }).catch(() => { failed = true; });
     return () => { over = true; made?.end(); scene3 = null; };
   });
+  const recolor = () => scene3?.recolor();
   let last = null;
   $effect(() => { if (data && data !== last) { last = data; scene3?.show(data); } });
 </script>
+
+<svelte:window onophq-colors={recolor} />
 
 <div class="stl" role="img" aria-label={label}>
   <div class="host" bind:this={host}></div>

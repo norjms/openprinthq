@@ -1,7 +1,7 @@
 // Per-user appearance store
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Holds the live appearance config (transparency, text scale, a11y, branding,
+// Holds the live appearance config (colors, transparency, text scale, a11y, branding,
 // navigation). `load()` pulls the saved config from the control-plane and
 // applies it; `save()` persists it, applies it, and refreshes the pre-paint
 // cookie. Branding (site name / tagline / logo) is read reactively by Logo,
@@ -11,6 +11,7 @@ import { writable, derived, get } from 'svelte/store';
 import { api } from '#lib/api.js';
 import { base } from '#lib/base.js';
 import { underHub } from '#lib/settingsHome.js';
+import { onColors } from 'openprinthq-ui/colors';
 import {
   DEFAULT_A11Y, DEFAULT_CONFIG, DEFAULT_BRANDING, normalizeConfig,
   applyAppearance, writeAppearanceCookie, resolveLogo
@@ -38,19 +39,29 @@ let loaded = false;
 // before the farm's own saved look, on this screen only. Never saved with the farm's.
 let mine = null;
 const shown = (cfg) => (mine ? { ...cfg, ...(mine.transparency ? { transparency: mine.transparency } : {}),
-  ...(mine.textScale ? { textScale: mine.textScale } : {}), ...(mine.a11y ? { a11y: mine.a11y } : {}) } : cfg);
+  ...(mine.textScale ? { textScale: mine.textScale } : {}), ...(mine.a11y ? { a11y: mine.a11y } : {}), ...(mine.colors || {}) } : cfg);
+// Under a hub the colors are the hub's alone. Until it has answered, the page keeps those it was painted with (app.html).
+const show = (cfg) => { applyAppearance(shown(cfg), undefined, !underHub(base) || !!mine); writeAppearanceCookie(shown(cfg)); };
 
-/** The person's own look, from the hub: { reduce_transparency, text_scale, a11y }, only what they chose. */
+/** The person's own look, from the hub: { reduce_transparency, text_scale, a11y, accent, tint }, only what they chose. */
 export function useLook(look) {
   mine = look ? {
     // The hub says "reduce transparency"; the farm keeps "glass on or off".
     transparency: { on: 'off', off: 'on', auto: 'auto' }[look.reduce_transparency],
     textScale: look.text_scale,
-    a11y: look.a11y && Object.fromEntries(Object.keys(DEFAULT_A11Y).map((k) => [k, look.a11y.includes(k)]))
+    a11y: look.a11y && Object.fromEntries(Object.keys(DEFAULT_A11Y).map((k) => [k, look.a11y.includes(k)])),
+    colors: { accent: look.accent || '', tint: look.tint || '' }
   } : null;
-  const cfg = shown(get(appearance));
-  applyAppearance(cfg);
-  writeAppearanceCookie(cfg);
+  show(get(appearance));
+}
+
+/** Colors changed on another open page of this browser, the hub's Settings for one, show here too. Returns a stop function. */
+export function followColors() {
+  return onColors((colors) => {
+    if (underHub(base)) mine = { ...mine, colors };
+    else appearance.update((c) => ({ ...c, ...colors }));
+    applyAppearance(shown(get(appearance)));
+  });
 }
 
 let authedLoaded = false; // true once the signed-in user's own config loaded
@@ -65,8 +76,7 @@ export async function loadAppearance() {
     const resp = await api.appearance();
     const cfg = normalizeConfig(resp?.config ?? resp);
     appearance.set(cfg);
-    applyAppearance(shown(cfg));
-    writeAppearanceCookie(shown(cfg));
+    show(cfg);
     authedLoaded = true;
     return cfg;
   } catch {
@@ -89,7 +99,7 @@ export async function loadPublicBranding() {
       const cur = get(appearance);
       const cfg = normalizeConfig({ ...cur, branding: { ...cur.branding, ...b } });
       appearance.set(cfg);
-      applyAppearance(shown(cfg)); // refreshes the favicon if branded
+      applyAppearance(shown(cfg), undefined, false); // refreshes the favicon if branded
     }
   } catch { /* offline or no owner: keep the built-in name */ }
   return get(appearance);
@@ -99,8 +109,7 @@ export async function loadPublicBranding() {
 export function applyLocal(cfg) {
   const norm = normalizeConfig(cfg);
   appearance.set(norm);
-  applyAppearance(shown(norm));
-  writeAppearanceCookie(shown(norm));
+  show(norm);
   return norm;
 }
 

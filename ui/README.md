@@ -17,7 +17,7 @@ One source, `tokens/tokens.json`, generates:
 
 Plus `src/lib/base.css` (shared classes), `src/lib/fonts.css` (Manrope, Sora and JetBrains Mono, all SIL Open Font
 License) and Svelte 5 components: AppShell, Sidebar, GlassCard, WidgetCard, Button, Chip, StatusMenu, ZoomStage, PrintLine, Segmented, Toggle, Field,
-GridTable, ProgressBar, Banner, Icon and Mark (the OpenPrintHQ mark beside the product name, used by the Sidebar).
+GridTable, ProgressBar, Banner, ColorChoice, Icon and Mark (the OpenPrintHQ mark beside the product name, used by the Sidebar).
 
 ## Use it
 
@@ -52,9 +52,40 @@ The outer element gets the class `ah-root`; `AppShell` sets it for desktop pages
 as the hub's former skins, to the default. Transparency follows the device's "reduce transparency" setting unless
 `data-transparency` is `on` or `off`; off swaps glass for solid panels.
 
+## A person's own colors
+
+A person can pick an accent and a background tint. `src/lib/colors.js` works out everything that follows from the two, and
+no app repeats any of it:
+
+```js
+import { setColors, keepColors } from 'openprinthq-ui/colors';
+setColors(document.documentElement, { accent: '#7c3aed', tint: '#2347c4' }); // '' is the theme's own color
+keepColors({ accent: '#7c3aed', tint: '#2347c4' });                          // for the next page's first paint
+```
+
+- `colorOverrides({ accent, tint })` returns `values`, the `--ah-*` properties to set over the theme's, and `adjusted`, what had
+  to move to stay readable. `colorNotes(adjusted)` has the words for it. Nothing chosen gives no values. It throws for
+  anything that is not `#rrggbb` or empty; `setColors` and `keepColors` take such a value as nothing chosen.
+- A tint keeps the lightness (OKLCH) and the opacity of `page`, `page-mid`, `page-top`, `solid-panel`, `table-head`, `field` and
+  `panel`, and changes their hue and, up to 1.5 times the theme's, their chroma.
+- An accent has three versions. `--ah-accent-fill` is for fills with words on them, as picked. `--ah-accent` is for lines, bars,
+  icons and the focus ring, and is made lighter until it passes 3:1. `--ah-accent-text` is for words in the accent color and
+  passes 4.5:1, like `--ah-link`. The first and last exist only while an accent is chosen, so they are written with the theme's
+  behind them: `var(--ah-accent-fill, var(--ah-accent))`.
+- A shade of a page color that is not in the theme follows the tint when it is made from one that is:
+  `rgb(from var(--ah-field) r g b / 0.6)`. Write no page color out as a number in an app, except over a picture, such as
+  the dark edges of a camera.
+- A page that draws with the accent itself (a canvas, 3D) draws again on the window's `ophq-colors` event.
+- `src/lib/first-paint.js` stands inline in the hub's and the farm's `app.html`, and as a file in Laser. `test/copies.test.mjs`
+  compares these copies, and Laser's copy of `colors.js`, with the ones here.
+- `ACCENTS` and `TINTS` are what Settings offers, with the ColorChoice component.
+
+Success, attention and failure never change. The numbers in `dist/` are the theme's, for every app, and know nothing of this.
+
 ## Rules the values keep
 
 - Text on glass passes 4.5:1 over every stop of the page gradient; muted text under 18px is 0.85 for that reason.
+- A person's own accent and tint keep that rule: a color that does not pass moves to the nearest lightness that does.
 - Chips, badges and banners sit on a dark underlay so their text passes over the lightest page stop and camera feeds.
 - Accent `#8fd3ff` is live data, primary actions and selection; `#ffb38a` needs attention; `#e66767` is failure only.
 - No em dashes in copy. Icons are stroke SVG, never emoji.

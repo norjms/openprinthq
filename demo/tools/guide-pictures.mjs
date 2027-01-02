@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { serve } from '../serve.mjs';
 import { launch } from './chrome.mjs';
 
-// name: the file in docs/guide/. at: the page. press: a button to press first. tick: a box to
+// name: the file in docs/guide/. at: the page. press: a button to press first, or several. tick: a box to
 // show as ticked. show: an element, or left, top, width, height.
 const PICTURES = [
   { name: 'queue-settings', at: '/apps/farm/app/queue', press: 'Settings', tick: 'Wait for a cleared plate', show: '[role=dialog]' },
@@ -16,6 +16,7 @@ const PICTURES = [
   { name: 'models-review', at: '/slicing?tab=review', show: [290, 64, 1136, 654] },
   { name: 'slicers-laser', at: '/crafts/laser', show: [290, 306, 1136, 304] },
   { name: 'settings', at: '/settings?tab=printing', show: [290, 64, 1136, 798] },
+  { name: 'settings-colors', at: '/settings?tab=you', press: ['Violet', 'Navy'], show: [0, 0, 1440, 810] },
   { name: 'alert-settings', at: '/settings?tab=alerts', show: '[data-testid=alert-ways]' }
 ];
 
@@ -29,7 +30,7 @@ for (const { name, at, press, tick, show } of PICTURES) {
     await page.goto(url + at, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(3500);
     await page.addStyleTag({ content: '[class^="ophq-demo"]{display:none!important}' });
-    if (press) { await page.locator('main').getByRole('button', { name: press, exact: true }).click(); await page.waitForTimeout(800); }
+    for (const name of [press || []].flat()) { await page.locator('main').getByRole('button', { name, exact: true }).click(); await page.waitForTimeout(800); }
     if (tick) await page.getByLabel(tick).first().evaluate((box) => { box.checked = true; });  // only drawn: the demo refuses the change
     const how = { path, type: 'jpeg', quality: 82 };
     if (Array.isArray(show)) { const [x, y, width, height] = show; await page.screenshot({ ...how, clip: { x, y, width, height } }); }

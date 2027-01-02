@@ -145,7 +145,7 @@
   .poster { position: relative; width: 100%; aspect-ratio: 16 / 7; background: var(--ah-solid-panel); border: 0; padding: 0; cursor: pointer; display: block; }
   /* the play button sits in the middle: a print with no picture has its cube in the corner */
   .poster :global(.none) { place-items: start; padding: 12px 14px; }
-  .playic { position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; display: grid; place-items: center; background: rgba(12, 20, 26, 0.6); color: var(--ah-text); border-radius: 50%; }
+  .playic { position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; display: grid; place-items: center; background: rgb(from var(--ah-panel) r g b / 0.6); color: var(--ah-text); border-radius: 50%; }
   .meta { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 3px; }
   .tn { font-weight: 600; font-size: calc(14px * var(--ophq-text-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { display: flex; justify-content: space-between; gap: 8px; font-size: calc(12px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); font-variant-numeric: tabular-nums; }
@@ -154,7 +154,7 @@
   .empty-ic { width: 56px; height: 56px; border-radius: 16px; background: var(--ah-chip-live-bg); color: var(--ah-accent); display: grid; place-items: center; margin-bottom: 10px; }
   .empty h3 { margin: 0; }
   .empty p { max-width: 46ch; margin: 6px auto 0; }
-  .lightbox { position: fixed; inset: 0; z-index: 200; background: rgba(12, 20, 26, 0.88); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 2rem; }
+  .lightbox { position: fixed; inset: 0; z-index: 200; background: rgb(from var(--ah-panel) r g b / 0.88); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 2rem; }
   .lightbox video { max-width: 94vw; max-height: 84vh; border-radius: var(--ah-radius-choice); border: 1px solid var(--ah-glass-line); }
   .lb-close { position: fixed; top: 18px; right: 20px; width: 40px; height: 40px; border-radius: 50%; background: var(--ah-glass); border: 1px solid var(--ah-field-line); color: var(--ah-text); cursor: pointer; display: grid; place-items: center; }
   .lb-cap { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: var(--ah-text-2); font-size: calc(13px * var(--ophq-text-scale, 1)); display: flex; align-items: center; gap: 12px; }

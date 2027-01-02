@@ -385,7 +385,7 @@
   .left small { display: inline; white-space: pre; }
   .note { border-left: 2px solid var(--ah-accent); padding-left: 0.4rem; margin-top: 2px; }
   .on { color: var(--ah-text); }
-  .out { all: unset; cursor: pointer; margin-left: 0.5rem; padding: 2px 0; color: var(--ah-accent); text-decoration: underline; text-underline-offset: 2px; }
+  .out { all: unset; cursor: pointer; margin-left: 0.5rem; padding: 2px 0; color: var(--ah-accent-text, var(--ah-accent)); text-decoration: underline; text-underline-offset: 2px; }
   .out:hover { color: var(--ah-text); } .out:focus-visible { box-shadow: var(--ah-focus); border-radius: 4px; }
   .col { display: flex; align-items: center; gap: 0.5rem; }
   .col i, td i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--ah-field-line); flex: none; display: inline-block; }

@@ -4,7 +4,7 @@
   --radius-sm: var(--ah-radius-btn-sm); --radius-lg: var(--ah-radius-card); --font-mono: var(--ah-font-mono);
   --ophq-bg-2: var(--ah-panel); --ophq-surface: var(--ah-glass); --ophq-surface-2: var(--ah-glass);
   --ophq-border: var(--ah-glass-line); --ophq-border-soft: var(--ah-row-line);
-  --ophq-primary: var(--ah-accent); --ophq-primary-dim: var(--ah-chip-live-bg);
+  --ophq-primary: var(--ah-accent); --ophq-primary-fill: var(--ah-accent-fill, var(--ah-accent)); --ophq-primary-text: var(--ah-accent-text, var(--ah-accent)); --ophq-primary-dim: var(--ah-chip-live-bg);
   --ophq-accent: var(--ah-chip-warn-text); --ophq-success: var(--ah-success-2); --ophq-ok: var(--ah-success-2);
   --ophq-danger: var(--ah-chip-bad-text); --ophq-err: var(--ah-chip-bad-text);
   --ophq-text: var(--ah-text); --ophq-text-2: var(--ah-text-2); --ophq-muted: var(--ah-text-3); --ophq-faint: var(--ah-text-3);
@@ -14,7 +14,7 @@
 :where(.farm-part) h3 { font-size: calc(15px * var(--ophq-text-scale, 1)); font-weight: 600; }
 :where(.farm-part) h4 { font-size: calc(14px * var(--ophq-text-scale, 1)); font-weight: 600; }
 :where(.farm-part) ol { list-style: decimal; }
-.farm-part .btn-primary { background: var(--ah-accent); border-color: var(--ah-accent); color: var(--ah-on-accent); }
+.farm-part .btn-primary { background: var(--ah-accent-fill, var(--ah-accent)); border-color: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
 .farm-part .btn-ghost { background: transparent; border-color: rgba(255, 255, 255, 0.25); }
 .farm-part :is(.btn-danger, .btn.danger) { background: var(--ah-danger-bg); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }
 .farm-part .btn-sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: calc(13px * var(--ophq-text-scale, 1)); }

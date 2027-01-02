@@ -17,7 +17,7 @@
 </div>
 
 <style>
-  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 18px; background: var(--ah-page, #131c23); color: var(--ah-text); font-size: calc(14px * var(--ophq-text-scale, 1));
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 18px; background: var(--ah-page); color: var(--ah-text); font-size: calc(14px * var(--ophq-text-scale, 1));
           border-top: 1px solid var(--ah-row-line); }
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
   .job { color: var(--ah-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

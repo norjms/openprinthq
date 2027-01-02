@@ -8,7 +8,7 @@
   import { api } from '#lib/api.js';
   import { toasts } from '#lib/toast.svelte.js';
   import { session, loadMe, can, ROLE_LABEL } from '#lib/session.svelte.js';
-  import { initTheme } from '#lib/theme.svelte.js';
+  import { initTheme, followColors } from '#lib/theme.svelte.js';
   import { shell } from '#lib/shell.svelte.js';
   import { nav, loadNav, isCurrent, where, farmTabs } from '#lib/nav.svelte.js';
 
@@ -100,7 +100,8 @@
     }
     refresh();
     const t = setInterval(refresh, 30000);
-    return () => clearInterval(t);
+    const unfollow = followColors();
+    return () => { clearInterval(t); unfollow(); };
   });
 </script>
 

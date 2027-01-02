@@ -40,6 +40,9 @@
   --ophq-border-soft: var(--ah-row-line);
 
   --ophq-primary: var(--ah-accent);
+  /* With colors of their own (openprinthq-ui, colors.js) fills and words have a version of the accent each. */
+  --ophq-primary-fill: var(--ah-accent-fill, var(--ah-accent));
+  --ophq-primary-text: var(--ah-accent-text, var(--ah-accent));
   --ophq-primary-2: var(--ah-link);
   --ophq-primary-dim: var(--ah-chip-live-bg);
   --ophq-on-primary: var(--ah-on-accent);
@@ -121,7 +124,7 @@ p { color: var(--ah-text-2); }
 }
 .btn:hover { color: var(--ah-text); border-color: rgba(255, 255, 255, 0.4); }
 .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
-.btn-primary, a.btn-primary { background: var(--ah-accent); border-color: var(--ah-accent); color: var(--ah-on-accent); }
+.btn-primary, a.btn-primary { background: var(--ah-accent-fill, var(--ah-accent)); border-color: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
 .btn-primary:hover, a.btn-primary:hover { color: var(--ah-on-accent); filter: brightness(1.06); }
 .btn-ghost { background: transparent; border-color: rgba(255, 255, 255, 0.25); color: var(--ah-text); }
 .btn-danger { background: var(--ah-danger-bg); border-color: var(--ah-chip-bad-line); color: var(--ah-chip-bad-text); }

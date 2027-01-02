@@ -1,8 +1,9 @@
 // The OpenPrintHQ sidebar, drawn from the hub's /api/nav/v1 (the hub's docs/nav-api.md) so this app shows the same
 // groups and items as the hub and the farm. The hub serves this app at /apps/laser, on the same address, so the
 // request carries the person's hub session. Without the hub (running this app on its own) the sidebar holds
-// only this page.
+// only this page. The same answer brings the person's own colors (`look`), which every page of the hub has.
 import { ICONS } from './vendor/openprinthq-ui/icons.js';
+import { setColors, keepColors, onColors } from './vendor/openprinthq-ui/colors.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HERE = '/apps/laser/';
@@ -55,7 +56,10 @@ fetch('/api/nav/v1', { credentials: 'same-origin', headers: { Accept: 'applicati
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
   .then((d) => {
     if (!Array.isArray(d.groups) || !d.groups.length) return;
+    setColors(document.documentElement, d.look || {});
+    keepColors(d.look || {});
     draw(d.groups);
     if (d.installation) document.getElementById('brand-name').textContent = d.installation;
   })
   .catch(() => {});
+onColors((colors) => setColors(document.documentElement, colors));       // changed on another open page

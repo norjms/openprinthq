@@ -34,7 +34,7 @@
   .tile {
     width: var(--s); height: var(--s); flex: none; border-radius: 12px;
     display: grid; place-items: center;
-    background: var(--ah-accent); color: var(--ah-on-accent);
+    background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent);
   }
   .wm {
     font-family: var(--ah-font-display); font-weight: 600; font-size: calc(18px * var(--ophq-text-scale, 1));

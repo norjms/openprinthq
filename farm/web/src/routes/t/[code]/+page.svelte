@@ -148,6 +148,6 @@
   dl .wide { grid-column: 1 / -1; }
   dt { color: var(--ah-group-label); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; }
   dd { margin: 2px 0 0; }
-  .open { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: var(--ah-radius-btn); background: var(--ah-accent); color: var(--ah-on-accent); text-decoration: none; font-weight: 600; }
+  .open { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: var(--ah-radius-btn); background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); text-decoration: none; font-weight: 600; }
   .tagpage a.open:hover { color: var(--ah-on-accent); }
 </style>

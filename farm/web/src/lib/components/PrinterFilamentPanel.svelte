@@ -476,7 +476,7 @@
   }
   .tabs button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
   .tabs button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; border-left: 0; }
-  .tabs button.on { background: var(--ophq-primary); border-color: var(--ophq-primary); color: var(--ah-on-accent); font-weight: 600; }
+  .tabs button.on { background: var(--ophq-primary-fill); border-color: var(--ophq-primary-fill); color: var(--ah-on-accent); font-weight: 600; }
   .tabs button:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: 1px; }
 
   .empty { margin: 0; padding: 1.2rem 0.9rem; color: var(--ophq-muted); font-size: 0.9rem; }
@@ -496,7 +496,7 @@
   }
   .gname { font-weight: 600; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem; }
   .side { font-size: 0.66rem; font-weight: 700; padding: 0.05rem 0.35rem; border-radius: 4px; background: var(--ophq-success); color: #06210f; }
-  .side.l { background: var(--ophq-primary); color: var(--ah-on-accent); }
+  .side.l { background: var(--ophq-primary-fill); color: var(--ah-on-accent); }
   .gmeta { display: inline-flex; align-items: center; gap: 0.5rem; }
   .hum { font-size: 0.78rem; color: var(--ophq-text-2); white-space: nowrap; }
   .dryb { border: 1px solid var(--ophq-border); background: var(--ophq-surface); color: var(--ophq-text-2); border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.76rem; cursor: pointer; }
@@ -562,7 +562,7 @@
   .hlist { display: flex; gap: 0.4rem; flex-wrap: wrap; }
   .hcard { display: inline-flex; align-items: baseline; gap: 0.4rem; padding: 0.3rem 0.6rem; border-radius: var(--radius-sm); background: var(--ophq-primary-dim); border: 1px solid var(--ophq-primary); color: var(--ophq-primary-2); font-size: 0.85rem; }
   .hcard b { color: var(--ophq-text); }
-  .hside { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; padding: 0.08rem 0.34rem; border-radius: 4px; background: var(--ophq-primary); color: var(--ah-on-accent); align-self: center; }
+  .hside { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; padding: 0.08rem 0.34rem; border-radius: 4px; background: var(--ophq-primary-fill); color: var(--ah-on-accent); align-self: center; }
   .hmat { color: var(--ophq-primary-2); }
   .hslot { display: inline-flex; flex-direction: column; align-items: center; min-width: 3rem; padding: 0.35rem 0.45rem; border-radius: var(--radius-sm); background: var(--ophq-surface); border: 1px solid var(--ophq-border); }
   .hpos { font-size: 0.62rem; font-weight: 700; color: var(--ophq-muted); }

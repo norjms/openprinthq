@@ -147,3 +147,39 @@ def test_text_size_and_aids_are_one_persons_and_reach_the_farms_pages(real_auth)
     for bad in ({"text_scale": 3}, {"text_scale": 0.1}, {"a11y": ["<b>"]}, {"a11y": "font"}):
         assert c.put("/api/me/prefs", json=bad).status_code == 422, bad
     assert as_user(other, 1).get("/api/nav/v1").json()["look"] == {}
+
+
+def test_own_colors_are_saved_and_the_farm_and_laser_get_them(real_auth):  # noqa: F811
+    _, uid = _user(None, team_role="member")
+    c = as_user(uid, 1)
+    look = lambda: c.get("/api/nav/v1").json()["look"]  # noqa: E731
+    assert look() == {}
+    r = c.put("/api/me/prefs", json={"accent": "#7C3AED", "tint": "#2347c4"})
+    assert r.status_code == 200 and r.json()["prefs"]["accent"] == "#7c3aed"
+    assert c.get("/api/me").json()["prefs"] == {"theme": "glass-dark", "reduce_transparency": "auto", "accent": "#7c3aed", "tint": "#2347c4"}
+    assert look() == {"accent": "#7c3aed", "tint": "#2347c4"}
+    # another choice leaves them as they were, and goes along with them
+    c.put("/api/me/prefs", json={"reduce_transparency": "on"})
+    assert look() == {"reduce_transparency": "on", "accent": "#7c3aed", "tint": "#2347c4"}
+    c.put("/api/me/prefs", json={"text_scale": 1.2, "a11y": ["focus"]})
+    assert look() == {"reduce_transparency": "on", "text_scale": 1.2, "a11y": ["focus"], "accent": "#7c3aed", "tint": "#2347c4"}
+    # empty is the default look again
+    assert c.put("/api/me/prefs", json={"accent": "", "tint": ""}).status_code == 200
+    assert _prefs(uid)["accent"] == "" and look() == {"reduce_transparency": "on", "text_scale": 1.2, "a11y": ["focus"]}
+
+
+def test_what_is_not_a_color_is_refused(real_auth):  # noqa: F811
+    _, uid = _user({"theme": "glass-dark", "accent": "#7c3aed"}, team_role="member")
+    c = as_user(uid, 1)
+    for bad in ("red", "#fff", "#12345g", "#1234567", "7c3aed", "#7c3aed;}", "#7c3aed\n", " #7c3aed", "var(--x)", "url(//x.example)", 5, ["#7c3aed"]):
+        for k in ("accent", "tint"):
+            assert c.put("/api/me/prefs", json={k: bad}).status_code == 422, (k, bad)
+    assert _prefs(uid) == {"theme": "glass-dark", "accent": "#7c3aed"}
+
+
+def test_a_bad_color_in_the_database_never_reaches_a_page():
+    from app.services.themes import look, normalize
+    p = {"accent": "red;}", "tint": 5, "text_scale": 1}
+    assert normalize(p)["accent"] == "" and normalize(p)["tint"] == ""
+    assert look(p) == {"reduce_transparency": "auto", "text_scale": 1, "a11y": []}
+    assert "accent" not in normalize({"reduce_transparency": "on"})          # saved before colors: stays as it is

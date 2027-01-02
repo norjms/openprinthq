@@ -181,5 +181,5 @@
 
 <style>
   .path { border: 1px solid transparent; cursor: pointer; }
-  .path.on { border-color: var(--ah-accent, #8fd3ff); }
+  .path.on { border-color: var(--ah-accent); }
 </style>

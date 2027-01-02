@@ -210,8 +210,8 @@
   .badge { position: absolute; top: 8px; right: 8px; z-index: 2;
            padding: 1px 8px; border-radius: 999px; font-size: calc(11px * var(--ophq-text-scale, 1)); text-transform: uppercase;
            letter-spacing: 0.08em; font-weight: 600; pointer-events: none;
-           background: rgba(20, 30, 38, 0.6); color: var(--ah-text-2); border: 1px solid var(--ah-glass-line); }
-  .badge.islive { background: linear-gradient(var(--ah-chip-ok-bg), var(--ah-chip-ok-bg)), rgba(20, 30, 38, 0.6); border-color: var(--ah-chip-ok-line); color: var(--ah-chip-ok-text); }
+           background: rgb(from var(--ah-field) r g b / 0.6); color: var(--ah-text-2); border: 1px solid var(--ah-glass-line); }
+  .badge.islive { background: linear-gradient(var(--ah-chip-ok-bg), var(--ah-chip-ok-bg)), rgb(from var(--ah-field) r g b / 0.6); border-color: var(--ah-chip-ok-line); color: var(--ah-chip-ok-text); }
   img.mjpeg.fill { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
   img.mjpeg.detail { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; object-fit: contain; background: var(--ah-panel); border: 1px solid var(--ah-panel-line); border-radius: var(--ah-radius-choice); display: block; cursor: pointer; }
   img.mjpeg.contain { max-width: 96vw; max-height: 92vh; border-radius: var(--ah-radius-choice); border: 1px solid var(--ah-glass-line); display: block; }

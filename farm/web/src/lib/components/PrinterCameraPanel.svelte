@@ -192,7 +192,7 @@
   .sw { border: 0; background: transparent; color: var(--ophq-text-2); font: inherit; font-size: 0.78rem; font-weight: 600;
         padding: 0.2rem 0.7rem; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   .sw:hover { color: var(--ophq-text); }
-  .sw.on { background: var(--ophq-primary); color: var(--ophq-on-primary, #fff); }
+  .sw.on { background: var(--ophq-primary-fill); color: var(--ophq-on-primary); }
   .sw:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: 1px; }
 
   .ic {

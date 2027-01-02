@@ -8,7 +8,7 @@
   --lc-cut: #ff9a7a;
   --lc-score: var(--ah-accent);
   --lc-fill: rgba(236, 243, 248, 0.78);
-  --lc-stage: rgba(10, 16, 22, 0.55);
+  --lc-stage: rgb(from var(--ah-panel) calc(r - 2) calc(g - 4) calc(b - 4) / calc(140 / 255));
 }
 
 html, body { margin: 0; height: 100%; }
@@ -25,7 +25,7 @@ body { min-height: 100vh; }
 .lc-grid { flex: 1; display: grid; grid-template-columns: minmax(280px, 1fr) minmax(440px, 2.1fr) minmax(300px, 1.15fr); gap: 14px; min-height: 0; }
 .lc-col { min-height: 0; overflow: hidden; gap: 12px; }
 .lc-step { display: flex; align-items: center; gap: 10px; min-height: 30px; }
-.lc-num { width: 26px; height: 26px; flex: none; border-radius: 9px; display: grid; place-items: center; font: 600 13px var(--ah-font-display); background: var(--ah-chip-live-bg); color: var(--ah-accent); }
+.lc-num { width: 26px; height: 26px; flex: none; border-radius: 9px; display: grid; place-items: center; font: 600 13px var(--ah-font-display); background: var(--ah-chip-live-bg); color: var(--ah-accent-text, var(--ah-accent)); }
 
 /* Drop zone */
 .lc-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 14px; text-align: center; cursor: pointer; border-radius: var(--ah-radius-choice); border: 1.5px dashed var(--ah-field-line); background: var(--ah-panel); color: var(--ah-text); transition: border-color 0.15s, background 0.15s; flex: none; }

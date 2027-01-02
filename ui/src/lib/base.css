@@ -35,7 +35,7 @@
 .ah-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--ah-radius-btn); font: 600 calc(14px * var(--ophq-text-scale, 1)) var(--ah-font-sans); white-space: nowrap; cursor: pointer; text-decoration: none; color: var(--ah-text); border: 1px solid transparent; }
 .ah-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .ah-btn--sm { height: 32px; padding: 0 12px; border-radius: var(--ah-radius-btn-sm); font-size: calc(13px * var(--ophq-text-scale, 1)); }
-.ah-btn--primary { background: var(--ah-accent); color: var(--ah-on-accent); }
+.ah-btn--primary { background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
 .ah-root a.ah-btn--primary { color: var(--ah-on-accent); }
 .ah-btn--secondary { background: var(--ah-glass); border-color: var(--ah-field-line); }
 .ah-btn--ghost { background: transparent; border-color: rgba(255, 255, 255, 0.25); }
@@ -79,7 +79,7 @@
 /* Toggle */
 .ah-toggle { position: relative; width: 46px; height: 26px; flex: none; border-radius: 13px; border: 0; background: var(--ah-track); cursor: pointer; padding: 0; }
 .ah-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ah-text); transition: left 0.15s; }
-.ah-toggle[aria-checked="true"] { background: var(--ah-accent); }
+.ah-toggle[aria-checked="true"] { background: var(--ah-accent-fill, var(--ah-accent)); }
 .ah-toggle[aria-checked="true"]::after { left: 23px; background: var(--ah-on-accent); }
 
 /* Progress */
@@ -123,7 +123,7 @@
 .ah-titlerow { display: flex; align-items: flex-end; gap: 16px; }
 .ah-icon-tile { width: 36px; height: 36px; flex: none; border-radius: 12px; background: var(--ah-chip-live-bg); display: grid; place-items: center; color: var(--ah-accent); }
 .ah-mark { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.ah-icon-tile.ah-mark__tile { background: var(--ah-accent); color: var(--ah-on-accent); }
+.ah-icon-tile.ah-mark__tile { background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
 .ah-mark__name { font-family: var(--ah-font-display); font-weight: 600; font-size: calc(18px * var(--ophq-text-scale, 1)); letter-spacing: -0.02em; color: var(--ah-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ah-round-btn { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid var(--ah-field-line); background: var(--ah-glass); display: grid; place-items: center; color: var(--ah-text); cursor: pointer; margin-left: auto; }
 

@@ -198,8 +198,8 @@
   .note { margin-top: 5.5px; }
   .feats { white-space: nowrap; }
   .ftog { font-size: calc(12px * var(--ophq-text-scale, 1)); padding: 3px 7.5px; border: 1px solid var(--ophq-border); border-radius: 999px; background: var(--ophq-surface); color: var(--ophq-text-2); cursor: pointer; }
-  .ftog.on { border-color: var(--ophq-primary); color: var(--ophq-primary); background: var(--ophq-primary-dim); }
-  .paidtag { font-size: calc(12px * var(--ophq-text-scale, 1)); font-weight: 700; color: var(--ophq-primary); margin: 0 3.5px; letter-spacing: 0.04em; }
+  .ftog.on { border-color: var(--ophq-primary); color: var(--ophq-primary-text); background: var(--ophq-primary-dim); }
+  .paidtag { font-size: calc(12px * var(--ophq-text-scale, 1)); font-weight: 700; color: var(--ophq-primary-text); margin: 0 3.5px; letter-spacing: 0.04em; }
   .quota { white-space: nowrap; }
   .qin { width: 96px; padding: 5px 7px; border-radius: var(--radius-sm); border: 1px solid var(--ophq-border); background: var(--ophq-bg-2); color: var(--ophq-text); font-size: calc(12px * var(--ophq-text-scale, 1)); }
   .qunit { font-size: calc(12px * var(--ophq-text-scale, 1)); margin: 0 5.5px 0 5px; }

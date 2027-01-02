@@ -591,7 +591,7 @@
   .rm { color: var(--ophq-text); font-size: 0.96rem; }
   .rv { font-size: 0.8rem; }
   .rmeta { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
-  .conn { font-size: 0.72rem; font-weight: 600; color: var(--ophq-primary); background: var(--ophq-primary-dim);
+  .conn { font-size: 0.72rem; font-weight: 600; color: var(--ophq-primary-text); background: var(--ophq-primary-dim);
     padding: 0.12rem 0.5rem; border-radius: 999px; }
   .cap { font-size: 0.68rem; color: var(--ophq-text-2); background: var(--ophq-bg-2);
     border: 1px solid var(--ophq-border); padding: 0.1rem 0.42rem; border-radius: 999px; }

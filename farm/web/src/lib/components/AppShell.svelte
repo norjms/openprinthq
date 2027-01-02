@@ -12,7 +12,7 @@
   import Icon from '#lib/components/AppIcon.svelte';
   import JumpTo from './JumpTo.svelte';
   import { api } from '#lib/api.js';
-  import { branding, useLook } from '#lib/stores/appearance.js';
+  import { branding, useLook, followColors } from '#lib/stores/appearance.js';
   import { crumbDetail } from '#lib/stores/crumb.js';
   import { queueCount } from '#lib/stores/queueCount.js';
   import { can, withoutPrinters } from '#lib/rights.js';
@@ -36,6 +36,7 @@
   onMount(() => {
     // Only now: a first draw that differs from the server's keeps the server's icons.
     nav = firstNav();
+    const unfollow = followColors();
     loadHubNav().then((d) => { nav = d; if (d.fromHub) useLook(d.look || null); });
     api.myInstance().then((i) => { features = i?.features || {}; }).catch(() => {});
     api.me().then((m) => (me = m)).catch(() => {});
@@ -261,7 +262,7 @@
   .ophq-shell :global(a.ah-nav[aria-current='page'] .ah-badge) { background: rgba(29, 42, 52, 0.12); color: var(--ah-text-on-selected); }
   .side-head { display: flex; align-items: center; gap: 8px; }
   .brand { flex: 1; min-width: 0; text-decoration: none; color: var(--ah-text); }
-  .brand-tile { background: var(--ah-accent); color: var(--ah-on-accent); }
+  .brand-tile { background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
   .menu-toggle { display: none; }
   .side-body { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 4px; }
   .jump { display: flex; align-items: center; gap: 8px; color: var(--ah-text-3); font-size: calc(13px * var(--ophq-text-scale, 1)); cursor: pointer; text-align: left; }
@@ -280,7 +281,7 @@
   .pop { position: relative; }
   .bell { width: 38px; height: 38px; margin: 0; position: relative; }
   .bell-n { position: absolute; top: -4px; right: -6px; margin: 0; }
-  .avatar { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--ah-accent); color: var(--ah-on-accent); font: 700 13px var(--ah-font-sans); cursor: pointer; display: grid; place-items: center; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); font: 700 13px var(--ah-font-sans); cursor: pointer; display: grid; place-items: center; }
   .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 80; min-width: 260px; display: flex; flex-direction: column; padding: 8px; border-radius: var(--ah-radius-choice); background: var(--ophq-popover); border: 1px solid var(--ophq-popover-line); box-shadow: var(--ophq-popover-shadow); }
   .menu-who { display: flex; flex-direction: column; padding: 6px 10px 10px; border-bottom: 1px solid var(--ah-row-line); margin-bottom: 6px; }
   .ophq-shell .menu a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; color: var(--ah-text); text-decoration: none; }

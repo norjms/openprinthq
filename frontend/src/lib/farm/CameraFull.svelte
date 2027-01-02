@@ -32,7 +32,7 @@
 </div>
 
 <style>
-  .full { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: var(--ah-page, #131c23); outline: none; }
+  .full { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: var(--ah-page); outline: none; }
   .stage { flex: 1; min-height: 0; }
   .x { position: absolute; top: 14px; right: 14px; z-index: 3; }
 </style>
