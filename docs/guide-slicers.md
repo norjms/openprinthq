@@ -48,6 +48,10 @@ an empty plate no window opens, and your list becomes what is loaded.
 - **Print now** starts it on a free printer that you pick.
 - **Project only** saves it in the hub and prints nothing.
 
+**Clear a plate from there:** from version 0.2.0, press **Plate needs clearing** on a printer in that window. Take the last print off first, then
+press **Plate is clear**. A job that waits for the printer can start right away. If the hub asks how the print came out, choose **Print is good,
+plate is clear** or **Print failed**. Without a button, your account may not control the printers.
+
 **A lost computer:** on **Devices**, press **Disconnect** beside it. It is signed out at once.
 
 ### Keep the app up to date
