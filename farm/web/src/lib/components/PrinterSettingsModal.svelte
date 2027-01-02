@@ -203,10 +203,11 @@
         <label class="opt">
           <input type="checkbox" bind:checked={cfg.showBedEjection} />
           <span>
-            Bed ejection &amp; continuous printing
+            Bed ejection &amp; continuous printing (trial)
             <span class="muted tiny block">
-              Show the automatic bed-clearing / continuous-printing panel. Off by
-              default, enable only for printers with a bed-ejection setup.
+              Show the panel that pushes finished parts off the plate. It has never run on a
+              real printer, so it is off until you turn it on. Use it only on a printer that is
+              set up for it.
             </span>
           </span>
         </label>

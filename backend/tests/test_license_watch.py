@@ -50,7 +50,7 @@ def test_a_change_is_told_once(db, watch):
     add("LW-1", "thingiverse", "1", "BY", "Creative Commons - Attribution")
     changed = add("LW-2", "thingiverse", "2", "BY", "Creative Commons - Attribution - Non-Commercial")
     gone = add("LW-3", "creality", "3", "BY", None)
-    silent = add("LW-4", "thangs", "4", "BY", "")               # the page names no license: nothing to compare
+    silent = add("LW-4", "creality", "4", "BY", "")               # the page names no license: nothing to compare
     out, mails = run()
     assert out == {"checked": 4, "changed": 2, "unread": 0} and len(mails) == 1
     subject, text = mails[0]

@@ -30,7 +30,7 @@ You need no domain. Pick a private name, such as `hub.home.arpa`. Then:
 - Each device must learn where that name is. DNS is the address book that turns names into addresses. You add the name to your router's DNS, or to a small file on each computer.
 - Each device must also trust the hub's certificate, the proof that it is talking to your hub. You install it once per device.
 
-The phone app works with such a hub while the phone is on your network. Install the certificate on the phone too, and on Android use app 0.34.3 or newer.
+The phone app works with such a hub while the phone is on your network. Install the certificate on the phone too, and on Android use app 0.34.3 or newer. This was tried with simulated phones only so far.
 
 ### Away from home too, over the internet
 

@@ -59,9 +59,11 @@
 <div class="ah-glass ah-card obico">
   <div class="oh">
     <h2 class="ah-card-title">Watch prints for failures (Obico)</h2>
+    <span class="chip warn untried" title="Nobody has run it with a real Obico server so far">Not tested yet</span>
     {#if status}<span class="chip {status.is_running && cfg.obico_enabled ? 'ok' : ''}">{cfg.obico_enabled ? (status.is_running ? 'Watching' : 'Idle') : 'Off'}</span>{/if}
   </div>
-  <p class="ah-muted">Looks at the camera's picture for a print that came loose or turned into spaghetti, and can pause it or send an alert. It needs an <a href="https://github.com/TheSpaghettiDetective/obico-server" target="_blank" rel="noopener">Obico</a> ML server of your own, one that can reach this farm's print engine: it fetches each picture from there.</p>
+  <p class="ah-muted">Looks at the camera's picture for a print that came loose or turned into spaghetti, and can pause it or send an alert. It needs an <a href="https://github.com/TheSpaghettiDetective/obico-server" target="_blank" rel="noopener">Obico</a> ML server of your own. Run it on the computer this hub runs on, in the hub's own Docker network: it fetches each picture from the print engine, which can't be reached from anywhere else.</p>
+  <p class="ah-muted">Nobody has run this with a real Obico server yet. Start with <b>Notify only</b>, and don't rely on it to stop a bad print.</p>
 
   <label class="opt"><input type="checkbox" bind:checked={cfg.obico_enabled} /><span>Watch prints for failures</span></label>
 
@@ -97,6 +99,7 @@
 
 <style>
   .oh { display: flex; align-items: center; justify-content: space-between; }
+  .untried { margin-left: auto; margin-right: 7px; }
   .opt { display: flex; align-items: center; gap: 7px; font-size: calc(12.5px * var(--ophq-text-scale, 1)); color: var(--ophq-text-2); margin-bottom: 12.5px; }
   .opt input, .pr input { width: auto; accent-color: var(--ophq-primary); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }

@@ -948,7 +948,7 @@ def _lic_snapshot(db, job):
     m = db.get(Model, job.payload["model_id"])
     if m and m.source_platform in sources.BY_HAND:
         raise PermanentError(f"the hub doesn't read {sources.PLATFORM_LABEL[m.source_platform]}; upload a PDF of the page instead")
-    if m and m.source_platform in ("thingiverse", "creality", "thangs", "myminifactory", "web"):
+    if m and m.source_platform in ("thingiverse", "creality", "web"):
         n = sources.fetch(db, m.source_platform, m.source_ext_id, m.source_url)
         html = n.pop("_html", None)
         if html is None:

@@ -77,7 +77,11 @@ CAPTURE = {"title": "3D Benchy", "designer": {"name": "Prusa Fan", "url": "https
     ("printables", "https://www.printables.com/de/model/903161-3d-benchy/files?utm_source=x",
      "https://www.printables.com/model/903161-3d-benchy"),
     ("makerworld", "https://makerworld.com/de/models/903161-3d-benchy?from=search#profileId-7",
-     "https://makerworld.com/en/models/903161-3d-benchy")])
+     "https://makerworld.com/en/models/903161-3d-benchy"),
+    ("thangs", "https://thangs.com/designer/Fan/3d-model/3d%20benchy-903161?part=1",
+     "https://thangs.com/designer/Fan/3d-model/3d%20benchy-903161"),
+    ("myminifactory", "https://www.myminifactory.com/fr/object/3d-print-3d-benchy-903161#download",
+     "https://www.myminifactory.com/object/3d-print-3d-benchy-903161")])
 def test_sites_that_only_a_person_reads(env, no_network, platform, url, page):
     """Their terms ask that only people read them: a link or the add-on's page capture is all the hub uses."""
     from app import sources as srcs
@@ -118,6 +122,13 @@ def test_sites_that_only_a_person_reads(env, no_network, platform, url, page):
         db.close()
 
 
+def test_a_short_link_to_a_site_only_a_person_reads():
+    from app.sources import by_hand
+    url = "https://thangs.com/m/1058038"
+    assert by_hand.page("thangs", "1058038", url) == url and by_hand.title("thangs", "1058038", url) == "Thangs model 1058038"
+    assert by_hand.parse_id("https://notthangs.com/m/1") is None
+
+
 def test_thingiverse_fixture(monkeypatch):
     from app.sources import thingiverse
     d = fx("thingiverse_763622.json")
@@ -129,45 +140,6 @@ def test_thingiverse_fixture(monkeypatch):
     assert len(n["photos"]) >= 3
     from app.services.licensing import normalize
     assert normalize(n["license_raw"], "thingiverse") == "CC0"
-
-
-def test_thangs_fixture_free_and_designer_license():
-    from app.sources import thangs
-    from app.services.licensing import normalize, info
-    n = thangs.normalize(fx("thangs_56337.json"))
-    assert n["title"] == "Benchy #Benchy'sLegacy" and n["designer"]["name"] == "Mandalorian"
-    assert n["license_raw"] is None and normalize(n["license_raw"], "thangs") == "UNKNOWN"
-    assert n["photos"][0].endswith("/3dBenchy.png")          # the model's own render
-    # attachments in this fixture were uploaded by other people (makes): never imported as the designer's photos
-    assert all("production-thangs-public/uploads/attachments" not in p for p in n["photos"])
-    assert n["files"][0]["name"] == "3dBenchy.stl" and n["files_in_browser"] is True
-    assert n["url"] == "https://thangs.com/designer/Mandalorian/3d-model/Benchy%20%23Benchy%27sLegacy-56337"
-    m = thangs.normalize(fx("thangs_1058038.json"))
-    assert m["license_raw"] == "Thangs designer license: Hendricks Design License - Restrictive.pdf"
-    assert "showLicense=true" in m["license_text"]
-    code = normalize(m["license_raw"], "thangs")
-    assert code == "DESIGNER-CUSTOM" and info(code)["sell"] is False
-
-
-def test_myminifactory_fixture():
-    from app.sources import myminifactory
-    from app.services.licensing import normalize
-    n = myminifactory.parse_page(fx("myminifactory_17834.html.gz"), "17834")
-    assert n["title"] == "Battle Armor Parrot Race Drone!"
-    assert n["designer"] == {"name": "Ricardo Salomao", "handle": "RicSal", "url": "https://www.myminifactory.com/users/RicSal"}
-    assert n["license_raw"] == "MyMiniFactory - Credit - Remix - Noncommercial"
-    assert normalize(n["license_raw"], "myminifactory") == "BY-NC"
-    assert "Knight-Base.stl" in [f["name"] for f in n["files"]]
-    assert n["photos"][0].startswith("https://assets.myminifactory.com/object-images/")   # the original, not the resize
-    assert n["files_in_browser"] and n["download_page"] == "https://www.myminifactory.com/download/17834"
-    assert n["category"] == "Gadgets & Electronics" or n["category"]
-
-
-def test_myminifactory_page_without_model_is_404():
-    from app.sources import myminifactory
-    from app.clients.base import ApiError
-    with pytest.raises(ApiError):
-        myminifactory.parse_page("<html><body>gone</body></html>", "1")
 
 
 def test_cults3d_without_key_and_with_api(monkeypatch):
@@ -366,31 +338,25 @@ def test_clip_key_is_scope_limited():
     assert c.get("/api/clip/v1/hello", headers=H(raw_n)).status_code == 403
 
 
-def test_clip_import_and_send_files(monkeypatch):
-    from app.sources import thangs, base
-    from app.services import licensing, safe_fetch
+def test_clip_import_and_send_files(no_network):
     from app.db import session_scope
-    from app import sources
     import app.sources as srcs_mod
-    monkeypatch.setattr(licensing, "wayback", lambda url: None)
-    monkeypatch.setattr(safe_fetch, "image_bytes", lambda u: _png_bytes())
-    d = fx("thangs_1058038.json")
-    monkeypatch.setattr(thangs, "fetch", lambda mid: {**thangs.normalize(d), "supplies": []})
-    monkeypatch.setattr(thangs, "page_html", lambda n: "<html>thangs page</html>")
+    cap = {"title": "Eero Planter", "designer": {"name": "LoftedGoods"},
+           "license": "Thangs designer license: Hendricks Design License - Restrictive.pdf"}
     c = _client()
     raw = _key(["clip"], _member())
     url = "https://thangs.com/designer/LoftedGoods/3d-model/Eero%20Planter-1058038"
-    pv = c.post("/api/clip/v1/preview", json={"url": url}, headers=H(raw))
+    pv = c.post("/api/clip/v1/preview", json={"url": url, "capture": cap}, headers=H(raw))
     assert pv.status_code == 200, pv.text
     pv = pv.json()
     assert pv["platform"] == "thangs" and pv["files_in_browser"] and pv["license"] == "DESIGNER-CUSTOM"
     assert pv["sellable"] is False and pv["existing_model_id"] is None
     # run the job's work directly (the worker is not running in tests)
     with session_scope() as db:
-        m, report = srcs_mod.run_import(db, "thangs", "1058038", url=url)
+        m, report = srcs_mod.run_import(db, "thangs", "1058038", url=url, capture=cap)
         mid = m.id
         assert report["files_in_browser"] and m.license_code == "DESIGNER-CUSTOM" and m.code == "TH-1058038"
-        assert m.extra["thangs"]["files_in_browser"] is True and m.images
+        assert m.extra["thangs"]["files_in_browser"] is True and not m.images
     pv2 = c.post("/api/clip/v1/preview", json={"url": url}, headers=H(raw)).json()
     assert pv2["existing_model_id"] == mid                                     # duplicate by source link
     stl = b"solid planter\nendsolid planter\n"
@@ -478,9 +444,7 @@ def test_clip_keys_managed_by_signed_in_person():
         assert k.scopes == ["clip"] and k.expires_at is not None
 
 
-def test_mobile_sites_and_preview_flag(monkeypatch):
-    from app.sources import thangs
-    monkeypatch.setattr(thangs, "fetch", lambda mid: {**thangs.normalize(fx("thangs_56337.json")), "supplies": []})
+def test_mobile_sites_and_preview_flag(no_network):
     c = _client()
     raw = _key(["read", "write"], None)
     s = c.get("/api/mobile/v1/sources/sites", headers=H(raw))

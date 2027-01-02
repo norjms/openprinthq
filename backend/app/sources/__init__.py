@@ -1,7 +1,7 @@
 """Model-site registry: link detection, preview, search, import and license re-checks for every platform.
 
 Add a model by URL (docs/add-by-url.md): Thingiverse and Creality Cloud (richest: print profiles, filament, files),
-Thangs, MyMiniFactory and Cults3D (details, photos, license; files from the browser add-on), Printables and MakerWorld
+Cults3D (details, photos, license; files from the browser add-on), Printables, MakerWorld, Thangs and MyMiniFactory
 (read by a person only: BY_HAND), and any other link (a direct model file, or what the page says about
 itself) as platform "web"."""
 import re
@@ -11,18 +11,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..clients.base import ApiError
-from . import by_hand, thingiverse, creality, thangs, myminifactory, cults3d, web
+from . import by_hand, thingiverse, creality, cults3d, web
 from .base import PLATFORM_LABEL, account, preview_dict, import_normalized, supplies_from_text
 
 PLATFORMS = ["makerworld", "printables", "thingiverse", "creality", "thangs", "myminifactory", "cults3d"]
 ACCOUNT_KEY = {"thingiverse": "thingiverse_auth", "creality": "creality_auth",
                "cults3d": "cults3d_auth"}
 # Sites whose files the hub cannot download itself (sign-in or bot check): the add-on sends them.
-BROWSER_FILES = {*by_hand.SITES, "thangs", "myminifactory", "cults3d"}
-# Sites whose terms ban programs that read them. The hub makes no request to these at all: no search, details,
+BROWSER_FILES = {*by_hand.SITES, "cults3d"}
+# Sites whose terms don't let programs read them. The hub makes no request to these at all: no search, details,
 # photos, files, license checks or Internet Archive copies. What it knows comes from the person's own page and download.
 BY_HAND = by_hand.SITES
-RECHECKED = ("thingiverse", "creality", "thangs", "myminifactory")     # where the weekly license check looks
+RECHECKED = ("thingiverse", "creality")     # where the weekly license check looks
 SEARCH_PAGE = by_hand.SEARCH_PAGE          # where the person searches such a site
 # Hosts each site is recognised on (the add-on's host permissions are the same list).
 SITE_HOSTS = {"makerworld": ["makerworld.com"], "printables": ["printables.com"], "thingiverse": ["thingiverse.com"],
@@ -45,8 +45,8 @@ def detect(url: str) -> tuple[str, str]:
         else:
             raise ValueError("Paste a link to a model page (MakerWorld, Printables, Thingiverse, Creality Cloud, Thangs, "
                              "MyMiniFactory, Cults3D) or to a model file")
-    for key, mod in (("printables", by_hand), ("makerworld", by_hand), ("thingiverse", thingiverse), ("creality", creality),
-                     ("thangs", thangs), ("myminifactory", myminifactory), ("cults3d", cults3d)):
+    for key, mod in (*((p, by_hand) for p in PLATFORMS if p in BY_HAND), ("thingiverse", thingiverse), ("creality", creality),
+                     ("cults3d", cults3d)):
         if _host_is(u, key):
             i = mod.parse_id(u)
             if i:
@@ -97,10 +97,6 @@ def fetch(db: Session, platform: str, ext_id: str, url: str | None = None) -> di
         return thingiverse.fetch(account(db, "thingiverse_auth").get("token"), ext_id)
     if platform == "creality":
         return creality.fetch(ext_id)
-    if platform == "thangs":
-        return thangs.fetch(ext_id)
-    if platform == "myminifactory":
-        return myminifactory.fetch(ext_id)
     if platform == "cults3d":
         return cults3d.fetch(account(db, "cults3d_auth"), ext_id)
     if platform == "web":
@@ -171,8 +167,7 @@ def preview(db: Session, url: str, capture: dict | None = None) -> dict:
     platform, ext_id = detect(url)
     n = fetch_or_capture(db, platform, ext_id, url, capture)
     logged = {**{p: True for p in BY_HAND}, "thingiverse": bool(account(db, "thingiverse_auth").get("token")),
-              "creality": bool(account(db, "creality_auth").get("token")), "thangs": True, "myminifactory": True,
-              "cults3d": bool(account(db, "cults3d_auth").get("token")), "web": True}[platform]
+              "creality": bool(account(db, "creality_auth").get("token")), "cults3d": bool(account(db, "cults3d_auth").get("token")), "web": True}[platform]
     d = preview_dict(db, n, logged, platform == "creality")
     d["paid"] = bool(n.get("paid") or n.get("premium"))
     d["files_in_browser"] = bool(n.get("files_in_browser"))
@@ -198,11 +193,9 @@ def search(db: Session, platform: str, q: str, licenses: list[str] | None, sort:
 def run_import(db: Session, platform: str, ext_id: str, profile_id=None, download: bool = True, actor: str | None = None,
                url: str | None = None, capture: dict | None = None):
     from ..services import safe_fetch
-    if platform in BY_HAND or platform in ("thangs", "myminifactory", "cults3d", "web"):
+    if platform in BY_HAND or platform in ("cults3d", "web"):
         n = fetch_or_capture(db, platform, ext_id, url, capture)
         html = n.pop("_html", None)
-        if html is None and platform == "thangs":
-            html = thangs.page_html(n)
         ff = None
         if download and platform == "web" and n.get("files") and not n.get("from_browser"):
             ff = lambda prof: web.files_for(n)   # noqa: E731

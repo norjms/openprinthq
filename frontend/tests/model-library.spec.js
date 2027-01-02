@@ -35,6 +35,10 @@ test('an emptied category stays empty, and the star leaves the history', async (
   await expect(page.getByText(/Created\/updated via API/)).toBeVisible();
   await page.getByRole('button', { name: 'Add to favorites' }).click();
   await expect(page.getByRole('button', { name: 'Favorite', exact: true })).toBeVisible();
+  await page.goto('/?view=favorites', { waitUntil: 'networkidle' });
+  await expect(page.getByText(`Edited ${info.project.name}`)).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/models-favorites-${info.project.name}.png` });
+  await page.goto(`/models/${id}?tab=history`, { waitUntil: 'networkidle' });
   await expect(page.getByText(/Created\/updated via API/)).toBeVisible();
 });
 

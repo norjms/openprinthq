@@ -135,7 +135,7 @@ def snapshot(model_id: int, db: Session = Depends(get_db), p: Principal = Depend
     if m and m.source_platform in srcs.BY_HAND:
         raise HTTPException(400, f"the hub doesn't read {srcs.PLATFORM_LABEL[m.source_platform]}, because its terms ask that "
                                  "only people do. Save the model's page as a PDF and upload it here instead")
-    if not m or m.source_platform not in ("thingiverse", "creality", "thangs", "myminifactory", "web"):
+    if not m or m.source_platform not in ("thingiverse", "creality", "web"):
         raise HTTPException(400, "only models imported from a model site can be snapshotted automatically; upload a PDF instead")
     j = enqueue(db, "license.snapshot", ref=f"model:{m.id}:license", payload={"model_id": m.id}, actor=p.actor)
     db.commit()
@@ -267,7 +267,7 @@ def _norm_hit(platform: str, h: dict, imported: dict) -> dict:
 def sources_search(platform: str = "thingiverse", q: str = "", licenses: str = "sellable", sort: str = "downloads",
                    offset: int = 0, limit: int = 40, db: Session = Depends(get_db), p: Principal = Depends(need("read"))):
     """licenses: "sellable" (the default), "any", "personal" (those that don't allow selling) or codes, comma apart."""
-    if platform in srcs.BY_HAND:         # nothing to show: the person searches there (older phone apps still ask here)
+    if platform in srcs.SEARCH_PAGE:     # nothing to show: the person searches there (older phone apps still ask here)
         from urllib.parse import quote
         label = srcs.PLATFORM_LABEL[platform]
         return {"total": 0, "offset": 0, "next_offset": 0, "items": [], "by_hand": True,
@@ -277,7 +277,8 @@ def sources_search(platform: str = "thingiverse", q: str = "", licenses: str = "
     try:
         r = srcs.search(db, platform, q, lics, sort, offset, min(limit, 40))
     except ApiError as e:
-        raise HTTPException(502 if e.status != 401 else 400, f"{srcs.PLATFORM_LABEL.get(platform, platform)}: {e.message}")
+        raise HTTPException(502 if e.status != 401 and platform not in srcs.BY_HAND else 400,
+                            f"{srcs.PLATFORM_LABEL.get(platform, platform)}: {e.message}")
     except ValueError:
         raise HTTPException(400, "unknown platform")
     ids = [str(h["id"]) for h in r["items"]]

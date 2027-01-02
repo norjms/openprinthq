@@ -75,7 +75,9 @@ The hub looks at one camera of each printer for these:
 - the photo at the end of a print, which comes with the message and stays with the print. **Settings**, **Printing**, **Photo at the end of a print** says when it is taken
 - the plate check before a print, if you turned it on for that printer
 - timelapses, one picture for each layer, except on Prusa and OctoPrint printers: they don't say when a layer is done
-- failure detection and the Discord bot, if you set them up
+- failure detection with Obico, if you set it up. It is not tested yet: nobody has run it with a real Obico server. That server must run on
+  the hub's own computer, in the hub's Docker network. Its card is under **Settings**, **Printing**
+- the Discord bot, if you set it up
 
 It takes the printer's own camera. A printer without one, or with its own switched off, uses the first camera you added that is on. If a printer
 has several, the box **Cameras** says which one it is.

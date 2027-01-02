@@ -31,8 +31,8 @@ stays in its own repository, `norjms/openprinthq-engine`, since it follows Bambu
 - **Models as products.** Photos, model and print files, color options, bill of materials, license records and
   a store listing per model.
 - **Add models many ways.** Drag files into the web UI, drop a folder into a team inbox folder, call the ingest
-  API, or paste a link from Thingiverse, Creality Cloud, Thangs, MyMiniFactory, Cults3D
-  or any model file link (see `docs/add-by-url.md`). Every fetched link is checked against private addresses,
+  API, or paste a link from Thingiverse, Creality Cloud, Cults3D or any model file link. From Printables, MakerWorld, Thangs
+  and MyMiniFactory the hub takes the link only (see `docs/add-by-url.md`). Every fetched link is checked against private addresses,
   DNS rebinding and size limits.
 - **Licenses.** Each model carries a license code and evidence, and the hub refuses to put a model on sale when
   its license is not confirmed.

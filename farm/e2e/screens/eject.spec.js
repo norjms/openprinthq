@@ -35,6 +35,7 @@ test('a profile is picked, its steps change places, and ejecting asks first', as
   const s = await farm(page);
   await page.goto(at('/app/printers/4'));
   const box = page.getByTestId('eject');
+  await expect(page.getByTestId('eject-trial')).toContainText('never run on a real printer');
   await box.getByLabel('Ejection profile').selectOption({ label: 'Sweep' });
   await expect(box.getByLabel('Eject by itself after every finished print')).not.toBeChecked();
   await box.getByRole('button', { name: 'Edit', exact: true }).click();

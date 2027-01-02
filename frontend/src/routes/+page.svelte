@@ -55,6 +55,7 @@
     if (view === 'live') u.set('live', 'true');
     if (view === 'hidden') u.set('live', 'false');
     if (view === 'supplies') { u.set('live', 'true'); u.set('attention', 'supplies'); }
+    if (view === 'favorites') u.set('favorite', 'true');
     if (view === 'archived') u.set('status', 'archived');
     return u;
   }
@@ -202,7 +203,7 @@
 {/if}
 <div class="flex flex-wrap gap-[10px] items-center">
   <div class="ah-seg" role="group" aria-label="Which models">
-    {#each [['all', 'All'], ['live', 'Live'], ['hidden', 'Not live'], ['supplies', 'Out of supplies'], ['archived', 'Archived']] as [v, l]}
+    {#each [['all', 'All'], ['favorites', 'Favorites'], ['live', 'Live'], ['hidden', 'Not live'], ['supplies', 'Out of supplies'], ['archived', 'Archived']] as [v, l]}
       <button type="button" aria-pressed={view === v} onclick={() => { view = v; refilter(); }}>{l}{#if v === 'supplies' && stats?.live_out_of_supplies?.length} ({stats.live_out_of_supplies.length}){/if}</button>
     {/each}
   </div>
@@ -266,7 +267,12 @@
     {/each}
   </div>
   <div bind:this={sentinel} class="h-10 grid place-items-center ah-muted" style="flex:none">{loading ? 'Loading...' : done && items.length > 12 ? 'That is everything.' : ''}</div>
-  {#if !loading && !items.length}
+  {#if !loading && !items.length && view === 'favorites' && !q && !category}
+    <div class="panel flex flex-col items-center gap-2" style="padding:32px">
+      <div class="ah-card-title">No favorites yet</div>
+      <p class="ah-muted">Open a model and press <b>Add to favorites</b>. It then shows here.</p>
+    </div>
+  {:else if !loading && !items.length}
     <div class="panel flex flex-col items-center gap-2" style="padding:32px">
       <div class="ah-card-title">No models yet</div>
       <p class="ah-muted">Add your first one: drop its files, or paste a link to it.</p>

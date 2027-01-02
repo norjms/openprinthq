@@ -47,6 +47,13 @@ def test_the_answer_to_a_change_is_the_whole_page(c):
     assert after["events"] == before["events"] and after["availability"] == before["availability"]
 
 
+def test_favorites_can_be_listed(c):
+    star, plain = make(c, "Listed favorite"), make(c, "No favorite")
+    c.patch(f"/api/models/{star}", json={"favorite": True})
+    ids = lambda **q: {x["id"] for x in c.get("/api/models", params={"per": 500, **q}).json()["items"]}  # noqa: E731
+    assert star in ids(favorite=True) and plain not in ids(favorite=True) and {star, plain} <= ids()
+
+
 def test_out_of_supplies_counts_every_live_product_not_only_the_first_page(c):
     ids = [make(c, f"Sold out {n:02d}", category="Out of supplies test") for n in range(5)]
     with session_scope() as db:

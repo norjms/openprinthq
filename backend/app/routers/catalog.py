@@ -37,7 +37,7 @@ def load_model(db: Session, model_id: int) -> Model:
 
 @router.get("/models")
 def list_models(q: str = "", category: int | None = None, status: str | None = None, live: bool | None = None,
-                attention: str | None = None, sort: str = "recent", page: int = 1, per: int = Query(60, le=500),
+                favorite: bool | None = None, attention: str | None = None, sort: str = "recent", page: int = 1, per: int = Query(60, le=500),
                 db: Session = Depends(get_db), _: Principal = Depends(need("read"))):
     stmt = select(Model).options(selectinload(Model.images), selectinload(Model.files),
                                  selectinload(Model.category), selectinload(Model.designer),
@@ -53,6 +53,8 @@ def list_models(q: str = "", category: int | None = None, status: str | None = N
         stmt = stmt.where(Model.status == status)
     else:
         stmt = stmt.where(Model.status != "archived")
+    if favorite is not None:
+        stmt = stmt.where(Model.favorite.is_(favorite))
     if live is not None:
         stmt = stmt.join(Product, Product.model_id == Model.id) if not q else stmt
         stmt = stmt.where(Product.live.is_(live))

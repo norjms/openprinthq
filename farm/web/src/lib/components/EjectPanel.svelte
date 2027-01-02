@@ -54,8 +54,9 @@
 </script>
 
 <div class="card card-pad eject" data-testid="eject">
-  <span class="eyebrow">Bed ejection &amp; continuous printing</span>
+  <span class="eyebrow">Bed ejection &amp; continuous printing</span> <span class="chip warn">Trial</span>
   <p class="muted intro">After a print the printer pushes the part off the plate by itself and the queue goes on with the next job, also when no page is open. A print that failed or was stopped always waits for somebody.</p>
+  <p class="old" data-testid="eject-trial"><b>This is a trial and has never run on a real printer.</b> It moves the toolhead with nobody there, and a wrong step can damage the printer. Try each step by hand first, and stay beside the printer for the first prints.</p>
   {#if missing}
     <p class="muted">The print engine on this farm is too old for this. Update it first.</p>
   {:else if profiles && now}
