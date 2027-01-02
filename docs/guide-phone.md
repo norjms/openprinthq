@@ -60,7 +60,8 @@ somebody else: their phone would act as you. They sign in to the hub and make th
 ![The Phone app card on Devices: what the phone can do, for how long, and Show QR code](guide/phone-connect.jpg)
 
 **A hub used only at home** has a certificate of its own. Install it on the phone first, or the app refuses to connect. On Android
-this works from app version 0.34.3. The steps are in [Install OpenPrintHQ](guide-install.md#open-the-hub).
+this works from app version 0.34.3. The steps are in [Install OpenPrintHQ](guide-install.md#open-the-hub). So far this was tried
+with simulated phones only, not with a real one.
 
 ### A phone that may only look
 

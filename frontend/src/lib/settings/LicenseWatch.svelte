@@ -18,7 +18,7 @@
 </script>
 
 <Card id="license-watch" title="Licenses and imports">
-  <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse, Creality Cloud, Thangs and MyMiniFactory) still carry the license you recorded.</div>
+  <div class="panel ah-kv" style="padding:12px 16px"><div><div style="font-weight:600">License watch</div><div class="ah-muted">Weekly check that imported designs (Thingiverse and Creality Cloud) still carry the license you recorded.</div>
     {#each Object.values(srcs || {}).filter((x) => x.license_unread) as x}<div class="ah-field-error">{x.label} could not be read last time, so {x.license_unread.models} model{x.license_unread.models === 1 ? ' was' : 's were'} not checked: {x.license_unread.why}</div>{/each}</div>
     <button class="btn sm" onclick={recheck}>Check now</button></div>
   <div class="panel" style="padding:12px 16px"><div style="font-weight:600">Printables and MakerWorld</div>

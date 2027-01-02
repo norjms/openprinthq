@@ -39,13 +39,12 @@ What comes along depends on the site:
 |---|---|
 | Thingiverse | Everything, files too. The hub needs a free App Token first, in **Settings**, **Accounts and model sites**. |
 | Creality Cloud | Details and photos. For the files it needs your account, in the same place. |
-| Thangs, MyMiniFactory | Details and photos. You download the files yourself. |
-| Cults3D | Details and photos, once an API key is in **Settings**, **Accounts and model sites**. You download the files yourself. |
-| Printables, MakerWorld | Only the link and the name. These sites ask that only people read them, so the hub never does. |
+| Cults3D (not tested yet) | Details and photos, once an API key is in **Settings**, **Accounts and model sites**. You download the files yourself. |
+| Printables, MakerWorld, Thangs, MyMiniFactory | Only the link and the name. These sites ask that only people read them, so the hub never does. |
 | Another page, or a link straight to a file | What the page says about itself, and the model files it links to |
 
-If the files didn't come, download them on the site. Then open the model in the hub, tab **Files**, and drop them there. For Printables and
-MakerWorld, also set the designer and the license on the tab **License and credit**.
+If the files didn't come, download them on the site. Then open the model in the hub, tab **Files**, and drop them there. For the four
+sites that only people may read, also set the designer and the license on the tab **License and credit**.
 
 ### Find models
 
@@ -57,7 +56,7 @@ MakerWorld, also set the designer and the license on the tab **License and credi
 
 ### The browser add-on
 
-The add-on puts a button **Add to hub** on model pages. It brings the name, designer and license, also from Printables and MakerWorld. After
+The add-on puts a button **Add to hub** on model pages. It brings the name, designer and license, also from the sites that the hub never reads. After
 you downloaded the files, **Send files** hands them to the hub.
 
 It works in Firefox, Chrome and Edge. It isn't in the browsers' stores yet, so for now you need the file from whoever runs your hub.
@@ -65,7 +64,7 @@ It works in Firefox, Chrome and Edge. It isn't in the browsers' stores yet, so f
 
 ## A model's page
 
-Press a model to open its page.
+Press a model to open its page. **Add to favorites** there puts it on the list **Favorites**, above the models on **Library** > **Models**.
 
 ![The top of a model's page, with its photos, its price and the stores it is in. The tabs are below](guide/models-page.jpg)
 

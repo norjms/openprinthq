@@ -91,6 +91,8 @@ The Printers page opens and shows your printer.
 - **API key**: leave it empty unless your Moonraker asks for one.
 - **Model (optional)**: type it, such as Voron 2.4 350 or Snapmaker U1. For the U1 this matters: the farm then knows that
   it has four toolheads.
+- There is no button that changes the tool yet. To do it from the hub, open the printer's page and type `T0`, `T1` and so on
+  in **Klipper console**.
 
 **Prusa**
 

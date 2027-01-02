@@ -269,6 +269,7 @@ export function createSim(data) {
       if (s) items = items.filter((x) => `${x.name} ${x.code} ${x.sku} ${x.designer} ${x.category}`.toLowerCase().includes(s));
       if (cat) items = items.filter((x) => x.category === cat || slug(x.category) === cat || String(categoryId(x.category)) === cat);
       items = items.filter((x) => (x.status === 'archived') === (q.get('status') === 'archived'));
+      if (q.get('favorite')) items = items.filter((x) => String(!!x.favorite) === q.get('favorite'));
       if (q.get('live')) items = items.filter((x) => String(x.live) === q.get('live'));
       if (q.get('attention') === 'supplies') items = items.filter((x) => x.units === 0);
       const sort = q.get('sort'), by = { name: (a, b) => a.name.localeCompare(b.name), code: (a, b) => a.code.localeCompare(b.code) }[sort];

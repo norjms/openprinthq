@@ -144,6 +144,20 @@ A group is a set of printers that can do the same work.
 The **Print queue** page can't send one job to a group yet. A group is for the jobs that the hub sends by itself, such as store orders.
 Type its name in **Connections**, on the farm's card, under **Printer group for jobs (optional)**. All of these jobs then go to that group.
 
+## Push finished parts off the plate (trial)
+
+A printer with the right setup can push a finished part off its plate by itself, and the queue then goes on. This is called bed ejection.
+
+**It is a trial and has never run on a real printer.** It moves the toolhead with nobody there, and a wrong step can damage the
+printer. It is off for every printer until an owner turns it on, and it isn't offered for Prusa printers.
+
+1. Open the printer, press **Settings** and turn on **Bed ejection & continuous printing (trial)**.
+2. In the new box on the printer's page, press **New profile** and enter the steps. They are lines of G-code, or macros on a Klipper printer.
+3. Press **Eject now** and watch. Do this for a few prints before you let it run by itself.
+4. Only then tick **Eject by itself after every finished print**.
+
+A print that failed or was stopped always waits for you.
+
 ## Who may do what
 
 An owner sets this under **People**, together with the printers each person may use.

@@ -73,6 +73,11 @@ always stay.
    printers.
 5. Point the hub's name at the new computer in your DNS or router, as you did for the first installation.
 
+## Take OpenPrintHQ off a computer
+
+There is no button for this. [Removing OpenPrintHQ](https://github.com/norjms/openprinthq-installer/blob/main/docs/removing.md)
+has the commands, and says what each one deletes. Make a backup first if you want to keep anything.
+
 ## When it goes wrong
 
 | What you see | What to do |

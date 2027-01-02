@@ -16,9 +16,9 @@
 </script>
 
 <Card id="site-accounts" title="Model sites" about="For everyone in this hub: what the hub needs to read a model from a link.">
-  <div class="panel" style="padding:12px 16px"><div class="ah-kv"><b>Thangs and MyMiniFactory</b><span class="chip ok">No account needed</span></div><div class="ah-muted">Details, photos and license import from the link. Their downloads need you signed in, so the files come from your browser: the OpenPrintHQ add-on's <i>Send files</i>, or drop them on the model's Files tab.</div></div>
+  <div class="panel" style="padding:12px 16px"><div class="ah-kv"><b>Printables, MakerWorld, Thangs and MyMiniFactory</b><span class="chip ok">No account needed</span></div><div class="ah-muted">These sites ask that only people read them, so the hub takes the link and the name. You download the files: the OpenPrintHQ add-on's <i>Send files</i> brings them, or drop them on the model's Files tab.</div></div>
   <div class="panel flex flex-col gap-2" style="padding:12px 16px">
-    <div class="ah-kv"><b>Cults3D</b>
+    <div class="ah-kv"><b>Cults3D</b><span class="chip warn" title="Nobody has tried it with a real Cults3D account so far">Not tested yet</span>
       {#if srcs?.cults3d?.connected}<span class="chip ok">API key{srcs.cults3d.account ? ` (${srcs.cults3d.account})` : ''}</span><button class="btn sm danger" onclick={() => out('cults3d')}>Remove</button>{/if}</div>
     {#if !srcs?.cults3d?.connected}
       <p class="ah-muted">Cults3D refuses servers, so without a key the browser add-on reads the model page you have open. With your Cults3D nick and an API key from <a target="_blank" rel="noopener" href="https://cults3d.com/en/api/keys">cults3d.com/en/api/keys</a> a pasted link works here and on the phone too. Files always come from your browser.</p>

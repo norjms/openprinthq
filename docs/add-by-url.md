@@ -1,7 +1,7 @@
 # Add a model by URL
 
 Paste a model's link (web app, phone app, browser add-on, or share it to the phone app) and the hub imports it as a
-draft model and product (Printables and MakerWorld differ, see "Sites that only a person reads"): title, description, designer, photos, tags, print settings where the site has them, the
+draft model and product (Printables, MakerWorld, Thangs and MyMiniFactory differ, see "Sites that only a person reads"): title, description, designer, photos, tags, print settings where the site has them, the
 license with a dated license record, and the model files where the site lets a server download them.
 
 Added 2026-11-08. Code: `backend/app/sources/` (one module per site), `backend/app/services/safe_fetch.py`,
@@ -30,29 +30,35 @@ web app, the phone and the add-on.
 | Printables | PR- | Never. A pasted link gives the address and the name in it; the add-on sends what the open page says | Browser: your own download | Nothing |
 | Thingiverse | TV- | Official REST API | Hub downloads | Thingiverse App Token in Settings (connected) |
 | Creality Cloud | CR- | Page data (Nuxt) | Hub downloads 3MF | Creality account in Settings for files |
-| Thangs | TH- | `thangs.com/api/models/<id>` (the JSON its pages read) | Browser: download is behind Cloudflare and a Thangs sign-in | Nothing for details |
-| MyMiniFactory | MMF- | Object page (schema.org JSON-LD, license line, designer, file names) | Browser: downloads need a signed-in account | Nothing for details (the API v2 needs a per-app key) |
-| Cults3D | CU- | Official GraphQL API with your nick + API key, or the add-on's page capture | Browser: every download needs a signed-in account | Cults3D API key in Settings for pasted links; the add-on works without one |
+| Thangs | TH- | Never, as Printables | Browser: your own download | Nothing |
+| MyMiniFactory | MMF- | Never, as Printables | Browser: your own download | Nothing |
+| Cults3D (not tested yet with a real account) | CU- | Official GraphQL API with your nick + API key, or the add-on's page capture | Browser: every download needs a signed-in account | Cults3D API key in Settings for pasted links; the add-on works without one |
 | Any other link | WEB- | A direct model file (STL, 3MF, STEP, OBJ, ZIP...) is downloaded; a page gives its OpenGraph/JSON-LD title, description, photos, author, license and up to 10 linked model files | Hub downloads (public hosts only) | Nothing |
 
 "Browser" means the import brings details, photos and the license, marks the model `files_in_browser`, and the
-files arrive later from a browser that is signed in to the site: the add-on's **Send files** (it tries the site's
-download endpoint with your sign-in, then falls back to picking the files you downloaded), or dropping them on the
+files arrive later: you download them on the site, then pick them in the add-on's **Send files** or drop them on the
 model's Files tab.
 
 Paid models anywhere are the same: the hub imports the details; you buy and download, then send the files.
 
 ## Sites that only a person reads
 
-Two sites ban programs that read them, so the hub makes no request to them at all
-(`backend/app/sources/by_hand.py`). Both terms were read on December 27, 2026:
+Four sites don't let programs read them, so the hub makes no request to them at all
+(`backend/app/sources/by_hand.py`). The first two were read on December 27, 2026, the others on January 1, 2027:
 
 - **Printables**: Prusa's general website terms, article 9.1, ban automated extraction of its contents.
 - **MakerWorld**: its user agreement of November 2, 2026, section 9, bans robots, spiders and page scraping.
+- **Thangs**: its terms, version 4.9, "Prohibited behavior", name scraping, spidering and harvesting among what a user
+  must not do. The hub read the JSON that the site's own pages use, which nobody offers to others.
+- **MyMiniFactory**: its API guidelines ask anyone who wants to scrape the website to get in touch first, and nobody has.
+  The official API needs a key for each app. Its terms page lets no program in, so it is not read yet.
+
+Creality Cloud's user agreement was read the same day. It names no robots, scraping or automatic reading, so the hub still reads
+it. Its section 3 forbids copying and publishing its contents, so what is brought in stays in your hub, and a model's own license decides the rest.
 
 What that means here:
 
-- **Find models** opens the site's own search in a new tab. `GET /api/sources/search` answers no items, with
+- **Find models** opens the site's own search in a new tab (Printables and MakerWorld). `GET /api/sources/search` answers no items, with
   `by_hand`, `open_url` and a note.
 - **Add by link** takes the address and the name in it. The license starts as `UNKNOWN`, which can't be sold, until
   you set it on the tab **License and credit**.
@@ -81,9 +87,9 @@ is stripped; designers are created or matched per site. New codes for the new si
 
 ### The weekly check
 
-Once a week, or with **Check now** under Settings, Accounts and model sites, the hub reads the license of each model from Thingiverse,
-Creality Cloud, Thangs and MyMiniFactory again (`RECHECKED` in `backend/app/sources/__init__.py`). Nothing it finds changes
-the license you recorded.
+Once a week, or with **Check now** under Settings, Accounts and model sites, the hub reads the license of each model from
+Thingiverse and Creality Cloud again (`RECHECKED` in `backend/app/sources/__init__.py`). Nothing it finds changes the
+license you recorded.
 
 - A changed license or a model that is gone is written to the model's history and mailed once. It is told again only when it
   changes again.
@@ -146,7 +152,6 @@ Add-on (`/api/clip/v1`, clip key): `GET /hello`, `GET /sites`, `POST /preview {u
   `description`, `illustrations { imageUrl }`, `license { name url }`, `creator { nick }`, `price { cents }`) follow
   Cults3D's API explorer as published; a minimal query is tried if the full one is refused. Untested against the
   live API (no account here): check it once a key is added.
-- MyMiniFactory and Thangs need no account for details.
 
 ## Verifying
 
