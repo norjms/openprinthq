@@ -38,6 +38,11 @@ test('a craft that is off says so on its page', async ({ page }) => {
   await page.goto('/crafts/sublimation', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { name: 'Sublimation', level: 2 })).toBeVisible();
   await expect(page.getByText('This craft is off')).toBeVisible();
+  // It has no tools yet, so Settings doesn't offer it and the page doesn't send anyone there.
+  await expect(page.getByText('Turn it on in')).toHaveCount(0);
+  await page.goto('/settings?tab=installation', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('switch', { name: 'Graphic Art' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Sublimation' })).toHaveCount(0);
 });
 
 test('Graphic Art names the desktop app that is in its menu, and says so when there is none', async ({ page }) => {

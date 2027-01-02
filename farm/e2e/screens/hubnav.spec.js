@@ -197,4 +197,9 @@ test('without a hub, Files and Slicer are pages of their own', async ({ page }) 
   await page.goto(NO_HUB + '/app/slicer', { waitUntil: 'networkidle' });
   await expect(page.locator('h1')).toHaveText('Slicer');
   await expect(page.locator('.hubtabs')).toHaveCount(0);
+  // Another slicer can send to the queue, or to one printer, which has an address of its own.
+  await page.getByText('Other slicers: PrusaSlicer, SuperSlicer and more').click();
+  const address = await page.getByTestId('print-host').textContent();
+  await page.getByTestId('print-host-printer').selectOption({ index: 1 });
+  await expect(page.getByTestId('print-host')).toHaveText(new RegExp('^' + address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/p/\\d+$'));
 });

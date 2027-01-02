@@ -3,8 +3,9 @@
 3D Printing is always on: the print farm is the hub's core (invariant 1). The other crafts are optional and chosen
 for the whole installation, by the installer at first-run setup or later on Settings, Crafts. A craft that is off
 leaves its sidebar group out for everybody. Turning a craft on installs nothing: Laser Crafting's tools are a
-separate app, OpenPrintHQ Laser at /apps/laser, which the installer adds when Laser Crafting is chosen. Sublimation
-and Graphic Art have no tools yet. Documented in docs/crafts.md.
+separate app, OpenPrintHQ Laser at /apps/laser, which the installer adds when Laser Crafting is chosen. Graphic Art
+has the desktop app eufyMake Studio, where the installer added it. Sublimation has no tool yet, so it isn't offered: a
+hub that has it on keeps it until it is turned off (OPHQ-379). Documented in docs/crafts.md.
 """
 
 import time
@@ -22,12 +23,13 @@ CRAFTS = {
                    "The tools are the OpenPrintHQ Laser app, which the installer adds.",
     },
     "sublimation": {
-        "label": "Sublimation", "always_on": False, "slug": "sublimation",
-        "summary": "Tools for sublimation are coming.",
+        "label": "Sublimation", "always_on": False, "slug": "sublimation", "no_tools": True,
+        "summary": "It has no tools yet. Once it is off, it comes back here when it has some.",
     },
     "graphic_art": {
         "label": "Graphic Art", "always_on": False, "slug": "graphic-art",
-        "summary": "Tools for graphic art are coming.",
+        "summary": "For UV printers: opens eufyMake Studio, when the OpenPrintHQ installer has added it. The hub has no tools "
+                   "of its own for it yet.",
     },
 }
 ALWAYS = tuple(k for k, v in CRAFTS.items() if v["always_on"])
@@ -58,8 +60,9 @@ def chosen() -> list[str]:
 
 
 def describe(on: list[str]) -> list[dict]:
+    """The crafts to choose from. One without tools is left out, unless it is on and somebody may want it off."""
     return [{"id": k, "label": v["label"], "summary": v["summary"], "always_on": v["always_on"], "enabled": k in on}
-            for k, v in CRAFTS.items()]
+            for k, v in CRAFTS.items() if k in on or not v.get("no_tools")]
 
 
 # Where OpenPrintHQ Laser answers beside the hub in an installation, and how long an answer holds.
