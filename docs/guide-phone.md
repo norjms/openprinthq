@@ -143,6 +143,29 @@ or a print that starts while the app is closed doesn't come up.
 The widget shows your printers on the home screen. On Android, tap **Add the widget**. On an iPhone, touch and hold the home screen,
 tap Edit and pick OpenPrintHQ.
 
+### In the car
+
+With CarPlay, an iPhone shows your running prints on the car's screen: the printer's name and the time left. With more than one
+print they take turns, ten seconds each, and the dots below show which one you see. There is nothing to tap.
+
+Alerts come up on that screen too, as a short line such as "H2D finished a print", and the iPhone speaks that line. It names the
+printer and never the print, because others in the car see and hear it.
+
+![A print on the car's screen, and an alert there](guide/phone-car.jpg)
+
+1. In the app's settings, turn on **Prints on the lock screen** and **Phone notifications**.
+2. Leave the app open for a minute or two. It prepares the spoken lines for your printers. Open it once more after you add a printer.
+3. Connect the iPhone to the car. In the app, **Send me a test** should come up on the car's screen.
+
+This needs an iPhone with iOS 18 or newer and app version 0.37.0. So far it was tried on simulated iPhones only, not in a real car.
+
+**You see prints but no alerts?** The hub must be from January 2, 2027 or newer. Nothing spoken? The iPhone's silent mode also silences
+these lines.
+
+**Messages read aloud, as Siri does with texts:** Apple allows that for messaging apps only, so not for this app. If you use Telegram, your
+hub can send its alerts there as well ([Alerts in other places](guide-connections.md#alerts-in-other-places)). Siri can then read them: in the
+iPhone's Settings app, open **Notifications**, **Announce Notifications**, **CarPlay**, and turn on **Announce Messages**.
+
 ## Use it away from home
 
 Your phone talks straight to your hub. So it works elsewhere only if the hub can be reached over the internet:

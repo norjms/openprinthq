@@ -66,6 +66,26 @@ the hub also says when an end moved by more than five minutes. A status the pers
 Apple ends one after eight hours, so the hub begins a new one after seven and a half. It needs a relay that lists `live` in its
 `GET /status`.
 
+## In a car
+
+CarPlay shows the iPhone's Live Activity on its Dashboard by itself, in the smallest size. Nobody taps it while driving, so the app
+lets the prints take turns there, ten seconds each, with the printer's name and the time left.
+
+CarPlay shows an ordinary notification only from apps that Apple let in for driving (messages, calls, parking, charging and the like),
+and reads none aloud; a print farm fits none of Apple's kinds. It does show a Live Activity's change that comes as an alert. So:
+
+1. An alert goes to the iPhone as always. The part of the app that opens it sees whether the phone's sound goes to a car through
+   CarPlay.
+2. If so it asks the hub to send it again with the Live Activity (`POST /car`): a short line with the printer's name and never the
+   print's, and whether something is wrong.
+3. The hub sends the Live Activity's sealed message with that line in it (`"c": {"t", "bad"}`), as an alert
+   (`services/push_live.py`, `car`). After 45 seconds the prints take their place again.
+
+The sound of that alert is the line itself, spoken: the app records it ahead with the iPhone's own voice, for each of the hub's printers,
+while it is open. `sound` is the name of the recording on that iPhone: sixteen hex digits made with the phone's own key, which tell the relay
+and Apple nothing. Apple also gets a fixed line, "News from your printers". It needs the live print status to be on, and a relay that
+lists `car` in its `GET /status`.
+
 ## An Apple TV
 
 An Apple TV shows no notifications, only a number on the app's icon. It registers as `"tv": true`, without a public key, and gets
@@ -96,6 +116,7 @@ The same routes under `/api/push` (web) and `/api/mobile/v1/push` (apps). A key 
 | `GET /state` | the installation's mode and relay, your choice, your phones, `this_device` (the phone the key belongs to), `hub` (the address its alerts' links begin with, for a phone with several hubs), `mapping_in_app`, the disclaimer |
 | `POST /devices` | `{"platform": "apns"\|"fcm", "token", "public_key", "apns_env", "apns_topic", "label", "app_version", "tv"}`: registers this phone and turns your notifications on. 409 when the installation has them off |
 | `PUT /live` | `{"on": true\|false, "start", "update"}`: the live print status on the phone the key belongs to; the two addresses are an iPhone's, and `"update": ""` says that it is gone from the lock screen. 409 when that phone has no notifications on. `live` in each of `devices` says whether it is on |
+| `POST /car` | `{"text", "bad", "sound"}`: shows an alert on the screen of the car that the iPhone the key belongs to is in. `{"ok", "detail"}`; 409 when that phone has no notifications on |
 | `DELETE /devices/{id}` | removes one of your phones |
 | `PUT /choice` | `{"choice": "on"\|"off"\|null}`; off and null forget your phones |
 | `POST /devices/test` | a test notification to your phones |

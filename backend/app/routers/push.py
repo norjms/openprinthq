@@ -39,6 +39,13 @@ class LiveIn(BaseModel):
     update: str | None = Field(default=None, pattern="^([0-9a-fA-F]{64,400})?$")
 
 
+class CarIn(BaseModel):
+    """An alert this iPhone just had from this hub, for the screen of the car it is in."""
+    text: str = Field(min_length=1, max_length=160)
+    bad: bool = False
+    sound: str | None = Field(default=None, pattern="^[0-9a-f]{16}$")      # a sound on the phone; its name says nothing
+
+
 class SettingsIn(BaseModel):
     mode: str | None = Field(default=None, pattern="^(on|off)$")
     relay_url: str | None = Field(default=None, max_length=300)
@@ -100,13 +107,19 @@ def _set_choice(body: ChoiceIn, db: Session = Depends(get_db), p: Principal = De
     return _state(db, p)
 
 
-def _live(body: LiveIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
-    """The live print status on this phone's lock screen: on or off. It is told at once what is printing."""
+def _this(db: Session, p: Principal) -> PushDevice:
+    """The phone the key belongs to."""
     u = _user(db, p)
     d = db.execute(select(PushDevice).where(PushDevice.user_id == u.id, PushDevice.api_key_id == p.get("key_id"))).scalar() \
         if p.get("key_id") else None
     if d is None:
         raise HTTPException(409, "turn phone notifications on for this phone first")
+    return d
+
+
+def _live(body: LiveIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """The live print status on this phone's lock screen: on or off. It is told at once what is printing."""
+    d = _this(db, p)
     if body.start is not None or body.update is not None:
         push_live.addresses(d, body.on, body.start, body.update)
     else:
@@ -115,6 +128,13 @@ def _live(body: LiveIn, db: Session = Depends(get_db), p: Principal = Depends(ne
         enqueue(db, "push.live", ref="push:live")
     db.commit()
     return _state(db, p)
+
+
+def _car(body: CarIn, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
+    """Shows an alert on the car's screen, for the iPhone the key belongs to."""
+    out = push_live.car(db, _this(db, p), body.text, body.bad, body.sound and body.sound + ".caf")
+    db.commit()
+    return {"ok": out == "sent", "detail": out}
 
 
 def _remove(device_id: int, db: Session = Depends(get_db), p: Principal = Depends(need("view"))):
@@ -158,5 +178,6 @@ for _pre in PREFIXES:
     router.add_api_route(_pre + "/devices/{device_id}", _remove, methods=["DELETE"])
     router.add_api_route(_pre + "/choice", _set_choice, methods=["PUT"])
     router.add_api_route(_pre + "/live", _live, methods=["PUT"])
+    router.add_api_route(_pre + "/car", _car, methods=["POST"])
     router.add_api_route(_pre + "/devices/test", _test, methods=["POST"])
     router.add_api_route(_pre + "/settings", _settings, methods=["PUT"])
