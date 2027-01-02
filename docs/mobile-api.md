@@ -281,8 +281,8 @@ it directly. Opened in a browser, the public **/pair** page (no hub sign-in) che
   Chrome goes to **/get-app?code=...**, which offers the newest APK from `HUB_ANDROID_APK_DIR` (or the Play listing
   in `HUB_ANDROID_STORE_URL`) and an "I've installed it, open OpenPrintHQ" button.
 - iPhone: an **Open in OpenPrintHQ** button with the app's link `openprinthq://pair?hub=<hub address>&code=<code>`
-  (Safari opens other apps only from a tap). If nothing opens, the page points at the install part: the TestFlight
-  or App Store link in `HUB_IOS_STORE_URL` when set, otherwise a note that the app is installed from a Mac for now.
+  (Safari opens other apps only from a tap). If nothing opens, the page points at the install part: the app's
+  page in the App Store, or the link in `HUB_IOS_STORE_URL`.
   `HUB_IOS_APP_STORE_ID` adds Safari's Smart App Banner.
 
 A label's link, `https://<hub>/l/<code>`, works the same way: its page opens the app on Android, and has the button with

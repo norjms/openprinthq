@@ -9,7 +9,9 @@ and an owner can tick it for somebody else on **People**.
 
 ## Get the app
 
-The app isn't in a store yet. What your hub can give you is on its own page:
+**iPhone and iPad:** buy [OpenPrintHQ in the App Store](https://apps.apple.com/app/openprinthq/id6839428487).
+
+**Android:** the app isn't on Google Play yet. Your hub may have a copy, on a page of its own. That page leads to the App Store too:
 
 1. In the hub, open **Admin** > **Devices**.
 2. Find the card **Phone app** and press **Get the app**. You can also open your hub's address followed by `/get-app` on the phone.
@@ -17,11 +19,11 @@ The app isn't in a store yet. What your hub can give you is on its own page:
 | Phone | What the page offers |
 |---|---|
 | Android 8 or newer | **Download the app**, if whoever runs the hub put a copy there. If not, it says "this hub has no copy of it to download". A new hub has none. |
-| iPhone and iPad | A button if the hub has a link to the app. If not, it says that the app comes through Apple's TestFlight, by invitation. |
+| iPhone and iPad | **Get OpenPrintHQ for iPhone and iPad**, which opens the App Store. An older hub says that the app isn't there yet: use the link above. |
 
 For the Android download, open the file. If Android asks, turn on **Allow from this source**, go back and tap **Install**.
 
-There is an app for Apple TV as well, but the page doesn't offer it. There is none for Android TV.
+There is an app for Apple TV as well, but it isn't in the App Store yet. There is none for Android TV.
 
 **No app for you today?** Open your hub's address in the phone's browser and sign in. The hub's pages work there too.
 
