@@ -7,8 +7,8 @@ slicing and the farm are the hub's core. The other crafts are optional, chosen o
 |---|---|---|
 | 3D Printing | `3d_printing` | Always on. |
 | Laser Crafting | `laser` | A Laser Crafting group in the sidebar: an overview page at `/crafts/laser` with your lasers and UV printers (`docs/machines.md`), and Convert files, the OpenPrintHQ Laser app at `/apps/laser`. |
-| Sublimation | `sublimation` | A Sublimation group with a page at `/crafts/sublimation`. Tools are coming. |
-| Graphic Art | `graphic_art` | A Graphic Art group with a page at `/crafts/graphic-art`. Tools are coming. |
+| Graphic Art | `graphic_art` | A Graphic Art group with a page at `/crafts/graphic-art`, and the desktop app eufyMake Studio where the installer added it (`docs/apps.md`). |
+| Sublimation | `sublimation` | Nothing yet, so it isn't offered. A hub that has it on keeps its group and its page at `/crafts/sublimation` until somebody turns it off. |
 
 A craft that is off is left out of the sidebar for everybody, and out of `GET /api/nav/v1` (`docs/nav-api.md`).
 Turning a craft on installs nothing. Laser Crafting's tools are a separate app, OpenPrintHQ Laser, which the
@@ -30,13 +30,14 @@ Signed in (session cookie or API key).
   "crafts": [
     {"id": "3d_printing", "label": "3D Printing", "summary": "...", "always_on": true, "enabled": true},
     {"id": "laser", "label": "Laser Crafting", "summary": "...", "always_on": false, "enabled": true},
-    {"id": "sublimation", "label": "Sublimation", "summary": "...", "always_on": false, "enabled": false},
     {"id": "graphic_art", "label": "Graphic Art", "summary": "...", "always_on": false, "enabled": false}
   ],
   "enabled": ["3d_printing", "laser"],
   "can_change": true
 }
 ```
+
+A craft without tools (`sublimation`) is in `crafts` only while it is on.
 
 ## `PUT /api/crafts/v1`
 

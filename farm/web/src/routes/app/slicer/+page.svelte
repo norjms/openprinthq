@@ -21,6 +21,8 @@
   // desktop (info.desktop_url), it opens in the hub, from the sidebar.
   let info = $state({ version: null, desktop_url: null, print_host: null, desktop_print_host: null, print_host_keys: 0,
                       addon: null, desktop: null });
+  let printers = $state([]);
+  let only = $state('');
   let keyBusy = $state(false);
   let keyError = $state(null);
   let newKey = $state(null);
@@ -37,6 +39,8 @@
     } catch (e) {
       error = e.status === 409 ? 'no-instance' : (e.message || 'slicer unreachable');
     }
+    // Each printer has an address of its own for other slicers; without the list, the one for all of them is enough.
+    api.printers().then((d) => (printers = (Array.isArray(d) ? d : d?.printers || d?.items || []).filter((p) => p.is_active !== false))).catch(() => {});
     try { info = await api.slicerInfo(); connected = info.reachable ?? Boolean(info.version); } catch { connected = false; }
     loading = false;
   }
@@ -201,7 +205,14 @@
     <p class="muted">Slicers on your computer that upload to OctoPrint or to a Prusa printer (PrusaLink) can send to the queue too:
       under <b>Physical printer</b> or <b>Connection</b>, choose OctoPrint or PrusaLink with an API key, enter the address below as the host, and
       paste the key. Upload and Print adds the plate to the queue; Upload only adds it to {slicing ? 'the loose files' : 'Files'}.</p>
-    {#if info.print_host}<p><code>{info.print_host}</code></p>{/if}
+    {#if info.print_host}
+      <p><code data-testid="print-host">{info.print_host}{only ? '/p/' + only : ''}</code></p>
+      {#if printers.length > 1}
+        <label class="muted small">Plates sent there are for <select class="input" bind:value={only} data-testid="print-host-printer">
+          <option value="">any printer they fit</option>
+          {#each printers as p (p.id)}<option value={p.id}>{p.name} only</option>{/each}</select></label>
+      {/if}
+    {/if}
     {#if newKey}
       <p class="muted small">Your key, shown only now:</p>
       <p><code class="key">{newKey.api_key}</code></p>

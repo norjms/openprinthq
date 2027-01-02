@@ -11,6 +11,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
   plate is fine, and so is a spool the printer calls by another name. You are told, and nothing is refused or held: the file says how hot
   and how fast it prints. The pick stays with the job through a release, a retry and a reprint. Before, only the same material could be picked.
 - Adding a printer profile with a name that is taken says so. Before, it only failed.
+- PrusaSlicer and Creality Print in the browser are marked Experimental until somebody has used them with real machines, as the Windows
+  programs are.
+- Sublimation isn't offered under Crafts any more, because it has no tools yet. A hub that has it on keeps it until it is turned off.
+- Slicing, Settings shows each printer's own address for other slicers, for a plate that has to go to one printer.
+- openprinthq.com says that Falcon Design Space works for crystal projects only, as the hub does.
 - **A plate, an alert or an alarm is cleared with a click where you see it.** Press "Needs the plate cleared", an error or an alert, on any
   page, and a small box clears it: cameras, the timeline, alarms, the bell, the queue and the phone apps, as the printer cards already
   did. Cleared in one place, its alert closes everywhere. An Apple TV now says which plate to clear, where it said "ready".

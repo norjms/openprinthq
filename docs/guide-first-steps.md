@@ -27,7 +27,7 @@ The menu is on the left. **Search or jump to** at its top finds any page: type p
 | **Shop** | Selling: **Orders**, **Quotes**, **Inventory**, **Shopping list** and **Reports** |
 | **Admin** | Running the hub, see below |
 
-Laser Crafting, Sublimation and Graphic Art have groups of their own, if you turned those crafts on.
+Laser Crafting and Graphic Art have groups of their own, if you turned those crafts on.
 
 Slicing means turning a model into G-code, the instructions a printer follows. The **Slicing** page does that for the models in your products. You do not need it for your first print. [Make your first print](guide-first-print.md) shows the way that works.
 

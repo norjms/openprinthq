@@ -12,9 +12,9 @@
     laser: { id: 'laser', title: 'Laser Crafting', icon: 'laser',
       text: 'Convert laser projects between Bambu Suite (.lac), xTool Studio (.xcs, .xs), Falcon Design Space (.fds, crystal projects only) and SVG, so a model published for one maker’s laser opens in yours.' },
     sublimation: { id: 'sublimation', title: 'Sublimation', icon: 'shirt',
-      text: 'Tools for sublimation printing are coming.' },
+      text: 'The hub has no tools for sublimation printing yet.' },
     'graphic-art': { id: 'graphic_art', title: 'Graphic Art', icon: 'palette',
-      text: 'Tools of the hub’s own for graphic art are coming.' }
+      text: 'For UV printers. The hub has no tools of its own for it yet; the OpenPrintHQ installer can add eufyMake Studio.' }
   };
   const info = $derived(INFO[page.params.craft]);
   let crafts = $state(null);
@@ -29,7 +29,8 @@
   });
   // The desktop apps of this craft that the installer runs here (docs/apps.md), such as eufyMake Studio.
   const apps = $derived(nav.groups.find((g) => g.craft === info?.id)?.items.filter((i) => i.id.startsWith('app-')) || []);
-  const on = $derived(crafts?.crafts?.find((c) => c.id === info?.id)?.enabled);
+  const offered = $derived(crafts?.crafts?.find((c) => c.id === info?.id));
+  const on = $derived(offered?.enabled);
 </script>
 
 <Page title={info ? info.title : 'Crafts'} description={info ? 'An optional craft. Settings, Crafts chooses which ones this hub shows.' : ''}>
@@ -43,7 +44,7 @@
         <p class="flex flex-wrap gap-2 items-center">Already here: {#each apps as a (a.id)}<a class="btn" href={a.href}>Open {a.label}</a>{/each}</p>
       {/if}
       {#if crafts && !on}
-        <p class="ah-muted">This craft is off, so the sidebar leaves it out. Turn it on in <a href="/settings?tab=installation#crafts">Settings, Crafts</a>.</p>
+        <p class="ah-muted">This craft is off, so the sidebar leaves it out. {#if offered}Turn it on in <a href="/settings?tab=installation#crafts">Settings, Crafts</a>.{/if}</p>
       {/if}
       {#if info.id === 'laser'}
         {#if laserApp === true}

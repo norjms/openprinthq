@@ -73,7 +73,7 @@ def test_craft_01_only_3d_printing_until_a_craft_is_chosen(client):
     body = client.get("/api/crafts/v1", headers=_key()).json()
     assert body["enabled"] == ["3d_printing"]
     assert [(c["id"], c["always_on"], c["enabled"]) for c in body["crafts"]] == [
-        ("3d_printing", True, True), ("laser", False, False), ("sublimation", False, False), ("graphic_art", False, False)]
+        ("3d_printing", True, True), ("laser", False, False), ("graphic_art", False, False)]
 
 
 def test_craft_02_names_are_checked_and_kept_in_order():
@@ -115,6 +115,8 @@ def test_craft_05_an_admin_of_the_first_team_changes_them(client, monkeypatch):
     assert on.status_code == 200, on.text
     assert on.json()["enabled"] == ["3d_printing", "laser", "sublimation"] and on.json()["can_change"] is True
     assert client.get("/api/crafts/v1", headers=admin).json()["enabled"] == ["3d_printing", "laser", "sublimation"]
+    # Without tools it is not offered, but where it is on it can be turned off.
+    assert "sublimation" in [c["id"] for c in on.json()["crafts"]]
     assert client.put("/api/crafts/v1", json={"enabled": ["weaving"]}, headers=admin).status_code == 422
 
     reader = _key(("read",))

@@ -118,6 +118,9 @@ Any slicer that can upload to OctoPrint or PrusaLink can send to the queue.
 
 **Upload and Print** adds the plate to the queue. **Upload** only puts it in **Loose files**.
 
+A plate sent to that address is for any printer it fits. If it has to be one printer, pick it under the address, and use the longer address
+that you see then.
+
 ## Slicers and maker apps in the browser
 
 Your hub can run whole programs and show them in a browser tab. The program runs on the hub's computer, and you see its screen.
@@ -128,8 +131,9 @@ Your hub can run whole programs and show them in a browser tab. The program runs
 | Bambu Suite, xTool Studio | **Laser Crafting** | Lasers |
 | eufyMake Studio | **Graphic Art** | UV printers |
 
-The last three are marked **Experimental**. They are Windows programs that run in a stand-in for Windows, and they haven't passed a test with real
-machines yet. The first time you open one, it downloads itself from its maker. That takes a few minutes.
+PrusaSlicer, Creality Print and the last three are marked **Experimental**: nobody has used them with real machines from a hub yet. The last
+three are Windows programs that run in a stand-in for Windows. The first time you open one, it downloads itself from its maker. That takes a few
+minutes.
 
 **Who gets them:** an owner picks the apps in the installer, at your hub's address followed by `/manage`, under **Apps and crafts**. On **People**,
 an owner then turns each app on for the people who may use it.
@@ -218,10 +222,12 @@ If **Convert files** isn't in the menu, the owner adds it in the installer: unde
 xTool Studio in the browser **can't reach a laser on your own network**. Design in it, save the project to **Files**, and send it from xTool Studio on a
 computer. Bambu Suite and eufyMake Studio send through their maker's cloud, once you have signed in.
 
-## Sublimation and graphic art
+## Graphic art
 
-These two crafts have a place in the menu, but no tools of their own yet. If your hub has eufyMake Studio, it is under **Graphic Art**,
-and the page **Graphic Art tools** opens it too.
+Turn on **Graphic Art** in **Settings**, **This installation**, to have it in the menu. If your hub has eufyMake Studio, it is there, and the page
+**Graphic Art tools** opens it too. The hub has no tools of its own for it yet.
+
+Sublimation has no tools either, so the hub doesn't offer it any more. If it is on in yours, it stays until you turn it off.
 
 ## If something goes wrong
 
