@@ -137,7 +137,7 @@
          box-shadow: 0 0 0 4px rgba(155, 226, 143, 0.18); flex: none; }
   /* Drag the bottom right corner to change its height; the desktop fits itself to the new size. */
   .frame { height: calc(100vh - 260px); min-height: 320px; max-height: 2400px; resize: vertical; overflow: hidden; }
-  iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--ah-solid-panel, #111); }
+  iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--ah-solid-panel); }
   .workspace.full { position: fixed; inset: 0; z-index: 200; margin: 0; border-radius: 0; display: flex; flex-direction: column; }
   .workspace.full .frame { flex: 1; height: auto !important; min-height: 0; resize: none; }
   .note { padding: 10px 16px 0; margin: 0; }

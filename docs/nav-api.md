@@ -40,7 +40,7 @@ farm's own links. Anyone else gets the same shape with no groups and no name.
 | `installation` | The installation's name, or `null` when the caller is not signed in. |
 | `groups[].craft` | The optional craft the group belongs to (`docs/crafts.md`). Groups without it are always there. |
 | `hidden` | The ids of the pages this person took out of their sidebar (Settings, Just for you, Your sidebar). The groups leave them out; with `?all=true` they have every page, for choosing. Farm overview and Settings always stay. |
-| `look` | What this person chose under Settings, Appearance: `reduce_transparency`, `text_scale` (1 is 100%) and `a11y`, a list of `underline`, `focus`, `targets`, `font` and `motion`. The farm's pages follow it. Empty for someone who never chose; then the farm's own saved look counts. |
+| `look` | What this person chose under Settings, Appearance: `accent` and `tint`, their own colors as `#rrggbb` (left out for the theme's own), `reduce_transparency`, `text_scale` (1 is 100%) and `a11y`, a list of `underline`, `focus`, `targets`, `font` and `motion`. The farm's pages follow it, and Laser takes the colors. What a page makes of the two colors is in `ui/src/lib/colors.js`. Empty for someone who never chose; then the farm's own saved look counts, but for its colors: under a hub those are the hub's alone. |
 | `farm` | The installation's farm: `kind` (`openprinthq`, or `null` before first-run setup), a display `label`, and `app`, the farm's own address or `null`. |
 
 The **Farm** group, after Print, holds the pages only the farm has: Projects, Statistics, Print

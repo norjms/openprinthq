@@ -34,4 +34,5 @@ tabs still work, and the farm sends `/apps/farm/app/settings` and `/apps/farm/ap
 ## A farm on its own
 
 A farm without the hub draws the same cards on its own page, `/app/settings`. A farm at an address of its own keeps them
-there too, and the hub's page links to it.
+there too, and the hub's page links to it. It also saves each person's own look there, their accent and background color
+included (`PUT /api/appearance`). Under a hub, the colors come from the hub.

@@ -146,7 +146,7 @@
   .seg button { font: 13px var(--ah-font-sans); padding: 5px 14px; border: 0; border-radius: var(--ah-radius-pill); background: none; color: var(--ah-text-2); cursor: pointer; }
   .seg button[aria-selected='true'] { background: var(--ah-selected); color: var(--ah-text-on-selected); font-weight: 600; }
   .drop { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 170px; border: 1.5px dashed var(--ah-panel-line); border-radius: var(--ah-radius-choice); background: var(--ah-panel); }
-  .drop.over { border-color: var(--ah-accent, #8fd3ff); background: var(--ah-chip-live-bg); }
+  .drop.over { border-color: var(--ah-accent); background: var(--ah-chip-live-bg); }
   .drop p { margin: 2px 0 0; font-size: calc(13.5px * var(--ophq-text-scale, 1)); color: var(--ah-text-2); }
   .link { background: none; border: 0; padding: 0; font: inherit; color: var(--ah-text); text-decoration: underline; cursor: pointer; }
   .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; margin-top: 16px; font-size: calc(13px * var(--ophq-text-scale, 1)); }

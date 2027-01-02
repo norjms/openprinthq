@@ -383,7 +383,7 @@
   .cardlink.body { display: flex; flex-direction: column; gap: 8px; }
   .cam { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--ah-panel); border: 1px solid var(--ah-panel-line); }
   .nocam { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(13px * var(--ophq-text-scale, 1)); }
-  .cam-prog { position: absolute; bottom: 8px; right: 8px; font-size: calc(12px * var(--ophq-text-scale, 1)); padding: 1px 8px; border-radius: 999px; background: rgba(20, 30, 38, 0.6); color: var(--ah-text); }
+  .cam-prog { position: absolute; bottom: 8px; right: 8px; font-size: calc(12px * var(--ophq-text-scale, 1)); padding: 1px 8px; border-radius: 999px; background: rgb(from var(--ah-field) r g b / 0.6); color: var(--ah-text); }
   .offhint { font-size: calc(12px * var(--ophq-text-scale, 1)); line-height: 1.45; min-height: 60px; }
   .cardbtns { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ah-row-line); }
   .cbtn { flex: 1; min-width: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; height: 34px; background: var(--ah-glass); border: 1px solid var(--ah-field-line); color: var(--ah-text); border-radius: var(--ah-radius-btn-sm); cursor: pointer; text-decoration: none; }
@@ -413,7 +413,7 @@
   .note { font-size: calc(13px * var(--ophq-text-scale, 1)); line-height: 1.4; color: var(--ah-text-2); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .job { display: flex; flex-direction: column; font-size: calc(13px * var(--ophq-text-scale, 1)); min-width: 0; }
   .jn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cbtn.on { background: var(--ah-accent); color: var(--ah-on-accent); }
+  .cbtn.on { background: var(--ah-accent-fill, var(--ah-accent)); color: var(--ah-on-accent); }
   @media (max-width: 1099px) { .pg, .pg.wide { grid-template-columns: minmax(0, 1fr); } .grid-card, .side { overflow: visible; } }
   /* A phone: two tiles side by side, or one when the person picked that. */
   @media (max-width: 640px) {

@@ -132,7 +132,7 @@
   .badge {
     position: absolute; display: inline-flex; align-items: center; gap: 6px;
     padding: 2px 9px; border-radius: 999px; font-size: calc(11px * var(--ophq-text-scale, 1)); font-weight: 600;
-    background: rgba(20, 30, 38, 0.66); color: var(--ah-text-2, #dce6ee); border: 1px solid rgba(255,255,255,0.14);
+    background: rgb(from var(--ah-field) r g b / 0.66); color: var(--ah-text-2, #dce6ee); border: 1px solid rgba(255,255,255,0.14);
     backdrop-filter: blur(6px);
   }
   .refreshing { top: 8px; right: 8px; }
@@ -140,7 +140,7 @@
   .when.warn { color: #f4c27a; border-color: rgba(244,194,122,0.4); }
   .spin {
     width: 10px; height: 10px; border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.25); border-top-color: var(--ah-accent, #8fd3ff);
+    border: 2px solid rgba(255,255,255,0.25); border-top-color: var(--ah-accent);
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }

@@ -3,12 +3,13 @@
 //
 // The look itself comes from openprinthq-ui: one named theme, glass-dark, set as
 // data-theme on <html>. What a user can still choose is stored here, per user:
-// transparency (follow the device, always glass, or solid panels), text size,
+// their own accent and background tint ('' or #rrggbb, see openprinthq-ui's colors.js), transparency (follow the device, always glass, or solid panels), text size,
 // accessibility aids, branding and the navigation. Older saved configs carried
 // a theme "mode" (dark, light, accessible, custom) and colour overrides; those
-// values resolve to glass-dark and the overrides are ignored.
+// values resolve to glass-dark and those overrides are ignored.
 
 import { resolveTheme, applyTheme, DEFAULT_THEME } from 'openprinthq-ui/themes';
+import { toColor, setColors, keepColors } from 'openprinthq-ui/colors';
 import { normalizePrinterSections } from '#lib/printerSections.js';
 import { normalizeTiles } from '#lib/printerTiles.js';
 
@@ -60,6 +61,8 @@ export const DEFAULT_NAV = { order: [], hidden: [], links: [] };
 
 export const DEFAULT_CONFIG = {
   mode: DEFAULT_THEME,
+  accent: '',
+  tint: '',
   transparency: 'auto',
   textScale: 1,
   a11y: { ...DEFAULT_A11Y },
@@ -86,6 +89,8 @@ export function normalizeConfig(raw) {
   return {
     // Any older mode (dark, light, accessible, custom) becomes the one theme.
     mode: resolveTheme(c.mode),
+    accent: toColor(c.accent),
+    tint: toColor(c.tint),
     transparency: TRANSPARENCY.some((t) => t.id === c.transparency) ? c.transparency : 'auto',
     textScale: clampScale(c.textScale),
     a11y: { ...DEFAULT_A11Y, ...(c.a11y || {}) },
@@ -106,12 +111,14 @@ export function clampScale(v) {
   return Math.min(1.5, Math.max(0.85, n));
 }
 
-// Apply an appearance config to <html> (or another element).
-export function applyAppearance(config, el) {
+// Apply an appearance config to <html> (or another element). Without `colors`, the colors on the page stay as they are:
+// under a hub they are the hub's to say, and it has not answered yet.
+export function applyAppearance(config, el, colors = true) {
   if (typeof document === 'undefined') return;
   el = el || document.documentElement;
   const cfg = normalizeConfig(config);
   applyTheme(el, cfg.mode, cfg.transparency);
+  if (colors) { setColors(el, cfg); keepColors(cfg); }
   el.style.setProperty('--ophq-text-scale', String(cfg.textScale));
   setA11yAttrs(el, cfg.a11y);
   applyFavicon(cfg.branding.favicon);

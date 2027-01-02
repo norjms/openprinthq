@@ -44,7 +44,7 @@ const owner = (a) => !!a.farm?.owner;
 const onFarm = (a) => !!a.farm;
 
 export const SECTIONS = [
-  { id: 'appearance', group: 'you', title: 'Appearance', words: 'theme glass solid reduce transparency text size font larger letters zoom accessibility underline links focus outline click targets motion animation contrast', part: Appearance },
+  { id: 'appearance', group: 'you', title: 'Appearance', words: 'theme color colors accent background tint dark palette glass solid reduce transparency text size font larger letters zoom accessibility underline links focus outline click targets motion animation contrast', part: Appearance },
   { id: 'done-sound', group: 'you', title: 'Sound when a print is done', words: 'noise beep audio bell finished', part: DoneSound },
   { id: 'sidebar', group: 'you', title: 'Your sidebar', words: 'menu pages hide show navigation', part: SidebarPages, wide: true },
 

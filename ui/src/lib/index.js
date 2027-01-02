@@ -21,4 +21,6 @@ export { printerMenu, clearAsk } from './printerMenu.js';
 export { alertMenu } from './alertMenu.js';
 export { shouldPlay, playDone } from './doneSound.js';
 export { ICONS } from './icons.js';
+export { default as ColorChoice } from './components/ColorChoice.svelte';
 export { THEMES, DEFAULT_THEME, resolveTheme, applyTheme } from './themes.js';
+export { ACCENTS, TINTS, toColor, colorOverrides, colorNotes, setColors, keepColors, keptColors, onColors } from './colors.js';

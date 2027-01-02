@@ -83,7 +83,7 @@
 
 <style>
   .path { border: 1px solid transparent; cursor: pointer; }
-  .path.on { border-color: var(--ah-accent, #8fd3ff); }
+  .path.on { border-color: var(--ah-accent); }
   .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
   .kv dd { margin: 0; }
 </style>

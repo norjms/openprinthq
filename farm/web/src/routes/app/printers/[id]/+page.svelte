@@ -710,10 +710,10 @@
   .hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 360px;
           border-radius: 28px; border: 1px solid rgba(255, 255, 255, 0.22); padding: 16px; }
   .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(20, 30, 38, 0.6); border: 1px solid var(--ah-glass-line); font-size: calc(13px * var(--ophq-text-scale, 1)); font-weight: 600; }
+  .live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgb(from var(--ah-field) r g b / 0.6); border: 1px solid var(--ah-glass-line); font-size: calc(13px * var(--ophq-text-scale, 1)); font-weight: 600; }
   .live-pill .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--ah-attention); }
   .hero-cam { border-radius: 14px; padding: 4px 8px; }
-  .hero-job :global(.card) { background: rgba(28, 40, 50, 0.55); }
+  .hero-job :global(.card) { background: rgb(from var(--ah-solid-panel) calc(r - 10) calc(g - 12) calc(b - 13) / calc(140 / 255)); }
   .wcol { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; padding-right: 2px; }
   .stack { display: flex; flex-direction: column; gap: 14px; }
   .wcol > :global(*), .stack > :global(*) { flex-shrink: 0; }

@@ -167,7 +167,7 @@ function renderTabs() {
 const cssVar = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
 
 function drawPlate(ctx, plate, W, H, pad = 18, colors = null) {
-  const C = colors || { cut: cssVar('--lc-cut', '#ff9a7a'), score: cssVar('--ah-accent', '#8fd3ff'), fill: cssVar('--lc-fill', 'rgba(236,243,248,0.78)') };
+  const C = colors || { cut: cssVar('--lc-cut', '#ff9a7a'), score: cssVar('--ah-accent'), fill: cssVar('--lc-fill', 'rgba(236,243,248,0.78)') };
   const all = plate.items.flatMap((i) => i.subs);
   const [x0, y0, x1, y1] = bbox(all);
   const s = Math.min((W - 2 * pad) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
@@ -234,6 +234,7 @@ function draw() {
   else { $('#legend').classList.add('hidden'); drawModel(ctx, doc.models[plateIdx - doc.plates.length], W, H); }
 }
 window.addEventListener('resize', () => draw());
+window.addEventListener('ophq-colors', () => draw());       // the person picked another accent
 
 function plateCanvas(plate, size) {
   const all = plate.items.flatMap((i) => i.subs);

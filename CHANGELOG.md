@@ -4,6 +4,11 @@ Notable changes to OpenPrintHQ. Versions follow the tags of this repository.
 
 ## Unreleased: first public release
 
+- **Your own colors**: pick an accent and a background color under Settings, Just for you, Appearance, from eight each or any color you
+  like. Every page of the hub, the farm and Laser takes them at once, on each device you sign in on. Words stay readable with any color: one
+  that would be too dark or too light is adjusted, and the page says so. A farm without the hub has the same choice in its own settings.
+  Nothing changes for anyone who doesn't choose.
+- A farm on its own: Revert under Appearance goes back to what was saved. Before, it kept what you had just tried.
 - **A "filament is running low" alert can be dealt with right there**: add the same filament to the shopping list, archive the roll when it is
   used up (it asks first, and the archive can put it back), or dismiss it for good, for that roll only. Settings, Printing lists those rolls
   and turns their alerts on again. In the hub, the farm's pages and the phone app, also one that isn't updated. Before, it could only be dismissed.

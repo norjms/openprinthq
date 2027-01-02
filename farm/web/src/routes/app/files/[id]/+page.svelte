@@ -445,7 +445,7 @@
   .state[data-state='archived'] { opacity: 0.6; }
   .ftype {
     text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.05em;
-    color: var(--ophq-primary); min-width: 3.2rem;
+    color: var(--ophq-primary-text); min-width: 3.2rem;
   }
   .fname { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .link { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
@@ -479,7 +479,7 @@
   .prov dd { margin: 0; }
   .link {
     background: none; border: 0; padding: 0 0 0 0.4rem; font: inherit; font-size: 0.78rem;
-    color: var(--ophq-primary); cursor: pointer;
+    color: var(--ophq-primary-text); cursor: pointer;
   }
   .notice { color: var(--ophq-text-2); }
   .muted { color: var(--ophq-muted); }

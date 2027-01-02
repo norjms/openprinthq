@@ -126,7 +126,7 @@
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   .m .acts { margin-top: auto; }
   .bar { height: 6px; border-radius: 99px; background: var(--ah-field-line); overflow: hidden; }
-  .bar i { display: block; height: 100%; background: var(--ah-accent, #8fd3ff); }
+  .bar i { display: block; height: 100%; background: var(--ah-accent); }
   .inks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .ink { display: flex; align-items: center; gap: 7px; }
   .ink b { margin-left: auto; font-weight: 550; font-variant-numeric: tabular-nums; }

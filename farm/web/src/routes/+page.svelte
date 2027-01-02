@@ -153,7 +153,7 @@
   .landing { background: transparent; }
   .hero { padding: 5.5rem 0 3rem; text-align: center; }
   .hero .chip { margin-bottom: 1.4rem; }
-  .grad { color: var(--ah-accent); }
+  .grad { color: var(--ah-accent-text, var(--ah-accent)); }
   .lead { font-size: 1.2rem; max-width: 60ch; margin: 1.2rem auto 2rem; color: var(--ophq-text-2); }
   .cta { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; }
   .stat-row { display: flex; gap: 2.5rem; justify-content: center; margin-top: 3rem; flex-wrap: wrap; }

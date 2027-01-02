@@ -53,6 +53,6 @@
   .heat th { font-weight: 500; color: var(--ah-text-muted, inherit); padding: 0 1px; white-space: nowrap; }
   .heat tbody th { text-align: left; padding-right: 12px; color: inherit; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
   .heat td { min-width: 1.55rem; height: 1.9rem; text-align: center; border-radius: 6px; }
-  .heat .strong { color: var(--ah-on-accent, #10202c); font-weight: 600; }
+  .heat .strong { color: var(--ah-text-on-selected); font-weight: 600; }
   .heat .sum { font-weight: 600; background: none; }
 </style>

@@ -270,7 +270,7 @@
   .getstarted h2 { margin: 6px 0 16px; }
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .step { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--ah-radius-choice); background: var(--ah-panel); border: 1px solid var(--ah-panel-line); color: var(--ah-text); }
-  .step b { font-family: var(--ah-font-display); color: var(--ah-accent); font-size: calc(18px * var(--ophq-text-scale, 1)); }
+  .step b { font-family: var(--ah-font-display); color: var(--ah-accent-text, var(--ah-accent)); font-size: calc(18px * var(--ophq-text-scale, 1)); }
   .step span { font-weight: 600; }
   .step small { color: var(--ah-text-3); font-size: calc(12px * var(--ophq-text-scale, 1)); }
 

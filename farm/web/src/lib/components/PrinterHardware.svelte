@@ -67,7 +67,7 @@
   .tiny { font-size: calc(13px * var(--ophq-text-scale, 1)); }
   .hr { display: flex; gap: 8px; margin-bottom: 6px; }
   .hr input { width: 130px; }
-  .link { border: 0; background: none; color: var(--ah-accent); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+  .link { border: 0; background: none; color: var(--ah-accent-text, var(--ah-accent)); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
   .ok { color: var(--ah-chip-ok-text); margin: 0; font-size: calc(14px * var(--ophq-text-scale, 1)); }
   .err { color: var(--ah-chip-bad-text); margin: 0; font-size: calc(14px * var(--ophq-text-scale, 1)); }
 </style>

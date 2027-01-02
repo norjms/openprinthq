@@ -478,7 +478,7 @@
   .pill {
     border: 1px solid transparent; border-radius: 999px; cursor: pointer;
     padding: 0.28rem 0.85rem; font-size: 0.82rem; font-weight: 600;
-    background: var(--ophq-primary); color: var(--ah-on-accent);
+    background: var(--ophq-primary-fill); color: var(--ah-on-accent);
   }
   .pill:hover:not(:disabled) { filter: brightness(1.08); }
   .pill:disabled { opacity: 0.45; cursor: default; }
@@ -524,7 +524,7 @@
     border: 0; background: none; cursor: pointer; padding: 0.22rem 0.7rem;
     font-size: 0.8rem; color: var(--ophq-text-2);
   }
-  .seg button.on { background: var(--ophq-primary); color: var(--ah-on-accent); font-weight: 600; }
+  .seg button.on { background: var(--ophq-primary-fill); color: var(--ah-on-accent); font-weight: 600; }
   .seg button:disabled { opacity: 0.45; cursor: default; }
   .seg button:focus-visible { outline: 2px solid var(--ophq-primary); outline-offset: -2px; }
 

@@ -2015,6 +2015,7 @@ const MAX_APPEARANCE = 4 * 1024 * 1024; // whole-config cap (3 logos + favicon +
 function validImageDataUri(s) {
   return typeof s === 'string' && (s === '' || (/^data:image\/(png|jpeg|jpg|svg\+xml|webp|gif|x-icon|vnd\.microsoft\.icon);base64,/.test(s) && s.length <= MAX_IMG));
 }
+const validColor = (v) => v === '' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v));
 app.get('/api/appearance', async (req, reply) => {
   const user = await requireUser(req, reply); if (!user) return;
   const config = await getAppearance(user.id);
@@ -2026,6 +2027,9 @@ app.put('/api/appearance', async (req, reply) => {
   const config = req.body;
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     return reply.code(400).send({ error: 'config object required' });
+  }
+  for (const k of ['accent', 'tint']) {       // the person's own colors: they become CSS on every page
+    if (config[k] !== undefined && !validColor(config[k])) return reply.code(400).send({ error: `${k} must be a color like #8fd3ff, or empty` });
   }
   const b = config.branding || {};
   if (!validImageDataUri(b.logo || '')) return reply.code(400).send({ error: 'logo must be an image data-URI under 512 KB' });

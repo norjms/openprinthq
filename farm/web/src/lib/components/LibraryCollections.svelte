@@ -141,7 +141,7 @@
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--ophq-border); border-radius: 8px; background: var(--ophq-surface);
   }
-  .link { background: none; border: 0; color: var(--ophq-primary); cursor: pointer; padding: 0; font: inherit; }
+  .link { background: none; border: 0; color: var(--ophq-primary-text); cursor: pointer; padding: 0; font: inherit; }
   .name { flex: 1 1 auto; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.9rem; }
   .card {
